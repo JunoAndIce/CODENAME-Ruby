@@ -29,6 +29,10 @@ public class Gun : MonoBehaviour
     [SerializeField, Min(0f)] private float _knockback = 240f;
     [SerializeField, Min(0.1f)] private float _bulletSpeed = 30f;
     [SerializeField, Min(0.05f)] private float _fireCooldown = 0.8f;
+    [Tooltip("Rounds before a reload: the reload is Ruby's window.")]
+    [SerializeField, Min(1)] private int _magazineSize = 6;
+    [Tooltip("Seconds a reload takes. The holder can't fire until it ends: the reload is Ruby's window.")]
+    [SerializeField, Min(0f)] private float _reloadTime = 2f;
     [Tooltip("Each shot turns by up to this many degrees either way, so a moving target isn't always hit.")]
     [SerializeField, Min(0f)] private float _spread = 2f;
     [SerializeField, Min(0.1f)] private float _bulletLifetime = 2f;
@@ -49,10 +53,34 @@ public class Gun : MonoBehaviour
     private Vector3 _looseScale;   // its true size in the world, restored whenever it leaves a hand
     private float _nextShot;
     private bool _started;
+    // The magazine belongs to the gun, not the holder: a gun dropped half-empty is picked up half-empty.
+    private int _rounds;
+    private bool _reloading;
+    private float _reloadEnd;
 
     public bool IsHeld { get; private set; }
     public float Range => _range;
     public float MinDistance => _minDistance;
+    public int MagazineSize => _magazineSize;
+    public float ReloadTime => _reloadTime;
+
+    public int RoundsLeft
+    {
+        get
+        {
+            SettleReload();
+            return _rounds;
+        }
+    }
+
+    public bool IsReloading
+    {
+        get
+        {
+            SettleReload();
+            return _reloading;
+        }
+    }
     public bool IsResting => !IsHeld && _body.linearVelocity.sqrMagnitude < RestSpeed * RestSpeed;
 
     /// <summary>
@@ -87,6 +115,7 @@ public class Gun : MonoBehaviour
         // Decided here, for Start to set the body up by. The body's flags wait for Start, because
         // Weight's Awake makes every non-Immovable body dynamic.
         IsHeld = GetComponentInParent<GunHolder>() != null;
+        _rounds = _magazineSize;
 
         if (_bulletPrefab == null || _muzzle == null)
             Debug.LogError($"{name}: Gun needs a Bullet Prefab and a Muzzle, or it can't fire.", this);
@@ -172,18 +201,43 @@ public class Gun : MonoBehaviour
     }
 
     /// <summary>
-    /// Fires flat at a target if the cooldown allows. Aim comes from the muzzle to the target, not
-    /// the model's facing, so a model imported at an odd angle still shoots straight.
+    /// Starts refilling the magazine, unless a reload is already running or it's full. The rounds
+    /// arrive when ReloadTime has passed: a gun has no Update, so reads settle it (SettleReload).
+    /// </summary>
+    public void Reload()
+    {
+        SettleReload();
+        if (_reloading || _rounds >= _magazineSize) return;
+        _reloading = true;
+        _reloadEnd = Time.time + _reloadTime;
+    }
+
+    // Ends a reload whose time is up. Called by every read of the magazine, so nothing can see a
+    // finished reload as still running, or an empty magazine that has already been refilled.
+    private void SettleReload()
+    {
+        if (!_reloading || Time.time < _reloadEnd) return;
+        _reloading = false;
+        _rounds = _magazineSize;
+    }
+
+    /// <summary>
+    /// Fires flat at a target if the cooldown allows and the magazine has a round: never mid-reload.
+    /// The last round starts the reload itself, so no holder has to remember to. Aim comes from the
+    /// muzzle to the target, not the model's facing, so a model imported at an odd angle still shoots straight.
     /// </summary>
     public bool TryFire(Vector3 target, Transform shooter)
     {
         if (!IsHeld || Time.time < _nextShot || _bulletPrefab == null || _muzzle == null) return false;
+        if (IsReloading || _rounds <= 0) return false;
 
         Vector3 aim = target - _muzzle.position;
         aim.y = 0f;
         if (aim.sqrMagnitude < 0.0001f) return false;
 
         _nextShot = Time.time + _fireCooldown;
+        _rounds--;
+        if (_rounds <= 0) Reload();
         Vector3 direction = Quaternion.AngleAxis(Random.Range(-_spread, _spread), Vector3.up) * aim.normalized;
         Bullet bullet = ObjectPoolManager.SpawnObject(_bulletPrefab, _muzzle.position, Quaternion.LookRotation(direction));
         bullet.Launch(direction, _bulletSpeed, _damage, _knockback, _bulletLifetime, shooter);

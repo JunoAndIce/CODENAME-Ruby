@@ -24,6 +24,18 @@ snaps her arm onto the cursor first, so the muzzle is on the line when the bulle
   the limb it struck (`IRagdollBody.ApplyHit`), and a shot she survives shoves her about 4 m/s.
   Enemies take no push, so a held shield doesn't budge. It isn't impact damage: under that formula
   a light bullet at the pistol's 40 m/s would do almost nothing.
+- **Magazines and reloads** (`Gun`, not Ruby's revolver, which has neither): a gun holds Magazine
+  Size rounds (6) and a reload takes Reload Time (2 s). `TryFire` refuses while reloading and takes
+  a round per shot; the last round starts the reload itself. With the 0.8 s cooldown an officer
+  fires six shots, drops the arm for 2 s, and resumes: that gap is Ruby's window. A gun has no
+  `Update`, so the refill is settled lazily on every read of the magazine (`RoundsLeft`,
+  `IsReloading`, `Reload`, `TryFire`) once the time is up.
+  - **Rounds stay with the gun** through drops and pickups: one dropped half-empty and picked up
+    by Rearm fires what's left, then reloads. A reload running when it drops keeps its clock and
+    finishes on the floor.
+  - `AggroState.Shoot` reads `GunHolder.IsReloading` and, while it's true, sets Firing and Aiming
+    false and lowers the arm. The stance reads `Aiming`, so the arm drops with no new clip.
+  - Nothing reloads early yet: only an empty magazine does.
 - **Held vs loose:**
   - A held gun is kinematic with its colliders off (characters collide with their root capsule
     only), and its **interpolation off**. Interpolation writes the body's own physics history over

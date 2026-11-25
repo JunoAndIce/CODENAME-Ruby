@@ -503,6 +503,14 @@ public class AggroState : EnemyStateBase
         Aiming = false;
         if (!Enemy.IsArmed) return;
 
+        // A reload takes the gun down: the stance reads Aiming, so the arm drops with no new clip,
+        // and it comes back up when the rounds do. Aiming through it would show an enemy who can't fire.
+        if (Enemy.Arms.IsReloading)
+        {
+            Enemy.Arms.Lower();
+            return;
+        }
+
         if (grace)
         {
             Vector3 lastSeen = Enemy.Awareness.LastSeenPosition;

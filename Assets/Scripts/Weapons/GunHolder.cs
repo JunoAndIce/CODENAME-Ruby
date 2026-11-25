@@ -117,6 +117,15 @@ public class GunHolder : MonoBehaviour
 
     public bool InRange(Vector3 point) => IsArmed && FlatDistance(transform.position, point) <= HeldGun.Range;
 
+    /// <summary>Whether the held gun is mid-reload. Unarmed is never reloading: there's nothing to wait for.</summary>
+    public bool IsReloading => IsArmed && HeldGun.IsReloading;
+
+    /// <summary>Starts a reload on the held gun, if there is one.</summary>
+    public void Reload()
+    {
+        if (IsArmed) HeldGun.Reload();
+    }
+
     /// <summary>
     /// In range, fires at the point if its cooldown allows. The shot runs from the muzzle to the
     /// point whichever way the gun faces, so turning it is AimAt's job, kept apart because the
