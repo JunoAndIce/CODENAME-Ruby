@@ -42,7 +42,11 @@ public class EnemyAwareness
     public bool VanishPending => _vanishPending;
 
     // The guess at where she went (TryGetGuess). One flood per fact, never per frame: CollectReached walks the whole grid.
-    private const float MinHeadingSpeed = 0.5f;  // slower than this she was standing still: no heading to follow (HuntPlan uses the same)
+    /// <summary>
+    /// Slower than this she was standing still: no heading to follow. The guess, the hunt plan and the crate fight's
+    /// "ran on" test all read her heading from this speed up, so they can't disagree about whether she was moving.
+    /// </summary>
+    public const float MinHeadingSpeed = 0.5f;
     private readonly FloorReach _reach = new();
     private readonly List<Vector3> _reachedPoints = new();
     private readonly List<float> _reachedMetres = new();

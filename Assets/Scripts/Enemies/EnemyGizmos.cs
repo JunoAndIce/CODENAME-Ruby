@@ -99,6 +99,14 @@ internal static class EnemyGizmos
             Gizmos.DrawWireSphere(enemy.transform.position, enemy.RearmRadius);
         }
 
+        // Holding the place Ruby went down (EnemyCover): a line from their eyes to where their gun is kept, the pocket.
+        if (Application.isPlaying && enemy.Cover != null && enemy.Cover.Holding && enemy.Cover.Aims)
+        {
+            Gizmos.color = new Color(1f, 0.3f, 0.8f);
+            Gizmos.DrawLine(eye, enemy.Cover.AimPoint);
+            Gizmos.DrawWireSphere(enemy.Cover.AimPoint, 0.2f);
+        }
+
         // The firing spot they have claimed in their fight, and the way they'd walk to it.
         if (Application.isPlaying && enemy.TryGetFiringSpot(out Vector3 firingSpot))
         {

@@ -40,6 +40,10 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0.5f)] private float _loseSightTime = 4f;
     [Tooltip("Seconds they turn and draw on first seeing Ruby, coming in from calm, before they may fire: her window to act first. The Draw slot's clip is stretched to fit. 0 = they fire as soon as the gun allows.")]
     [SerializeField, Min(0f)] private float _drawTime = 0.5f;
+    [Tooltip("The least pause, in seconds, before they act on a change in their fight's hold on where Ruby hid: it begins, it ends, or it's found empty and they search. Each officer rolls their own pause between Min and Max for every change, so a fight doesn't stop and start in lockstep. Firing at her when they see her is never delayed.")]
+    [SerializeField, Min(0f)] private float _reactionTimeMin = 0.2f;
+    [Tooltip("The longest pause, in seconds, before they act on a change in their fight's hold (see Reaction Time Min). Until it runs out they carry on as they were, still hunting or still holding.")]
+    [SerializeField, Min(0f)] private float _reactionTimeMax = 0.8f;
     [Tooltip("While they see Ruby, they call out her position this often, in seconds (and at once on first sight). Speech reaches others immediately; the shared pool takes longer.")]
     [SerializeField, Min(0.1f)] private float _speakInterval = 1f;
     [Tooltip("How far ahead of where they lost Ruby they guess she has gone, in path metres along her heading: through the doorway she ran at, behind the side of the crate she was making for. Kept short on purpose: Ruby runs fast, and a guess derived from her speed landed rooms away.")]
@@ -156,6 +160,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public float SearchReach => _searchReach;
     public float LookTime => _lookTime;
     public float DrawTime => _drawTime;
+    internal float ReactionTimeMin => _reactionTimeMin;
+    internal float ReactionTimeMax => _reactionTimeMax;
     public float NoticeTime => _noticeTime;
     public float LoseTime => _loseTime;
     public float StandDownTime => _standDownTime;
@@ -242,6 +248,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public EnemyBodyState BodyState { get; private set; }
     /// <summary>The beat they roll through between states (EnemyBeat): cancelled on every change of state.</summary>
     public EnemyBeat Beat { get; private set; }
+    /// <summary>Their part in holding the place Ruby went down behind cover, while their fight holds one (EnemyCover).</summary>
+    internal EnemyCover Cover { get; private set; }
 
     /// <summary>The state they were in before the last change: whether Aggro and Searching start a beat depends on it.</summary>
     internal IState PreviousState { get; private set; }
@@ -285,6 +293,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         Awareness = new EnemyAwareness(this);
         BodyState = new EnemyBodyState(this);
         Beat = new EnemyBeat(this);
+        Cover = new EnemyCover(this);
 
         if (!TryGetComponent(out IRagdollBody ragdoll))
             Debug.LogError($"{name} has no IRagdollBody — it cannot be thrown.", this);
@@ -373,6 +382,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     private void OnValidate()
     {
         _pauseRoamMax = Mathf.Max(_pauseRoamMax, _pauseRoamMin);
+        _reactionTimeMax = Mathf.Max(_reactionTimeMax, _reactionTimeMin);
         if (_postSpot != null && _safeRoute != null && _safeRoute.Count > 0)
             Debug.LogWarning($"{name}: has a Post Spot and a Safe route with points. They walk the route (ActiveRoute falls back to the Safe route), so they idle at the spot, and practises, only when they have no Safe route.", this);
     }

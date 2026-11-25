@@ -9,6 +9,13 @@ using UnityEngine;
 /// 0.25 s) they hold their spot and face where they last saw her, and past it they walk to where they guess she went
 /// (EnemyAwareness.TryGetGuess) and look round there. LostPlayer flips after Lose Sight Time without contact (their
 /// own sight of her, or a fight mate's), or at once with nothing to go on; the table then sends them to search.
+/// When their fight holds the place she ducked behind cover (FightBoard, HidingPocket) they hold it instead
+/// (EnemyCover): Lose Sight Time waits, and while they hold it LostPlayer flips only when the fight finds it empty
+/// (they search). The hold also ends without a search, back to this hunt with Lose Sight Time counting again: on Hold
+/// Time, when she's seen in the open, or when a new vanish runs on or can't be held. Each officer acts on every such
+/// change after a pause of their own (EnemyCover.CatchUp), carrying on as they were until then.
+/// Covering a way out of where she vanished while a fight mate has her, they face where she is and hold their gun
+/// on it, not the outward look round; the outward look comes back once nobody has her.
 /// Every read of sight here is EnemyVision.CanTrackPlayer, never CanSeePlayer: a provoked enemy who hasn't
 /// laid eyes on Ruby (EnemyController.ProvokedUnseen) is out of sight to all of it, so they hunt what they were
 /// told, hold no spot, fire at nothing, and their Lose Sight Time waits while they run there.
@@ -42,6 +49,12 @@ public class AggroState : EnemyStateBase
 
     // Looking round where they guessed she went (HuntGuess).
     private bool _looking;
+    private bool _facingHer;        // this step, at their slot, they face where a mate has her (HuntGuess): FixedTick holds the gun on _herAt
+    private Vector3 _herAt;
+    private bool _wasFacingHer;     // the last step did: the outward look turns back to its heading before it sweeps again
+    private bool _turningOut;
+    private bool _saidFaceHer;      // each said once per look (a slot reached), so a mate's flickering contact doesn't repeat them
+    private bool _saidOutward;
     private float _noSlotLoggedFor = float.NaN;   // the fact they last said they hunt their own guess for (LogNoSlot)
     private Vector3 _lookAt;        // the guess they are looking round: one that moves by more than SpotReach sends them on
     private float _lookBaseYaw;
@@ -62,6 +75,10 @@ public class AggroState : EnemyStateBase
         get
         {
             if (Enemy.Vision.InContactWithPlayer()) return false;
+            // Holding the place she went down behind cover: she isn't lost while they hold it, only once the fight has
+            // found it empty and their own pause to take that in has run out. Their cover is caught up in FightBoard's
+            // advance this frame, from this frame's fight and their own timer, before the table reads it.
+            if (Enemy.Cover.Holding) return Enemy.Cover.Searching;
             // A fight mate with her in contact keeps the whole fight going: they stay in, hunting what they
             // are told, instead of a member behind a wall giving up while another has her.
             if (MateInContact()) return false;
@@ -87,7 +104,10 @@ public class AggroState : EnemyStateBase
     /// </summary>
     public bool Drawing => Enemy.Beat.Running && Enemy.Beat.Kind == AnimBeat.Draw;
 
-    /// <summary>The gun is up: firing, or held on where they last saw her through the glimpse grace. The stance reads this.</summary>
+    /// <summary>
+    /// The gun is up: firing, held on where they last saw her through the glimpse grace, on the pocket they hold, or on
+    /// where a mate has her while they cover a way out. The stance reads this.
+    /// </summary>
     public bool Aiming { get; private set; }
 
     /// <summary>
@@ -96,7 +116,7 @@ public class AggroState : EnemyStateBase
     /// </summary>
     public bool HuntingOutOfSight { get; private set; }
 
-    /// <summary>Where the gun points while Aiming: Ruby in sight, where they last saw her in the grace.</summary>
+    /// <summary>Where the gun points while Aiming: Ruby in sight, where they last saw her in the grace, the pocket, or where a mate has her.</summary>
     public Vector3 AimPoint { get; private set; }
 
     public override void Enter()
@@ -116,6 +136,10 @@ public class AggroState : EnemyStateBase
         _lastPick = float.NegativeInfinity;
         _avoidUntil = 0f;
         _looking = false;
+        _facingHer = false;
+        _wasFacingHer = false;
+        _turningOut = false;
+        Enemy.Cover.Reset();
         // Rearm hands back through here, so a re-join is a no-op that keeps their place. With no Intel
         // they fight alone, as already reported at Start.
         if (Enemy.Intel != null) Enemy.Intel.Join(Enemy);
@@ -167,9 +191,20 @@ public class AggroState : EnemyStateBase
         HuntingOutOfSight = false;
         // Rearming, grabbed or searching, they hold no spot (the board drops it too, if they leave the fight).
         ReleaseSpot();
-        if (LostPlayer)
+        // Read before the cover is reset: a holder's LostPlayer is their cover's (found empty, taken in after their own
+        // pause), and a reset cover would read as not lost.
+        bool lost = LostPlayer;
+        bool foundEmpty = Enemy.Cover.Searching;
+        HidingPocket heldPocket = Enemy.Cover.Pocket;
+        float pause = Enemy.Cover.LastPause;
+        Enemy.Cover.Reset();
+        if (lost)
         {
-            DebugLog.Info(_lostTimer >= Enemy.LoseSightTime
+            // The newest fact is the pocket's V (or a newer fact within reach of it), so the search below already
+            // starts from the pocket.
+            DebugLog.Info(foundEmpty
+                ? $"{Enemy.name} has lost Ruby: the pocket where she went down, {heldPocket.Fact.Position}, was found empty, and {pause:0.##} s later they search."
+                : _lostTimer >= Enemy.LoseSightTime
                 ? $"{Enemy.name} has lost Ruby: nobody in their fight has seen her for {Enemy.LoseSightTime:0.#}s (Lose Sight Time)."
                 : $"{Enemy.name} has lost Ruby: they know nothing of where she is.", Enemy);
             // They have been after her, whether or not they ever got a clear look. One who joined by word of
@@ -208,10 +243,11 @@ public class AggroState : EnemyStateBase
         _loggedNothing = nothing;
 
         // One timer: time since anyone in the fight had her in contact. The glimpse grace sits inside it, not on top,
-        // and nothing pauses it but a provoked enemy's run to what they were told (OnProvokedRun). Aggro Time and
-        // Sight Follow Through used to be two clocks, and the first ended the hunt while the second still had her.
+        // and nothing pauses it but a provoked enemy's run to what they were told (OnProvokedRun) and holding the place
+        // she went down (she's behind that crate, not lost, while the fight holds it). Aggro Time and Sight Follow
+        // Through used to be two clocks, and the first ended the hunt while the second still had her.
         if (Enemy.Vision.InContactWithPlayer() || MateInContact()) _lostTimer = 0f;
-        else if (!OnProvokedRun()) _lostTimer += Time.deltaTime;
+        else if (!Enemy.Cover.Holding && !OnProvokedRun()) _lostTimer += Time.deltaTime;
     }
 
     // They don't give up on the way (spec: "They don't give up on the way"): while a provoked enemy who hasn't
@@ -255,9 +291,21 @@ public class AggroState : EnemyStateBase
             return;
         }
 
+        bool inSight = Enemy.Vision.CanTrackPlayer();
+        // Holding the place she went down behind cover (the fight decided it in Intel's advance): no firing spot, no
+        // hunt, no walking to a guess. Their EnemyCover keeps them on the pocket, and the gun fires at her if she pops
+        // out within reach of it, from where they are, so nobody shuffles out of place for a glimpse.
+        if (Enemy.Cover.Holding)
+        {
+            ReleaseSpot();
+            _looking = false;
+            Enemy.Cover.FixedTick(inSight);
+            HoldShoot(inSight);
+            return;
+        }
+
         bool armed = Enemy.IsArmed;
         float minDistance = armed ? Enemy.Arms.HeldGun.MinDistance : 0f;
-        bool inSight = Enemy.Vision.CanTrackPlayer();
         bool grace = !inSight && Enemy.Awareness.InGlimpseGrace;
         if (inSight) _looking = false;
         // Spots are for an armed fighter who knows where she is: in sight, or in the grace, which holds what they had.
@@ -266,7 +314,8 @@ public class AggroState : EnemyStateBase
         if (!knowsHer)
         {
             HuntGuess();
-            Shoot(false);
+            if (_facingHer) HoldGunOn(_herAt);
+            else Shoot(false);
             return;
         }
 
@@ -339,10 +388,13 @@ public class AggroState : EnemyStateBase
     // same thing shares, and look down the route they cover. Without a slot (they haven't heard the plan's fact yet,
     // or they fight alone on no grid) they hunt their own guess, which says so. One held up short for Stuck Time (the
     // navigator's Blocked) looks round where they stand rather than pushing at a mate's back, and one with no way
-    // there at all does the same; both say so.
+    // there at all does the same; both say so. Covering a way out while a mate has her, they face her instead
+    // (FaceHerFromSlot).
     private void HuntGuess()
     {
         HuntingOutOfSight = true;
+        _wasFacingHer = _facingHer;
+        _facingHer = false;
         Vector3 target;
         HuntSlot slot = default;
         bool slotted = Enemy.Fight != null && Enemy.Fight.TryGetSlot(Enemy, out slot);
@@ -369,19 +421,70 @@ public class AggroState : EnemyStateBase
                 return;
             }
             string where = slotted ? $"{slot} in the hunt" : $"where they guessed Ruby went ({target})";
-            DebugLog.Info(result == NavResult.Arrived
-                ? $"{Enemy.name} reached {where} and look{(slotted ? " outward" : "")} round."
-                : $"{Enemy.name} can't get to {where} ({result}: {Enemy.Navigator.FailureReason}): they look round where they stand.", Enemy);
+            // Reached a way out while a mate has her: that line is FaceHerFromSlot's, below, not "look outward round".
+            bool arrivedFacingHer = result == NavResult.Arrived && slotted && MateInContact();
+            if (!arrivedFacingHer)
+                DebugLog.Info(result == NavResult.Arrived
+                    ? $"{Enemy.name} reached {where} and look{(slotted ? " outward" : "")} round."
+                    : $"{Enemy.name} can't get to {where} ({result}: {Enemy.Navigator.FailureReason}): they look round where they stand.", Enemy);
             _looking = true;
             _lookAt = target;
             // Covering a way out they look down it, away from where she vanished, not back at the middle.
             _lookBaseYaw = slotted ? Quaternion.LookRotation(slot.Outward).eulerAngles.y : Enemy.transform.eulerAngles.y;
             _lookElapsed = 0f;
+            _wasFacingHer = false;
+            _turningOut = false;
+            _saidFaceHer = false;
+            _saidOutward = !arrivedFacingHer;
+        }
+        if (slotted && FaceHerFromSlot(slot)) return;
+
+        // Faced her until a moment ago: turn back to the way out at Turn Speed, then sweep it from the start, so the
+        // look neither snaps round nor picks up mid-sweep.
+        if (_wasFacingHer) _turningOut = true;
+        if (_turningOut)
+        {
+            Enemy.Stop();
+            if (!Enemy.Movement.TurnToYaw(_lookBaseYaw)) return;
+            _turningOut = false;
+            _lookElapsed = 0f;
+        }
+        if (slotted && !_saidOutward)
+        {
+            _saidOutward = true;
+            DebugLog.Info(MateInContact()
+                ? $"{Enemy.name} covers {slot} in the hunt and looks outward round."
+                : $"{Enemy.name} covers {slot} in the hunt: nobody in {Enemy.Fight} has Ruby now, so they look outward round.", Enemy);
         }
         _lookElapsed += Time.fixedDeltaTime;
         // Looped: a mate in contact keeps the hunt going past one sweep, and a sweep that ran out left them frozen
         // facing wherever they arrived. Each sweep ends where it began, so the wrap doesn't jump.
         Enemy.Movement.LookAround(_lookBaseYaw, _lookElapsed % Enemy.LoseSightTime, Enemy.LoseSightTime);
+    }
+
+    // Out of sight while a mate has her (the user's pick 2A, after step 2's second play-test: "they always turned away
+    // from the crate and did the side to side sway in place"): covering a way out they face where she is now, and
+    // FixedTick holds their gun on it, within range, instead of sweeping the way out. Where she is now, read from the
+    // mate's live sight: the spec shares a fight mate's contact (it keeps the whole fight going), and 2A says "where she
+    // is". The call-outs and the pool they would otherwise go by step about once a second, so the turn stepped with
+    // them. They keep their slot: nobody moves for this, and getting a line on her is step 3's cover. Turned at Turn
+    // Speed, so a mate's contact starting doesn't snap them round. False once nobody has her, and the outward look comes
+    // back. FixedTick has already stood them still if she has no transform.
+    private bool FaceHerFromSlot(HuntSlot slot)
+    {
+        if (!MateInContact()) return false;
+        Vector3 her = Enemy.PlayerTransform.position;
+        if (!_saidFaceHer)
+        {
+            _saidFaceHer = true;
+            _saidOutward = false;
+            DebugLog.Info($"{Enemy.name} covers {slot} in the hunt: a mate has Ruby, so they face where the mate sees her, {her}, and hold their gun on her instead of looking outward.", Enemy);
+        }
+        Enemy.Stop();
+        Enemy.Movement.TurnToward(her);
+        _facingHer = true;
+        _herAt = her;
+        return true;
     }
 
     // Once per fact: hunting their own guess is a rule (no plan covers what they know), not a fallback, so it shows.
@@ -502,14 +605,7 @@ public class AggroState : EnemyStateBase
         Firing = false;
         Aiming = false;
         if (!Enemy.IsArmed) return;
-
-        // A reload takes the gun down: the stance reads Aiming, so the arm drops with no new clip,
-        // and it comes back up when the rounds do. Aiming through it would show an enemy who can't fire.
-        if (Enemy.Arms.IsReloading)
-        {
-            Enemy.Arms.Lower();
-            return;
-        }
+        if (LowerForReload()) return;
 
         if (grace)
         {
@@ -521,19 +617,65 @@ public class AggroState : EnemyStateBase
             return;
         }
 
-        // Only within range: beyond it they run with the gun down, and a gun turned toward her
-        // would twist off their hand.
+        if (!FireAtHer()) Enemy.Arms.Lower();
+    }
+
+    // Holding a pocket (EnemyCover): at her when they have her, as Shoot fires, and otherwise the gun held on the
+    // pocket, never on where she really is behind the crate. Within range only, as everywhere in the hunt: beyond it
+    // the gun stays down.
+    private void HoldShoot(bool inSight)
+    {
+        Firing = false;
+        Aiming = false;
+        if (!Enemy.IsArmed) return;
+        if (LowerForReload()) return;
+        if (inSight && FireAtHer()) return;
+
+        AimPoint = Enemy.Cover.AimPoint;
+        Aiming = Enemy.Cover.Aims && Enemy.Arms.InRange(AimPoint);
+        if (Aiming) Enemy.Arms.AimAt(AimPoint);
+        else Enemy.Arms.Lower();
+    }
+
+    // Covering a way out while a mate has her (FaceHerFromSlot): the gun held on where the mate sees her, never fired
+    // (they can't see her themselves: a shot comes only with their own sight, through Shoot). Within range only, as
+    // everywhere in the hunt: beyond it the gun stays down.
+    private void HoldGunOn(Vector3 point)
+    {
+        Firing = false;
+        Aiming = false;
+        if (!Enemy.IsArmed) return;
+        if (LowerForReload()) return;
+
+        AimPoint = point;
+        Aiming = Enemy.Arms.InRange(point);
+        if (Aiming) Enemy.Arms.AimAt(point);
+        else Enemy.Arms.Lower();
+    }
+
+    // A reload takes the gun down: the stance reads Aiming, so the arm drops with no new clip,
+    // and it comes back up when the rounds do. Aiming through it would show an enemy who can't fire.
+    // First in every way they shoot. Armed only: the caller checks.
+    private bool LowerForReload()
+    {
+        if (!Enemy.Arms.IsReloading) return false;
+        Enemy.Arms.Lower();
+        return true;
+    }
+
+    // Tracked, on her feet and in range: the gun on her and a shot when its cooldown allows. Only within range:
+    // beyond it they run with the gun down, and a gun turned toward her would twist off their hand. False, with
+    // nothing aimed, otherwise; the caller decides what the arm does then. Armed only: the caller checks.
+    private bool FireAtHer()
+    {
         Vector3 player = Enemy.PlayerTransform.position;
         Firing = Enemy.Vision.CanTrackPlayer() && Enemy.PlayerIsUp && Enemy.Arms.InRange(player);
         Aiming = Firing;
         AimPoint = player;
-        if (!Firing)
-        {
-            Enemy.Arms.Lower();
-            return;
-        }
+        if (!Firing) return false;
 
         Enemy.Arms.AimAt(player);
         Enemy.Arms.TryFireAt(player);
+        return true;
     }
 }

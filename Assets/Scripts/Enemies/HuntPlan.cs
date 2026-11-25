@@ -148,7 +148,7 @@ public class HuntPlan
         Vector3 heading = fact.Velocity;
         heading.y = 0f;
         // The same threshold as the guess: slower than this she was standing still.
-        heading = heading.magnitude < 0.5f ? Vector3.zero : heading.normalized;
+        heading = heading.magnitude < EnemyAwareness.MinHeadingSpeed ? Vector3.zero : heading.normalized;
 
         plan = new HuntPlan(from, heading, fact.Time);
         plan.FindRoutes(PathGrid.At(from), guessDistance, previous);

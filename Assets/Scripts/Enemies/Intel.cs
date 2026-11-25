@@ -45,6 +45,14 @@ public class Intel : MonoBehaviour
     [Tooltip("The least time a search lasts, in seconds, from when the first member reached its place. It ends once everything is cleared and this has passed; until then a member with nothing left to clear walks to spots across the area and sweeps them again. No time cap cuts a search short. A gunshot in the area starts it over.")]
     [SerializeField, Min(0f)] private float _searchMinimumTime = 5f;
 
+    [Header("Fights")]
+    [Tooltip("How far round the place Ruby ducks behind cover a fight holds as her hiding place (the pocket), in path metres from where she vanished: the ground within it that no member can see, joined to that place. Also the pop-out test, as a flat distance to the pocket's nearest cell: seen again within it, she popped out and is still in the pocket; farther, she's in the open and the hold ends.")]
+    [SerializeField, Min(0.5f)] private float _pocketReach = 3f;
+    [Tooltip("A fight holds only where Ruby hid, not where she ran on: moving when she vanished, with her heading within this many degrees of hidden ground that runs on past Pocket Reach, she ran on, and they cover the ways out instead of holding a corner she ran past. Behind a crate against a wall the hidden ground ahead of her ends, so she hid.")]
+    [SerializeField, Range(0f, 90f)] private float _runOnAngle = 45f;
+    [Tooltip("The backstop on every hold, in seconds: once nobody in the fight has seen Ruby for this long, they give up the pocket and hunt the ways out, and Lose Sight Time takes over. Without it officers who can't see into the pocket hold an empty crate for good. Seeing her again, popping out within reach included, starts it over.")]
+    [SerializeField, Min(0.5f)] private float _holdTime = 8f;
+
     [Header("Debug")]
     [Tooltip("Draw how far each sound carried: the cells it reached, shaded by distance, against the plain circle its loudness would cover with no walls. Gizmos must be on.")]
     [SerializeField] private bool _showSoundRange;
@@ -98,6 +106,9 @@ public class Intel : MonoBehaviour
     public float SearchAreaRadius => _searchAreaRadius;
     public float SearchStartRadius => _searchStartRadius;
     public float SearchMinimumTime => _searchMinimumTime;
+    public float PocketReach => _pocketReach;
+    public float RunOnAngle => _runOnAngle;
+    public float HoldTime => _holdTime;
 
     /// <summary>
     /// The row for a kind at a point. False when no map has one (the default map warns once about a
@@ -615,7 +626,42 @@ public class Intel : MonoBehaviour
                 UnityEditor.Handles.Label(members[0].transform.position + Vector3.up * 2.2f, $"{fight}: {members.Count} in it");
 #endif
             DrawHuntPlan(fight);
+            DrawPocket(fight, _holdTime);
         }
+    }
+
+    // The place the fight holds where Ruby went down: each cell hidden now a small square (they follow the watch as
+    // officers move; grey once it's found empty), each exit
+    // green while a watching member sees it and grey while nobody does, ringed where the hidden ground runs on past
+    // Pocket Reach, and a cross at its centre, where holders aim. So you can see which ways out she could slip by. The
+    // label counts how long nobody has seen her against Hold Time, so a hold about to give up shows.
+    private static void DrawPocket(Fight fight, float holdTime)
+    {
+        HidingPocket pocket = fight.Pocket;
+        if (pocket == null) return;
+        var square = new Vector3(0.12f, 0.02f, 0.12f);
+        Gizmos.color = fight.PocketFoundEmpty ? new Color(0.6f, 0.6f, 0.6f, 0.5f) : new Color(1f, 0.3f, 0.8f, 0.55f);
+        foreach (Vector3 cell in pocket.Cells) Gizmos.DrawCube(cell + Vector3.up * 0.05f, square);
+
+        // Who watches a way out past reach costs rays, and only this overlay asks, so it is worked out here.
+        pocket.WatchExits();
+        int watched = 0;
+        foreach (PocketExit exit in pocket.Exits)
+        {
+            if (exit.Watched) watched++;
+            Gizmos.color = exit.Watched ? Color.green : Color.grey;
+            Gizmos.DrawCube(exit.Cell + Vector3.up * 0.07f, square * 1.4f);
+            if (exit.PastReach) DrawCircle(exit.Cell, 0.18f);
+        }
+
+        Gizmos.color = new Color(1f, 0.3f, 0.8f);
+        Vector3 c = pocket.Centre;
+        Gizmos.DrawLine(c - Vector3.right * 0.3f, c + Vector3.right * 0.3f);
+        Gizmos.DrawLine(c - Vector3.forward * 0.3f, c + Vector3.forward * 0.3f);
+#if UNITY_EDITOR
+        float unseen = fight.Unseen(pocket);
+        UnityEditor.Handles.Label(c + Vector3.up * 0.8f, $"{fight} holds: {pocket.Cells.Count} cells, {watched}/{pocket.Exits.Count} exits watched, unseen {unseen:0.0}/{holdTime:0.#} s{(fight.PocketFoundEmpty ? ", found empty" : "")}");
+#endif
     }
 
     // The fight's hunt plan: a cross where she vanished, each way out ranked, and a line from each hunter to the
