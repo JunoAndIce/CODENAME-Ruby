@@ -55,6 +55,10 @@ public class AggroState : EnemyStateBase
     private float _provokedRun;      // how long Lose Sight Time has waited on that run
     private bool _loggedRunLimit;
 
+    // Planting to fire: how long their feet have been still (the movement's intended speed 0), counted after each
+    // step's move. A shot waits for Plant Time of it (Planted), and one that comes due on the move stops them first.
+    private float _stoodFor;
+
     public AggroState(EnemyController enemy) : base(enemy) { }
 
     // The table reads this before the state's own Tick, so nothing here may rest on a flag a Tick or
@@ -120,6 +124,7 @@ public class AggroState : EnemyStateBase
         _chaseMoving = false;
         _provokedRun = 0f;
         _loggedRunLimit = false;
+        _stoodFor = 0f;
         _spot.Clear();
         _picks.Reset(ask: false);
         _looking = false;
@@ -257,6 +262,13 @@ public class AggroState : EnemyStateBase
 
     public override void FixedTick()
     {
+        Step();
+        // After the step's move, so the next step's shot reads how long they had stood before it.
+        _stoodFor = Enemy.Movement.IntendedSpeed > 0f ? 0f : _stoodFor + Time.fixedDeltaTime;
+    }
+
+    private void Step()
+    {
         _chaseMoving = false;   // only a walk to the guess, this step, sets it
         HuntingOutOfSight = false;   // only HuntGuess, this step, sets it
         if (Enemy.PlayerTransform == null)
@@ -309,6 +321,16 @@ public class AggroState : EnemyStateBase
         // In the grace, where they last saw her, never where she is now: from behind a wall that turned them to
         // track her, and with the camera straight down it read as seeing through walls.
         Vector3 her = inSight ? Enemy.PlayerTransform.position : Enemy.Awareness.LastSeenPosition;
+        // A shot due while they move stops them, gun up on her, until they have stood Plant Time: their fire always
+        // comes from a planted enemy, the tell a dodging player reads (the bullet-hell rule in CLAUDE.md). It holds
+        // their move for that long, backing away too, and the band and the spot take over again once the shot is gone.
+        if (inSight && ShotDue() && !Planted)
+        {
+            Enemy.Stop();
+            Enemy.Movement.FaceTarget();
+            Shoot(false);
+            return;
+        }
         Move move = Engage(armed, PathGrid.FlatDistance(Enemy.transform.position, her), minDistance);
         // Backing away is for someone they can see closing on them; in the grace they hold.
         if (move == Move.BackAway && grace) move = Move.Hold;
@@ -398,7 +420,10 @@ public class AggroState : EnemyStateBase
         if (_looking && PathGrid.FlatDistance(target, _lookAt) > GuessMove) _looking = false;
         if (!_looking)
         {
-            NavResult result = Enemy.Movement.WalkTo(target, Enemy.SearchReach, Enemy.ChaseSpeed);
+            // Hunt Speed: the full rush is for when they see her, so an unseen Ruby has time to slip away. A provoked
+            // enemy runs at what they were told at Chase Speed: they are fed up and going after her.
+            float speed = Enemy.ProvokedUnseen ? Enemy.ChaseSpeed : Enemy.HuntSpeed;
+            NavResult result = Enemy.Movement.WalkTo(target, Enemy.SearchReach, speed);
             if (result == NavResult.Moving)
             {
                 _chaseMoving = true;
@@ -618,7 +643,7 @@ public class AggroState : EnemyStateBase
         AimPoint = point;
         Aiming = true;
         Enemy.Arms.AimAt(point);
-        Enemy.Arms.TryFireAt(point);
+        if (Planted) Enemy.Arms.TryFireAt(point);
         return true;
     }
 
@@ -648,19 +673,28 @@ public class AggroState : EnemyStateBase
         return true;
     }
 
-    // Tracked, on her feet and in range: the gun on her and a shot when its cooldown allows. Only within range:
-    // beyond it they run with the gun down, and a gun turned toward her would twist off their hand. False, with
-    // nothing aimed, otherwise; the caller decides what the arm does then. Armed only: the caller checks.
+    // Tracked, on her feet and in range: the gun on her and a shot when its cooldown allows and they are planted.
+    // Only within range: beyond it they run with the gun down, and a gun turned toward her would twist off their
+    // hand. False, with nothing aimed, otherwise; the caller decides what the arm does then. Armed only: the caller checks.
     private bool FireAtHer()
     {
         Vector3 player = Enemy.PlayerTransform.position;
-        Firing = Enemy.Vision.CanTrackPlayer() && Enemy.PlayerIsUp && Enemy.Arms.InRange(player);
+        Firing = CanFireAtHer();
         Aiming = Firing;
         AimPoint = player;
         if (!Firing) return false;
 
         Enemy.Arms.AimAt(player);
-        Enemy.Arms.TryFireAt(player);
+        if (Planted) Enemy.Arms.TryFireAt(player);
         return true;
     }
+
+    private bool CanFireAtHer() => Enemy.Vision.CanTrackPlayer() && Enemy.PlayerIsUp && Enemy.Arms.InRange(Enemy.PlayerTransform.position);
+
+    // The gun would shoot her now if they stood still: armed, ready (cooldown, rounds, no reload) and FireAtHer's tests.
+    private bool ShotDue() => Enemy.IsArmed && Enemy.Arms.Ready && CanFireAtHer();
+
+    // Stood still for Plant Time: every shot they fire waits for it, at her (FireAtHer) and at a pocket (SuppressAtPocket).
+    // Holding a pocket nothing stops them for it, since EnemyCover owns their feet there: they fire once they stand.
+    private bool Planted => _stoodFor >= Enemy.PlantTime;
 }

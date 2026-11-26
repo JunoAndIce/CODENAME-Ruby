@@ -805,8 +805,8 @@ a { color: var(--accent); }
 <h3>Pistol</h3>
 <ul>
   <li><strong>One shot kills Ruby.</strong> A bullet does 30 damage against her 30 health, and knocks her body away from the shooter (see <a href="#ruby">Ruby</a>). Bullets are visible and fly at 40 m/s, under three times her walking speed, so a sidestep can still dodge one from mid-range. Officers take no push from bullets, so a held shield doesn't budge.</li>
-  <li><strong>Fires on the move.</strong> An armed officer fires every 0.6 s whenever Ruby is in sight within 15 m and on her feet, after the Draw beat on first sight. Once she's down, officers lower their guns.</li>
-  <li><strong>Keeps its distance.</strong> With Ruby in sight, an armed officer walks to a firing spot of their own and holds there. With no spot, they close in only to 5 m and hold between 5 and 6 m. If she comes closer they back away, still facing her and firing. Cornered, they hold their ground. Ruby walks faster than they back off, so she can still run a gunman down.</li>
+  <li><strong>Plants to fire.</strong> An armed officer fires every 0.6 s whenever Ruby is in sight within 15 m and on her feet, after the Draw beat on first sight. Every shot comes from an officer standing still: when one is due on the move, they stop, gun up on her, for Plant Time (0.25 s), then fire and move on. That stop is the tell to step out of the line. An officer already standing fires at once. Once she's down, officers lower their guns.</li>
+  <li><strong>Keeps its distance.</strong> With Ruby in sight, an armed officer walks to a firing spot of their own and holds there. With no spot, they close in only to 5 m and hold between 5 and 6 m. If she comes closer they back away, still facing her, stopping to fire. Cornered, they hold their ground. Ruby walks faster than they back off, so she can still run a gunman down.</li>
   <li><strong>What stops a bullet:</strong> walls, crates and props, Ruby, and anything Ruby holds on the chain. A held officer or corpse is a shield. Free officers and resting corpses let bullets through, so there's no friendly fire.</li>
   <li><strong>Drops.</strong> An officer drops their pistol when knocked down and when killed; the gun keeps the officer's momentum and skids, so a knockdown sends it flying. When the chain grabs them, it pops out of their hand with a small hop instead. It never starts inside or passes through a wall.</li>
   <li><strong>A dropped pistol is a prop.</strong> The chain can grab, reel and throw it, but never take one out of a hand. Ruby can't pick one up or fire it.</li>
@@ -929,8 +929,8 @@ a { color: var(--accent); }
 <h4>Aggro</h4>
 <ul>
   <li>Entered on seeing Ruby, on taking damage, on being told by a squadmate who sees her, or on getting up after being knocked down. From a calm state it starts with the Draw beat.</li>
-  <li>In sight, they hunt Ruby at 13 m/s. Armed, they walk to a firing spot and fire as they move (see <strong>Pistol</strong> and <a href="#working-together">Fights</a>).</li>
-  <li>Out of sight, they cover a way out of where she vanished, or spread round the area, and look outward. They know her path, never her position.</li>
+  <li>In sight, they hunt Ruby at 13 m/s. Armed, they walk to a firing spot, stopping to fire (see <strong>Pistol</strong> and <a href="#working-together">Fights</a>).</li>
+  <li>Out of sight, they cover a way out of where she vanished, or spread round the area, and look outward, at Hunt Speed: 0.6 of their chase, so the full rush is for when they see her. An officer provoked into going after her still runs at full chase. They know her path, never her position.</li>
   <li>When nobody in the fight has seen her for 5 s, they hold the Lose beat and start searching. Knowing nothing at all of her ends the hunt at once.</li>
 </ul>
 

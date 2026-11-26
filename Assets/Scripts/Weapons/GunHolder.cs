@@ -120,6 +120,9 @@ public class GunHolder : MonoBehaviour
     /// <summary>Whether the held gun is mid-reload. Unarmed is never reloading: there's nothing to wait for.</summary>
     public bool IsReloading => IsArmed && HeldGun.IsReloading;
 
+    /// <summary>Whether the held gun would shoot now (Gun.Ready). Unarmed is never ready.</summary>
+    public bool Ready => IsArmed && HeldGun.Ready;
+
     /// <summary>Starts a reload on the held gun, if there is one.</summary>
     public void Reload()
     {

@@ -7,7 +7,10 @@ using UnityEngine.Serialization;
 public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown, IBulletTarget, IAnimatedCharacter
 {
     [Header("Moving")]
+    [Tooltip("Their speed in a fight while they see Ruby, or have only just lost her (the glimpse grace): the rush at her, to a firing spot, and backing away.")]
     [SerializeField] private float _chaseSpeed = 2f;
+    [Tooltip("Their speed hunting Ruby out of sight, past the glimpse grace, as a multiple of Chase Speed: walking to where they guess she went, or to the way out they cover. Below 1, so the full rush is for when they can see her and an unseen Ruby has time to slip away.")]
+    [SerializeField, Range(0.1f, 1f)] private float _huntSpeedFactor = 0.6f;
     [SerializeField] private float _patrolSpeed = 1f;
     [Tooltip("Patrol speed once they're aggressive, as a multiple of Patrol Speed: above 1 hurries them, below 1 slows them to a wary creep (0.5 is half speed). Applies to whichever route they walk, and to an idle enemy walking back to their post.")]
     [SerializeField, Range(0.1f, 3f)] private float _aggressiveSpeedFactor = 1.25f;
@@ -40,6 +43,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0.5f)] private float _loseSightTime = 4f;
     [Tooltip("Seconds they turn and draw on first seeing Ruby, coming in from calm, before they may fire: her window to act first. The Draw slot's clip is stretched to fit. 0 = they fire as soon as the gun allows.")]
     [SerializeField, Min(0f)] private float _drawTime = 0.5f;
+    [Tooltip("Seconds they must stand still before each shot: a shot that comes due while they move stops them, gun up on her, until it has passed. Their fire then always comes from a planted enemy, a tell the player can read and step away from. One who has already stood that long (holding their band, on their spot, at cover) fires at once. 0 = they fire on the move.")]
+    [SerializeField, Min(0f)] private float _plantTime = 0.25f;
     [Tooltip("The least pause, in seconds, before they act on a change in their fight's hold on where Ruby hid: it begins, it ends, or it's found empty and they search. Each officer rolls their own pause between Min and Max for every change, so a fight doesn't stop and start in lockstep. Firing at her when they see her is never delayed.")]
     [SerializeField, Min(0f)] private float _reactionTimeMin = 0.2f;
     [Tooltip("The longest pause, in seconds, before they act on a change in their fight's hold (see Reaction Time Min). Until it runs out they carry on as they were, still hunting or still holding.")]
@@ -160,6 +165,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     internal float CorpseBrightness => _corpseBrightness;
 
     public float ChaseSpeed => _chaseSpeed;
+    public float HuntSpeed => _chaseSpeed * _huntSpeedFactor;
     public float PatrolSpeed => _patrolSpeed;
     public float SearchSpeed => _searchSpeed;
     public float SearchCreepSpeed => _searchSpeed * _searchCreepFactor;
@@ -170,6 +176,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public float SearchReach => _searchReach;
     public float LookTime => _lookTime;
     public float DrawTime => _drawTime;
+    public float PlantTime => _plantTime;
     internal float ReactionTimeMin => _reactionTimeMin;
     internal float ReactionTimeMax => _reactionTimeMax;
     public float NoticeTime => _noticeTime;

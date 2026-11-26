@@ -81,6 +81,12 @@ public class Gun : MonoBehaviour
             return _reloading;
         }
     }
+    /// <summary>
+    /// Held, past its cooldown and with a round in the magazine: the next TryFire would shoot. For a holder that
+    /// readies itself before a shot (an enemy plants their feet) and must know a shot is due before taking it.
+    /// </summary>
+    public bool Ready => IsHeld && Time.time >= _nextShot && !IsReloading && _rounds > 0;
+
     public bool IsResting => !IsHeld && _body.linearVelocity.sqrMagnitude < RestSpeed * RestSpeed;
 
     /// <summary>
@@ -228,8 +234,7 @@ public class Gun : MonoBehaviour
     /// </summary>
     public bool TryFire(Vector3 target, Transform shooter)
     {
-        if (!IsHeld || Time.time < _nextShot || _bulletPrefab == null || _muzzle == null) return false;
-        if (IsReloading || _rounds <= 0) return false;
+        if (!Ready || _bulletPrefab == null || _muzzle == null) return false;
 
         Vector3 aim = target - _muzzle.position;
         aim.y = 0f;

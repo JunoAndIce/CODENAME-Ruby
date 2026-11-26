@@ -12,6 +12,13 @@ enemy), pull and reel along the rope, and throw what you hold at the cursor. A t
 ragdolls. **Impact damage** (anything that hits fast enough hurting and knocking down what it
 hits) is the payoff (see [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md)).
 
+**The fights lean toward bullet hell, further than Hotline Miami does.** Enemy fire is meant to be read and
+dodged, not reacted to after the fact: bullets travel slowly enough to see and step out of, an enemy gives a beat
+before their first shot, and a hit should come from a mistake the player could have avoided. Hotline Miami's
+instant, one-hit gunfire is not the model. Weigh every change to bullet speed, fire rate, spread, enemy speed or
+Ruby's speed against this, and keep the chase fast through enemy movement and pressure rather than through
+bullets nobody can dodge.
+
 **The game aims for snappy, smooth movement and controls.** Verbs answer the press at once and
 never take the player's movement away. Grab and release are quick right clicks that leave the
 player where they are: no recoil dash, no lunge. Treat anything that slows a verb down, or moves the

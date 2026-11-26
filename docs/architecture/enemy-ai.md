@@ -90,7 +90,14 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   metre above it, and back away facing her inside it (`GridNavigator.TryFindSpotAway`, `EnemyMovement.StepAway`),
   standing their ground when cornered. They fire alongside all of that, whenever she's in sight, in range and on
   her feet (`AggroState.Firing`); firing is not a state. They only aim within range: beyond it they run with the
-  gun down. **Contact is seeing her**, a clear line at any distance (`EnemyVision.InContactWithPlayer`); there is no
+  gun down. All of that runs at Chase Speed, in sight and in the glimpse grace.
+  **They plant their feet to fire** (`AggroState.Planted`, the bullet-hell rule in CLAUDE.md): every shot waits until
+  they have stood still for Plant Time, counted from the movement's intended speed after each step. A shot that comes
+  due on the move (in sight, gun ready by `Gun.Ready`: cooldown, rounds, no reload) stops them, gun up and facing her,
+  until they are planted, and then the band and the spot take over again. So a chasing officer runs, stops, fires and
+  runs on, and the stop is the tell the player reads. One already standing (holding the band, on their spot) fires
+  at once, and the draw counts as standing. Holding a pocket, EnemyCover owns their feet, so nothing stops them there:
+  they fire, at her or suppressing, once they have stood Plant Time. Plant Time 0 fires on the move. **Contact is seeing her**, a clear line at any distance (`EnemyVision.InContactWithPlayer`); there is no
   give-up radius. It used to make two rules of one idea: sight past it still taught them where she was but counted
   as no contact.
   **Out of sight they know her path, never her position.** Each Seen fact carries her heading
@@ -152,7 +159,9 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       call-out, later the same frame (Intel runs first): planned at once, the fact was theirs alone and every mate's
       slot was released. A fact no plan could be made from is remembered on the fight (`NotePlanFailed`) and not
       retried until news changes, or it flooded and logged every frame.
-    - **Hunting** (`AggroState.HuntGuess`): past the grace, a hunter with a slot walks to it at Chase Speed and,
+    - **Hunting** (`AggroState.HuntGuess`): past the grace, a hunter with a slot walks to it at Hunt Speed (Chase
+      Speed times Hunt Speed Factor, below 1: the full rush is for when they see her, so an unseen Ruby has time to
+      slip away; a provoked enemy runs at what they were told at Chase Speed) and,
       within Search Reach, looks round it (`EnemyMovement.LookAround`, looped, so a hunt a mate keeps going doesn't
       leave them frozen) centred **outward**, from V to their spot, down the route rather than back at the middle.
       **While a mate has her** in contact they face her instead (`AggroState.FaceHerFromSlot`, the user's pick 2A
