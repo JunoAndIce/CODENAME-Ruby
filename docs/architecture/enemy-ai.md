@@ -254,20 +254,23 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   as before, so a fight spreads into a loose crossfire instead of closing along one line. The pick is
   round where they know she is (her true position in sight, where they last saw her in the grace; past that they hunt the guess
   and hold no spot): 16 angles on 3 rings across the gun's band (its Min Distance out to
-  Range less a 1 m range margin). A candidate must be walkable and on the floor's shared chase field
-  (`FieldToward`, read with `TryGetDistance`: "ground they can reach", out to the field's own bound; it
-  refreshes only when read as a route, so the pick asks it to with `FlowField.Refresh`), with them on that
-  field too, not within Spot Spacing (2 m, on `EnemyController`) of another member's claim, and not
-  reached by a straight line that cuts the gun's Min Distance circle round her. Of those the score
-  favours a different angle from their fight mates' (the heaviest weight, which is what spreads them round
-  her), near where they stand, the middle of the band, and not on a mate's line to her; the best few (a
+  Range less a 1 m range margin). The rings, the outright rejections and the shared score terms are `SpotFrame`'s,
+  the same ones cover uses (below); the caller hands in the target and the reach field. Round Ruby that is the
+  floor's shared chase field (`FiringSpots.ChaseReach`: `FieldToward`, read with `TryGetDistance`: "ground they can
+  reach", out to the field's own bound; it refreshes only when read as a route, so it is asked to with
+  `FlowField.Refresh`). A candidate must be walkable and on that field, with them on it too, not within Spot
+  Spacing (2 m, on `EnemyController`) of ground a mate has taken (`Fight.IsTakenNear`: a firing spot or a cover
+  stand alike), and not reached by a straight line that cuts the gun's Min Distance circle round her. Of those the
+  score favours a different angle from their fight mates' (the heaviest weight, which is what spreads them round
+  her), near where they stand, the middle of the band, and not on a mate's line to her (a mate's place is their
+  cover's Peek or their firing spot, else where they stand: `Fight.TryGetPlace`); the best few (a
   budget of 4) then get an eye-height ray, anything solid but characters blocking it, as sight does. Their
-  current spot is kept unless a new one beats it by a margin. They re-picks about once a second
+  current spot is kept unless a new one beats it by 0.4. They re-pick about once a second
   (staggered), and at once when their spot falls inside the gun's Min Distance or more than half a spacing past the band's far side, a walk to
   it is refused, or they are backed away from her on the way there (either spot is left
   alone for 3 s); never sooner than 0.25 s after the last pick. A blocked shot no longer re-picks: losing the shot is the glimpse grace, which holds the spot, and past it they hold none. While Ruby runs, her spot leaves their band often, so
   re-picks then come about every 0.25 s rather than every second: bounded, and each costs an A\* re-plan. Backing away inside Min Distance is as
-  before, and cornered they stand and fights. With no spot they keep the band behaviour, with a log line
+  before, and cornered they stand and fight. With no spot they keep the band behaviour, with a log line
   once per fight. Claims go when they leave Aggro (`AggroState.Exit`), loses their gun or knows nothing of
   her, and the board's prune is the guarantee that a claim never outlives its member. Selected, they draw
   their spot and a line to it. With `Intel` selected in Play, each fight rings its members in red with a
@@ -388,18 +391,27 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     - **The pick** is about once a second per officer (staggered 80 to 120%, never within 0.25 s of the last).
       Their **current spot is judged first, outside the ray budget**: still in the band, walkable, reachable and
       unclaimed, and the full test (shielded, then sees from the stand or the peek) still passes. If so it is the
-      incumbent, and a new spot must beat its score by 20%; if not, it is dropped and replaced within about a second (a
+      incumbent, and a new spot must beat its score by 0.6 (added: a factor counted against a held spot whose score a
+      mate's line pushed below zero; larger than firing spots' 0.4 because cover scores run larger); if not, it is dropped and replaced within about a second (a
       crate chained out of the way). One miss on an otherwise valid spot doesn't drop it (`CoverSpot.Misses`) when no
       other spot passes: the exits move with the watch, and it goes on the second consecutive miss, or at once when a
       new spot passes. The ring candidates: 16 angles on 3 rings round the pocket's centre across the gun's band (Min
-      Distance out to Range less the range margin, as firing spots), each walkable, on the floor's chase field with them on
-      it too, not within Spot Spacing of a mate's *cover* claim, not the spot they just failed to reach (left alone 3 s),
-      and on the far half of the band when a role asks (`CoverAsk.FarHalf`). Each also gets **one cheap ray** (from the
+      Distance out to Range less the range margin, as firing spots: `SpotFrame`), each walkable, on the **pocket's reach**
+      with them on it too, not within Spot Spacing of ground a mate has taken (a cover stand or a firing spot alike:
+      `Fight.IsTakenNear`; it checked only cover claims before, and an officer with no cover could take a firing spot on
+      a mate's cover stand), not the spot they just failed to reach (left alone 3 s),
+      and on the far half of the band when a role asks (`CoverAsk.FarHalf`). The pocket's reach (`Fight.PocketReach`) is
+      a field the fight floods from the pocket's Origin and keeps, flooded again only for a new pocket (a prop moved re-floods
+      it on the field's throttle). It was the chase field toward Ruby, which floods from where she really is: while she
+      was hidden that leaked her true position into the pick and the role deal, and once she slipped away the spots
+      round an unchanged pocket fell off it. The no-cover firing spot (below) and the role deal read it too. Each also gets **one cheap ray** (from the
       pocket's exit nearest it, at Ruby's muzzle height, to its chest height, the `IsShielded` rule) and only those
       blocked go on: most ring points in a room are open to the pocket, and ranking by score alone spent the whole
       budget on spots with no cover. Score: the side a role wants round the centre (`CoverAsk.Bearing`, degrees by
-      `Atan2(dz, dx)`, the heaviest weight: an extra Holder's side, see **Roles**), near where they stand, the middle of the
-      band; the best 4 get the full test, and a spot that sees from the stand (low) scores a bonus over one that needs the
+      `Atan2(dz, dx)`, the heaviest weight: an extra Holder's side, see **Roles**), then `SpotFrame`'s terms as firing
+      spots score them: near where they stand, the middle of the band, spread round the pocket from their mates, and not
+      on a mate's line to it (new with the shared frame: Holders bunched on one side, and could stand in the line a mate
+      fires at the cover along); the best 4 get the full test, and a spot that sees from the stand (low) scores a bonus over one that needs the
       peek (tall). Nothing left after the cheap ray (and no incumbent) is `NoneShields`, the no-cover rule below.
     - **Slow moves.** They walk to the spot at Patrol Speed times **Cover Move Speed** (0.6, on the controller),
       body and gun turned on the pocket's nearest exit (or on Ruby when they have her in sight) the whole way, through
@@ -408,7 +420,7 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       shield is judged; a step with no progress for 0.75 s is given up and they watch from where they stand, with a log
       line. A walk that is blocked or unreachable drops the spot, avoids it 3 s and picks again at once. A holder moves
       only after their pause (`CatchUp`) and stops when the hold ends; firing at her on sight is never delayed.
-    - **Claims** (`Fight.ClaimCover` and friends) are apart from the firing spots'. They go when the pocket is cleared
+    - **Claims** (`Fight.ClaimCover` and friends) are kept apart from the firing spots' (a hold ending drops one without the other), though both pickers check both. They go when the pocket is cleared
       (`ClearPocket`, which covers the pocket ending, being withdrawn and a new place replacing it), when a holder acts on
       a change in the hold (`ClearPlace`) or leaves Aggro (`Reset`), and when the board prunes a member. A re-flood of
       the same hold keeps them: the next pick re-judges each against the new exits.
@@ -524,7 +536,7 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       hold and labelled in the overlay (`EnemyCover.NoLook`). It is a careful look from range, not a charge; it
       repeats at most once per Cover Patience. Cover Patience has to stay shorter than Hold Time: `CoverRoles.Deal`
       warns once per fight when it doesn't.
-    - **Two or more: the Holder.** The member with the longest walk to the pocket (the floor's chase field toward her; cut
+    - **Two or more: the Holder.** The member with the longest walk to the pocket (the pocket's reach, `Fight.PocketReach`; cut
       off counts as longest) is the Holder; until the pair's tactic is built (spec 5, "Two" and "Three") every other
       member is a Holder too, in cover firing at the pocket. From four on the extras (neither of the two nearest nor the
       longest walk) ask cover on a **bearing** spread toward the exits nobody watches (`Fight.TryGetBearing`, to

@@ -687,7 +687,7 @@ public class EnemyCover
     private void PickFiring(Fight fight, Vector3? avoid)
     {
         Vector3 centre = _pocket.Centre;
-        if (FiringSpots.TryPick(_enemy, fight, centre, out Vector3 spot, avoid))
+        if (FiringSpots.TryPick(_enemy, fight, centre, fight.PocketReach(_pocket), out Vector3 spot, avoid))
         {
             if (!_hasFiring || PathGrid.FlatDistance(spot, _firing) > 0.01f)
             {
@@ -728,7 +728,7 @@ public class EnemyCover
                 DebugLog.Info($"{_enemy.name} has no gun, so no band to take cover in: they hold where they are.", _enemy);
                 break;
             case CoverFailure.CutOff:
-                DebugLog.Info($"{_enemy.name} is cut off from the ground round the pocket (they are not on the floor's chase field): no cover to walk to.", _enemy);
+                DebugLog.Info($"{_enemy.name} is cut off from the ground round the pocket (they are not on the pocket's reach): no cover to walk to.", _enemy);
                 break;
             case CoverFailure.NoMuzzleHeight:
                 DebugLog.Info($"{_enemy.name} can't take cover: Ruby's muzzle height is unknown (warned once per fight).", _enemy);
@@ -737,7 +737,7 @@ public class EnemyCover
                 Debug.LogWarning($"{_enemy.name} can't take cover: they have no player to hold the pocket against (said once per officer per pocket).", _enemy);
                 break;
             case CoverFailure.NoGrid:
-                Debug.LogWarning($"{_enemy.name} can't take cover: they or the pocket at {_pocket.Centre} stand off every PathGrid (said once per officer per pocket).", _enemy);
+                Debug.LogWarning($"{_enemy.name} can't take cover: they or the pocket at {_pocket.Centre} stand off every PathGrid, or the pocket has no reach (said once per officer per pocket).", _enemy);
                 break;
             case CoverFailure.NoExits:
                 Debug.LogWarning($"{_enemy.name} can't take cover: the pocket at {_pocket.Fact.Position} has no exits to shield from (said once per officer per pocket).", _enemy);

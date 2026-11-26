@@ -551,7 +551,7 @@ public class AggroState : EnemyStateBase
         _nextPick = Time.time + PickInterval * Random.Range(0.8f, 1.2f);
         _pickNow = false;
         Vector3? avoid = Time.time < _avoidUntil ? _avoid : (Vector3?)null;
-        if (FiringSpots.TryPick(Enemy, fight, ruby, out Vector3 spot, avoid))
+        if (FiringSpots.TryPick(Enemy, fight, ruby, FiringSpots.ChaseReach(Enemy), out Vector3 spot, avoid))
         {
             if (!_hasSpot || PathGrid.FlatDistance(spot, _spot) > 0.01f)
             {

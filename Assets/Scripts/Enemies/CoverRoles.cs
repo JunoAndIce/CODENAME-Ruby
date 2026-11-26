@@ -91,19 +91,12 @@ public static class CoverRoles
             return;
         }
 
-        // The longest walk first, by the floor's chase field toward her: she is in the pocket, and it is the walk they would take.
-        // Cut off from it, they have the longest walk of all.
-        FlowField reach = null;
-        EnemyController any = Able[0];
-        if (any.PlayerTransform != null)
-        {
-            reach = fight.Floor.FieldToward(any.PlayerTransform, PropRule.Forceful);
-            reach.Refresh();
-        }
-        else if (fight.FirstWarning("no player for the walk"))
-        {
-            Debug.LogWarning($"{fight}: {any.name} has no player transform, so the walks to the pocket can't be measured: every walk counts as the longest, and the roles go by chance (said once per fight).", intel);
-        }
+        // The longest walk first, by the pocket's own reach (Fight.PocketReach): the walk they would take to it. Never the chase
+        // field toward her, which floods from where she really is: hidden, she may not be in the pocket at all. Cut off from it,
+        // they have the longest walk of all.
+        FlowField reach = fight.PocketReach(pocket);
+        if (reach == null && fight.FirstWarning("no floor for the walk"))
+            Debug.LogWarning($"{fight} has no reach round the pocket (no floor, or no ground at its origin: see the warning before), so the walks to it can't be measured: every walk counts as the longest, and the roles go by chance (said once per fight).", intel);
         Walkers.Clear();
         foreach (EnemyController member in Able)
         {

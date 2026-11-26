@@ -40,6 +40,10 @@ public class Fight
     private bool _lastingLoss;
     private float _briefLossSince = float.NaN;
     private readonly HashSet<string> _warned = new();
+    // Reach round the pocket (PocketReach), kept for the fight's life so a new pocket re-floods it instead of allocating.
+    private FlowField _pocketReach;
+    private Vector3 _pocketReachFrom;
+    private bool _pocketReachFlooded;
 
     public Fight(int id, PathGrid floor)
     {
@@ -74,17 +78,6 @@ public class Fight
 
     public bool TryGetClaim(EnemyController who, out Vector3 spot) => _claims.TryGetValue(who, out spot);
 
-    /// <summary>Whether a claim other than their own lies within spacing of a spot, measured flat.</summary>
-    public bool IsClaimedNear(Vector3 spot, float spacing, EnemyController except)
-    {
-        foreach (KeyValuePair<EnemyController, Vector3> claim in _claims)
-        {
-            if (claim.Key == null || claim.Key == except) continue;
-            if (PathGrid.FlatDistance(claim.Value, spot) < spacing) return true;
-        }
-        return false;
-    }
-
     /// <summary>They take a cover spot as theirs (CoverSpots.TryPick). Replaces the one they held.</summary>
     public void ClaimCover(EnemyController who, CoverSpot spot) => _cover[who] = spot;
 
@@ -93,15 +86,71 @@ public class Fight
 
     public bool TryGetCover(EnemyController who, out CoverSpot spot) => _cover.TryGetValue(who, out spot);
 
-    /// <summary>Whether a cover claim other than theirs has its stand within spacing of a point, measured flat.</summary>
-    public bool IsCoverClaimedNear(Vector3 point, float spacing, EnemyController except)
+    /// <summary>
+    /// Whether ground a fight mate has taken lies within spacing of a point, measured flat: a firing spot or a cover stand
+    /// alike. Both pickers ask this one question. Each used to check only its own kind of claim, and in a hold the two live
+    /// side by side (an officer with no cover takes a firing spot round the pocket; one still catching up keeps the firing
+    /// spot they had), so two officers could walk to the same place.
+    /// </summary>
+    public bool IsTakenNear(Vector3 point, float spacing, EnemyController except)
     {
+        foreach (KeyValuePair<EnemyController, Vector3> claim in _claims)
+        {
+            if (claim.Key == null || claim.Key == except) continue;
+            if (PathGrid.FlatDistance(claim.Value, point) < spacing) return true;
+        }
         foreach (KeyValuePair<EnemyController, CoverSpot> claim in _cover)
         {
             if (claim.Key == null || claim.Key == except) continue;
             if (PathGrid.FlatDistance(claim.Value.Stand, point) < spacing) return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Where a member will shoot from, as the spot pickers spread round it: their cover's Peek (Stand, for low cover), else
+    /// their firing spot. False when they have claimed neither.
+    /// </summary>
+    public bool TryGetPlace(EnemyController who, out Vector3 place)
+    {
+        if (_cover.TryGetValue(who, out CoverSpot cover))
+        {
+            place = cover.Peek;
+            return true;
+        }
+        return _claims.TryGetValue(who, out place);
+    }
+
+    /// <summary>
+    /// "Ground they can reach" round a pocket: a field flooded from the pocket's Origin (where she went down, or the nearest
+    /// ground to it), with the chase field's rule and bound. The pocket pickers (cover, a firing spot when there is none) and
+    /// the role deal read it. They read the chase field toward Ruby's transform before, which is where she really is: while
+    /// she was hidden that leaked her true position into the roles (the longest walk went by her, not the pocket), and once
+    /// she slipped away the spots round an unchanged pocket fell off the field. Flooded again only when the pocket's Origin
+    /// moves (a new pocket); a prop moved or destroyed re-floods it on the field's own throttle. Null with no Floor, or when
+    /// no ground near the Origin is walkable under the chase field's rule (warned once per hold): an empty field would read
+    /// as every officer cut off, a ruled case, and hide the fault.
+    /// </summary>
+    public FlowField PocketReach(HidingPocket pocket)
+    {
+        if (Floor == null) return null;
+        _pocketReach ??= new FlowField(Floor, PropRule.Forceful);
+        if (!_pocketReachFlooded || PathGrid.FlatDistance(_pocketReachFrom, pocket.Origin) > 0.01f)
+        {
+            _pocketReach.Flood(pocket.Origin);
+            _pocketReachFrom = pocket.Origin;
+            _pocketReachFlooded = true;
+        }
+        else
+        {
+            // A rebake can re-flood it here and lose the goal, so the check below covers this branch too.
+            _pocketReach.Refresh();
+        }
+
+        if (_pocketReach.HasGoal) return _pocketReach;
+        if (FirstWarning($"pocket reach empty {pocket.HoldId}"))
+            Debug.LogWarning($"{this}: no walkable ground near the pocket's origin {pocket.Origin} under the Forceful rule, so the pocket has no reach: nobody can take cover round it or have their walk measured (said once per pocket).");
+        return null;
     }
 
     /// <summary>

@@ -58,13 +58,13 @@ public struct CoverAsk
 public enum CoverFailure
 {
     None,
-    NoPlayer,        // a fault: nothing to build the chase field on
+    NoPlayer,        // a fault: no player to take the muzzle height from
     NoGun,           // ruled: the band is the gun's
     NoMuzzleHeight,  // a fault, already warned once per fight: Ruby's muzzle is unknown, so nothing can be shielded from it
-    NoGrid,          // a fault: they or the pocket stand off every grid
+    NoGrid,          // a fault: they or the pocket stand off every grid, or the pocket has no reach (Fight.PocketReach warns why)
     NoExits,         // a fault: hidden ground nobody could step out of (enclosed), so nothing to shield from
     PocketSeen,      // ruled: no ground is hidden right now (she is in sight, or the watch covers it all), so no exits to judge
-    CutOff,          // ruled: they aren't on the chase field, so no spot is ground they can walk to
+    CutOff,          // ruled: they aren't on the pocket's reach, so no spot is ground they can walk to
     NoNewLook,       // ruled (a new look was asked for): no other spot shields and sees the hidden ground, so they keep the one they hold
     NoneShields      // ruled (the user's pick A, "no cover"): every candidate either failed a filter, a shield or a sight
 }
@@ -72,25 +72,28 @@ public enum CoverFailure
 /// <summary>
 /// The cover picker, a static class with reused buffers like FiringSpots: it runs for every holding officer about once
 /// a second, so it allocates nothing. It claims the spot in the fight but never walks anyone (EnemyCover does).
-/// Candidates come from rings round the pocket's centre across the gun's band, are scored, and only the best few get
+/// Candidates come from rings round the pocket's centre across the gun's band, are rejected and scored by the rules firing
+/// spots use too (SpotFrame: untaken ground, spread from mates, off a mate's line to the pocket), and only the best few get
 /// rays (the budget of the spec: a few per officer per pick, never every cell). A spot counts as shielded when the lines
 /// from the exits on the officer's side of the pocket and from its middle are blocked (IsShielded), not from every exit.
+/// Reach is the pocket's (Fight.PocketReach), never the chase field toward Ruby: she is hidden, and that field is where she
+/// really is.
 /// </summary>
 public static class CoverSpots
 {
-    private const int Angles = 16;
-    private const int Rings = 3;
     private const int TestBudget = 4;         // candidates that get the shield and sight rays per pick
     private const int ExitBudget = 6;         // hold cells a sight test looks at, spread round the pocket
     private const int SideBins = 3;           // exits on the officer's side a shield test uses: one per 60 degree bin of that half
     private const int MissLimit = 1;          // consecutive misses a held spot survives
 
-    // Score terms, each 0 to 1, times its weight. The side a role wants counts most; low over tall comes after the rays.
+    // Score terms on top of SpotFrame's, each 0 to 1, times its weight. The side a role wants counts most; low over tall comes
+    // after the rays.
     private const float BearingWeight = 3f;
     private const float LowWeight = 1.5f;
-    private const float NearWeight = 1f;      // near where they stand: no running round her for a spot
-    private const float BandWeight = 0.8f;    // the middle of their band
-    private const float KeepFactor = 1.2f;    // a new spot must beat theirs by 20%, or they stay: near-equal spots flickered for firing spots
+    // A new spot must beat theirs by this, or they stay: near-equal spots flickered. Added, as firing spots' is: it was 20% of
+    // the score, which a mate's line can now push below zero, where a factor would count against the spot they hold. Larger
+    // than firing spots' margin because cover scores run larger (the side and low cover on top).
+    private const float KeepMargin = 0.6f;
 
     private struct Candidate
     {
@@ -144,22 +147,19 @@ public static class CoverSpots
 
         Vector3 centre = pocket.Centre;
         PathGrid grid = PathGrid.At(who.transform.position);
-        if (grid == null || !grid.Covers(centre)) return Fail(fight, who, CoverFailure.NoGrid, out failure);
+        FlowField reach = fight.PocketReach(pocket);
+        if (grid == null || !grid.Covers(centre) || reach == null) return Fail(fight, who, CoverFailure.NoGrid, out failure);
         // Hidden ground with no way out of it (enclosed): a real hole in the pocket, so it warns.
         if (pocket.Exits.Count == 0) return Fail(fight, who, CoverFailure.NoExits, out failure);
 
-        // The floor's shared chase field, as firing spots read it: "ground they can reach". It only refreshes when
-        // read as a route, so ask it to. They must be on it too, or no spot is ground they can walk to.
-        FlowField reach = grid.FieldToward(who.PlayerTransform, PropRule.Forceful);
-        reach.Refresh();
+        // "Ground they can reach" is ground joined to the pocket. They must be on it too, or no spot is ground they can walk to.
         if (!reach.TryGetDistance(who.transform.position, out _)) return Fail(fight, who, CoverFailure.CutOff, out failure);
 
-        float spacing = who.SpotSpacing;
-        Vector3 here = who.transform.position;
+        SpotFrame.Frame frame = SpotFrame.Begin(who, fight, grid, reach, centre, bandNear, bandFar, ask.Avoid);
         Candidates.Clear();
 
         // Their own spot is judged first, outside the ray budget, so cover that still holds is never lost to four nearer
-        // spots that don't shield: it is the incumbent the others must beat by 20%. It is dropped (and its claim released
+        // spots that don't shield: it is the incumbent the others must beat by Keep Margin. It is dropped (and its claim released
         // below, if nothing else passes) when it has gone bad: past the band (the pocket moved), no longer walkable,
         // reachable or unclaimed, or no longer shielding and seeing (a crate chained out of the way). Its band term is full:
         // a spot a hair off the ring mustn't lose to a fresh one.
@@ -173,8 +173,8 @@ public static class CoverSpots
             // ring spot that beat it on score would turn the slow walk round.
             bool lookHeld = current.ForLook;
             float ring = PathGrid.FlatDistance(current.Stand, centre);
-            if (FiringSpots.InKeepBand(ring, bandNear, bandFar, spacing * 0.5f)
-                && TryScore(who, fight, grid, reach, current.Stand, centre, here, bandNear, bandFar, spacing, ask, true, out float score))
+            if (FiringSpots.InKeepBand(ring, bandNear, bandFar, frame.Spacing * 0.5f)
+                && TryScore(frame, current.Stand, ask, true, out float score))
             {
                 incumbentValid = true;
                 if (TryJudge(who, grid, pocket, current.Stand, muzzle, fight, lookHeld, out CoverSpot kept))
@@ -185,25 +185,22 @@ public static class CoverSpots
                         fight.ClaimCover(who, spot);
                         return true;
                     }
-                    Passers.Add(new Passed { Spot = kept, Score = (score + (kept.Low ? LowWeight : 0f)) * KeepFactor });
+                    Passers.Add(new Passed { Spot = kept, Score = score + (kept.Low ? LowWeight : 0f) + KeepMargin });
                 }
             }
         }
 
-        // A band narrower than half a spacing is one ring: three would be the same spots evaluated three times.
-        int rings = bandFar - bandNear < spacing * 0.5f ? 1 : Rings;
+        int rings = SpotFrame.RingCount(frame);
         for (int r = 0; r < rings; r++)
         {
-            float radius = Mathf.Lerp(bandNear, bandFar, (r + 0.5f) / rings);
-            for (int a = 0; a < Angles; a++)
+            for (int a = 0; a < SpotFrame.Angles; a++)
             {
-                float angle = a * (360f / Angles) * Mathf.Deg2Rad;
-                Vector3 candidate = new(centre.x + Mathf.Cos(angle) * radius, here.y, centre.z + Mathf.Sin(angle) * radius);
+                Vector3 candidate = SpotFrame.RingPoint(frame, r, rings, a);
                 // While the pocket stands still their current spot is one of these points, and it is already judged.
                 if (hasCurrent && PathGrid.FlatDistance(candidate, current.Stand) < 0.01f) continue;
                 // One cheap ray first: most ring points in a room are open to the pocket, and ranking them by score alone
                 // spent the whole budget on spots with no cover at all.
-                if (TryScore(who, fight, grid, reach, candidate, centre, here, bandNear, bandFar, spacing, ask, false, out float score)
+                if (TryScore(frame, candidate, ask, false, out float score)
                     && IsShieldedFromNearestExit(candidate, pocket, muzzle))
                     Candidates.Add(new Candidate { Stand = candidate, Score = score });
             }
@@ -350,7 +347,7 @@ public static class CoverSpots
         {
             Vector3 peek = stand + across * (s == 0 ? first : -first);
             // Walkable at the point and halfway: the step is taken in a straight line, never along a route.
-            if (!IsWalkableAt(grid, peek) || !IsWalkableAt(grid, Vector3.Lerp(stand, peek, 0.5f))) continue;
+            if (!SpotFrame.IsWalkableAt(grid, peek) || !SpotFrame.IsWalkableAt(grid, Vector3.Lerp(stand, peek, 0.5f))) continue;
             if (!SeesPocket(who, peek, pocket, hiddenNow)) continue;
             spot.Peek = peek;
             return true;
@@ -358,37 +355,22 @@ public static class CoverSpots
         return false;
     }
 
-    private static bool IsWalkableAt(PathGrid grid, Vector3 point) => grid.WorldToCell(point, out Vector2Int cell) && grid.IsWalkable(cell);
-
-    // What the stand scores, or false when it is rejected outright: not walkable, off the chase field, within the
-    // spacing of a mate's cover claim, a spot they just failed to reach, or the near half of the band when the far was asked for.
-    private static bool TryScore(EnemyController who, Fight fight, PathGrid grid, FlowField reach, Vector3 stand, Vector3 centre,
-        Vector3 here, float bandNear, float bandFar, float spacing, CoverAsk ask, bool keeping, out float score)
+    // What the stand scores, or false when it is rejected outright: SpotFrame's rules (not walkable, off the pocket's reach,
+    // ground a mate has taken, a spot they just failed to reach), or the near half of the band when the far was asked for.
+    private static bool TryScore(in SpotFrame.Frame f, Vector3 stand, CoverAsk ask, bool keeping, out float score)
     {
         score = 0f;
-        if (!IsWalkableAt(grid, stand)) return false;
-        if (!reach.TryGetDistance(stand, out _)) return false;
-        if (ask.Avoid.HasValue && PathGrid.FlatDistance(stand, ask.Avoid.Value) < spacing * 0.5f) return false;
-        if (fight.IsCoverClaimedNear(stand, spacing, who)) return false;
-
-        float ring = PathGrid.FlatDistance(stand, centre);
-        float mid = (bandNear + bandFar) * 0.5f;
-        if (ask.FarHalf && ring < mid) return false;
-
-        float range = who.Arms.HeldGun.Range;
-        float near = 1f - Mathf.Clamp01(PathGrid.FlatDistance(here, stand) / range);
-        // Floored at half a spacing: a gun whose Min Distance nears its Range has a collapsed band.
-        float half = Mathf.Max(spacing * 0.5f, (bandFar - bandNear) * 0.5f);
-        float band = keeping ? 1f : 1f - Mathf.Clamp01(Mathf.Abs(ring - mid) / half);
+        if (!SpotFrame.Admits(f, stand)) return false;
+        if (ask.FarHalf && PathGrid.FlatDistance(stand, f.Centre) < (f.Near + f.Far) * 0.5f) return false;
 
         float bearing = 0f;
         if (ask.Bearing.HasValue)
         {
-            float angle = Mathf.Atan2(stand.z - centre.z, stand.x - centre.x) * Mathf.Rad2Deg;
+            float angle = Mathf.Atan2(stand.z - f.Centre.z, stand.x - f.Centre.x) * Mathf.Rad2Deg;
             bearing = 1f - Mathf.Abs(Mathf.DeltaAngle(angle, ask.Bearing.Value)) / 180f;
         }
 
-        score = BearingWeight * bearing + NearWeight * near + BandWeight * band;
+        score = BearingWeight * bearing + SpotFrame.Score(f, stand, keeping);
         return true;
     }
 
