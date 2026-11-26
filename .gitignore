@@ -80,3 +80,6 @@ mono_crash*.blob
 # Keeping the zip out of LFS saves the quota and stops Unity importing it.
 Assets/Models/*.zip
 /RawAssets/
+
+# Profiler recordings (Spike Catcher, diagnostics profiler_record): large, local to a session
+/ProfilerCaptures/
