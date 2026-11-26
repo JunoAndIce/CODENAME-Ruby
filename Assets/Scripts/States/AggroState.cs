@@ -27,25 +27,15 @@ public class AggroState : EnemyStateBase
 
     private const float HoldBand = 1f;       // metres above Min Distance where an armed enemy stands still: without it, it jitters between advancing and backing off
     private const float BackAwayStep = 2f;   // how far ahead a backing-away enemy looks for open floor
-    private const float SpotReach = 0.5f;    // how close to their firing spot counts as there; also how far a guess must move to be a new one
-    private const float SpotLeave = 1f;      // shoved this far off it, they walk back: a wider gap than SpotReach, or they'd twitch at its edge
-    private const float PickInterval = 1f;   // seconds between the picks of a spot they hold, staggered per enemy
-    private const float RepickGap = 0.25f;   // no pick sooner than this after the last, whatever asked: a changing band can't make them pick every step
-    private const float AvoidTime = 3f;      // a spot they couldn't reach is left alone this long, or the pick would choose it again
+    private const float GuessMove = 0.5f;    // how far a guess must move from the last to be a new one
 
     private float _lostTimer;       // seconds since anyone in the fight had her in contact
     private bool _hadSight;
     private bool _loggedNothing;    // the nothing-to-go-on line is logged on its rising edge only
 
-    // Their firing spot (see FiringSpots). The claim lives in the fight; these are their own side of it.
-    private bool _hasSpot;
-    private Vector3 _spot;
-    private bool _atSpot;           // standing on it, holding and facing her
-    private bool _pickNow;          // something asked for a new spot at once (a walk that failed)
-    private float _nextPick;
-    private float _lastPick = float.NegativeInfinity;
-    private Vector3 _avoid;
-    private float _avoidUntil;
+    // Their firing spot (see FiringSpots). The claim lives in the fight; this is their own side of it, and when they pick again.
+    private readonly HeldSpot _spot = new();
+    private readonly PickCadence _picks = new();
 
     // Looking round where they guessed she went (HuntGuess).
     private bool _looking;
@@ -56,7 +46,7 @@ public class AggroState : EnemyStateBase
     private bool _saidFaceHer;      // each said once per look (a slot reached), so a mate's flickering contact doesn't repeat them
     private bool _saidOutward;
     private float _noSlotLoggedFor = float.NaN;   // the fact they last said they hunt their own guess for (LogNoSlot)
-    private Vector3 _lookAt;        // the guess they are looking round: one that moves by more than SpotReach sends them on
+    private Vector3 _lookAt;        // the guess they are looking round: one that moves by more than GuessMove sends them on
     private float _lookBaseYaw;
     private float _lookElapsed;
 
@@ -130,11 +120,8 @@ public class AggroState : EnemyStateBase
         _chaseMoving = false;
         _provokedRun = 0f;
         _loggedRunLimit = false;
-        _hasSpot = false;
-        _atSpot = false;
-        _pickNow = false;
-        _lastPick = float.NegativeInfinity;
-        _avoidUntil = 0f;
+        _spot.Clear();
+        _picks.Reset(ask: false);
         _looking = false;
         _facingHer = false;
         _wasFacingHer = false;
@@ -213,7 +200,7 @@ public class AggroState : EnemyStateBase
             Vector3 known = Enemy.Awareness.TryGetNewestRed(out Vector3 newest) ? newest : Enemy.transform.position;
             // Where they guessed she went, so the search covers it as well as where she vanished. Null when the guess
             // is the vanish point itself (no heading, nothing ahead): there is nothing more to take in.
-            Vector3? guess = Enemy.Awareness.TryGetGuess(out Vector3 guessed) && PathGrid.FlatDistance(guessed, known) > SpotReach ? guessed : (Vector3?)null;
+            Vector3? guess = Enemy.Awareness.TryGetGuess(out Vector3 guessed) && PathGrid.FlatDistance(guessed, known) > GuessMove ? guessed : (Vector3?)null;
             // A spot with no way in would take everyone off the job for not reaching it, so the search
             // starts from the ground nearest it. Its area still takes in where she was.
             if (Enemy.Navigator.TryGetNearestReachable(known, out Vector3 reachable) && reachable != known)
@@ -328,14 +315,11 @@ public class AggroState : EnemyStateBase
         // Backing away inside the gun's Min Distance stays as it is; everywhere else a spot of their own decides.
         // Backed away while still walking to a spot: that route cuts inside Min Distance, and walking in again
         // next step would loop. The spot is dropped and left alone for a while, and they pick another.
-        if (move == Move.BackAway && _hasSpot && !_atSpot)
+        if (move == Move.BackAway && _spot.Has && !_spot.At)
         {
             DebugLog.Info($"{Enemy.name} was backed away from Ruby on their way to their firing spot: they drop it and pick another.", Enemy);
-            _avoid = _spot;
-            _avoidUntil = Time.time + AvoidTime;
-            Enemy.Fight?.Release(Enemy);
-            _hasSpot = false;
-            _pickNow = true;
+            _picks.Failed(_spot.Spot);
+            _spot.Release(Enemy);
         }
         // True while they have a spot, walking to it or standing on it: the spot decides their move, not the band.
         bool spotDecides = move != Move.BackAway && armed && Enemy.Fight != null && MoveToSpot(inSight, her);
@@ -411,7 +395,7 @@ public class AggroState : EnemyStateBase
             }
             LogNoSlot();
         }
-        if (_looking && PathGrid.FlatDistance(target, _lookAt) > SpotReach) _looking = false;
+        if (_looking && PathGrid.FlatDistance(target, _lookAt) > GuessMove) _looking = false;
         if (!_looking)
         {
             NavResult result = Enemy.Movement.WalkTo(target, Enemy.SearchReach, Enemy.ChaseSpeed);
@@ -512,32 +496,28 @@ public class AggroState : EnemyStateBase
 
         // In the grace only a walk that failed picks again: a scheduled pick filters by the chase field, which floods
         // from her live cell, so it read where she really is and could drop the spot the grace exists to hold.
-        if ((inSight || _pickNow) && Time.time >= _lastPick + RepickGap)
+        if ((inSight || _picks.Asked) && _picks.Ready)
         {
             // At once: asked for, or Ruby has moved so their spot is past half a spacing outside their band.
             // Otherwise about once a second.
-            bool due = _pickNow || Time.time >= _nextPick || (_hasSpot && OutsideBand(her));
+            bool due = _picks.Asked || _picks.Scheduled || (_spot.Has && OutsideBand(her));
             if (due) PickSpot(fight, her);
         }
-        if (!_hasSpot) return false;
+        if (!_spot.Has) return false;
 
-        if (_atSpot && PathGrid.FlatDistance(Enemy.transform.position, _spot) > SpotLeave) _atSpot = false;
-        if (!_atSpot)
+        if (!_spot.StillAt(Enemy.transform.position))
         {
-            NavResult result = Enemy.Movement.WalkTo(_spot, SpotReach, Enemy.ChaseSpeed);
-            if (result == NavResult.Arrived) _atSpot = true;
+            NavResult result = Enemy.Movement.WalkTo(_spot.Spot, HeldSpot.Reach, Enemy.ChaseSpeed);
+            if (result == NavResult.Arrived) _spot.Arrived();
             else if (result == NavResult.Blocked || result == NavResult.Unreachable)
             {
                 DebugLog.Info($"{Enemy.name} cannot get to their firing spot ({result}: {Enemy.Navigator.FailureReason}): they drop it and pick another.", Enemy);
-                _avoid = _spot;
-                _avoidUntil = Time.time + AvoidTime;
-                fight.Release(Enemy);
-                _hasSpot = false;
-                _pickNow = true;
+                _picks.Failed(_spot.Spot);
+                _spot.Release(Enemy);
                 return false;
             }
         }
-        if (_atSpot)
+        if (_spot.At)
         {
             Enemy.Stop();
             FaceHer(inSight, her);
@@ -547,24 +527,15 @@ public class AggroState : EnemyStateBase
 
     private void PickSpot(Fight fight, Vector3 ruby)
     {
-        _lastPick = Time.time;
-        _nextPick = Time.time + PickInterval * Random.Range(0.8f, 1.2f);
-        _pickNow = false;
-        Vector3? avoid = Time.time < _avoidUntil ? _avoid : (Vector3?)null;
+        Vector3? avoid = _picks.Begin();
         if (FiringSpots.TryPick(Enemy, fight, ruby, FiringSpots.ChaseReach(Enemy), out Vector3 spot, avoid))
         {
-            if (!_hasSpot || PathGrid.FlatDistance(spot, _spot) > 0.01f)
-            {
+            if (_spot.Take(spot))
                 DebugLog.Info($"{Enemy.name} takes a firing spot {PathGrid.FlatDistance(spot, ruby):0.#} m from Ruby.", Enemy);
-                _atSpot = false;
-            }
-            _spot = spot;
-            _hasSpot = true;
             return;
         }
 
-        _hasSpot = false;
-        _atSpot = false;
+        _spot.Clear();
         // A stated rule, not a quiet fallback: with no spot they keep their band. Once per fight, or a walled-off
         // Ruby would log it every second for everyone.
         if (fight.FirstNoSpot())
@@ -576,17 +547,11 @@ public class AggroState : EnemyStateBase
     private bool OutsideBand(Vector3 ruby)
     {
         if (!FiringSpots.TryGetBand(Enemy, out float near, out float far)) return false;
-        float ring = PathGrid.FlatDistance(_spot, ruby);
+        float ring = PathGrid.FlatDistance(_spot.Spot, ruby);
         return !FiringSpots.InKeepBand(ring, near, far, Enemy.SpotSpacing * 0.5f);
     }
 
-    private void ReleaseSpot()
-    {
-        if (!_hasSpot) return;
-        Enemy.Fight?.Release(Enemy);
-        _hasSpot = false;
-        _atSpot = false;
-    }
+    private void ReleaseSpot() => _spot.Release(Enemy);
 
     private enum Move { None, Chase, Hold, BackAway }
 

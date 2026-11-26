@@ -21,12 +21,7 @@ public class EnemyCover
     // the pocket they held having been found empty.
     private enum Order { Hunt, Hold, Search }
 
-    private const float PickInterval = 1f;     // seconds between the picks of a spot they hold, staggered per officer
-    private const float RepickGap = 0.25f;     // no pick sooner than this after the last, whatever asked for one
-    private const float AvoidTime = 3f;        // a spot they couldn't reach is left alone this long, as AggroState's firing spots are
     private const float CoverReach = 0.35f;    // how close a route to cover gets before they step the rest (the navigator stops within 0.5 m anyway)
-    private const float FiringReach = 0.5f;    // how close to a firing spot counts as there
-    private const float FiringLeave = 1f;      // shoved this far off it, they walk back
     private const float StepRange = 0.6f;      // within this of cover the route has done its part: they step in a straight line the rest
     private const float Exact = 0.15f;         // on the spot: shielding is judged at it, not half a metre short
     private const float StepStuckTime = 0.75f; // a step that makes no progress this long is given up, and they watch from where they are
@@ -96,20 +91,14 @@ public class EnemyCover
     // Where they stand to hold. Cover first; with none, a firing spot round the pocket; with neither, where they are.
     private bool _hasCover;
     private CoverSpot _cover;
-    private bool _hasFiring;
-    private Vector3 _firing;
-    private bool _atFiring;
+    private readonly HeldSpot _firing = new();
     private bool _noCover;
     private int _noCoverHold = -1;             // HoldId they said it for: said once per hold, not for each re-flood of it
     private int _noSpotHold = -1;
     private int _foundHold = -1;               // HoldId each once-only line was said for, so a spot flickering at the margin can't repeat it
     private int _firingHold = -1;
     private int _seenHold = -1;
-    private bool _pickNow;
-    private float _nextPick;
-    private float _lastPick = float.NegativeInfinity;
-    private Vector3 _avoid;
-    private float _avoidUntil;
+    private readonly PickCadence _picks = new();   // one cadence for cover and the firing spot: a pick tries cover first
     private Vector3 _aimTarget;                // the exit nearest them, where the gun is kept: refreshed with each pick
     private bool _hasAimTarget;
 
@@ -349,7 +338,7 @@ public class EnemyCover
         Fight fight = _enemy.Fight;
         bool live = fight != null && fight.Pocket == _pocket;
         TakeRole(fight, live, inSight);
-        if (live && (_pickNow || Time.time >= _nextPick) && Time.time >= _lastPick + RepickGap) Pick(fight);
+        if (live && (_picks.Asked || _picks.Scheduled) && _picks.Ready) Pick(fight);
         if (!_hasAimTarget) RefreshAimTarget();
         TickLook(inSight);
 
@@ -367,7 +356,7 @@ public class EnemyCover
             bool reloading = _enemy.IsArmed && _enemy.Arms.IsReloading;
             Approach(_cover.Low || reloading ? _cover.Stand : _cover.Peek, true, faceAt, inSight);
         }
-        else if (_hasFiring) Approach(_firing, false, faceAt, inSight);
+        else if (_firing.Has) Approach(_firing.Spot, false, faceAt, inSight);
         else Hold(inSight, faceAt);
 
         Aims = !LookingAway;
@@ -399,7 +388,7 @@ public class EnemyCover
             DebugLog.Info($"{_enemy.name}'s role in the hold is now {role}{(bearing.HasValue ? $", asking cover on the side at {bearing.Value:0} degrees" : "")}.", _enemy);
             _role = role;
             _bearing = bearing;
-            _pickNow = true;
+            _picks.Ask();
         }
         if (inSight) _lastSign = Time.time;
 
@@ -422,7 +411,7 @@ public class EnemyCover
         }
         _nextLookMove = Time.time + _enemy.CoverPatience;
         _lookPick = true;
-        _pickNow = true;
+        _picks.Ask();
         DebugLog.Info($"{_enemy.name} has had no sign of Ruby for {quiet:0.#} s (Cover Patience {_enemy.CoverPatience:0.#} s): they look for another cover, slowly, that sees the ground nobody has seen, still in the far half of their band.", _enemy);
     }
 
@@ -560,30 +549,28 @@ public class EnemyCover
         }
         else
         {
-            if (_atFiring && distance > FiringLeave) _atFiring = false;
-            if (_atFiring)
+            // Not exact means the firing spot: place is _firing.Spot, which StillAt reads.
+            if (_firing.StillAt(_enemy.transform.position))
             {
                 Hold(inSight, faceAt);
                 return;
             }
         }
 
-        NavResult result = _enemy.Movement.WalkFacing(place, exact ? CoverReach : FiringReach, speed, faceAt);
+        NavResult result = _enemy.Movement.WalkFacing(place, exact ? CoverReach : HeldSpot.Reach, speed, faceAt);
         if (result == NavResult.Moving) return;
         if (result == NavResult.Arrived)
         {
             // Cover: the steps take it from here. A firing spot: they hold.
-            if (!exact) _atFiring = true;
+            if (!exact) _firing.Arrived();
             Hold(inSight, faceAt);
             return;
         }
 
         // Blocked or unreachable: the spot is left alone for a while and they pick another at once.
         DebugLog.Info($"{_enemy.name} cannot get to their {(exact ? "cover" : "firing spot")} ({result}: {_enemy.Navigator.FailureReason}): they drop it and pick another.", _enemy);
-        _avoid = exact ? _cover.Stand : _firing;
-        _avoidUntil = Time.time + AvoidTime;
+        _picks.Failed(exact ? _cover.Stand : _firing.Spot);
         DropPlace();
-        _pickNow = true;
         Hold(inSight, faceAt);
     }
 
@@ -618,10 +605,7 @@ public class EnemyCover
     // firing spot round the pocket, looking for cover again each second.
     private void Pick(Fight fight)
     {
-        _lastPick = Time.time;
-        _nextPick = Time.time + PickInterval * Random.Range(0.8f, 1.2f);
-        _pickNow = false;
-        Vector3? avoid = Time.time < _avoidUntil ? _avoid : (Vector3?)null;
+        Vector3? avoid = _picks.Begin();
 
         // The role's ask: a Watcher never closes in (the far half), an extra Holder takes the side it was given, and a Watcher out of
         // patience wants another spot that sees what nobody has.
@@ -689,22 +673,15 @@ public class EnemyCover
         Vector3 centre = _pocket.Centre;
         if (FiringSpots.TryPick(_enemy, fight, centre, fight.PocketReach(_pocket), out Vector3 spot, avoid))
         {
-            if (!_hasFiring || PathGrid.FlatDistance(spot, _firing) > 0.01f)
+            if (_firing.Take(spot) && _firingHold != _pocket.HoldId)
             {
-                if (_firingHold != _pocket.HoldId)
-                {
-                    _firingHold = _pocket.HoldId;
-                    DebugLog.Info($"{_enemy.name} has no cover and takes a firing spot {PathGrid.FlatDistance(spot, centre):0.#} m from the pocket.", _enemy);
-                }
-                _atFiring = false;
+                _firingHold = _pocket.HoldId;
+                DebugLog.Info($"{_enemy.name} has no cover and takes a firing spot {PathGrid.FlatDistance(spot, centre):0.#} m from the pocket.", _enemy);
             }
-            _firing = spot;
-            _hasFiring = true;
             return;
         }
 
-        _hasFiring = false;
-        _atFiring = false;
+        _firing.Clear();
         if (_noSpotHold == _pocket.HoldId) return;
         _noSpotHold = _pocket.HoldId;
         bool inRange = _enemy.IsArmed && _enemy.Arms.InRange(centre);
@@ -779,13 +756,7 @@ public class EnemyCover
         _hasSuppressAt = true;
     }
 
-    private void ReleaseFiring()
-    {
-        if (!_hasFiring) return;
-        _enemy.Fight?.Release(_enemy);
-        _hasFiring = false;
-        _atFiring = false;
-    }
+    private void ReleaseFiring() => _firing.Release(_enemy);
 
     // Gives up the spot they walk to and its claim: a walk that failed.
     private void DropPlace()
@@ -807,10 +778,7 @@ public class EnemyCover
         _foundHold = -1;
         _firingHold = -1;
         _seenHold = -1;
-        _pickNow = true;
-        _nextPick = 0f;
-        _lastPick = float.NegativeInfinity;
-        _avoidUntil = 0f;
+        _picks.Reset(ask: true);
         _hasAimTarget = false;
         _stepGaveUp = false;
         _stepFor = default;

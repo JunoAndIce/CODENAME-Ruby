@@ -268,7 +268,9 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   current spot is kept unless a new one beats it by 0.4. They re-pick about once a second
   (staggered), and at once when their spot falls inside the gun's Min Distance or more than half a spacing past the band's far side, a walk to
   it is refused, or they are backed away from her on the way there (either spot is left
-  alone for 3 s); never sooner than 0.25 s after the last pick. A blocked shot no longer re-picks: losing the shot is the glimpse grace, which holds the spot, and past it they hold none. While Ruby runs, her spot leaves their band often, so
+  alone for 3 s); never sooner than 0.25 s after the last pick. The cadence and the avoid are `PickCadence`, and their side
+  of the spot (within 0.5 m counts as there, shoved 1 m off they walk back) is `HeldSpot`: EnemyCover uses the same two round
+  a pocket, so a spot round Ruby and one round a pocket follow one set of rules. A blocked shot no longer re-picks: losing the shot is the glimpse grace, which holds the spot, and past it they hold none. While Ruby runs, her spot leaves their band often, so
   re-picks then come about every 0.25 s rather than every second: bounded, and each costs an A\* re-plan. Backing away inside Min Distance is as
   before, and cornered they stand and fight. With no spot they keep the band behaviour, with a log line
   once per fight. Claims go when they leave Aggro (`AggroState.Exit`), loses their gun or knows nothing of
@@ -388,7 +390,8 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       the pocket, if that and the halfway point are walkable; one of the two sides is tried first by their name's hash,
       so two behind one stack don't lean the same way. At the peek they watch and fire, and they step back to the spot
       while the gun is reloading (`GunHolder.IsReloading`).
-    - **The pick** is about once a second per officer (staggered 80 to 120%, never within 0.25 s of the last).
+    - **The pick** is about once a second per officer (staggered 80 to 120%, never within 0.25 s of the last: `PickCadence`,
+      one for cover and the firing spot both).
       Their **current spot is judged first, outside the ray budget**: still in the band, walkable, reachable and
       unclaimed, and the full test (shielded, then sees from the stand or the peek) still passes. If so it is the
       incumbent, and a new spot must beat its score by 0.6 (added: a factor counted against a held spot whose score a
