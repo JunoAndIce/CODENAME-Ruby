@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -9,7 +10,8 @@ using UnityEngine;
 /// Once they hold, they move to cover round the pocket (CoverSpots) at Cover Move Speed, gun up on it: cover that shields
 /// them from her and still sees it, low (seen from the spot) or tall (seen from a step beside it, stepping back to reload).
 /// With no cover they hold at a firing spot round the pocket and look for cover each second. Firing on sight runs beside
-/// all of this (AggroState), never gated by it.
+/// all of this (AggroState), never gated by it. They don't watch without a break: how often and how long they look away
+/// from the pocket is their Discipline (spec 3), and Ruby's noise snaps their eyes back (OnNoise).
 /// </summary>
 public class EnemyCover
 {
@@ -27,6 +29,16 @@ public class EnemyCover
     private const float Exact = 0.15f;         // on the spot: shielding is judged at it, not half a metre short
     private const float StepStuckTime = 0.75f; // a step that makes no progress this long is given up, and they watch from where they are
 
+    // Looking away. Discipline is the one knob (a model's, on the controller); these are its ends. A fixed rhythm would be a
+    // timing to learn and walk by, so each interval and length is drawn about its value.
+    private const float LookInterval = 3f;         // seconds between looks away at discipline 0; it stretches by 1 / (1 - discipline), so 0.5 looks every 6 s and 0.9 every 30 s
+    private const float LookLongest = 1.5f;        // a look away at discipline 0 lasts this long, the sloppy officer's long glance
+    private const float LookShortest = 0.3f;       // and at discipline 1 this long: a flick, were they ever to look
+    private const float LookSpread = 0.2f;         // each interval and length is drawn within this share either side
+    private const float NeverLooksAt = 0.999f;     // from here up they never look away: the interval would run past any fight, and 1 would divide by zero
+    private const float LookDistance = 3f;         // how far off the point they turn to is put: only its direction turns them, the overlay draws it
+    private const float NoiseFaceTime = 0.5f;      // they face a noise of hers this long, then go back to watching
+
     private readonly EnemyController _enemy;
 
     // What they act on, and the pocket it is about (null while they hunt). Kept past the fight letting the pocket go,
@@ -42,6 +54,20 @@ public class EnemyCover
     private float _due;
 
     private bool _warnedNoPocket;      // the misuse warning below, once per officer: a caller stuck in it would warn every step
+
+    // Looking away: when they next do, whether they are and until when, and what they turn to (a mate, else 90 degrees off the
+    // pocket). A noise of hers has them face it a moment instead.
+    private bool _lookScheduled;
+    private float _nextLook;
+    private bool _lookingAway;
+    private float _lookEnd;
+    private Vector3 _lookAt;
+    private bool _lookAtMate;
+    private float _noiseUntil;
+    private Vector3 _noiseAt;
+    private int _lookHold = -1;                // HoldId the once-per-hold look line was said for
+    private int _noiseHold = -1;               // and the once-per-hold line for her noise: her revolver repeats
+    private bool _warnedNoLookFacing;
 
     // Where they stand to hold. Cover first; with none, a firing spot round the pocket; with neither, where they are.
     private bool _hasCover;
@@ -87,6 +113,13 @@ public class EnemyCover
     /// </summary>
     public bool Searching => _acted == Order.Search;
 
+    /// <summary>
+    /// They hold the pocket proper: Holding without the search that follows a pocket found empty. What turns on eyes and ears
+    /// (the cone gate on her sight, her noise snapping them round) is for a watch that is still on: an officer about to leave
+    /// Aggro to search has no pocket left to watch and keeps the all-round sight the hunt gives.
+    /// </summary>
+    public bool HoldsPocket => _acted == Order.Hold;
+
     /// <summary>They have a cover spot claimed (CoverSpots), walking to it or standing at it.</summary>
     public bool HasCover => _hasCover;
 
@@ -110,10 +143,40 @@ public class EnemyCover
     public float LastPause { get; private set; }
 
     /// <summary>
-    /// Their eyes are on the pocket, so what they have a clear line to counts as seen (HidingPocket.Refresh). Always,
-    /// for now: discipline, where some officers look away, comes later.
+    /// Their eyes are on the pocket, so what is in their cone with a clear line counts as seen (HidingPocket.Refresh): they
+    /// hold it, aren't looking away (LookingAway) and aren't reloading, their eyes on the gun. A walk between covers isn't a
+    /// look away of its own: a way out it turns them from falls outside the cone, which Refresh tests for each exit.
     /// </summary>
-    public bool Watching => true;
+    public bool Watching => Holding && !LookingAway && !(_enemy.IsArmed && _enemy.Arms.IsReloading);
+
+    /// <summary>
+    /// They are looking away from the pocket at the moment, a rule of their Discipline. Ends by itself, so a hold that
+    /// leaves them unticked (a draw beat between steps) can't keep them looking away.
+    /// </summary>
+    public bool LookingAway => _lookingAway && Time.time < _lookEnd;
+
+    /// <summary>What they turn to while looking away, for the overlay.</summary>
+    public Vector3 LookPoint => _lookAt;
+
+    /// <summary>
+    /// A sound of Ruby's own reached them (EnemySenses.Hear: her gunshot or whip, or an impact that is no bullet's): any look
+    /// away ends and they face it for Noise Face Time, then go back to watching. Hearing it is no notice of her: what they do
+    /// about it is the stimulus map's business, as for any hearer. Nothing unless they hold the pocket (HoldsPocket).
+    /// </summary>
+    public void OnNoise(Vector3 at)
+    {
+        if (!HoldsPocket) return;
+        bool wasAway = LookingAway;
+        _noiseAt = at;
+        _noiseUntil = Time.time + NoiseFaceTime;
+        _lookingAway = false;
+        // No look away begins while the noise is being faced: one at the moment of a shot would look away from it.
+        if (_lookScheduled) _nextLook = Mathf.Max(_nextLook, _noiseUntil);
+        // Once per officer per hold: Hear already says each stimulus, and her revolver repeats.
+        if (_noiseHold == _pocket.HoldId) return;
+        _noiseHold = _pocket.HoldId;
+        DebugLog.Info($"{_enemy.name} hears Ruby at {at}: {(wasAway ? "they stop looking away and " : "")}they face it for {NoiseFaceTime:0.#} s, then watch the pocket again (said once per officer per hold).", _enemy);
+    }
 
     /// <summary>
     /// Where the gun points while they hold and don't have her: where the body faces, at the nearest exit's distance, so
@@ -211,8 +274,15 @@ public class EnemyCover
         bool live = fight != null && fight.Pocket == _pocket;
         if (live && (_pickNow || Time.time >= _nextPick) && Time.time >= _lastPick + RepickGap) Pick(fight);
         if (!_hasAimTarget) RefreshAimTarget();
+        TickLook(inSight);
 
-        Vector3 faceAt = inSight && _enemy.PlayerTransform != null ? _enemy.PlayerTransform.position : _aimTarget;
+        // Ruby in sight first, then a noise of hers, then a look away; otherwise the exit. Everything below turns through
+        // this one point, at Turn Speed, so a look away is a turn of the body (the cone follows it) and a walk's own turn
+        // can't fight a second one.
+        Vector3 faceAt = inSight && _enemy.PlayerTransform != null ? _enemy.PlayerTransform.position
+            : Time.time < _noiseUntil ? _noiseAt
+            : LookingAway ? _lookAt
+            : _aimTarget;
         if (_hasCover)
         {
             // Tall cover: watch from the peek, and step back behind it while the gun is down to reload.
@@ -220,9 +290,9 @@ public class EnemyCover
             Approach(_cover.Low || reloading ? _cover.Stand : _cover.Peek, true, faceAt, inSight);
         }
         else if (_hasFiring) Approach(_firing, false, faceAt, inSight);
-        else Hold(inSight);
+        else Hold(inSight, faceAt);
 
-        Aims = true;
+        Aims = !LookingAway;
         Vector3 forward = _enemy.transform.forward;
         forward.y = 0f;
         Vector3 position = _enemy.transform.position;
@@ -231,12 +301,106 @@ public class EnemyCover
         AimPoint = aim;
     }
 
-    // Stand where they are: turned on Ruby in sight, else turning to the exit at Turn Speed.
-    private void Hold(bool inSight)
+    // The look-away clock. Discipline is read live, so retuning it in Play takes at the next look. In sight of her they never
+    // begin a look away (she is in their cone, which is what they would turn from) and one under way ends. The clock is
+    // pushed back for as long as they see her: left running, it would have run out by the time she ducks back after a long
+    // exchange, and the glance would be a reaction to losing her instead of a random event. The interval is counted from the
+    // start of a look, so the time between the starts is the interval and the gap is that less the look.
+    private void TickLook(bool inSight)
+    {
+        float discipline = _enemy.Discipline;
+        if (discipline >= NeverLooksAt)
+        {
+            _lookingAway = false;
+            if (FirstLookOfHold()) DebugLog.Info($"{_enemy.name} never looks away from the pocket (Discipline {discipline:0.###}).", _enemy);
+            return;
+        }
+        if (!_lookScheduled) ScheduleLook();
+
+        if (inSight)
+        {
+            _lookingAway = false;
+            ScheduleLook();
+            return;
+        }
+        if (_lookingAway)
+        {
+            if (Time.time >= _lookEnd) _lookingAway = false;
+            return;
+        }
+        if (Time.time < _nextLook) return;
+
+        ScheduleLook();
+        if (!TryPickLookPoint(out Vector3 at)) return;
+        _lookAt = at;
+        _lookingAway = true;
+        _lookEnd = Time.time + Spread(Mathf.Lerp(LookLongest, LookShortest, discipline));
+        if (FirstLookOfHold()) DebugLog.Info($"{_enemy.name} looks away from the pocket about every {LookInterval / (1f - discipline):0.#} s (from one look's start to the next) for about {Mathf.Lerp(LookLongest, LookShortest, discipline):0.##} s (Discipline {discipline:0.###}): they turn to {(_lookAtMate ? "a fight mate" : "90 degrees off it")}.", _enemy);
+    }
+
+    private void ScheduleLook()
+    {
+        _lookScheduled = true;
+        _nextLook = Time.time + Spread(LookInterval / (1f - Mathf.Min(_enemy.Discipline, NeverLooksAt)));
+    }
+
+    // About a value, within Look Spread either side.
+    private static float Spread(float value) => value * Random.Range(1f - LookSpread, 1f + LookSpread);
+
+    // Once per officer per hold: the look away comes round every few seconds, and a re-flood of the hold is the same hold.
+    private bool FirstLookOfHold()
+    {
+        if (_lookHold == _pocket.HoldId) return false;
+        _lookHold = _pocket.HoldId;
+        return true;
+    }
+
+    // Where a look away turns them: the nearest fight mate on their feet, if there is one, else 90 degrees off the pocket,
+    // to a side drawn at random. False only for a body with no flat facing to turn from, which warns.
+    private bool TryPickLookPoint(out Vector3 at)
+    {
+        Vector3 position = _enemy.transform.position;
+        IReadOnlyList<EnemyController> members = _enemy.Fight != null ? _enemy.Fight.Members : null;
+        EnemyController nearest = null;
+        float best = float.PositiveInfinity;
+        for (int i = 0; members != null && i < members.Count; i++)
+        {
+            EnemyController mate = members[i];
+            if (mate == null || mate == _enemy || mate.Health.IsDead) continue;
+            float d = PathGrid.FlatDistance(position, mate.transform.position);
+            if (d >= best) continue;
+            best = d;
+            nearest = mate;
+        }
+        _lookAtMate = nearest != null;
+        if (_lookAtMate)
+        {
+            at = nearest.transform.position;
+            return true;
+        }
+
+        Vector3 toPocket = _aimTarget - position;
+        toPocket.y = 0f;
+        if (toPocket.sqrMagnitude < 0.0001f && !EnemyVision.TryFlatForward(_enemy.transform, out toPocket))
+        {
+            at = default;
+            if (!_warnedNoLookFacing)
+            {
+                _warnedNoLookFacing = true;
+                Debug.LogWarning($"{_enemy.name} stands on the pocket's aim point and has no flat facing, so there is no side to look away to: they go on watching (said once per officer).", _enemy);
+            }
+            return false;
+        }
+        at = position + Quaternion.Euler(0f, Random.value < 0.5f ? -90f : 90f, 0f) * toPocket.normalized * LookDistance;
+        return true;
+    }
+
+    // Stand where they are: turned on Ruby in sight, else turning at Turn Speed to where they face (the exit, a noise, a look away).
+    private void Hold(bool inSight, Vector3 faceAt)
     {
         _enemy.Stop();
         if (inSight) _enemy.Movement.FaceTarget();
-        else _enemy.Movement.TurnToward(_aimTarget);
+        else _enemy.Movement.TurnToward(faceAt);
     }
 
     // To a place, slowly, facing: a route while it is far, then straight steps for the last bit of cover (exact), where
@@ -251,7 +415,7 @@ public class EnemyCover
             if (distance > StepRange) _stepGaveUp = false;
             if (distance <= Exact || (_stepGaveUp && PathGrid.FlatDistance(place, _stepFor) < 0.01f))
             {
-                Hold(inSight);
+                Hold(inSight, faceAt);
                 return;
             }
             if (distance <= StepRange)
@@ -265,7 +429,7 @@ public class EnemyCover
             if (_atFiring && distance > FiringLeave) _atFiring = false;
             if (_atFiring)
             {
-                Hold(inSight);
+                Hold(inSight, faceAt);
                 return;
             }
         }
@@ -276,7 +440,7 @@ public class EnemyCover
         {
             // Cover: the steps take it from here. A firing spot: they hold.
             if (!exact) _atFiring = true;
-            Hold(inSight);
+            Hold(inSight, faceAt);
             return;
         }
 
@@ -286,7 +450,7 @@ public class EnemyCover
         _avoidUntil = Time.time + AvoidTime;
         DropPlace();
         _pickNow = true;
-        Hold(inSight);
+        Hold(inSight, faceAt);
     }
 
     // One straight step at the spot, watched for progress: a prop or a mate in the way would have them pushing at it for
@@ -309,7 +473,7 @@ public class EnemyCover
         {
             _stepGaveUp = true;
             DebugLog.Info($"{_enemy.name} cannot step the last {distance:0.##} m to their cover spot (something is in the way): they watch from where they stand.", _enemy);
-            Hold(inSight);
+            Hold(inSight, faceAt);
             return;
         }
         _enemy.Movement.StepFacing(place, speed, faceAt);
@@ -478,6 +642,12 @@ public class EnemyCover
         _hasAimTarget = false;
         _stepGaveUp = false;
         _stepFor = default;
+        // No look away carries into a hold they have just taken or let go of: the clock starts with their first step of it.
+        _lookScheduled = false;
+        _lookingAway = false;
+        _noiseUntil = 0f;
+        _lookHold = -1;
+        _noiseHold = -1;
     }
 
     /// <summary>Entering or leaving Aggro: nothing they were holding, or about to act on, carries over.</summary>

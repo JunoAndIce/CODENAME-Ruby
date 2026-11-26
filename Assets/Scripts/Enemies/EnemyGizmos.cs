@@ -107,6 +107,18 @@ internal static class EnemyGizmos
             Gizmos.DrawWireSphere(enemy.Cover.AimPoint, 0.2f);
         }
 
+        // Looking away from the pocket (their Discipline): where they turn to, in yellow, while it lasts. The pink line above is
+        // gone then (the gun is down), and the pocket's exits grey where nobody else watches them (Intel's overlay).
+        if (Application.isPlaying && enemy.Cover != null && enemy.Cover.LookingAway)
+        {
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawLine(eye, enemy.Cover.LookPoint);
+            Gizmos.DrawWireSphere(enemy.Cover.LookPoint, 0.25f);
+#if UNITY_EDITOR
+            UnityEditor.Handles.Label(eye + Vector3.up * 0.5f, "looking away");
+#endif
+        }
+
         // Their cover round the pocket (CoverSpots): where they stand (a filled square) and where they watch from (hollow; the
         // same spot for low cover, which they see over), a line between, and one to the spot they walk to. No cover is a
         // rule, not a fault, so it is marked, and their firing spot (below) shows where they hold instead.

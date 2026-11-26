@@ -276,7 +276,7 @@ public class HidingPocket
 
         var built = new HidingPocket(vanish, origin, reach);
         built.KeepGround(grid);
-        built.TestSight(Eyes);
+        built.TestSight(Eyes, false);
 
         int seed = built.NearestHidden();
         if (seed < 0)
@@ -393,7 +393,8 @@ public class HidingPocket
     }
 
     /// <summary>
-    /// Re-tests sight over all the ground within reach from the members who are watching (EnemyCover.Watching), each
+    /// Re-tests sight over all the ground within reach from the members who are watching (EnemyCover.Watching), a cell
+    /// counting as seen only in the watcher's view cone as well as in clear line (EnemyVision.InCone), each
     /// cell stopping at its first watcher (the one who saw it last time is asked first). The cells nobody sees are the
     /// pocket now: Cells, Exits and Centre follow them, and SeenWhole is true when none is left. At most every 0.2 s,
     /// or at once when who is watching changed since the last refresh. Exit watchers aren't worked out here: only the
@@ -406,12 +407,14 @@ public class HidingPocket
         _nextRefresh = Time.time + RefreshInterval;
         _watchers.Clear();
         _watchers.AddRange(Eyes);
-        TestSight(Eyes);
+        TestSight(Eyes, true);
         Recompute();
     }
 
-    // Each ground cell's first seer among the eyes, or none: hidden.
-    private void TestSight(List<EnemyController> eyes)
+    // Each ground cell's first seer among the eyes, or none: hidden. A refresh asks for the cone as well as the line
+    // (inCone): an officer who has turned away sees nothing behind them, so what they face is all they watch. The build
+    // doesn't: it judges where she was while the fight had eyes on her, which all-round Aggro sight made.
+    private void TestSight(List<EnemyController> eyes, bool inCone)
     {
         float height = Fact.Position.y;
         for (int i = 0; i < _ground.Count; i++)
@@ -420,8 +423,8 @@ public class HidingPocket
             EnemyController last = _seer[i];
             EnemyController seer = null;
             // The last seer usually still sees it: a seen cell costs one ray, not one per member.
-            if (last != null && eyes.Contains(last) && last.Vision.HasClearSightFrom(last.EyePosition, point, null)) seer = last;
-            else TrySeen(eyes, point, last, out seer);
+            if (last != null && eyes.Contains(last) && Sees(last, point, inCone)) seer = last;
+            else TrySeen(eyes, point, last, inCone, out seer);
             _seer[i] = seer;
             _hidden[i] = seer == null;
         }
@@ -492,7 +495,7 @@ public class HidingPocket
         {
             PocketExit exit = _exits[k];
             if (!exit.PastReach) continue;
-            TrySeen(_watchers, _exitOpens[k], null, out exit.Watcher);
+            TrySeen(_watchers, _exitOpens[k], null, true, out exit.Watcher);
             _exits[k] = exit;
         }
     }
@@ -525,19 +528,23 @@ public class HidingPocket
 
     // The first of them with a clear eye line to the point, anything solid but characters blocking it, as sight is.
     // `skip` has already been asked.
-    private static bool TrySeen(List<EnemyController> eyes, Vector3 point, EnemyController skip, out EnemyController seer)
+    private static bool TrySeen(List<EnemyController> eyes, Vector3 point, EnemyController skip, bool inCone, out EnemyController seer)
     {
         for (int i = 0; i < eyes.Count; i++)
         {
             EnemyController member = eyes[i];
             // Destroyed since the list was made (the overlay reads the last refresh's watchers): nobody to ask.
-            if (member == null || member == skip || !member.Vision.HasClearSightFrom(member.EyePosition, point, null)) continue;
+            if (member == null || member == skip || !Sees(member, point, inCone)) continue;
             seer = member;
             return true;
         }
         seer = null;
         return false;
     }
+
+    // A clear line from their eyes to the point, and, when asked, the point in their view cone as well.
+    private static bool Sees(EnemyController member, Vector3 point, bool inCone)
+        => (!inCone || member.Vision.InCone(point)) && member.Vision.HasClearSightFrom(member.EyePosition, point, null);
 
     private static EnemyController Nearest(List<EnemyController> members, Vector3 point)
     {

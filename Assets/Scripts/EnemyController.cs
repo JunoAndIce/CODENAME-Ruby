@@ -55,6 +55,10 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Range(0.1f, 1f)] private float _coverMoveFactor = 0.6f;
     [Tooltip("How far, in metres, they step to one side of tall cover to see round it (and back to reload). Low cover, which they see over, needs no step.")]
     [SerializeField, Min(0.25f)] private float _peekStep = 1f;
+    [Tooltip("Set per character model. How steadily they watch a hidden Ruby: 1 never looks away.")]
+    [SerializeField, Range(0f, 1f)] private float _discipline = 0.5f;
+    [Tooltip("A stand-in until Discipline is set per character model: on, each enemy draws their Discipline at random (0 to 1) when the level starts, replacing the value above, logged and shown here in Play. Off, the value above holds.")]
+    [SerializeField] private bool _randomDiscipline = true;
 
     [Header("Suspicion")]
     [Tooltip("A disturbance within this distance of where Ruby was last reported is searched for as an attack, not a problem, while that report is recent (Attack Near Time). Measured flat, in metres.")]
@@ -300,6 +304,12 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         BodyState = new EnemyBodyState(this);
         Beat = new EnemyBeat(this);
         Cover = new EnemyCover(this);
+        // Written to the serialized field, so the Inspector shows the drawn value in Play rather than the one it replaced.
+        if (_randomDiscipline)
+        {
+            _discipline = Random.value;
+            DebugLog.Info($"{name} draws Discipline {_discipline:0.00} at random (Random Discipline is on).", this);
+        }
 
         if (!TryGetComponent(out IRagdollBody ragdoll))
             Debug.LogError($"{name} has no IRagdollBody — it cannot be thrown.", this);
@@ -539,6 +549,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public float SpotSpacing => _spotSpacing;
     public float CoverMoveFactor => _coverMoveFactor;
     public float PeekStep => _peekStep;
+    public float Discipline => _discipline;
 
     /// <summary>
     /// Provoked to their limit and sent after Ruby (EnemyReactions.GoAfterRed), they have not yet had her in

@@ -426,8 +426,11 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   - **Watching** (`HidingPocket.Refresh`, every 0.2 s per pocket at most, or at once when who is watching changes):
     sight is re-tested over **all the kept ground**, not only what was hidden when the pocket was made, each cell
     stopping at its first watcher (the one who saw it last time is asked first, so a seen cell costs one ray). A cell
-    is seen when a watching member (`EnemyCover.Watching`: for now every member alive in Aggro, but not one provoked
-    and still blind to her, the rule contact uses: `StillProvokedUnseen`) has a clear line to it; the cells, exits
+    is seen when a watching member (`EnemyCover.Watching`: every member alive in Aggro who holds the pocket, isn't
+    looking away and isn't reloading, but not one provoked and still blind to her, the rule contact uses:
+    `StillProvokedUnseen`) has it in their **view cone** (`EnemyVision.InCone`) and a clear line to it, so one who has
+    turned away sees nothing behind them (the pocket's first build, which judges where she was while the fight had eyes on
+    her, is line only); the cells, exits
     and centre follow what is hidden now, so the aim and the overlay move with the watch. Kept to the cells hidden at
     the start, the pocket was found empty while she stood a step round the crate on ground that had gone out of their
     sight as they moved (several had been thrown and got up elsewhere). An exit is watched when one has a clear line
@@ -441,6 +444,33 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     earlier Vs count so a holder still on an earlier V's fact after a re-flood (`KnownBy`) doesn't drop out of cover.
     Skipped while nobody holds the pocket (every holder still in their pause
     included): an unheld pocket casts no rays.
+  - **Discipline and watching** (`EnemyCover.LookingAway`, `Watching`, `OnNoise`; spec 4). Holders don't watch without
+    a break, and how steadily is **Discipline** (0 to 1, on the controller, set per character model; default 0.5;
+    until the models' values are set, **Random Discipline**, on by default, has each enemy draw theirs at random
+    when the level starts, logged and shown in the Inspector in Play): a sloppy
+    officer glances away every few seconds, a disciplined one rarely or never. While holding, they look away every
+    `3 / (1 - Discipline)` s, counted from the start of one look to the start of the next (0.1 about every 3.3 s, 0.5
+    every 6 s, 0.9 every 30 s), for `Lerp(1.5, 0.3, Discipline)` s, each drawn within 20% either side so there is no
+    rhythm to learn; from 0.999 up they never do. The clock is pushed back for as long as they see her, so a look away
+    is never the instant she ducks back after a long exchange: a glance stays a random event, not a reaction to losing her. They turn to the nearest
+    fight mate on their feet, else 90 degrees off the pocket to a random side. The turn goes through the same point the
+    cover walk and the hold already face (`EnemyCover.FixedTick`'s `faceAt`, at Turn Speed), so the body turns, the cone
+    follows it, the gun is down (`Aims` false) and the walk, if one is under way, goes on. Ruby in sight ends a look away
+    and starts none. Three things gate sight on it: `Watching` is false while they look away or reload (their eyes on the
+    gun), so `HidingPocket.Refresh` asks nothing of them; `Refresh` counts a cell or an exit only in the watcher's cone,
+    which also catches a walk between covers turning them from an exit (no separate "walking" rule); and while holding,
+    `EnemyVision.InContactWithPlayer` and `CanTrackPlayer` need her in the cone as well as in line, so an officer looking
+    away really doesn't see her behind them (the all-round Aggro sight would have made discipline a gap in a watch that
+    has none). The cone gate and the noise gate are for **holding the pocket proper** (`EnemyCover.HoldsPocket`), not
+    `Holding`, which also covers the search an officer acts on once the pocket is found empty: that officer is about to
+    leave Aggro and keeps the all-round sight the hunt gives. **Noise snaps attention** (`EnemySenses.Hear`, first thing,
+    before the map's row): while holding the pocket, her gunshot
+    or whip (a `Gunshot` or `WhipLanding` whose source is under her `PlayerController`) or an `Impact` whose source is no
+    `Bullet` calls `EnemyCover.OnNoise`, which ends any look away and faces the noise 0.5 s, then goes back to watching.
+    Officers' own gunshots never count; a Gunshot, WhipLanding or Impact with no source can't be told from theirs, so it
+    counts as nobody's and warns once per officer. What they do about the sound is still the map's business. The first look
+    away and the first snap of a hold are logged once per officer (as is a discipline that never looks away); with no flat
+    facing there is no side to look to, which warns once.
   - **Found empty.** The moment no ground within Pocket Reach of V is hidden from the watching members, without anyone
     in contact, the pocket is empty (`Fight.MarkPocketEmpty`, logged), and each holder's `LostPlayer` turns true once
     their own pause has run out (`EnemyCover.Searching`; it was at once, the user's earlier "IMMEDIATELY", until pick
@@ -461,9 +491,10 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     any reason, each after their pause, and whose next step is a hunt are handed to the same frame's hunt plan
     (`FightBoard.CatchUpCover`): planned by their last step, a hold, they hunted their own guess for a step first. The sighting stays decided, so the
     same pocket isn't rebuilt from it. This is the backstop for every headcount, until officers move to see into it.
-  - Selected, a holder draws a line to where their gun is kept (and their cover, see **Officer cover**); with `Intel` selected in Play, each held pocket draws
-    the cells hidden now as small squares (grey once found empty), its exits green while watched and grey while not
-    (worked out as it draws), ringed where they run on past reach, a cross at its centre, and how long nobody has seen
+  - Selected, a holder draws a line to where their gun is kept (and their cover, see **Officer cover**), and, while they look
+    away, a yellow line and ring at what they turn to, labelled "looking away"; with `Intel` selected in Play, each held pocket draws
+    the cells hidden now as small squares (grey once found empty), its exits green while watched (in a watcher's cone and
+    line) and grey while not (worked out as it draws), ringed where they run on past reach, a cross at its centre, and how long nobody has seen
     her against Hold Time.
 - **Rearm** (`RearmState`): an unarmed enemy goes for the nearest free gun within Rearm Radius.
   Free means loose, resting, not on the chain and not claimed by another enemy. It picks the gun

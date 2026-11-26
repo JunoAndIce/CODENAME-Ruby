@@ -75,17 +75,31 @@ public class EnemyVision
     /// Aggro's contact test: she is in sight, at any distance. Lose Sight Time ends the hunt, not a radius: a
     /// give-up radius used to make two rules of one idea, sight past it still teaching them where she was while
     /// counting as no contact. Never for a provoked enemy who hasn't laid eyes on her (StillProvokedUnseen), which
-    /// also keeps them from giving their fight mates contact (FightBoard.AnyInContact) that they haven't got.
+    /// also keeps them from giving their fight mates contact (FightBoard.AnyInContact) that they haven't got. While they
+    /// hold a hiding pocket she must also be in their cone (FacingHerWhileHolding).
     /// </summary>
-    public bool InContactWithPlayer() => !StillProvokedUnseen() && CanSeePlayer();
+    public bool InContactWithPlayer() => !StillProvokedUnseen() && CanSeePlayer() && FacingHerWhileHolding();
 
     /// <summary>
     /// Whether the hunt may use where Ruby really is: a clear line to her, at any distance, the all-round
     /// sight Aggro gives. Every reader of sight in the hunt asks this and not CanSeePlayer (the chase, the
     /// firing spot, shooting, holding the band, the call-out), so a provoked enemy who hasn't laid eyes on
-    /// her can't see her by any of them.
+    /// her can't see her by any of them. While they hold a hiding pocket, only with her in their cone
+    /// (FacingHerWhileHolding).
     /// </summary>
-    public bool CanTrackPlayer() => !StillProvokedUnseen() && CanSeePlayer();
+    public bool CanTrackPlayer() => !StillProvokedUnseen() && CanSeePlayer() && FacingHerWhileHolding();
+
+    /// <summary>
+    /// Holding the place she hid, their eyes are where they face and not all round: one looking away (EnemyCover.LookingAway,
+    /// the user: "some should [take their eyes off her]") really isn't looking, and a clear line to her behind them is no
+    /// sight. With the all-round sight Aggro gives, discipline would have been a gap in a watch that has none. True when
+    /// they hold no pocket (the search that follows one found empty included), so the hunt keeps the sight it always had.
+    /// </summary>
+    private bool FacingHerWhileHolding()
+    {
+        if (_enemy.Cover == null || !_enemy.Cover.HoldsPocket) return true;
+        return _enemy.Player != null && InCone(_enemy.Player.transform.position);
+    }
 
     /// <summary>
     /// Provoked and still blind to her: EnemyController.ProvokedUnseen, cleared here the first time she is
