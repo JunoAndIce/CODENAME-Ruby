@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: df81ddc38bae7e945a835735059fe898
+guid: e312c3c9ee945bf4ba3262346bdf3507
 NativeFormatImporter:
   externalObjects: {}
   mainObjectFileID: 2100000
@@ -8,9 +8,9 @@ NativeFormatImporter:
   assetBundleVariant: 
 AssetOrigin:
   serializedVersion: 1
-  productId: 154271
-  packageName: Human Basic Motions FREE
-  packageVersion: 2.4.2
+  productId: 162341
+  packageName: Human Mega Animations Pack
+  packageVersion: 2.2
   assetPath: Assets/Kevin Iglesias/Human Animations/Unity Demo Scenes/Human Basic
     Motions/Materials/HumanBasicMotions_SceneDummy.mat
-  uploadId: 908942
+  uploadId: 1058342

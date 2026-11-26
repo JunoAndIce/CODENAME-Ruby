@@ -267,6 +267,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public Intel Intel { get; private set; }
     public Health Health { get; private set; }
     public IRagdollBody RagdollBody { get; private set; }
+    /// <summary>The model's animator, which matches a fallen body to a get-up; null on a model without one (warned in Awake).</summary>
+    public CharacterAnimator Pose { get; private set; }
     public GridNavigator Navigator { get; private set; }
     public PatrolState Patrol { get; private set; }
     public SearchingState Searching { get; private set; }
@@ -302,6 +304,9 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         if (!TryGetComponent(out IRagdollBody ragdoll))
             Debug.LogError($"{name} has no IRagdollBody — it cannot be thrown.", this);
         RagdollBody = ragdoll;
+        Pose = GetComponentInChildren<CharacterAnimator>(true);
+        if (Pose == null)
+            Debug.LogWarning($"{name} has no CharacterAnimator on their model: they aren't animated, and get up stood where they fell without a matched get-up.", this);
         Navigator = new GridNavigator(this);
         Arms = GetComponent<GunHolder>();
 
@@ -669,6 +674,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public WeaponHold Weapon => IsArmed ? WeaponHold.Pistol : WeaponHold.None;
     AnimBeat IAnimatedCharacter.Beat => Beat.Kind;
     public float BeatProgress => Beat.Progress;
+    float IAnimatedCharacter.GetUpProgress => Ragdoll.GetUpProgress;
 
     /// <summary>What its body is doing, for its animation. Firing, it aims; moving otherwise, it runs.</summary>
     public AnimStance Stance => _state.Current switch

@@ -34,8 +34,11 @@ chain or already down, the hit only hurts, so a swung enemy keeps swinging. **`K
 does the same at a given velocity instead, under the same guards: the chain's clothesline (see `grapple.md`)
 floors an enemy along its sweep, and nothing outside a character writes its velocity, so the owner launches it.
 `KnockDown()` is that with the body's own velocity; Ruby implements both, though nothing calls the second on her. **Getting up:** once a
-survivor's body settles, `RagdollState` stands it up and holds it still for Get Up Time (1 s, the
-stand-in for a get-up clip's length) before the table sends it hunting. Getting up, it's standing
+survivor's body settles, `RagdollState` stands it up and holds it still for Get Up Time (1 s) before the
+table sends it hunting, while the officer set's get-up clip that best fits how the body lies is scrubbed across
+that time. The model's `CharacterAnimator.TryPlaceGetUp` picks it and says where to stand the officer and which
+way to face them so the clip starts on the body, through `IRagdollBody.Recover(position, facing)`; plain
+`Recover()` stands it on the pelvis facing the root's way (Ruby, a grab mid-tumble, no match). See `animation.md`. Getting up, it's standing
 again: a hit at Knockdown Speed floors it once more (`RagdollState.Relaunch`, since `SetState` can't
 re-enter Ragdoll and would drop the knockdown silently). `RagdollState.Standing`
 covers the get-up and the moment after it before the table moves on: done in a physics step, it's
@@ -111,7 +114,8 @@ bone. The wizard's masses only set proportions.
     her shoves her limbs aside rather than being blocked by her 60 kg.
 - **Settled:** every bone stays below Settle Speed and Settle Angular Speed for Settle Time. Only
   the pelvis being still isn't enough, because a limb still swinging means she hasn't landed.
-- **`Recover`** stands the root up on the ground under the pelvis, facing as before, restores the
+- **`Recover`** stands the root up on the ground under the pelvis, facing as before (or, given a
+  position and facing, on the ground under that point, turned that way: a matched get-up), restores the
   weight and the capsule, then evaluates the Animator at once, so the mesh doesn't flash its ragdoll
   pose for a frame.
 - **`ApplyHit`** lands Hit Local Share (0.3) of the impulse on the limb nearest the point, so a

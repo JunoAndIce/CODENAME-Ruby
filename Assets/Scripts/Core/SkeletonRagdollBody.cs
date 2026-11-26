@@ -194,7 +194,12 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         foreach (Collider collider in _boneColliders) collider.isTrigger = true;
     }
 
-    public void Recover()
+    public void Recover() => Stand(null, null);
+
+    public void Recover(Vector3 position, Quaternion facing) => Stand(position, facing);
+
+    // Without a placement she stands on her pelvis, facing the way the root faces; with one, where and how it says.
+    private void Stand(Vector3? position, Quaternion? facing)
     {
         if (!_ready) return;
         Wake();
@@ -209,15 +214,16 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         Carry(false);
         SetBones(false);
 
-        // She gets up where her body lies, on whatever is under her pelvis.
+        // She gets up where her body lies, on whatever is under her pelvis (or under the placement, at the pelvis's height).
         Vector3 pelvis = _pelvis.position;
-        float ground = Physics.Raycast(pelvis + Vector3.up * GroundProbeLift, Vector3.down, out RaycastHit hit,
+        Vector3 over = position.HasValue ? new Vector3(position.Value.x, pelvis.y, position.Value.z) : pelvis;
+        float ground = Physics.Raycast(over + Vector3.up * GroundProbeLift, Vector3.down, out RaycastHit hit,
                                        GroundProbeLift + GroundProbeDepth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
             ? hit.point.y
-            : pelvis.y;
-        Vector3 standAt = new(pelvis.x, ground + _rootAboveFeet, pelvis.z);
+            : over.y;
+        Vector3 standAt = new(over.x, ground + _rootAboveFeet, over.z);
 
-        Vector3 forward = transform.forward;
+        Vector3 forward = facing.HasValue ? facing.Value * Vector3.forward : transform.forward;
         forward.y = 0f;
         if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
         Quaternion upright = Quaternion.LookRotation(forward.normalized, Vector3.up);

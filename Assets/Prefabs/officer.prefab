@@ -685,6 +685,7 @@ MonoBehaviour:
   _aimArmWeight: 1
   _carryPoint: {x: 0.2, y: 1, z: 0.35}
   _carryWeight: 1
+  _animationSet: {fileID: 11400000, guid: 5f5ff640456381945b333ca00b89bbde, type: 2}
 --- !u!1 &1828670204504199458 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2104548149105451012, guid: 2faa610713d3b3c439473daa55e8c60a, type: 3}

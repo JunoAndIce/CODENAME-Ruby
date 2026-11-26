@@ -23,7 +23,7 @@ MonoBehaviour:
     Left: {fileID: 3094330708855449807, guid: b702e254d5e77904da0429cfcbc77709, type: 3}
     ForwardLeft: {fileID: 3094330708855449807, guid: 3a4cf5e04ded562489d1c3b2da8c2d7a, type: 3}
   _restPistol:
-    Idle: {fileID: -2576967968662016515, guid: 56fd86b76fc74d24d83522069f5deb9b, type: 3}
+    Idle: {fileID: 600523866274876122, guid: 61c02aa4d54dd6149bfddf64b6a141fe, type: 3}
     Forward: {fileID: 3094330708855449807, guid: c133e3c197c12e04a9dd23bd0966910f, type: 3}
     ForwardRight: {fileID: 3094330708855449807, guid: dd9cde7e792f5f946b091935d7903296, type: 3}
     Right: {fileID: 3094330708855449807, guid: 2cd37dc84c089ac4981cd6d36abd33eb, type: 3}
@@ -53,7 +53,7 @@ MonoBehaviour:
     Left: {fileID: 3094330708855449807, guid: 9f9dbe8815370164d8a2214328af4f13, type: 3}
     ForwardLeft: {fileID: 3094330708855449807, guid: 2d491dc6ab8cc5045919954fe2601203, type: 3}
   _aimPistol:
-    Idle: {fileID: -2576967968662016515, guid: 56fd86b76fc74d24d83522069f5deb9b, type: 3}
+    Idle: {fileID: 7300238579497392160, guid: d5d65196dad7126438cf6f02f7d3c705, type: 3}
     Forward: {fileID: 3094330708855449807, guid: c133e3c197c12e04a9dd23bd0966910f, type: 3}
     ForwardRight: {fileID: 3094330708855449807, guid: dd9cde7e792f5f946b091935d7903296, type: 3}
     Right: {fileID: 3094330708855449807, guid: 2cd37dc84c089ac4981cd6d36abd33eb, type: 3}
@@ -65,11 +65,50 @@ MonoBehaviour:
   _turnLeft: {fileID: 0}
   _turnRight: {fileID: 0}
   _restrained: {fileID: -2576967968662016515, guid: 56fd86b76fc74d24d83522069f5deb9b, type: 3}
-  _getUp: {fileID: -2576967968662016515, guid: 56fd86b76fc74d24d83522069f5deb9b, type: 3}
-  _draw: {fileID: 0}
-  _notice: {fileID: 0}
-  _lose: {fileID: 0}
-  _standDown: {fileID: 0}
+  _getUps:
+  - {fileID: 3094330708855449807, guid: eacc54d9d8365904d94158fc710abf73, type: 3}
+  - {fileID: -71028729980777608, guid: ee76ae9461bf5a142b985023565d0ae8, type: 3}
+  - {fileID: 3094330708855449807, guid: b64140b43e4559b4194b522596f62db1, type: 3}
+  - {fileID: 3964780045412992172, guid: a308206bb4ccb144ab43d57a2508498a, type: 3}
+  _mirrorGetUps: 1
+  _getUpBlend: 0.3
+  _getUpStarts:
+  - Clip: {fileID: 3094330708855449807, guid: eacc54d9d8365904d94158fc710abf73, type: 3}
+    Mirrored: 0
+    BodyRotation: {x: -0.7046318, y: 0.026579343, z: -0.058766603, w: 0.70663583}
+    BodyPosition: {x: 0.0029883673, y: 0.16590905, z: -0.12073374}
+  - Clip: {fileID: 3094330708855449807, guid: eacc54d9d8365904d94158fc710abf73, type: 3}
+    Mirrored: 1
+    BodyRotation: {x: -0.7046318, y: -0.026579343, z: 0.058766603, w: 0.70663583}
+    BodyPosition: {x: -0.0029883673, y: 0.16590905, z: -0.12073374}
+  - Clip: {fileID: -71028729980777608, guid: ee76ae9461bf5a142b985023565d0ae8, type: 3}
+    Mirrored: 0
+    BodyRotation: {x: 0.67252225, y: 0.0106500825, z: -0.009637876, w: 0.7399376}
+    BodyPosition: {x: -0.0031435394, y: 0.1157651, z: 0.14018463}
+  - Clip: {fileID: -71028729980777608, guid: ee76ae9461bf5a142b985023565d0ae8, type: 3}
+    Mirrored: 1
+    BodyRotation: {x: 0.67252225, y: -0.0106500825, z: 0.009637876, w: 0.7399376}
+    BodyPosition: {x: 0.0031435394, y: 0.1157651, z: 0.14018463}
+  - Clip: {fileID: 3094330708855449807, guid: b64140b43e4559b4194b522596f62db1, type: 3}
+    Mirrored: 0
+    BodyRotation: {x: 0.13089328, y: -0.005367845, z: 0.002739898, w: 0.9913782}
+    BodyPosition: {x: -0.0007204856, y: 0.31504497, z: -0.045234635}
+  - Clip: {fileID: 3094330708855449807, guid: b64140b43e4559b4194b522596f62db1, type: 3}
+    Mirrored: 1
+    BodyRotation: {x: 0.13089328, y: 0.005367845, z: -0.002739898, w: 0.9913782}
+    BodyPosition: {x: 0.0007204856, y: 0.31504497, z: -0.045234635}
+  - Clip: {fileID: 3964780045412992172, guid: a308206bb4ccb144ab43d57a2508498a, type: 3}
+    Mirrored: 0
+    BodyRotation: {x: -0.70612085, y: -0.005975464, z: -0.008953188, w: 0.70800954}
+    BodyPosition: {x: -0.00053592585, y: 0.10569674, z: -0.03314178}
+  - Clip: {fileID: 3964780045412992172, guid: a308206bb4ccb144ab43d57a2508498a, type: 3}
+    Mirrored: 1
+    BodyRotation: {x: -0.70612085, y: 0.005975464, z: 0.008953188, w: 0.70800954}
+    BodyPosition: {x: 0.00053592585, y: 0.10569674, z: -0.03314178}
+  _draw: {fileID: 3094330708855449807, guid: a67a4377b8280b94f8a13de0142da19f, type: 3}
+  _notice: {fileID: -2009470540334106424, guid: cc2f7ce0097d7254f965e77b2d1124a9, type: 3}
+  _lose: {fileID: -8952071985365111961, guid: 4026af04b116d1d478aff2545dd70b31, type: 3}
+  _standDown: {fileID: 720713466639960245, guid: a8912819c9bdf7e4e8b7f41881b45dbc, type: 3}
   _upperBodyMask: {fileID: 31900000, guid: 142a22760aae7114f82e9cfc781709d0, type: 2}
   _grip: {fileID: 3094330708855449807, guid: a92ad04671c1e2c42ab2feb0e9ac684c, type: 3}
   _gripMask: {fileID: 31900000, guid: 742dda8cea256e347a5e36860b12ce91, type: 2}
