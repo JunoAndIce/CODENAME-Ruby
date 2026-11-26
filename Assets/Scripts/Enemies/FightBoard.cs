@@ -147,6 +147,13 @@ public class FightBoard
         HidingPocket pocket = fight.Pocket;
         if (pocket == null) return;
 
+        // The pocket's witness rule counts the pool's report as known to every member, but a holder must know it by their
+        // own newest fact (HidingPocket.KnownBy): decided from the pool's report with every member's newest a sound, the
+        // fight can hold a place nobody holds. Said once per pocket, so the fight's "holds where Ruby hid" isn't
+        // taken for a hold that someone acts on.
+        if (fight.FirstSeenPocket(pocket) && !AnyKnows(fight, pocket))
+            DebugLog.Info($"{fight} holds the pocket at {pocket.Fact.Position}, but nobody in it knows of where Ruby went down (no member's newest fact is that sighting or lies near it): nobody holds it until one does, and the hunt goes on.", _intel);
+
         // No hold lasts for ever (the user's pick, after step 2's play-test): officers who can't see into the pocket
         // and don't move held an empty corner for good. Counted from the last time anyone in the fight saw her (the
         // pocket's own sighting, if the board's record is older), so only seeing her starts it over, a pop-out within
@@ -400,6 +407,13 @@ public class FightBoard
         return false;
     }
 
+    private static bool AnyKnows(Fight fight, HidingPocket pocket)
+    {
+        foreach (EnemyController member in fight.MemberList)
+            if (InAggro(member) && pocket.KnownBy(member)) return true;
+        return false;
+    }
+
     private static bool AnyHolding(Fight fight)
     {
         foreach (EnemyController member in fight.MemberList)
@@ -503,6 +517,7 @@ public class FightBoard
             // The one place a claim is guaranteed to go with its owner, whichever way they left (dead, grabbed,
             // destroyed). A destroyed key is still the same dictionary key.
             fight.Release(member);
+            fight.ReleaseCover(member);
             fight.ReleaseSlot(member);
             if (member == null) continue;   // destroyed: nothing more to clear
             member.Fight = null;

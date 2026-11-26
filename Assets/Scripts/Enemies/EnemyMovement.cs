@@ -28,6 +28,13 @@ public class EnemyMovement
     private Vector3 _sweepWay;
     private float _lastSweepStep = float.NegativeInfinity;
 
+    // The facing walk: they walk along _faceWay while their body turns to keep a point in front of it, a cover walk with
+    // the gun on the pocket. As with the sweep, the way is held apart from their facing, which every other walk reads it from.
+    private bool _faceNextMove;
+    private Vector3 _faceAt;
+    private Vector3 _faceWay;
+    private float _lastFaceStep = float.NegativeInfinity;
+
     // The last physics step a walk went through MoveToward. A walk that didn't run the step before, or that
     // stopped or backed away since, is setting off, not bending (see MoveToward).
     private float _lastWalkStep = float.NegativeInfinity;
@@ -85,7 +92,12 @@ public class EnemyMovement
         _sweepNextMove = false;
         if (sweeping && Time.fixedTime - _lastSweepStep > Time.fixedDeltaTime * 1.5f) _sweepWay = transform.forward;
 
-        Vector3 heading = sweeping ? _sweepWay : transform.forward;
+        // Likewise picked up when a facing walk begins.
+        bool facing = _faceNextMove;
+        _faceNextMove = false;
+        if (facing && Time.fixedTime - _lastFaceStep > Time.fixedDeltaTime * 1.5f) _faceWay = transform.forward;
+
+        Vector3 heading = sweeping ? _sweepWay : facing ? _faceWay : transform.forward;
         heading.y = 0f;
         float fitted = speed;
         // Closer than 10 cm there is no direction worth turning to: keep the heading and speed.
@@ -101,10 +113,18 @@ public class EnemyMovement
             if (mustReach)
                 fitted = Steering.SpeedToFit(speed, _enemy.TurnSpeed, distance, Vector3.Angle(heading, direction));
             heading = Steering.TurnToward(heading, direction, _enemy.TurnSpeed * Time.fixedDeltaTime);
-            transform.rotation = Quaternion.LookRotation(heading, Vector3.up);
+            // A facing walk turns the body to its point below instead: the legs and the view don't follow the way.
+            if (!facing) transform.rotation = Quaternion.LookRotation(heading, Vector3.up);
         }
         else if (heading.sqrMagnitude > 0.0001f)
             heading.Normalize();
+
+        if (facing)
+        {
+            _faceWay = heading;
+            _lastFaceStep = Time.fixedTime;
+            TurnToward(_faceAt);
+        }
 
         if (sweeping)
         {
@@ -358,6 +378,31 @@ public class EnemyMovement
         NavResult result = WanderTo(spot, speed);
         _sweepNextMove = false;
         return result;
+    }
+
+    /// <summary>
+    /// The same walk with their body turned to a point instead of their way, at Turn Speed: a cover walk keeps the gun on
+    /// the pocket. Only the next move faces, so it can't outlive the walk that asked for it.
+    /// </summary>
+    public NavResult WalkFacing(Vector3 spot, float reach, float speed, Vector3 faceAt)
+    {
+        _faceNextMove = true;
+        _faceAt = faceAt;
+        NavResult result = WalkTo(spot, reach, speed);
+        _faceNextMove = false;
+        return result;
+    }
+
+    /// <summary>
+    /// One straight step toward a point, body turned to another, never along a route: the last few steps of a cover walk,
+    /// from where the route left them to the exact spot, or to the peek beside it. The caller checked the way is open.
+    /// </summary>
+    public void StepFacing(Vector3 spot, float speed, Vector3 faceAt)
+    {
+        _faceNextMove = true;
+        _faceAt = faceAt;
+        MoveToward(spot, speed, true);
+        _faceNextMove = false;
     }
 
     /// <summary>Walk until within reach of a point, along an A* route.</summary>

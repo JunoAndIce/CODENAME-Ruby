@@ -23,6 +23,11 @@ public class Fight
     private float _failedFactTime;
     private Vector3 _failedFactPosition;
     private bool _loggedNoSpot;
+    // The cover each officer holding the pocket has claimed (CoverSpots), apart from the firing spots: cover is round
+    // the pocket, firing spots round Ruby, and a hold ending must be able to drop the one without the other.
+    private readonly Dictionary<EnemyController, CoverSpot> _cover = new();
+    private bool _loggedNoMuzzle;
+    private HidingPocket _checkedPocket;
     private bool _hasPocketDecision;
     private float _pocketDecisionTime;
     private bool _hasHoldSkip;
@@ -71,6 +76,41 @@ public class Fight
             if (PathGrid.FlatDistance(claim.Value, spot) < spacing) return true;
         }
         return false;
+    }
+
+    /// <summary>They take a cover spot as theirs (CoverSpots.TryPick). Replaces the one they held.</summary>
+    public void ClaimCover(EnemyController who, CoverSpot spot) => _cover[who] = spot;
+
+    /// <summary>They give up their cover, if they held any. Safe on a destroyed member.</summary>
+    public void ReleaseCover(EnemyController who) => _cover.Remove(who);
+
+    public bool TryGetCover(EnemyController who, out CoverSpot spot) => _cover.TryGetValue(who, out spot);
+
+    /// <summary>Whether a cover claim other than theirs has its stand within spacing of a point, measured flat.</summary>
+    public bool IsCoverClaimedNear(Vector3 point, float spacing, EnemyController except)
+    {
+        foreach (KeyValuePair<EnemyController, CoverSpot> claim in _cover)
+        {
+            if (claim.Key == null || claim.Key == except) continue;
+            if (PathGrid.FlatDistance(claim.Value.Stand, point) < spacing) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Says once per fight that Ruby's muzzle height is unknown (nothing can be shielded from it): true the first time only.</summary>
+    public bool FirstNoMuzzle()
+    {
+        if (_loggedNoMuzzle) return false;
+        _loggedNoMuzzle = true;
+        return true;
+    }
+
+    /// <summary>True the first time it is asked of this pocket: the board checks a built pocket once, when it first sees it.</summary>
+    public bool FirstSeenPocket(HidingPocket pocket)
+    {
+        if (_checkedPocket == pocket) return false;
+        _checkedPocket = pocket;
+        return true;
     }
 
     /// <summary>The ways out of where Ruby was last known to vanish, made from the newest fact a hunter holds. Null when there is none.</summary>
@@ -143,13 +183,16 @@ public class Fight
 
     /// <summary>
     /// Stops holding: she's in the open, it was found empty and its holders have left, or a new place couldn't be
-    /// held. Cover claims and roles go with it once the fight hands them out: they belong to this pocket. The hold's
+    /// held. Cover claims go with it (and roles, once the fight hands them out): they belong to this pocket. The hold's
     /// start goes too: the next pocket set begins a hold of its own.
     /// </summary>
     public void ClearPocket()
     {
         Pocket = null;
         PocketFoundEmpty = false;
+        // Cover is round the pocket: with it gone every claim is. Each holder drops their own side of it when they act on
+        // the change (EnemyCover.CatchUp), after their pause.
+        _cover.Clear();
     }
 
     public void MarkPocketEmpty() => PocketFoundEmpty = true;

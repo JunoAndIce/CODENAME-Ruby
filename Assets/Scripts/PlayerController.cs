@@ -65,6 +65,7 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
     private bool _peekHeld;
     private bool _triggerPressed;
     private GrappleController _grapple;
+    private GunController _gun;
     private Health _health;
     private IRagdollBody _ragdoll;
     private bool _downed;        // knocked down: physics owns the body until she gets up, or revives if dead
@@ -79,6 +80,12 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
     private Transform _chainHand;
 
     public Vector3 AimPoint => _aimPoint;
+
+    /// <summary>
+    /// How high her Fire Point is over her root, read live from her revolver: what officers' cover is judged against (a crate
+    /// she can shoot over doesn't shield). NaN, with an error at Awake, when she has no GunController or it has no Fire Point.
+    /// </summary>
+    public float MuzzleHeight => _gun != null && _gun._firePoint != null ? _gun._firePoint.position.y - transform.position.y : float.NaN;
     // Without a hand (logged at start) the chain is drawn from her centre, so it still shows.
     public Vector3 ChainHand => _chainHand != null ? _chainHand.position : _myRigidbody.worldCenterOfMass;
     public bool TriggerPressed => _triggerPressed;
@@ -103,6 +110,15 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
     {
         point = _aimPoint;
         return !_downed;
+    }
+
+    void Awake()
+    {
+        // Her revolver rides her hand bone, under her. Found once: the muzzle's height is read live from it, since her
+        // hand swings with her walk (MuzzleHeight).
+        _gun = GetComponentInChildren<GunController>(true);
+        if (_gun == null)
+            Debug.LogError($"{name} has no GunController among her children, so her muzzle height is unknown: officers can't tell what shields them from her, and take no cover.", this);
     }
 
     void Start()

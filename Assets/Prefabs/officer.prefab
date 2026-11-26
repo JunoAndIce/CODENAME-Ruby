@@ -180,6 +180,8 @@ MonoBehaviour:
   _speakInterval: 2
   _guessDistance: 10
   _spotSpacing: 2
+  _coverMoveFactor: 0.6
+  _peekStep: 1
   _attackNearRadius: 20
   _attackNearTime: 15
   _sentToLookThreshold: 3

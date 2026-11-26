@@ -73,9 +73,11 @@ public class HidingPocket
     private bool[] _hidden;               // per ground cell, as of the last test
     private EnemyController[] _seer;      // per ground cell, the first who saw it at the last test: asked first next time
 
-    // The cells hidden when the pocket was made, for Near with the cells hidden now: a floor that doesn't shrink as
-    // officers see more of it, so a holder's knowledge and the pop-out test don't flicker with the watch.
-    private readonly List<Vector3> _builtCells = new();
+    // The ground that was hidden when the hold began, plus whatever each re-flood of it found hidden then (ContinueHold):
+    // what officer cover judges its sight against.
+    private readonly List<Vector3> _holdCells = new();
+    // Where she ducked down: this pocket's V, then the V of each earlier pocket of the same hold (ContinueHold), for Near.
+    private readonly List<Vector3> _vanishes = new();
 
     private readonly List<Vector3> _cells = new();
     private readonly List<PocketExit> _exits = new();
@@ -96,6 +98,7 @@ public class HidingPocket
         _reach = reach;
         HoldSince = fact.Time;
         HoldId = ++_nextHoldId;
+        _vanishes.Add(fact.Position);
     }
 
     /// <summary>The sighting she vanished from: its position is where she went down (V).</summary>
@@ -115,6 +118,22 @@ public class HidingPocket
     {
         HoldSince = Mathf.Min(HoldSince, previous.HoldSince);
         HoldId = previous.HoldId;
+
+        // Where she ducked down carries over as HoldSince does: Near counts every place of this hold, so a holder still on an
+        // earlier V's fact after a re-flood stays a holder.
+        for (int i = 0; i < previous._vanishes.Count; i++)
+            _vanishes.Add(previous._vanishes[i]);
+
+        // The hold's ground carries over: this build's cells come from the eyes of the moment, officers already in cover
+        // included, so everything they see is missing from it, and their cover would fail a sight test against it as it
+        // did against the live exits. Union, skipping a cell both have.
+        for (int i = 0; i < previous._holdCells.Count; i++)
+        {
+            bool known = false;
+            for (int j = 0; j < _holdCells.Count && !known; j++)
+                known = PathGrid.FlatDistance(_holdCells[j], previous._holdCells[i]) < 0.01f;
+            if (!known) _holdCells.Add(previous._holdCells[i]);
+        }
     }
 
     /// <summary>
@@ -136,6 +155,16 @@ public class HidingPocket
     /// was when nothing is hidden (the pocket is empty, and its holders are on their way to search).
     /// </summary>
     public Vector3 Centre { get; private set; }
+
+    /// <summary>
+    /// The cells that were hidden when the hold began, on the floor, plus those each re-flood of the hold found hidden
+    /// (ContinueHold): fixed for the hold's life, unlike Cells and Exits, which follow what the watchers see now. A new
+    /// hold (a new place) starts fresh. Officer cover judges what it sees against these: a spot seen into from is what
+    /// makes cells seen, so against the live set a spot that sees the pocket would shrink it out from under itself and
+    /// fail the same test next refresh, and a re-flood's own build, made with officers already in cover, leaves out
+    /// everything they see.
+    /// </summary>
+    public IReadOnlyList<Vector3> HoldCells => _holdCells;
 
     /// <summary>The ground within reach that no member sees right now (as of the last Refresh), on the floor.</summary>
     public IReadOnlyList<Vector3> Cells => _cells;
@@ -163,7 +192,7 @@ public class HidingPocket
 
     /// <summary>
     /// Whether they know Ruby went down here: their newest fact about her is the one it was made from (they saw her
-    /// vanish, or heard the call-out or the pool: no psychic knowledge), or any fact of any kind within reach of it no
+    /// vanish, or heard the call-out or the pool: no psychic knowledge), or any fact of any kind within reach of where she went down no
     /// older than the start of this hold (HoldSince). Any kind, not only their own sighting: a holder who only heard
     /// the pop-out called out would otherwise drop the hold, leave cover and shuffle for a glimpse a mate had, which
     /// the spec's pop-out rule forbids. From the hold's start, not this pocket's fact: a re-flood moves the pocket to
@@ -179,18 +208,17 @@ public class HidingPocket
     }
 
     /// <summary>
-    /// Whether a point lies within reach, measured flat, of a cell hidden when the pocket was made or of one hidden now.
-    /// Not the live set alone: a holder's knowledge and the pop-out test would flicker each refresh as the watch moved.
-    /// Nor every cell ever hidden: on a long hold, cells hidden for a moment (a mate thrown, an officer walking) grew it
-    /// toward the whole flood, until she could be seen metres off and still count as popping out, which restarts Hold
-    /// Time and keeps holders standing.
+    /// Whether a point lies within reach, measured flat, of where she ducked down: this pocket's V, or the V of an earlier
+    /// pocket of the same hold (each re-flood ContinueHold joined carries its own). Not of the hidden ground: that grows
+    /// with the watch and with the size of the crate (up to some 6 m from V at a 3 m reach), so "in it" reached metres into
+    /// the open, and she counted as popped out but still in the pocket while standing in plain sight, which restarts Hold
+    /// Time and kept the hold going for good. The earlier Vs count because a holder still on an earlier V's fact after a
+    /// re-flood (KnownBy) would otherwise drop out of cover.
     /// </summary>
     public bool Near(Vector3 point, float reach)
     {
-        for (int i = 0; i < _builtCells.Count; i++)
-            if (PathGrid.FlatDistance(_builtCells[i], point) <= reach) return true;
-        for (int i = 0; i < _cells.Count; i++)
-            if (PathGrid.FlatDistance(_cells[i], point) <= reach) return true;
+        for (int i = 0; i < _vanishes.Count; i++)
+            if (PathGrid.FlatDistance(_vanishes[i], point) <= reach) return true;
         return false;
     }
 
@@ -257,7 +285,7 @@ public class HidingPocket
             return false;
         }
         for (int i = 0; i < built._ground.Count; i++)
-            if (built._hidden[i]) built._builtCells.Add(built._ground[i]);
+            if (built._hidden[i]) built._holdCells.Add(built._ground[i]);
         built.FindRunOn(seed);
         built.Recompute();
         // The build was a full test with the members' eyes: it stands as the first refresh while the same eyes watch.

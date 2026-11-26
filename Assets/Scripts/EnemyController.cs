@@ -51,6 +51,10 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     [Tooltip("The least distance between two fighters' firing spots, in metres, measured flat. Each armed enemy in a fight claims a spot of their own round Ruby and nobody else takes one this close to it. Also how far past their band Ruby moves before they pick again (half of it).")]
     [FormerlySerializedAs("_squadSpacing")] [SerializeField, Min(0.5f)] private float _spotSpacing = 2f;
+    [Tooltip("How fast they walk between cover spots, and to a firing spot when they have no cover, as a share of Patrol Speed: slow, gun up on where Ruby went down. 1 is Patrol Speed itself.")]
+    [SerializeField, Range(0.1f, 1f)] private float _coverMoveFactor = 0.6f;
+    [Tooltip("How far, in metres, they step to one side of tall cover to see round it (and back to reload). Low cover, which they see over, needs no step.")]
+    [SerializeField, Min(0.25f)] private float _peekStep = 1f;
 
     [Header("Suspicion")]
     [Tooltip("A disturbance within this distance of where Ruby was last reported is searched for as an attack, not a problem, while that report is recent (Attack Near Time). Measured flat, in metres.")]
@@ -528,6 +532,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public Fight Fight { get; internal set; }
 
     public float SpotSpacing => _spotSpacing;
+    public float CoverMoveFactor => _coverMoveFactor;
+    public float PeekStep => _peekStep;
 
     /// <summary>
     /// Provoked to their limit and sent after Ruby (EnemyReactions.GoAfterRed), they have not yet had her in

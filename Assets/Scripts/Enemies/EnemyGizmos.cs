@@ -107,6 +107,29 @@ internal static class EnemyGizmos
             Gizmos.DrawWireSphere(enemy.Cover.AimPoint, 0.2f);
         }
 
+        // Their cover round the pocket (CoverSpots): where they stand (a filled square) and where they watch from (hollow; the
+        // same spot for low cover, which they see over), a line between, and one to the spot they walk to. No cover is a
+        // rule, not a fault, so it is marked, and their firing spot (below) shows where they hold instead.
+        if (Application.isPlaying && enemy.Cover != null && enemy.Cover.Holding)
+        {
+            if (enemy.Cover.TryGetSpot(out CoverSpot cover))
+            {
+                Vector3 stand = cover.Stand + Vector3.up * 0.05f;
+                Vector3 peek = cover.Peek + Vector3.up * 0.05f;
+                Gizmos.color = cover.Low ? new Color(0.3f, 0.9f, 1f) : new Color(0.2f, 0.6f, 1f);
+                Gizmos.DrawCube(stand, new Vector3(0.45f, 0.1f, 0.45f));
+                Gizmos.DrawWireCube(peek, new Vector3(0.6f, 0.1f, 0.6f));
+                Gizmos.DrawLine(stand, peek);
+                Gizmos.DrawLine(enemy.transform.position, stand);
+            }
+            if (enemy.Cover.NoCover)
+            {
+#if UNITY_EDITOR
+                UnityEditor.Handles.Label(enemy.transform.position + Vector3.up * 1.2f, "no cover");
+#endif
+            }
+        }
+
         // The firing spot they have claimed in their fight, and the way they'd walk to it.
         if (Application.isPlaying && enemy.TryGetFiringSpot(out Vector3 firingSpot))
         {

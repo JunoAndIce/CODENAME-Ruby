@@ -46,7 +46,7 @@ public class Intel : MonoBehaviour
     [SerializeField, Min(0f)] private float _searchMinimumTime = 5f;
 
     [Header("Fights")]
-    [Tooltip("How far round the place Ruby ducks behind cover a fight holds as her hiding place (the pocket), in path metres from where she vanished: the ground within it that no member can see, joined to that place. Also the pop-out test, as a flat distance to the pocket's nearest cell: seen again within it, she popped out and is still in the pocket; farther, she's in the open and the hold ends.")]
+    [Tooltip("How far round the place Ruby ducks behind cover a fight holds as her hiding place (the pocket), in path metres from where she vanished: the ground within it that no member can see, joined to that place. Also the pop-out test, as a flat distance to where she went down (or an earlier place of the same hold, after a duck back): seen again within it, she popped out and is still in the pocket; farther, she's in the open and the hold ends.")]
     [SerializeField, Min(0.5f)] private float _pocketReach = 3f;
     [Tooltip("A fight holds only where Ruby hid, not where she ran on: moving when she vanished, with her heading within this many degrees of hidden ground that runs on past Pocket Reach, she ran on, and they cover the ways out instead of holding a corner she ran past. Behind a crate against a wall the hidden ground ahead of her ends, so she hid.")]
     [SerializeField, Range(0f, 90f)] private float _runOnAngle = 45f;
