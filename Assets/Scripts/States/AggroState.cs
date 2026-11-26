@@ -620,9 +620,12 @@ public class AggroState : EnemyStateBase
         if (!FireAtHer()) Enemy.Arms.Lower();
     }
 
-    // Holding a pocket (EnemyCover): at her when they have her, as Shoot fires, and otherwise the gun held on the
-    // pocket, never on where she really is behind the crate. Within range only, as everywhere in the hunt: beyond it
-    // the gun stays down.
+    // Holding a pocket (EnemyCover): at her when they have her, as Shoot fires; else, holding her down (Cover.Suppressing: a
+    // Watcher or a Holder at their cover's watch point), fire at the pocket's exit nearest them, raised to her muzzle height, so
+    // the bullets strike the cover; otherwise the gun held on the pocket, never on where she really is behind the crate. Within
+    // range only, as everywhere in the hunt: beyond it the gun stays down. Suppressing is a second fire path beside Shoot's, not a
+    // change to it: Shoot fires at her real position, and this at a point while she is unseen. Firing stays "shooting at her", so
+    // the stance, the draw and anything else reading it don't take suppression for a shot at her; Aiming is true meanwhile.
     private void HoldShoot(bool inSight)
     {
         Firing = false;
@@ -630,11 +633,28 @@ public class AggroState : EnemyStateBase
         if (!Enemy.IsArmed) return;
         if (LowerForReload()) return;
         if (inSight && FireAtHer()) return;
+        if (!inSight && SuppressAtPocket()) return;
 
         AimPoint = Enemy.Cover.AimPoint;
         Aiming = Enemy.Cover.Aims && Enemy.Arms.InRange(AimPoint);
         if (Aiming) Enemy.Arms.AimAt(AimPoint);
         else Enemy.Arms.Lower();
+    }
+
+    // Not tracking her, holding her down: aim and fire at the pocket's exit, in range, never reloading (HoldShoot has checked) and only while
+    // Ruby is on her feet: knocked down or dead behind the crate, nobody keeps shooting it. False,
+    // with nothing aimed, otherwise; the caller holds the gun on the pocket as before. Armed only: the caller checks.
+    private bool SuppressAtPocket()
+    {
+        if (!Enemy.Cover.Suppressing || !Enemy.PlayerIsUp) return false;
+        Vector3 point = Enemy.Cover.SuppressPoint;
+        if (!Enemy.Arms.InRange(point)) return false;
+
+        AimPoint = point;
+        Aiming = true;
+        Enemy.Arms.AimAt(point);
+        Enemy.Arms.TryFireAt(point);
+        return true;
     }
 
     // Covering a way out while a mate has her (FaceHerFromSlot): the gun held on where the mate sees her, never fired

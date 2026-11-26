@@ -124,6 +124,11 @@ public class FightBoard
         float reach = _intel.PocketReach;
         bool contact = InContact(fight, out EnemyController spotter);
         if (contact) fight.NoteContact(Time.time);
+        // Ruby's own noise a holder heard since the last advance restarts the Hold Time clock as contact does (the user's pick,
+        // 2026-11-26). Hear runs outside this advance and only records it (EnemyCover.OnNoise): LostPlayer reads nothing a
+        // Tick or FixedTick wrote, and the clock is read below, in the advance.
+        foreach (EnemyController member in fight.MemberList)
+            if (member != null && member.Cover.TakeNoise(out float heard)) fight.NoteSign(heard);
 
         // Seen farther than Pocket Reach from it, she's in the open: the hold is over and firing spots take over.
         // Within reach she popped out of it and is still in it, and everyone keeps their place.
@@ -155,12 +160,13 @@ public class FightBoard
             DebugLog.Info($"{fight} holds the pocket at {pocket.Fact.Position}, but nobody in it knows of where Ruby went down (no member's newest fact is that sighting or lies near it): nobody holds it until one does, and the hunt goes on.", _intel);
 
         // No hold lasts for ever (the user's pick, after step 2's play-test): officers who can't see into the pocket
-        // and don't move held an empty corner for good. Counted from the last time anyone in the fight saw her (the
-        // pocket's own sighting, if the board's record is older), so only seeing her starts it over, a pop-out within
-        // reach included; a re-flood comes from a sighting, so it starts over with one and never on its own.
+        // and don't move held an empty corner for good. Counted from the last sign of her anyone in the fight had: seeing her
+        // or a noise of hers a holder heard (the pocket's own sighting, if the board's record is older), so only a sign of her
+        // starts it over, a pop-out within reach included; a re-flood comes from a sighting, so it starts over with one and
+        // never on its own.
         if (!contact && fight.Unseen(pocket) >= _intel.HoldTime)
         {
-            DebugLog.Info($"{fight}: nobody has seen Ruby for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}: they give up holding it and hunt the ways out.", _intel);
+            DebugLog.Info($"{fight}: nobody has had a sign of Ruby (seen her, or heard a noise of hers) for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}: they give up holding it and hunt the ways out.", _intel);
             ReleasePocket(fight);
             return;
         }
@@ -185,7 +191,53 @@ public class FightBoard
         {
             DebugLog.Info($"{fight} drops the empty pocket at {pocket.Fact.Position}: everyone who held it has gone to search.", _intel);
             fight.ClearPocket();
+            return;
         }
+
+        DealRoles(fight);
+    }
+
+    // How long a role-holder who stopped being able without leaving the fight (a Rearm, a provoked flip, out of range) is waited
+    // for, and the least time between two deals for arrivals: against shuffling (spec 5, "damping").
+    private const float LossWait = 1f;
+    private const float ArrivalGap = 1f;
+
+    private readonly List<EnemyController> _able = new();
+
+    // The roles of the crate fight (spec 5), dealt by CoverRoles when a pocket is first held and again when the headcount of the
+    // able changes, damped: a loss that lasts (dead, grabbed, knocked down: Prune says so) deals again at once; one that may
+    // not (Rearm, a provoked flip, out of range) waits LossWait and deals only if it still holds; an arrival deals at most once
+    // a second. A Charger is kept by the deal itself unless they are the one lost. Decided here with the pocket, in the advance
+    // before the enemies, so each officer's next cover pick reads this frame's roles. It never moves anyone.
+    private void DealRoles(Fight fight)
+    {
+        HidingPocket pocket = fight.Pocket;
+        if (pocket == null || fight.PocketFoundEmpty) return;
+
+        CoverRoles.CountAble(fight, _able);
+        bool deal = fight.DealtHold != pocket.HoldId || fight.TakeLastingLoss();
+
+        bool gone = false;
+        foreach (KeyValuePair<EnemyController, CoverRole> held in fight.Roles)
+            if (!_able.Contains(held.Key)) gone = true;
+        if (!gone)
+        {
+            fight.BriefLossSince = float.NaN;
+        }
+        else if (float.IsNaN(fight.BriefLossSince))
+        {
+            fight.BriefLossSince = Time.time;
+        }
+        else if (Time.time - fight.BriefLossSince >= LossWait)
+        {
+            deal = true;
+        }
+
+        if (!deal && Time.time >= fight.LastDeal + ArrivalGap)
+            foreach (EnemyController member in _able)
+                if (fight.RoleOf(member) == CoverRole.None) deal = true;
+
+        if (deal) CoverRoles.Deal(fight, _intel);
     }
 
     // Why a decision is put off or skipped, each said once per sighting (Fight.FirstHoldSkip).
@@ -519,6 +571,7 @@ public class FightBoard
             fight.Release(member);
             fight.ReleaseCover(member);
             fight.ReleaseSlot(member);
+            fight.LoseRole(member);
             if (member == null) continue;   // destroyed: nothing more to clear
             member.Fight = null;
             DebugLog.Info($"{member.name} leaves {fight}.", _intel);

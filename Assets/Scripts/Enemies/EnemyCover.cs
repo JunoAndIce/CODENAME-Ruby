@@ -11,7 +11,9 @@ using UnityEngine;
 /// them from her and still sees it, low (seen from the spot) or tall (seen from a step beside it, stepping back to reload).
 /// With no cover they hold at a firing spot round the pocket and look for cover each second. Firing on sight runs beside
 /// all of this (AggroState), never gated by it. They don't watch without a break: how often and how long they look away
-/// from the pocket is their Discipline (spec 3), and Ruby's noise snaps their eyes back (OnNoise).
+/// from the pocket is their Discipline (spec 3), and Ruby's noise snaps their eyes back (OnNoise). The fight deals each a role by
+/// headcount (CoverRoles): it decides what side of the band they ask cover on, whether they fire at the pocket while they hold
+/// her down (Suppressing), and, for a lone Watcher, when they move to look again (Cover Patience).
 /// </summary>
 public class EnemyCover
 {
@@ -68,6 +70,28 @@ public class EnemyCover
     private int _lookHold = -1;                // HoldId the once-per-hold look line was said for
     private int _noiseHold = -1;               // and the once-per-hold line for her noise: her revolver repeats
     private bool _warnedNoLookFacing;
+
+    // Their role in the hold (the fight's CoverRoles deal) and the side it asked: a change repicks their cover. A Watcher out of
+    // patience asks for a new look, once per Cover Patience.
+    private CoverRole _role;
+    private float? _bearing;
+    private bool _lookPick;
+    private float _nextLookMove;
+    private float _lookSince;                  // when the look spot they walk to was picked: a sign of her after it ends the look
+    private bool _saidLookKept;                // once per look
+    private int _noLookHold = -1;              // HoldId the once-per-hold "no cover, so no new look" line was said for
+
+    // The last sign of Ruby they met themselves: a sighting, or a noise of hers (which the board also folds into the fight's Hold
+    // Time clock in its advance: Hear runs outside it, so it only records the noise here).
+    private float _lastSign = float.NegativeInfinity;
+    private bool _noiseUnreported;
+    private float _noiseSignAt;
+
+    // Suppressing fire: standing exactly where they watch from (set by the walk, this step), and where the shots go.
+    private bool _settled;
+    private bool _hasSuppressAt;
+    private Vector3 _suppressAt;
+    private bool _warnedNoMuzzle;
 
     // Where they stand to hold. Cover first; with none, a firing spot round the pocket; with neither, where they are.
     private bool _hasCover;
@@ -167,6 +191,10 @@ public class EnemyCover
     {
         if (!HoldsPocket) return;
         bool wasAway = LookingAway;
+        // A sign of her, for Cover Patience and the fight's Hold Time (the user's pick, 2026-11-26): recorded here, taken by the board.
+        _lastSign = Time.time;
+        _noiseSignAt = Time.time;
+        _noiseUnreported = true;
         _noiseAt = at;
         _noiseUntil = Time.time + NoiseFaceTime;
         _lookingAway = false;
@@ -186,6 +214,53 @@ public class EnemyCover
 
     /// <summary>The gun is up on AimPoint while they hold (AggroState.HoldShoot still keeps it within range).</summary>
     public bool Aims { get; private set; }
+
+    /// <summary>
+    /// They hold her down with fire (spec 6): a Watcher or a Holder standing at their cover's watch point with their eyes on the
+    /// pocket (not looking away, not facing a noise). AggroState.HoldShoot adds what only it knows (not tracking her, the gun
+    /// loaded, Ruby on her feet) and fires at SuppressPoint. The pair's Coverer joins with the next step.
+    /// </summary>
+    public bool Suppressing { get; private set; }
+
+    /// <summary>
+    /// Where suppressing fire goes: the pocket's exit nearest them, raised to Ruby's muzzle height over where she went down, so
+    /// the bullets strike the cover. Refreshed with each pick, not each step, as the aim target is.
+    /// </summary>
+    public Vector3 SuppressPoint => _suppressAt;
+
+    /// <summary>
+    /// A Watcher's Cover Patience has run out and they have no cover to look from (a rule, said once per hold): the overlay marks
+    /// them, since nothing else shows why no look follows.
+    /// </summary>
+    public bool NoLook => _role == CoverRole.Watcher && !_hasCover && Time.time - LastSign >= _enemy.CoverPatience;
+
+    /// <summary>
+    /// The last time they, or their fight, had a sign of Ruby: the newest of the fight's (her in contact, or a noise of hers a
+    /// holder heard, as the board saw it), the pocket's own sighting, and their own noise or sighting not yet folded into the
+    /// fight's. A Watcher's Cover Patience counts from it. Read in steps and never by the table, so LostPlayer reads nothing it wrote.
+    /// </summary>
+    public float LastSign
+    {
+        get
+        {
+            float sign = _lastSign;
+            if (_enemy.Fight != null) sign = Mathf.Max(sign, _enemy.Fight.LastContact);
+            if (_pocket != null) sign = Mathf.Max(sign, _pocket.Fact.Time);
+            return sign;
+        }
+    }
+
+    /// <summary>
+    /// A noise of hers they heard that the board hasn't taken yet, once: FightBoard's advance folds it into the fight's Hold Time
+    /// clock (Fight.NoteSign), where the global rule allows it (OnNoise runs in Hear, outside the advance).
+    /// </summary>
+    public bool TakeNoise(out float at)
+    {
+        at = _noiseSignAt;
+        bool pending = _noiseUnreported;
+        _noiseUnreported = false;
+        return pending;
+    }
 
     /// <summary>
     /// Once a frame, from FightBoard's advance, after the fight has decided its hold (the user's pick 1A, after step 2's
@@ -267,11 +342,13 @@ public class EnemyCover
             }
             _enemy.Stop();
             Aims = false;
+            Suppressing = false;
             return;
         }
 
         Fight fight = _enemy.Fight;
         bool live = fight != null && fight.Pocket == _pocket;
+        TakeRole(fight, live, inSight);
         if (live && (_pickNow || Time.time >= _nextPick) && Time.time >= _lastPick + RepickGap) Pick(fight);
         if (!_hasAimTarget) RefreshAimTarget();
         TickLook(inSight);
@@ -283,6 +360,7 @@ public class EnemyCover
             : Time.time < _noiseUntil ? _noiseAt
             : LookingAway ? _lookAt
             : _aimTarget;
+        _settled = false;
         if (_hasCover)
         {
             // Tall cover: watch from the peek, and step back behind it while the gun is down to reload.
@@ -293,12 +371,67 @@ public class EnemyCover
         else Hold(inSight, faceAt);
 
         Aims = !LookingAway;
+        // Holding her down needs the gun up on the pocket and eyes on it: not while they look away or face a noise of hers.
+        // Not once the pocket is found empty (HoldsPocket): they are about to search, and nothing is left to hold down.
+        Suppressing = live && HoldsPocket && _settled && _hasCover && _hasSuppressAt && Aims && Time.time >= _noiseUntil
+            && _role is CoverRole.Watcher or CoverRole.Holder;
         Vector3 forward = _enemy.transform.forward;
         forward.y = 0f;
         Vector3 position = _enemy.transform.position;
         Vector3 aim = position + forward.normalized * PathGrid.FlatDistance(position, _aimTarget);
         aim.y = _aimTarget.y;
         AimPoint = aim;
+    }
+
+    // What the fight dealt them for this hold (CoverRoles). A change repicks their cover at once: a role asks for a side of the band
+    // (the Watcher the far half, an extra Holder a side nobody watches). Not live (the fight has let the pocket go, their pause
+    // running) they hold no role, so nothing is fired at a pocket the fight no longer holds. A Watcher with no sign of her for Cover
+    // Patience (the user: "they need to see Ruby again after 8 or so seconds") asks for a new look: they walk to another cover,
+    // slowly, that sees the ground nobody has seen, still in the far half. It is a careful look from range, never a charge, and it
+    // is what lets one officer do more than hold an empty crate for the Hold Time that remains.
+    private void TakeRole(Fight fight, bool live, bool inSight)
+    {
+        CoverRole role = live ? fight.RoleOf(_enemy) : CoverRole.None;
+        float? bearing = null;
+        if (live && fight.TryGetBearing(_enemy, out float side)) bearing = side;
+        if (role != _role || bearing != _bearing)
+        {
+            DebugLog.Info($"{_enemy.name}'s role in the hold is now {role}{(bearing.HasValue ? $", asking cover on the side at {bearing.Value:0} degrees" : "")}.", _enemy);
+            _role = role;
+            _bearing = bearing;
+            _pickNow = true;
+        }
+        if (inSight) _lastSign = Time.time;
+
+        // A look spot is held only until they arrive or a sign of her comes: after either the ordinary rule judges it.
+        if (_hasCover && _cover.ForLook && (_settled || LastSign > _lookSince)) EndLook(fight, live);
+
+        if (_role != CoverRole.Watcher || inSight || Time.time < _nextLookMove) return;
+        float quiet = Time.time - LastSign;
+        if (quiet < _enemy.CoverPatience) return;
+        if (!_hasCover)
+        {
+            // A ruled case, not a fault: a look is a walk from one cover to another, and they hold no cover (the no-cover rule). They
+            // hold at their firing spot and look for cover each second; a look follows once they find some.
+            if (_noLookHold != _pocket.HoldId)
+            {
+                _noLookHold = _pocket.HoldId;
+                DebugLog.Info($"{_enemy.name} has had no sign of Ruby for {quiet:0.#} s (Cover Patience {_enemy.CoverPatience:0.#} s) but has no cover, so no new look: a look is a move from one cover to another, and one follows once they find cover (said once per hold).", _enemy);
+            }
+            return;
+        }
+        _nextLookMove = Time.time + _enemy.CoverPatience;
+        _lookPick = true;
+        _pickNow = true;
+        DebugLog.Info($"{_enemy.name} has had no sign of Ruby for {quiet:0.#} s (Cover Patience {_enemy.CoverPatience:0.#} s): they look for another cover, slowly, that sees the ground nobody has seen, still in the far half of their band.", _enemy);
+    }
+
+    // The look spot is held no longer by the look's rule: the claim goes back to the ordinary one, so the next pick judges it as any
+    // other spot. `live` is false once the fight has let the pocket go, and its claims went with it.
+    private void EndLook(Fight fight, bool live)
+    {
+        _cover.ForLook = false;
+        if (live) fight.ClaimCover(_enemy, _cover);
     }
 
     // The look-away clock. Discipline is read live, so retuning it in Play takes at the next look. In sight of her they never
@@ -415,6 +548,7 @@ public class EnemyCover
             if (distance > StepRange) _stepGaveUp = false;
             if (distance <= Exact || (_stepGaveUp && PathGrid.FlatDistance(place, _stepFor) < 0.01f))
             {
+                _settled = true;
                 Hold(inSight, faceAt);
                 return;
             }
@@ -472,6 +606,7 @@ public class EnemyCover
         else if (Time.time - _stepSince > StepStuckTime)
         {
             _stepGaveUp = true;
+            _settled = true;
             DebugLog.Info($"{_enemy.name} cannot step the last {distance:0.##} m to their cover spot (something is in the way): they watch from where they stand.", _enemy);
             Hold(inSight, faceAt);
             return;
@@ -488,7 +623,19 @@ public class EnemyCover
         _pickNow = false;
         Vector3? avoid = Time.time < _avoidUntil ? _avoid : (Vector3?)null;
 
-        bool picked = CoverSpots.TryPick(_enemy, fight, _pocket, new CoverAsk { Avoid = avoid }, out CoverSpot spot, out CoverFailure why);
+        // The role's ask: a Watcher never closes in (the far half), an extra Holder takes the side it was given, and a Watcher out of
+        // patience wants another spot that sees what nobody has.
+        bool look = _lookPick;
+        _lookPick = false;
+        var ask = new CoverAsk { Avoid = avoid, FarHalf = _role == CoverRole.Watcher, Bearing = _bearing, Look = look };
+        bool picked = CoverSpots.TryPick(_enemy, fight, _pocket, ask, out CoverSpot spot, out CoverFailure why);
+        if (look && !picked && why == CoverFailure.NoNewLook)
+        {
+            // A ruled case: no other spot in the far half shields them and sees the hidden ground. They keep the one they hold and
+            // look again after another Cover Patience; the fight's Hold Time is still running out.
+            DebugLog.Info($"{_enemy.name} finds no other cover in the far half of their band that shields them and sees the ground nobody has seen: they keep their spot and try again in {_enemy.CoverPatience:0.#} s.", _enemy);
+            return;
+        }
         if (!picked && why == CoverFailure.PocketSeen)
         {
             // No ground is hidden at this moment (she is in sight within reach, or the members' eyes cover it all): nothing to
@@ -511,7 +658,17 @@ public class EnemyCover
             }
             _noCover = false;
             if (!_hasCover || PathGrid.FlatDistance(spot.Stand, _cover.Stand) > 0.01f)
-                DebugLog.Info($"{_enemy.name} takes cover {PathGrid.FlatDistance(spot.Stand, _pocket.Centre):0.#} m from the pocket, {(spot.Low ? "low: they see over it" : "tall: they step out to see")}.", _enemy);
+                DebugLog.Info($"{_enemy.name} {(look ? "moves to another cover for a new look," : "takes cover")} {PathGrid.FlatDistance(spot.Stand, _pocket.Centre):0.#} m from the pocket, {(spot.Low ? "low: they see over it" : "tall: they step out to see")}.", _enemy);
+            if (look)
+            {
+                _lookSince = Time.time;
+                _saidLookKept = false;
+            }
+            else if (spot.ForLook && !_saidLookKept)
+            {
+                _saidLookKept = true;
+                DebugLog.Info($"{_enemy.name} keeps the look spot they walk to: it is judged by what it sees of the hidden ground until they arrive, so the walk isn't turned round by the ordinary rule (said once per look).", _enemy);
+            }
             _cover = spot;
             _hasCover = true;
             RefreshAimTarget();
@@ -565,7 +722,7 @@ public class EnemyCover
         switch (why)
         {
             case CoverFailure.NoneShields:
-                DebugLog.Info($"{_enemy.name} has no cover round the pocket at {_pocket.Fact.Position}: no spot in their gun's band shields them from where she went down and still sees it. They hold at a firing spot in range and look for cover each second.", _enemy);
+                DebugLog.Info($"{_enemy.name} has no cover round the pocket at {_pocket.Fact.Position}: no spot in {(_role == CoverRole.Watcher ? "the far half of " : "")}their gun's band shields them from where she went down and still sees it. They hold at a firing spot in range and look for cover each second.", _enemy);
                 break;
             case CoverFailure.NoGun:
                 DebugLog.Info($"{_enemy.name} has no gun, so no band to take cover in: they hold where they are.", _enemy);
@@ -605,6 +762,21 @@ public class EnemyCover
             _aimTarget = exit.Cell;
         }
         _aimTarget.y = _pocket.Centre.y;
+
+        // Suppressing fire goes at the same exit, raised to Ruby's muzzle height over where she went down. A gun of hers that was never
+        // found is a hole (cover can't be judged either, which the fight warns of once): they hold her down with no fire, and say so once.
+        _hasSuppressAt = false;
+        float muzzle = _enemy.Player != null ? _enemy.Player.MuzzleHeight : float.NaN;
+        if (float.IsNaN(muzzle))
+        {
+            if (_warnedNoMuzzle) return;
+            _warnedNoMuzzle = true;
+            Debug.LogWarning($"{_enemy.name} can't tell how high Ruby's muzzle is (no player or no gun found on her), so they fire no suppressing fire at the pocket (said once per officer).", _enemy);
+            return;
+        }
+        _suppressAt = _aimTarget;
+        _suppressAt.y = _pocket.Fact.Position.y + muzzle;
+        _hasSuppressAt = true;
     }
 
     private void ReleaseFiring()
@@ -642,6 +814,16 @@ public class EnemyCover
         _hasAimTarget = false;
         _stepGaveUp = false;
         _stepFor = default;
+        // The role was for the hold they have just taken or let go of.
+        _role = CoverRole.None;
+        _bearing = null;
+        _lookPick = false;
+        _nextLookMove = 0f;
+        _noLookHold = -1;
+        _saidLookKept = false;
+        _settled = false;
+        _hasSuppressAt = false;
+        Suppressing = false;
         // No look away carries into a hold they have just taken or let go of: the clock starts with their first step of it.
         _lookScheduled = false;
         _lookingAway = false;
@@ -658,6 +840,8 @@ public class EnemyCover
         _pending = false;
         Aims = false;
         AimPoint = default;
+        _lastSign = float.NegativeInfinity;
+        _noiseUnreported = false;
         ClearPlace();
     }
 }

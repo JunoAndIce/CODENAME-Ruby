@@ -33,6 +33,13 @@ public class Fight
     private bool _hasHoldSkip;
     private int _holdSkipReason;
     private float _holdSkipTime;
+    // The role each able officer holding the pocket was dealt (CoverRoles.Deal), and the side an extra Holder was asked to cover.
+    // Apart from the cover claims: a hold's roles are dealt again when the headcount changes, its claims are not.
+    private readonly Dictionary<EnemyController, CoverRole> _roles = new();
+    private readonly Dictionary<EnemyController, float> _bearings = new();
+    private bool _lastingLoss;
+    private float _briefLossSince = float.NaN;
+    private readonly HashSet<string> _warned = new();
 
     public Fight(int id, PathGrid floor)
     {
@@ -96,6 +103,91 @@ public class Fight
         }
         return false;
     }
+
+    /// <summary>
+    /// Their role in the hold of the pocket, None for one who was dealt none (unarmed, not counted able, or not yet dealt in:
+    /// an arrival waits for the next deal).
+    /// </summary>
+    public CoverRole RoleOf(EnemyController who) => who != null && _roles.TryGetValue(who, out CoverRole role) ? role : CoverRole.None;
+
+    /// <summary>
+    /// Deals them a role, and for an extra Holder the side (degrees round the pocket's centre, as CoverAsk.Bearing) they are to
+    /// take cover on. None takes the role away. Only the dealer sets roles, so a deal's log is the whole story.
+    /// </summary>
+    public void SetRole(EnemyController who, CoverRole role, float? bearing = null)
+    {
+        if (role == CoverRole.None)
+        {
+            _roles.Remove(who);
+            _bearings.Remove(who);
+            return;
+        }
+        _roles[who] = role;
+        if (bearing.HasValue) _bearings[who] = bearing.Value;
+        else _bearings.Remove(who);
+    }
+
+    /// <summary>The side they were asked to cover, if the deal gave them one.</summary>
+    public bool TryGetBearing(EnemyController who, out float degrees) => _bearings.TryGetValue(who, out degrees);
+
+    /// <summary>Who holds a role, for the dealer and the overlay.</summary>
+    public IReadOnlyDictionary<EnemyController, CoverRole> Roles => _roles;
+
+    /// <summary>
+    /// A member left the fight (dead, grabbed, knocked down, searching): their role goes with them, and the loss is lasting,
+    /// so the board deals again at once. Kept here and not in the board so a role can't outlive its holder, as claims can't.
+    /// </summary>
+    public void LoseRole(EnemyController who)
+    {
+        if (!_roles.Remove(who)) return;
+        _bearings.Remove(who);
+        _lastingLoss = true;
+    }
+
+    // True once after a lasting loss, for the board's decision: it re-deals at once and the flag starts over.
+    internal bool TakeLastingLoss()
+    {
+        bool lasting = _lastingLoss;
+        _lastingLoss = false;
+        return lasting;
+    }
+
+    /// <summary>When a role-holder stopped being able without leaving the fight (rearming, provoked, out of range), or NaN while none is gone.</summary>
+    internal float BriefLossSince
+    {
+        get => _briefLossSince;
+        set => _briefLossSince = value;
+    }
+
+    /// <summary>When roles were last dealt, for the once-a-second limit on an arrival's deal. Negative infinity before the first.</summary>
+    public float LastDeal { get; private set; } = float.NegativeInfinity;
+
+    /// <summary>How many were able at the last deal, -1 before any: what the count changed from.</summary>
+    public int DealtCount { get; private set; } = -1;
+
+    /// <summary>The hold (HidingPocket.HoldId) the last deal was for, 0 before any: a new hold deals at once, a re-flood of it doesn't.</summary>
+    public int DealtHold { get; private set; }
+
+    /// <summary>
+    /// Starts a deal: every role goes except those in keep (a charge under way is never dealt again unless the charger is the one
+    /// lost), and the deal is stamped, so a loss waiting out its second and the arrival limit start from it.
+    /// </summary>
+    internal void BeginDeal(int holdId, int count, List<EnemyController> keep)
+    {
+        var kept = new List<KeyValuePair<EnemyController, CoverRole>>();
+        foreach (EnemyController who in keep) kept.Add(new KeyValuePair<EnemyController, CoverRole>(who, _roles[who]));
+        _roles.Clear();
+        _bearings.Clear();
+        foreach (KeyValuePair<EnemyController, CoverRole> pair in kept) _roles[pair.Key] = pair.Value;
+        _lastingLoss = false;
+        _briefLossSince = float.NaN;
+        LastDeal = Time.time;
+        DealtCount = count;
+        DealtHold = holdId;
+    }
+
+    /// <summary>True the first time a warning with this key is asked for in this fight: a fault the dealer meets again each deal says so once.</summary>
+    public bool FirstWarning(string key) => _warned.Add(key);
 
     /// <summary>Says once per fight that Ruby's muzzle height is unknown (nothing can be shielded from it): true the first time only.</summary>
     public bool FirstNoMuzzle()
@@ -190,6 +282,13 @@ public class Fight
     {
         Pocket = null;
         PocketFoundEmpty = false;
+        // Roles are dealt for a hold, and the next pocket's first deal is a new one.
+        _roles.Clear();
+        _bearings.Clear();
+        _lastingLoss = false;
+        _briefLossSince = float.NaN;
+        DealtCount = -1;
+        DealtHold = 0;
         // Cover is round the pocket: with it gone every claim is. Each holder drops their own side of it when they act on
         // the change (EnemyCover.CatchUp), after their pause.
         _cover.Clear();
@@ -204,17 +303,21 @@ public class Fight
     public void WithdrawPocketEmpty() => PocketFoundEmpty = false;
 
     /// <summary>
-    /// When anyone in the fight last had Ruby in contact, as the board saw it in its advance. The Hold Time backstop
-    /// counts from it (or from the pocket's own sighting, if that is newer), so a re-flood never restarts the clock
-    /// on its own: only seeing her does.
+    /// When anyone in the fight last had a sign of Ruby, as the board saw it in its advance: her in contact, or a noise of
+    /// hers a holder heard (the user's pick, 2026-11-26). The Hold Time backstop counts from it (or from the pocket's own
+    /// sighting, if that is newer), so a re-flood never restarts the clock on its own: only a sign of her does. Never
+    /// officers' own fire: EnemySenses decides what is hers.
     /// </summary>
     public float LastContact { get; private set; } = float.NegativeInfinity;
 
-    public void NoteContact(float time) => LastContact = time;
+    public void NoteContact(float time) => NoteSign(time);
+
+    /// <summary>A sign of her (contact, or a noise of hers heard): the newest one counts, so a late-arriving older noise can't wind the clock back.</summary>
+    public void NoteSign(float time) => LastContact = Mathf.Max(LastContact, time);
 
     /// <summary>
-    /// How long nobody in the fight has seen her, for the Hold Time backstop and its overlay: since the last contact
-    /// the board saw, or the pocket's own sighting if that is newer. One formula, so the overlay can't drift from the rule.
+    /// How long nobody in the fight has had a sign of her, for the Hold Time backstop and its overlay: since the last contact
+    /// or noise of hers the board saw, or the pocket's own sighting if that is newer. One formula, so the overlay can't drift from the rule.
     /// </summary>
     public float Unseen(HidingPocket pocket) => Time.time - Mathf.Max(LastContact, pocket.Fact.Time);
 

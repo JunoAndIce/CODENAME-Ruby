@@ -140,6 +140,26 @@ internal static class EnemyGizmos
                 UnityEditor.Handles.Label(enemy.transform.position + Vector3.up * 1.2f, "no cover");
 #endif
             }
+
+            // Their role in the hold (the fight's CoverRoles deal), what they fire at while holding her down, and the side an extra
+            // Holder was asked to cover (a line out from the pocket's centre, where it asked for cover).
+            CoverRole role = enemy.Fight != null ? enemy.Fight.RoleOf(enemy) : CoverRole.None;
+#if UNITY_EDITOR
+            UnityEditor.Handles.Label(enemy.transform.position + Vector3.up * 1.6f, $"{role}{(enemy.Cover.Suppressing ? ", suppressing" : "")}{(enemy.Cover.NoLook ? ", no cover so no new look" : "")}");
+#endif
+            if (enemy.Cover.Suppressing)
+            {
+                Gizmos.color = new Color(1f, 0.4f, 0.1f);
+                Gizmos.DrawLine(eye, enemy.Cover.SuppressPoint);
+                Gizmos.DrawWireSphere(enemy.Cover.SuppressPoint, 0.15f);
+            }
+            if (enemy.Fight != null && enemy.Fight.Pocket != null && enemy.Fight.TryGetBearing(enemy, out float bearing))
+            {
+                Vector3 centre = enemy.Fight.Pocket.Centre + Vector3.up * 0.1f;
+                float radians = bearing * Mathf.Deg2Rad;
+                Gizmos.color = new Color(0.6f, 0.4f, 1f);
+                Gizmos.DrawLine(centre, centre + new Vector3(Mathf.Cos(radians), 0f, Mathf.Sin(radians)) * 3f);
+            }
         }
 
         // The firing spot they have claimed in their fight, and the way they'd walk to it.

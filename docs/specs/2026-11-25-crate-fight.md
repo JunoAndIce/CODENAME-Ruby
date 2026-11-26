@@ -129,11 +129,14 @@ When the glimpse grace runs out in a fight, the fight decides whether to **hold*
   out in the hunt while someone in the fight has Ruby in contact keeps their face and gun on where she is, not
   outward with the look-round sweep; the outward look returns once nobody has her. Moving to get a line on her is
   step 3's cover.
-- **No hold lasts for ever (the same pick).** Once nobody in the fight has had her in contact for **Hold Time**
-  (8 s, on `Intel`), the fight gives up the pocket and its holders go back to the hunt, where Lose Sight Time
+- **No hold lasts for ever (the same pick).** Once nobody in the fight has had a sign of her for **Hold Time**
+  (14 s, on `Intel`), the fight gives up the pocket and its holders go back to the hunt, where Lose Sight Time
   takes over; the log says so. A pop-out within reach is contact, so it restarts the clock. This is the backstop
-  for every headcount; step 5's Cover Patience (a lone officer looking again after about 8 s) is to be reconciled
-  with it when step 5 is built.
+  for every headcount. **Reconciled with step 5's Cover Patience (the user's pick, 2026-11-26):** Cover Patience stays
+  8 s, and Hold Time is 14 s instead of 8, so a lone Watcher looks again at 8 s and the hold gives up 6 s after that
+  with nothing. Ruby's own noise (her gunshot, her whip landing, an impact she causes; never officers' fire) now
+  restarts Hold Time as well as the Watcher's Cover Patience, not only contact: a sign of her is a sign of her, for
+  the clock and for the look.
 - **The pocket**: a flood from V out to **Pocket Reach** (3 m of path, on `Intel`) collects the ground near V.
   The cells no member can see from where they stand (an eye-height ray to the cell, blocked by anything solid but
   characters, as sight is) form the pocket, joined to V. Its **exits** are its edge cells that border ground a

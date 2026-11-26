@@ -50,8 +50,8 @@ public class Intel : MonoBehaviour
     [SerializeField, Min(0.5f)] private float _pocketReach = 3f;
     [Tooltip("A fight holds only where Ruby hid, not where she ran on: moving when she vanished, with her heading within this many degrees of hidden ground that runs on past Pocket Reach, she ran on, and they cover the ways out instead of holding a corner she ran past. Behind a crate against a wall the hidden ground ahead of her ends, so she hid.")]
     [SerializeField, Range(0f, 90f)] private float _runOnAngle = 45f;
-    [Tooltip("The backstop on every hold, in seconds: once nobody in the fight has seen Ruby for this long, they give up the pocket and hunt the ways out, and Lose Sight Time takes over. Without it officers who can't see into the pocket hold an empty crate for good. Seeing her again, popping out within reach included, starts it over.")]
-    [SerializeField, Min(0.5f)] private float _holdTime = 8f;
+    [Tooltip("The backstop on every hold, in seconds: once nobody in the fight has had a sign of Ruby for this long, they give up the pocket and hunt the ways out, and Lose Sight Time takes over. Without it officers who can't see into the pocket hold an empty crate for good. A sign is seeing her (popping out within reach included) or a noise of hers a holder hears (her shot, her whip landing, an impact she causes; never the officers' own fire), and it starts the count over. Keep it longer than Cover Patience (on the officer): a lone Watcher looks again at Cover Patience, and the hold gives up Hold Time minus that after.")]
+    [SerializeField, Min(0.5f)] private float _holdTime = 14f;
 
     [Header("Debug")]
     [Tooltip("Draw how far each sound carried: the cells it reached, shaded by distance, against the plain circle its loudness would cover with no walls. Gizmos must be on.")]
@@ -634,7 +634,7 @@ public class Intel : MonoBehaviour
     // officers move; grey once it's found empty), each exit
     // green while a watching member sees it and grey while nobody does, ringed where the hidden ground runs on past
     // Pocket Reach, and a cross at its centre, where holders aim. So you can see which ways out she could slip by. The
-    // label counts how long nobody has seen her against Hold Time, so a hold about to give up shows.
+    // label counts how long nobody has had a sign of her against Hold Time, so a hold about to give up shows.
     private static void DrawPocket(Fight fight, float holdTime)
     {
         HidingPocket pocket = fight.Pocket;
@@ -660,7 +660,7 @@ public class Intel : MonoBehaviour
         Gizmos.DrawLine(c - Vector3.forward * 0.3f, c + Vector3.forward * 0.3f);
 #if UNITY_EDITOR
         float unseen = fight.Unseen(pocket);
-        UnityEditor.Handles.Label(c + Vector3.up * 0.8f, $"{fight} holds: {pocket.Cells.Count} cells, {watched}/{pocket.Exits.Count} exits watched, unseen {unseen:0.0}/{holdTime:0.#} s{(fight.PocketFoundEmpty ? ", found empty" : "")}");
+        UnityEditor.Handles.Label(c + Vector3.up * 0.8f, $"{fight} holds: {pocket.Cells.Count} cells, {watched}/{pocket.Exits.Count} exits watched, no sign {unseen:0.0}/{holdTime:0.#} s, roles dealt to {(fight.DealtCount < 0 ? "none yet" : fight.DealtCount.ToString())}{(fight.PocketFoundEmpty ? ", found empty" : "")}");
 #endif
     }
 

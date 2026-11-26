@@ -19,11 +19,21 @@ public struct CoverSpot
     /// with the watch, and one miss is not cover lost) and is dropped on the second.
     /// </summary>
     public int Misses;
+
+    /// <summary>
+    /// Chosen for a new look (CoverAsk.Look), and judged by that rule while it is held on the way there: it sees the ground nobody
+    /// sees now, which the hold's cells (the ordinary rule) needn't include. Judged the ordinary way on the next pick, the look
+    /// spot could fail and lose to a spot like the one they just left, and the walk would turn round a second after it began.
+    /// EnemyCover ends it on arrival (standing there they see those cells, so they are hidden no longer and the rule would fail
+    /// every look spot the moment someone stood at it) or on a sign of her.
+    /// </summary>
+    public bool ForLook;
 }
 
 /// <summary>
-/// What a pick is asked for, beyond the default of "good cover near where they stand". The roles that deal sides
-/// (a later step) fill it; the officer alone asks for nothing but a spot to avoid.
+/// What a pick is asked for, beyond the default of "good cover near where they stand". The roles fill it (Watcher: the far
+/// half; an extra Holder: a side; a Watcher out of patience: a new look); an officer with no role asks for nothing but a
+/// spot to avoid.
 /// </summary>
 public struct CoverAsk
 {
@@ -35,6 +45,13 @@ public struct CoverAsk
 
     /// <summary>A spot they just failed to reach: left alone, or the pick would choose it again.</summary>
     public Vector3? Avoid;
+
+    /// <summary>
+    /// A new look (Cover Patience): a spot other than the one they hold that shields them and sees the ground nobody sees now
+    /// (the pocket's hidden cells), not the cells it was held for, which they already watch. The spot they hold gets no
+    /// incumbent's bonus and isn't released when nothing passes (NoNewLook): they keep it.
+    /// </summary>
+    public bool Look;
 }
 
 /// <summary>Why a cover pick has no answer, for the caller to say. None when it found one.</summary>
@@ -48,6 +65,7 @@ public enum CoverFailure
     NoExits,         // a fault: hidden ground nobody could step out of (enclosed), so nothing to shield from
     PocketSeen,      // ruled: no ground is hidden right now (she is in sight, or the watch covers it all), so no exits to judge
     CutOff,          // ruled: they aren't on the chase field, so no spot is ground they can walk to
+    NoNewLook,       // ruled (a new look was asked for): no other spot shields and sees the hidden ground, so they keep the one they hold
     NoneShields      // ruled (the user's pick A, "no cover"): every candidate either failed a filter, a shield or a sight
 }
 
@@ -148,15 +166,27 @@ public static class CoverSpots
         Passers.Clear();
         bool hasCurrent = fight.TryGetCover(who, out CoverSpot current);
         bool incumbentValid = false;
-        if (hasCurrent)
+        // A new look leaves the spot they hold out: it must not win by being the incumbent, and the spot it asks for has to differ.
+        if (hasCurrent && !ask.Look)
         {
+            // A look spot held on the way is judged by the look's rule (current.ForLook) and kept outright while it passes: a
+            // ring spot that beat it on score would turn the slow walk round.
+            bool lookHeld = current.ForLook;
             float ring = PathGrid.FlatDistance(current.Stand, centre);
             if (FiringSpots.InKeepBand(ring, bandNear, bandFar, spacing * 0.5f)
                 && TryScore(who, fight, grid, reach, current.Stand, centre, here, bandNear, bandFar, spacing, ask, true, out float score))
             {
                 incumbentValid = true;
-                if (TryJudge(who, grid, pocket, current.Stand, muzzle, fight, out CoverSpot kept))
+                if (TryJudge(who, grid, pocket, current.Stand, muzzle, fight, lookHeld, out CoverSpot kept))
+                {
+                    if (lookHeld)
+                    {
+                        spot = kept;
+                        fight.ClaimCover(who, spot);
+                        return true;
+                    }
                     Passers.Add(new Passed { Spot = kept, Score = (score + (kept.Low ? LowWeight : 0f)) * KeepFactor });
+                }
             }
         }
 
@@ -189,7 +219,7 @@ public static class CoverSpots
             if (best < 0) break;
 
             Candidate pick = Candidates[best];
-            if (TryJudge(who, grid, pocket, pick.Stand, muzzle, fight, out CoverSpot judged))
+            if (TryJudge(who, grid, pocket, pick.Stand, muzzle, fight, ask.Look, out CoverSpot judged))
                 Passers.Add(new Passed { Spot = judged, Score = pick.Score + (judged.Low ? LowWeight : 0f) });
             pick.Score = float.NegativeInfinity;
             Candidates[best] = pick;
@@ -200,6 +230,12 @@ public static class CoverSpots
             if (winner < 0 || Passers[i].Score > Passers[winner].Score) winner = i;
         if (winner < 0)
         {
+            // Asked for a new look and none is to be had: their claim stands, and the caller says so.
+            if (ask.Look)
+            {
+                failure = CoverFailure.NoNewLook;
+                return false;
+            }
             // Nothing passed, their own spot included. One miss on an otherwise valid spot isn't cover lost: the exits move
             // with the watch, and dropping at once sent them walking between spots and in and out of "no cover".
             if (incumbentValid && current.Misses < MissLimit)
@@ -257,9 +293,9 @@ public static class CoverSpots
     /// moment someone stood at it, and they walked from one to the next for good. One cell is enough to watch from:
     /// shielding needs its lines blocked, sight only one open.
     /// </summary>
-    public static bool SeesPocket(EnemyController who, Vector3 from, HidingPocket pocket)
+    public static bool SeesPocket(EnemyController who, Vector3 from, HidingPocket pocket, bool hiddenNow = false)
     {
-        PickHoldCells(from, pocket);
+        PickCells(from, pocket, hiddenNow);
         if (Tested.Count == 0) return false;
 
         Vector3 eye = new(from.x, who.EyePosition.y, from.z);
@@ -290,12 +326,13 @@ public static class CoverSpots
         return IsBlocked(new Vector3(nearest.x, pocket.Fact.Position.y + muzzleHeight, nearest.z), stand);
     }
 
-    // Shields and sees, at the stand or from a peek beside it. False when the stand fails either.
-    private static bool TryJudge(EnemyController who, PathGrid grid, HidingPocket pocket, Vector3 stand, float muzzle, Fight fight, out CoverSpot spot)
+    // Shields and sees, at the stand or from a peek beside it. False when the stand fails either. `hiddenNow` is a new look: it
+    // must see the cells nobody sees now, not the cells the hold began with.
+    private static bool TryJudge(EnemyController who, PathGrid grid, HidingPocket pocket, Vector3 stand, float muzzle, Fight fight, bool hiddenNow, out CoverSpot spot)
     {
-        spot = new CoverSpot { Stand = stand, Peek = stand };
+        spot = new CoverSpot { Stand = stand, Peek = stand, ForLook = hiddenNow };
         if (!IsShielded(stand, pocket, muzzle, fight)) return false;
-        if (SeesPocket(who, stand, pocket))
+        if (SeesPocket(who, stand, pocket, hiddenNow))
         {
             spot.Low = true;
             return true;
@@ -314,7 +351,7 @@ public static class CoverSpots
             Vector3 peek = stand + across * (s == 0 ? first : -first);
             // Walkable at the point and halfway: the step is taken in a straight line, never along a route.
             if (!IsWalkableAt(grid, peek) || !IsWalkableAt(grid, Vector3.Lerp(stand, peek, 0.5f))) continue;
-            if (!SeesPocket(who, peek, pocket)) continue;
+            if (!SeesPocket(who, peek, pocket, hiddenNow)) continue;
             spot.Peek = peek;
             return true;
         }
@@ -396,12 +433,12 @@ public static class CoverSpots
         Tested.Add(pocket.Centre);
     }
 
-    // The cells a sight test looks at: those hidden when the hold began and at each re-flood of it, which don't move with
-    // the watch (see HidingPocket.HoldCells), into Tested.
-    private static void PickHoldCells(Vector3 point, HidingPocket pocket)
+    // The cells a sight test looks at, into Tested: those hidden when the hold began and at each re-flood of it, which don't move
+    // with the watch (see HidingPocket.HoldCells); or, for a new look, the ground nobody sees now.
+    private static void PickCells(Vector3 point, HidingPocket pocket, bool hiddenNow)
     {
         Pool.Clear();
-        IReadOnlyList<Vector3> hold = pocket.HoldCells;
+        IReadOnlyList<Vector3> hold = hiddenNow ? pocket.Cells : pocket.HoldCells;
         for (int i = 0; i < hold.Count; i++) Pool.Add(hold[i]);
         Spread(point, pocket.Origin);
     }

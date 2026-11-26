@@ -59,6 +59,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Range(0f, 1f)] private float _discipline = 0.5f;
     [Tooltip("A stand-in until Discipline is set per character model: on, each enemy draws their Discipline at random (0 to 1) when the level starts, replacing the value above, logged and shown here in Play. Off, the value above holds.")]
     [SerializeField] private bool _randomDiscipline = true;
+    [Tooltip("The lone Watcher's patience, in seconds: with no sign of Ruby (a sighting, or a noise of hers: her shot, her whip landing, an impact she causes; never the officers' own fire) for this long, they walk cover to cover, slowly, to a spot that sees the ground nobody has seen, still in the far half of their gun's band. A careful look from range, never a charge. Keep it shorter than Hold Time (on Intel), or the hold gives up before they look.")]
+    [SerializeField, Min(1f)] private float _coverPatience = 8f;
 
     [Header("Suspicion")]
     [Tooltip("A disturbance within this distance of where Ruby was last reported is searched for as an attack, not a problem, while that report is recent (Attack Near Time). Measured flat, in metres.")]
@@ -550,6 +552,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public float CoverMoveFactor => _coverMoveFactor;
     public float PeekStep => _peekStep;
     public float Discipline => _discipline;
+    public float CoverPatience => _coverPatience;
 
     /// <summary>
     /// Provoked to their limit and sent after Ruby (EnemyReactions.GoAfterRed), they have not yet had her in
