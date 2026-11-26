@@ -112,6 +112,15 @@ bone. The wizard's masses only set proportions.
     body touching several limbs is several contacts, so a crate across two limbs hurts her twice
     (the per-contact rule, applied per limb). `PushLimit` reads it too, so an officer walking into
     her shoves her limbs aside rather than being blocked by her 60 kg.
+- **Calm:** once every bone is slower than Calm Speed (1 m/s), the bones take Calm Angular Damping
+  (2) in place of the wizard's own (0.05); any bone faster again, a hit or a shove, gives them their
+  own back, and every `Ragdoll` starts on it. The wizard's damping let a limb rock inside its joint's
+  limits, or a head roll on the floor, almost forever, so bodies never settled and never got up
+  (measured: 12 of 30 thrown officers still unsettled at 9 s, 3 of 30 with calm damping, and those
+  settled later). Only linear speed decides calm, so a throw tumbles and spins as before. What's
+  left of a slow settle (most bodies by 3 s, the odd one at 8–9 s) is limbs rocking slowly on their
+  hinges, reversing every few tenths of a second; it isn't elbows or knees chattering on their 0°
+  limit. Joint limit Contact Distance 5 instead of the automatic 0 didn't help (15 bodies each way).
 - **Settled:** every bone stays below Settle Speed and Settle Angular Speed for Settle Time. Only
   the pelvis being still isn't enough, because a limb still swinging means she hasn't landed.
 - **`Recover`** stands the root up on the ground under the pelvis, facing as before (or, given a

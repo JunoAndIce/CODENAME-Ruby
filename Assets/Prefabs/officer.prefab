@@ -287,6 +287,8 @@ MonoBehaviour:
   _settleSpeed: 0.4
   _settleAngularSpeed: 0.5
   _settleTime: 0.75
+  _calmSpeed: 1
+  _calmAngularDamping: 2
   _hitLocalShare: 0.3
 --- !u!1 &9102003000000000001
 GameObject:
