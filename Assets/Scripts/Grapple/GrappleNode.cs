@@ -60,9 +60,9 @@ public class GrappleNode : MonoBehaviour
         foreach (GrappleNode node in All)
         {
             if (node == null || node.IsOccupied || !node.Attachable) continue;
-            if (FlatDistance(node.AnchorPoint, origin) > range) continue;
+            if (VelocityUtil.FlatDistance(node.AnchorPoint, origin) > range) continue;
 
-            float toCursor = FlatDistance(node.AnchorPoint, cursor);
+            float toCursor = VelocityUtil.FlatDistance(node.AnchorPoint, cursor);
             if (toCursor <= snapRadius) Candidates.Add((toCursor, node));
         }
         Candidates.Sort((a, b) => a.distance.CompareTo(b.distance));
@@ -108,11 +108,5 @@ public class GrappleNode : MonoBehaviour
             return false;
         }
         return true;
-    }
-
-    static float FlatDistance(Vector3 a, Vector3 b)
-    {
-        float dx = a.x - b.x, dz = a.z - b.z;
-        return Mathf.Sqrt(dx * dx + dz * dz);
     }
 }

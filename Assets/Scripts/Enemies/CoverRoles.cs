@@ -128,7 +128,7 @@ public static class CoverRoles
         Vector3 centre = pocket.Centre;
         Angles.Clear();
         foreach (PocketExit exit in pocket.Exits)
-            if (!exit.Watched) Angles.Add(BearingOf(exit.Cell, centre));
+            if (!exit.Watched) Angles.Add(SpotFrame.BearingOf(exit.Cell, centre));
         if (Angles.Count == 0)
         {
             DebugLog.Info($"{fight}: every way out of the pocket at {pocket.Fact.Position} is watched (or it has none), so the extras take cover on any side.", intel);
@@ -137,7 +137,7 @@ public static class CoverRoles
 
         Used.Clear();
         for (int i = 0; i < Walkers.Count; i++)
-            if (i < firstExtra || i > lastExtra) Used.Add(BearingOf(Walkers[i].Who.transform.position, centre));
+            if (i < firstExtra || i > lastExtra) Used.Add(SpotFrame.BearingOf(Walkers[i].Who.transform.position, centre));
         for (int i = firstExtra; i <= lastExtra; i++)
         {
             float best = float.NegativeInfinity;
@@ -155,9 +155,6 @@ public static class CoverRoles
         }
         return true;
     }
-
-    // Degrees round the pocket's centre, as CoverAsk.Bearing and firing spots measure them.
-    private static float BearingOf(Vector3 point, Vector3 centre) => Mathf.Atan2(point.z - centre.z, point.x - centre.x) * Mathf.Rad2Deg;
 
     // A Watcher looks again after Cover Patience and the fight gives up after Hold Time: a patience at or past it never gets to look.
     private static void WarnPatience(Fight fight, EnemyController watcher, Intel intel)

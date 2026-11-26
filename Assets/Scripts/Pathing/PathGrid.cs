@@ -53,6 +53,13 @@ public class PathGrid : MonoBehaviour
     private const float BelowFloorTolerance = 0.5f;
     private const float SolidProbeRadius = 0.01f;   // the solid test is a point test; a capsule needs some radius
 
+    // Step costs in tenths of a cell (Wall Cost and the prop costs are in the same units), and how far a start or goal off
+    // walkable ground is snapped onto it. One set for the floods and A*: AggroState weighs a flood's distance against an A*
+    // route, and two copies could drift apart.
+    internal const int StraightCost = 10;
+    internal const int DiagonalCost = 14;   // √2 × 10: integer costs keep the heap cheap
+    internal const int SnapRadius = 2;      // anything hugging a wall stands in a clearance-blocked cell
+
     /// <summary>The 8 moves between neighbouring cells: straights first, then diagonals.</summary>
     public static readonly Vector2Int[] Steps =
     {
@@ -290,18 +297,6 @@ public class PathGrid : MonoBehaviour
     }
 
     /// <summary>
-    /// Points about spacing metres apart on the area's open ground, into a list it clears first: only ground
-    /// joined to the area's resolved centre without leaving the area, the same ground RandomSpotInArea
-    /// picks from, so none is through a wall. False when the area has no open ground.
-    /// </summary>
-    public bool CollectAreaGround(GridArea area, Vector3 from, float spacing, List<Vector3> into)
-    {
-        into.Clear();
-        if (!ResolveArea(area, from, out _, out Vector3 start)) return false;
-        return CollectGround(start, spacing, area.Contains, into);
-    }
-
-    /// <summary>
     /// Points about spacing metres apart on open ground joined to `from` without leaving where `inside`
     /// holds, into a list it clears first. The flood never crosses a blocked cell, so nothing comes from
     /// through a wall. A spacing at or under the cell size keeps every cell. Points sit on a lattice of
@@ -362,7 +357,8 @@ public class PathGrid : MonoBehaviour
         Debug.LogWarning($"{name}: Corner Margin {_cornerMargin:0.##} m is {MarginCellsFor(_cornerMargin)} cells but this grid baked {_marginCells}. The new margin takes effect at the next bake (next play).", this);
     }
 
-    private void Bake()
+    // Internal for the EditMode tests (AssemblyInfo.cs), which bake a floor by hand: Start doesn't run in edit mode.
+    internal void Bake()
     {
         _width = Mathf.Max(1, Mathf.CeilToInt(_size.x / _cellSize));
         _depth = Mathf.Max(1, Mathf.CeilToInt(_size.y / _cellSize));

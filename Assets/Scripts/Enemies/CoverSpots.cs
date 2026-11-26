@@ -37,7 +37,7 @@ public struct CoverSpot
 /// </summary>
 public struct CoverAsk
 {
-    /// <summary>The side wanted round the pocket's centre, in degrees (Atan2(dz, dx), as firing spots measure angles). Null: any.</summary>
+    /// <summary>The side wanted round the pocket's centre, in degrees (SpotFrame.BearingOf). Null: any.</summary>
     public float? Bearing;
 
     /// <summary>Only the far half of the gun's band round the pocket: the lone officer never closes in.</summary>
@@ -366,7 +366,7 @@ public static class CoverSpots
         float bearing = 0f;
         if (ask.Bearing.HasValue)
         {
-            float angle = Mathf.Atan2(stand.z - f.Centre.z, stand.x - f.Centre.x) * Mathf.Rad2Deg;
+            float angle = SpotFrame.BearingOf(stand, f.Centre);
             bearing = 1f - Mathf.Abs(Mathf.DeltaAngle(angle, ask.Bearing.Value)) / 180f;
         }
 
@@ -384,7 +384,7 @@ public static class CoverSpots
         if (exits.Count == 0) return;
 
         Vector3 origin = pocket.Origin;
-        float toStand = Mathf.Atan2(stand.z - origin.z, stand.x - origin.x) * Mathf.Rad2Deg;
+        float toStand = SpotFrame.BearingOf(stand, origin);
         int nearest = -1;
         float nearestDistance = float.PositiveInfinity;
         for (int b = 0; b < SideBins; b++)
@@ -401,7 +401,7 @@ public static class CoverSpots
                 nearestDistance = distance;
                 nearest = i;
             }
-            float delta = Mathf.DeltaAngle(toStand, Mathf.Atan2(cell.z - origin.z, cell.x - origin.x) * Mathf.Rad2Deg);
+            float delta = Mathf.DeltaAngle(toStand, SpotFrame.BearingOf(cell, origin));
             if (Mathf.Abs(delta) > 90f) continue;
             int bin = Mathf.Min(SideBins - 1, Mathf.FloorToInt((delta + 90f) / (180f / SideBins)));
             if (distance >= SectorDistance[bin]) continue;

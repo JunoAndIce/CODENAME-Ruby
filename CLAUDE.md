@@ -52,10 +52,18 @@ Hub, or `UNITY_EDITOR=/path/to/Editor/Data`. It reads package assemblies from
 `Library/ScriptAssemblies`, so the project must have been opened in Unity once. Exit 0 means
 everything compiles.
 
-**There are no tests yet.** `com.unity.test-framework` is installed but nothing uses it. Now that
-the code is split into assemblies, an EditMode test assembly can reference `Ruby.Pathing` directly.
-It's pure logic and the natural first candidate. Don't claim a change is "tested": verification
-here means compiling and playing the scene.
+**EditMode tests** live in `Assets/Tests/EditMode/` (assembly `Ruby.Tests.EditMode`, editor-only, outside
+`Assets/Scripts`, so the offline check skips it and Unity compiles it). They cover the grid, the flood and A\* on
+small built floors (`TestFloor` places static walls far from the origin and bakes through `PathGrid.Bake`, internal
+for the tests), and the shared spot rules (`PickCadence`, `HeldSpot`). With the editor open and not in Play mode:
+
+```bash
+unity command test run --caller plugin --skill unity-cli --mode editor --filter Ruby.Tests.EditMode --filter-type assembly
+```
+
+The runner swaps in an untitled scene of its own and restores the open one after; a test must not create scenes.
+Passing tests cover only what they test: behaviour is still verified by compiling and playing the scene, so
+don't call a change "tested" on the tests alone. Pure logic that a refactor could break belongs here.
 
 Scene and prefab wiring lives in YAML that is impractical to hand-edit. When a change needs
 Inspector work (assigning a reference, adding a component, retuning a serialized value), say so and

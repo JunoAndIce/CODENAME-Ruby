@@ -43,6 +43,12 @@ public static class SpotFrame
     private static readonly List<Vector3> MatePlaces = new();   // where each fight mate stands, or the place they claimed
     private static readonly List<float> MateAngles = new();
 
+    /// <summary>
+    /// Degrees round centre on the floor, Atan2(dz, dx): the one convention for a side of something, so a role's asked side
+    /// (CoverAsk.Bearing), the dealt sides (CoverRoles) and the spread between mates can't disagree.
+    /// </summary>
+    public static float BearingOf(Vector3 point, Vector3 centre) => Mathf.Atan2(point.z - centre.z, point.x - centre.x) * Mathf.Rad2Deg;
+
     /// <summary>A band narrower than half a spacing is one ring: three would be the same spots evaluated three times.</summary>
     public static int RingCount(in Frame f) => f.Far - f.Near < f.Spacing * 0.5f ? 1 : Rings;
 
@@ -79,7 +85,7 @@ public static class SpotFrame
             if (mate == null || mate == f.Who) continue;
             Vector3 place = f.Fight.TryGetPlace(mate, out Vector3 claimed) ? claimed : mate.transform.position;
             MatePlaces.Add(place);
-            MateAngles.Add(Mathf.Atan2(place.z - f.Centre.z, place.x - f.Centre.x) * Mathf.Rad2Deg);
+            MateAngles.Add(BearingOf(place, f.Centre));
         }
     }
 
@@ -112,7 +118,7 @@ public static class SpotFrame
         float half = Mathf.Max(f.Spacing * 0.5f, (f.Far - f.Near) * 0.5f);
         float band = keeping ? 1f : 1f - Mathf.Clamp01(Mathf.Abs(PathGrid.FlatDistance(stand, f.Centre) - mid) / half);
 
-        float angle = Mathf.Atan2(stand.z - f.Centre.z, stand.x - f.Centre.x) * Mathf.Rad2Deg;
+        float angle = BearingOf(stand, f.Centre);
         float gap = 180f;
         float line = 0f;
         for (int i = 0; i < MateAngles.Count; i++)
