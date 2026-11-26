@@ -54,7 +54,6 @@ public class HuntPlan
 
     private readonly List<HuntRoute> _routes = new();
     private readonly List<Vector3> _ground = new();
-    private readonly List<float> _groundMetres = new();
 
     private HuntPlan(Vector3 from, Vector3 heading, float factTime)
     {
@@ -78,8 +77,6 @@ public class HuntPlan
     /// <summary>The ground she could have reached, thinned to about a metre apart: where hunters past the routes spread.</summary>
     public IReadOnlyList<Vector3> Ground => _ground;
 
-    /// <summary>Path metres from From to each Ground point, parallel to Ground.</summary>
-    public IReadOnlyList<float> GroundMetres => _groundMetres;
 
     /// <summary>True when the flood never reached Guess Distance: she vanished somewhere with no way on, and everyone spreads through it.</summary>
     public bool DeadEnd { get; private set; }
@@ -327,7 +324,6 @@ public class HuntPlan
             }
             if (crowded) continue;
             _ground.Add(point);
-            _groundMetres.Add(ReachedMetres[i]);
         }
     }
 

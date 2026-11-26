@@ -171,15 +171,5 @@ public class EnemyVision
         // Player null would match every body with no PlayerController above it (null == null) and see through every prop.
         return (_enemy.Player != null && body.GetComponentInParent<PlayerController>() == _enemy.Player) || body.GetComponentInParent<EnemyController>() != null;
     }
-
-    public float DistanceToPlayer()
-    {
-        PlayerController player = _enemy.Player;
-        if (player == null) return float.MaxValue;
-
-        Vector3 delta = player.transform.position - _enemy.transform.position;
-        delta.y = 0f;
-        return delta.magnitude;
-    }
 }
  

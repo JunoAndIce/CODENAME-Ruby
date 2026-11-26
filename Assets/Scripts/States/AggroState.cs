@@ -112,7 +112,7 @@ public class AggroState : EnemyStateBase
 
     /// <summary>
     /// True on a step they spent hunting out of sight (HuntGuess): past the glimpse grace, not drawing. What the
-    /// fight's hunt plan reads to know who to hand a way out to (FightBoard.PlanHunts); false on every other branch.
+    /// fight's hunt plan reads to know who to hand a way out to (FightBoard.PlanHunt); false on every other branch.
     /// </summary>
     public bool HuntingOutOfSight { get; private set; }
 
@@ -467,7 +467,7 @@ public class AggroState : EnemyStateBase
     // FixedTick holds their gun on it, within range, instead of sweeping the way out. Where she is now, read from the
     // mate's live sight: the spec shares a fight mate's contact (it keeps the whole fight going), and 2A says "where she
     // is". The call-outs and the pool they would otherwise go by step about once a second, so the turn stepped with
-    // them. They keep their slot: nobody moves for this, and getting a line on her is step 3's cover. Turned at Turn
+    // them. They keep their slot: nobody moves for this, and getting a line on her is EnemyCover's job. Turned at Turn
     // Speed, so a mate's contact starting doesn't snap them round. False once nobody has her, and the outward look comes
     // back. FixedTick has already stood them still if she has no transform.
     private bool FaceHerFromSlot(HuntSlot slot)

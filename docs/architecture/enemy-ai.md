@@ -254,7 +254,7 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   as before, so a fight spreads into a loose crossfire instead of closing along one line. The pick is
   round where they know she is (her true position in sight, where they last saw her in the grace; past that they hunt the guess
   and hold no spot): 16 angles on 3 rings across the gun's band (its Min Distance out to
-  Range less the hold band). A candidate must be walkable and on the floor's shared chase field
+  Range less a 1 m range margin). A candidate must be walkable and on the floor's shared chase field
   (`FieldToward`, read with `TryGetDistance`: "ground they can reach", out to the field's own bound; it
   refreshes only when read as a route, so the pick asks it to with `FlowField.Refresh`), with them on that
   field too, not within Spot Spacing (2 m, on `EnemyController`) of another member's claim, and not
@@ -392,7 +392,7 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       crate chained out of the way). One miss on an otherwise valid spot doesn't drop it (`CoverSpot.Misses`) when no
       other spot passes: the exits move with the watch, and it goes on the second consecutive miss, or at once when a
       new spot passes. The ring candidates: 16 angles on 3 rings round the pocket's centre across the gun's band (Min
-      Distance out to Range less the hold band, as firing spots), each walkable, on the floor's chase field with them on
+      Distance out to Range less the range margin, as firing spots), each walkable, on the floor's chase field with them on
       it too, not within Spot Spacing of a mate's *cover* claim, not the spot they just failed to reach (left alone 3 s),
       and on the far half of the band when a role asks (`CoverAsk.FarHalf`). Each also gets **one cheap ray** (from the
       pocket's exit nearest it, at Ruby's muzzle height, to its chest height, the `IsShielded` rule) and only those

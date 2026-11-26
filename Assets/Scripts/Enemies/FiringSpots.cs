@@ -12,7 +12,7 @@ public static class FiringSpots
 {
     private const int Angles = 16;
     private const int Rings = 3;
-    private const float HoldBand = 1f;            // metres inside the gun's Range for the outer ring, so a spot there is in range
+    private const float RangeMargin = 1f;         // metres inside the gun's Range for the outer ring, so a spot there is in range
 
     // Score terms, each 0 to 1, times its weight. Spreading round her counts most: it is what stops a clump.
     private const float NearWeight = 1f;          // near where they stand: no running round her for a spot
@@ -36,7 +36,7 @@ public static class FiringSpots
     private static readonly List<float> MateAngles = new();
 
     /// <summary>
-    /// The gun's band, as a distance from Ruby: from its Min Distance out to Range less the hold band. False
+    /// The gun's band, as a distance from Ruby: from its Min Distance out to Range less the range margin. False
     /// with no gun, so the caller says what applies instead of this inventing one.
     /// </summary>
     public static bool TryGetBand(EnemyController who, out float near, out float far)
@@ -45,7 +45,7 @@ public static class FiringSpots
         if (who.Arms == null || who.Arms.HeldGun == null) return false;
         Gun gun = who.Arms.HeldGun;
         near = gun.MinDistance;
-        far = Mathf.Max(near, gun.Range - HoldBand);
+        far = Mathf.Max(near, gun.Range - RangeMargin);
         return true;
     }
 
