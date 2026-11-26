@@ -138,6 +138,9 @@ public class PathGrid : MonoBehaviour
     // physics step, so no enemy sees an unbaked grid.
     private void Start() => Bake();
 
+    /// <summary>A grid's name for a log line, or "no PathGrid" for none.</summary>
+    public static string NameOf(PathGrid grid) => grid != null ? grid.name : "no PathGrid";
+
     /// <summary>The baked grid whose floor contains point, or null when no grid does.</summary>
     public static PathGrid At(Vector3 point)
     {

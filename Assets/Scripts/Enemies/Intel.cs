@@ -228,13 +228,10 @@ public class Intel : MonoBehaviour
         _pool.Tick(_intelInterval, this);
     }
 
-    /// <summary>How long a job stays in its current step, in seconds, as fixed when the step began. Zero for a step that waits on someone, not the clock.</summary>
-    public float StepDuration(GroupJob job) => _board.StepDuration(job);
-
-    /// <summary>A member has reached the spot or a Search's area, or stopped short of it. A Check moves on at the first; a Search when every member has (see JobBoard.NoteArrived).</summary>
+    /// <summary>Forwards to JobBoard.NoteArrived, where the rule is written.</summary>
     public void NoteArrived(GroupJob job, EnemyController who) => _board.NoteArrived(job, who);
 
-    /// <summary>The member who goes to the spot while the rest follow, or null for a Search (see JobBoard).</summary>
+    /// <summary>Forwards to JobBoard.CheckerOf, where the rule is written.</summary>
     public EnemyController CheckerOf(GroupJob job) => _board.CheckerOf(job);
 
     public void Register(EnemyController enemy)
@@ -407,10 +404,10 @@ public class Intel : MonoBehaviour
         }
     }
 
-    /// <summary>The one decision for an enemy who senses something worth investigating: see JobBoard.Handle.</summary>
+    /// <summary>Forwards to JobBoard.Handle, where the rule is written.</summary>
     public GroupJob Handle(EnemyController who, Incident incident) => _board.Handle(who, incident);
 
-    /// <summary>Takes an enemy off their job (see JobBoard.Leave).</summary>
+    /// <summary>Forwards to JobBoard.Leave, where the rule is written.</summary>
     public void Leave(EnemyController who) => _board.Leave(who);
 
     /// <summary>They have gone to Aggro: they join the fight on their floor or start one (see FightBoard.Join).</summary>
@@ -420,43 +417,40 @@ public class Intel : MonoBehaviour
     /// <summary>Whether anyone in the fight but them has Ruby in contact (see FightBoard.AnyInContact).</summary>
     public bool AnyInContact(Fight fight, EnemyController except) => _fights.AnyInContact(fight, except);
 
-    /// <summary>An enemy who has just lost a fight joins or starts a job at the spot they search (see JobBoard.JoinFromAggro).</summary>
+    /// <summary>Forwards to JobBoard.JoinFromAggro, where the rule is written.</summary>
     public void JoinFromAggro(EnemyController who, Vector3 point, Vector3? guess) => _board.JoinFromAggro(who, point, guess);
 
-    /// <summary>Takes a member off a search they can't reach and sends them back to their patrol (see JobBoard.DropFromSearch).</summary>
+    /// <summary>Forwards to JobBoard.DropFromSearch, where the rule is written.</summary>
     public void DropFromSearch(EnemyController who, string why) => _board.DropFromSearch(who, why);
 
-    /// <summary>Whether a point is at a job's place (see JobBoard.Covers).</summary>
+    /// <summary>Forwards to JobBoard.Covers, where the rule is written.</summary>
     public bool Covers(GroupJob job, Vector3 point) => _board.Covers(job, point);
 
-    /// <summary>Where a Search's members walk to before they spread out: its place, or the ground nearest it they can reach (see JobBoard.TryGetSearchStart).</summary>
+    /// <summary>Forwards to JobBoard.TryGetSearchStart, where the rule is written.</summary>
     public bool TryGetSearchStart(GroupJob job, EnemyController who, out Vector3 start, out bool forTeam, out string why) => _board.TryGetSearchStart(job, who, out start, out forTeam, out why);
 
-    /// <summary>Whether a point is in a job's search area: the circle round its place, or a room it marks (see JobBoard.InSearchArea).</summary>
-    public bool InSearchArea(GroupJob job, Vector3 point) => _board.InSearchArea(job, point);
-
-    /// <summary>Whether a thing is serious: a gunshot, a killing, a body nobody had booked, or an enemy seen flying (see JobBoard.Serious).</summary>
+    /// <summary>Forwards to JobBoard.Serious, where the rule is written.</summary>
     public bool Serious(Incident thing) => _board.Serious(thing);
 
-    /// <summary>A searcher notices a serious thing: the whole job goes there, after a beat. True when taken (see JobBoard.Mobilise).</summary>
+    /// <summary>Forwards to JobBoard.Mobilise, where the rule is written.</summary>
     public bool Mobilise(EnemyController who, Incident thing) => _board.Mobilise(who, thing);
 
-    /// <summary>A job member's ordinary distraction: it grows the search and sends one to check it. True when they go (see JobBoard.Noticed).</summary>
+    /// <summary>Forwards to JobBoard.Noticed, where the rule is written.</summary>
     public bool Noticed(EnemyController who, Incident thing) => _board.Noticed(who, thing);
 
-    /// <summary>Whether an open job other than `own` has a point, by its place or its search area (see JobBoard.AnotherJobHas).</summary>
+    /// <summary>Forwards to JobBoard.AnotherJobHas, where the rule is written.</summary>
     public bool AnotherJobHas(GroupJob own, Vector3 point) => _board.AnotherJobHas(own, point);
 
-    /// <summary>What a job's team hasn't looked at yet (see JobBoard.CoverageOf).</summary>
+    /// <summary>Forwards to JobBoard.CoverageOf, where the rule is written.</summary>
     public SearchCoverage CoverageOf(GroupJob job) => _board.CoverageOf(job);
 
-    /// <summary>A member has finished checking what they were sent to (see JobBoard.CheckDone).</summary>
+    /// <summary>Forwards to JobBoard.CheckDone, where the rule is written.</summary>
     public void CheckDone(GroupJob job, EnemyController who) => _board.CheckDone(job, who);
 
-    /// <summary>A member's stimulus at their own job's place (see JobBoard.HandleAtOwnJob).</summary>
+    /// <summary>Forwards to JobBoard.HandleAtOwnJob, where the rule is written.</summary>
     public bool HandleAtOwnJob(EnemyController who, SearchRequest request) => _board.HandleAtOwnJob(who, request);
 
-    /// <summary>A member has learned something that makes the whole job an attack (see JobBoard.RaiseJobAt).</summary>
+    /// <summary>Forwards to JobBoard.RaiseJobAt, where the rule is written.</summary>
     public bool RaiseJobAt(EnemyController who, Vector3 point, string why) => _board.RaiseJobAt(who, point, why);
 
     private void RecordSound(Stimulus stimulus, FlowField reach)

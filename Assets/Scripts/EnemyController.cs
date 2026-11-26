@@ -624,10 +624,14 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public void Stop() => Movement.Stop();
 
     /// <summary>A clear line at their eye height to a place on the floor. Raised to their eyes because a spot can lie at or under floor level, where the floor itself would block it.</summary>
-    internal bool CanSeeSpot(Vector3 point)
+    internal bool CanSeeSpot(Vector3 point) => CanSeeSpotFrom(transform.position, point);
+
+    /// <summary>CanSeeSpot as if they stood at `stand`: whether ground they could walk to has the spot in sight.</summary>
+    internal bool CanSeeSpotFrom(Vector3 stand, Vector3 point)
     {
-        point.y = EyePosition.y;
-        return Vision.HasClearSight(point, null);
+        Vector3 eye = stand + Vector3.up * _eyeHeight;
+        point.y = eye.y;
+        return Vision.HasClearSightFrom(eye, point, null);
     }
 
     // The one way into Searching: whoever sends them there asks first (RequestSearch) and Enter takes
