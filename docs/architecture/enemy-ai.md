@@ -502,11 +502,24 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     pocket is dropped once its last holder has gone, not before, so nobody whose pause hasn't run out reads no pocket
     and hunts. Seen within reach while holders are still taking it in, she's on it after all: the fight withdraws the
     finding (`Fight.WithdrawPocketEmpty`, logged), and those who haven't gone keep holding.
-  - **Popping out and ducking back.** Seen within Pocket Reach of where she went down (or an earlier place of the hold), she's still in it: holders keep their
-    place and fire at her from where they are. When she ducks back, the same hold is re-flooded from her new V
+  - **Popping out and ducking back.** Seen within Pocket Reach of where she went down (or an earlier place of the hold) **on
+    ground a watcher already saw**, she popped out and is still in it: holders keep their place and fire at her from where
+    they are. **Found** (the user's pick A, 2026-11-26): seen within reach standing on ground that was hidden from every
+    watcher at the last look (`HidingPocket.WasHiddenAt`, the pocket's ground cell nearest her within 3 cells, since pressed
+    against a crate she stands closer to it than an officer's clearance), she didn't move out: an officer's new angle found
+    her (the Charger round the corner, a Flanker getting round, a member who wasn't watching). The hold ends
+    (`FightBoard.HoldPocket`, logged) and firing spots take over. Without it a Charger who found her held the hold for good,
+    shooting from the corner while the rest fired at the crate. It is read before that advance's refresh, which would count
+    the finder's view and make it a pop-out. Both rays aim at her root's height, so the two tests agree to half a cell. No
+    pocket ground near her (off the grid, up on something) can't be judged: a warning once per hold, and it counts as a pop-out. When she ducks back, the same hold is re-flooded from her new V
     (`Fight.SetPocket`, which keeps whatever the fight has handed out for it, and the hold's start). Seen farther than Pocket Reach from there,
-    she's in the open: the hold ends (`Fight.ClearPocket`, logged) and firing spots resume. A new V away from the old
-    pocket drops the old one first.
+    she's in the open: the hold ends (`Fight.ClearPocket`, logged) and firing spots resume. **Heard** farther than Pocket
+    Reach from it, she has left it too (the user's ruling, 2026-11-26): her gunshot or whip, which place Ruby herself
+    (`EnemyCover.OnNoise` gets her position from `EnemySenses.Hear`, the one Hear teaches as Heard), ends the hold in the
+    board's advance (`TakeNoise`, logged), and the hunt goes after the sound, her newest news; a sound is never a sighting
+    to hold, so `DecidePocket` holds nothing new from it. An impact doesn't: it lands where the thing fell, so a crate she
+    threw at them from behind cover would end the hold she is still in. Before this, holders faced her shots 15 m off for
+    half a second and went back to watching the crate she had left. A new V away from the old pocket drops the old one first.
   - **No hold lasts for ever** (the same pick). Once nobody in the fight has had a sign of her for **Hold Time**
     (14 s, on `Intel`; it was 8 until Cover Patience, below, needed room to look again first, the user's pick,
     2026-11-26), counted from the board's record of the last sign (`Fight.LastContact`, written through
@@ -523,14 +536,17 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     same pocket isn't rebuilt from it. This is the backstop for every headcount, until officers move to see into it.
   - **Roles by headcount** (`CoverRoles`, `Fight.RoleOf` / `SetRole`, `FightBoard.DealRoles`; spec 5). The fight counts
     its **able** members (`CoverRoles.CountAble`): in Aggro, armed, not `ProvokedUnseen`, knowing the pocket
-    (`HidingPocket.KnownBy`), and within their gun's Range of its centre or already walking to cover round it
-    (`EnemyCover.HasCover`): one who knows of it from across the floor counts once they are close. Unarmed holders take
+    (`HidingPocket.KnownBy`), and within their gun's Range of its centre, already walking to cover round it
+    (`EnemyCover.HasCover`), or holding it (`EnemyCover.HoldsPocket`, however far off: the user's ruling, 2026-11-26).
+    Counted only in range or with cover, an officer with neither cover nor a firing spot that sees in stood out of range,
+    gun down, never able and never dealt a role: three officers round a fully hidden crate played it as one lone Watcher,
+    and nobody went to look. Counted, the pair double-peeks and the Charger walks in. Unarmed holders take
     cover with `CoverRole.None`. `CoverRoles.Deal` hands out roles when a pocket is first held (a new `HoldId`, not a
     re-flood of it) and again when the count changes, damped against shuffling: a loss that lasts (dead, grabbed,
     knocked down or otherwise out of the fight: `FightBoard.Prune` calls `Fight.LoseRole`) deals again at once; a loss
     that may not (Rearm, a provoked flip, out of range or cover) waits 1 s and deals only if it still holds; an
-    arrival deals at most once a second (`Fight.LastDeal`); and a Charger still able is never dealt again, so the
-    deal keeps their role. Each deal is logged with who got what (`Fight.DealtCount`, `DealtHold`). Roles live on the
+    arrival deals at most once a second (`Fight.LastDeal`); and a charge under way is never dealt again while two or more
+    are able: the deal keeps the Charger and, while able, their Coverer, so an arrival can't swap the gun covering it. Each deal is logged with who got what (`Fight.DealtCount`, `DealtHold`). Roles live on the
     fight and go with the pocket (`ClearPocket`), apart from the cover claims. No role is a state or a table row: an
     officer reads theirs when they pick cover (a change repicks at once) and when they fire.
     - **One: the Watcher.** Asks cover in the far half of the gun's band only (`CoverAsk.FarHalf`), so with no far-half
@@ -548,22 +564,61 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       hold and labelled in the overlay (`EnemyCover.NoLook`). It is a careful look from range, not a charge; it
       repeats at most once per Cover Patience. Cover Patience has to stay shorter than Hold Time: `CoverRoles.Deal`
       warns once per fight when it doesn't.
-    - **Two or more: the Holder.** The member with the longest walk to the pocket (the pocket's reach, `Fight.PocketReach`; cut
-      off counts as longest) is the Holder; until the pair's tactic is built (spec 5, "Two" and "Three") every other
-      member is a Holder too, in cover firing at the pocket. From four on the extras (neither of the two nearest nor the
-      longest walk) ask cover on a **bearing** spread toward the exits nobody watches (`Fight.TryGetBearing`, to
-      `CoverAsk.Bearing`): each takes the unwatched exit farthest round from the sides already taken, starting with
-      where the other officers stand. With every exit watched or none they ask any side, said in the log.
+    - **Two: the pinch, or the double peek.** The two with the shortest walks to the pocket (its reach,
+      `Fight.PocketReach`; cut off counts as longest) are the pair. **`CoverRoles.CanPinch`** decides which they play:
+      each needs an open side, the two at least **Pinch Angle** apart round the pocket's centre (`Intel`, 100°). A side
+      (tried every 15°) is open when a spot on it on one of their band's rings is walkable, on the pocket's reach and
+      `SeesPocket` (cover or, failing that, a firing spot: the picker prefers cover once they are there), and they can
+      walk round to it along an arc at their ring (their distance kept within the band), or up to 2 m wider, never
+      narrower, so never inside their gun's Min Distance. It is sampled, not routed, because they get there a hop at a
+      time. Of the pairs of open sides it takes the least walking round, each officer the side nearer them (they never
+      cross over).
+      - **Pinch:** both are **Flankers**, dealt those bearings. Each pick asks a side at most 60° round from the one they
+        stand on toward theirs (`EnemyCover.Pick`, Flank Step), so they work round cover to cover at Cover Move Speed;
+        whoever stands still where they hold suppresses, so while one moves the other holds her down. The hop is a
+        **hard arc**, not only a pull: a stand is judged at all only between the side they stand on and the hop's, give or
+        take 20° (Flank Slack, so a 22.5° ring step always fits), through `CoverAsk.Side` / `SpotSide` into
+        `SpotFrame.Frame.Side`, which `SpotFrame.Admits` checks for both pickers. Scored only, a well-placed cover on the
+        far side outscored every spot on theirs and the pair ended side by side (found in play-testing). With no cover
+        in the arc they take a firing spot in it, else a firing spot anywhere on the way round to their side (logged
+        once per pocket), else the no-spot rules. Their combined sight closes the pocket: she is seen, a crossfire in
+        the open, or it is seen empty and they search.
+      - **Otherwise the double peek:** the shorter walk is the **Charger**, the other the **Coverer**. The phase is the
+        fight's (`Fight.Peek`, `PeekPhase { Settling, Charging, Peeking }`), moved on by the board after each deal
+        (`FightBoard.AdvancePeek`), so both read one phase. **Settling:** both go to cover; the Coverer suppresses, the
+        Charger only aims. Once both have stood in place (`EnemyCover.InPlace`: at their cover's watch point, a firing
+        spot, or where they hold with neither) and are able, the Charger's **Pin Time** (`EnemyController`, 2 s) runs
+        from when they first both did. **Charging:** the Charger rushes at Chase Speed to the **corner**: of the
+        neighbours of the pocket's exit nearest them, the walkable one that isn't hidden ground now and lies nearest
+        them, picked once per charge (`EnemyCover.PickCorner`), so on their own side. They stop there, gun turned round
+        it on that exit, and fire only on sight. The Coverer stops firing (the user's ruling) and keeps behind tall cover
+        (at its stand). **Peeking:** once the Charger is at the corner, or has given the charge up (no corner, or a walk
+        that fails: logged, and they hold where they stand), the phase is stamped; **Peek Delay** (`EnemyController`,
+        0.5 s, the Coverer's) after it the Coverer steps out to their cover's peek, so Ruby turning on the Charger shows
+        herself to the Coverer. Behind low cover the stand is the peek, so only the firing stops and starts. A new
+        Charger starts the peek over; one rearming or provoked holds it where it is.
+    - **Three or more: two plus a Holder.** The pair plays as above; the member with the longest walk is the **Holder**,
+      in cover firing at the pocket and reloading, taking no part in the pinch or the peek. From four on the extras
+      (neither of the pair nor the longest walk) are Holders too and ask cover on a **bearing** spread toward the exits
+      nobody watches (`Fight.TryGetBearing`, to `CoverAsk.Bearing`): each takes the unwatched exit farthest round from
+      the sides already taken, starting with the Flankers' dealt sides and where the other officers stand. With every exit
+      watched or none they ask any side, said in the log.
+    - **The recount** (the user: "survivor backs off and plays it like a lone"). Roles are dealt again for the new count,
+      so a pair down to one makes the survivor the Watcher, a Charger mid-charge included: nothing is kept for a lone
+      officer. The role change repicks their cover in the far half at once, so they back off; the deal logs it.
   - **Suppressing fire** (`EnemyCover.Suppressing`, `SuppressPoint`; `AggroState.HoldShoot`; spec 6). A second fire path
-    beside `Shoot`, which fires only at her real position when she is tracked: a Watcher or a Holder at their cover's watch
-    point (the stand for low cover, the peek for tall), holding the pocket (not once it is found empty), not looking away or
+    beside `Shoot`, which fires only at her real position when she is tracked: a Watcher, a Holder, a Flanker standing still,
+    or the Coverer before the charge (never the Charger), settled where they hold (their cover's watch point, the stand for low cover and the peek for tall; with no cover, their firing spot or where they stand, if the pocket is in range), holding the pocket (not once it is found empty), not looking away or
     facing a noise, not reloading, not tracking her, with Ruby on her feet (`PlayerIsUp`: knocked down or dead behind the
     crate, nobody keeps firing at it) and the point in range, aims at **`SuppressPoint`**, the pocket's exit nearest
     them raised to her muzzle height over where she went down, and fires at the gun's cooldown until the magazine is
     empty, then reloads. `Aiming` is true meanwhile; `Firing` stays "shooting at her", so what reads it isn't fooled.
-    An officer with no cover (a firing spot) holds aim but doesn't suppress. Selected, each holder is labelled with their
-    role (", suppressing" while they fire at the cover; the point is drawn), an extra Holder's bearing is a line out from
-    the pocket's centre, and the pocket's label with `Intel` selected counts the roles dealt.
+    An officer with no cover suppresses from their firing spot too (the user's ruling: a role that pins her pins her from
+    wherever it holds); out of range, the no-spot rule has their gun down and they don't. Selected, each holder is labelled with their
+    role (", suppressing" while they fire at the cover; the point is drawn), a dealt bearing (an extra Holder's or a
+    Flanker's) is a line out from the pocket's centre, the Charger's corner is a red X with their way to it, and the
+    pocket's label with `Intel` selected counts the roles dealt and names the tactic: "pinch" (each Flanker's side a ray
+    from the centre out to them) or "double peek" and its phase.
   - Selected, a holder draws a line to where their gun is kept (and their cover, see **Officer cover**), and, while they look
     away, a yellow line and ring at what they turn to, labelled "looking away"; with `Intel` selected in Play, each held pocket draws
     the cells hidden now as small squares (grey once found empty), its exits green while watched (in a watcher's cone and

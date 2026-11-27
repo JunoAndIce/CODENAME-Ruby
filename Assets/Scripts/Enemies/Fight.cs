@@ -2,6 +2,13 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
+/// Where a pair's double peek stands (spec 2026-11-25-crate-fight, 5): both settling into cover and holding her down, the Charger
+/// rushing the corner, or the Charger there and the Coverer peeking after their Peek Delay. One phase per fight, set by the
+/// board, so the two read the same one and can't each decide the charge has begun.
+/// </summary>
+public enum PeekPhase { Settling, Charging, Peeking }
+
+/// <summary>
 /// One fight: the enemies in Aggro (or Rearm, which hands back to it) on a floor, all equal. A plain record
 /// the FightBoard fills and keeps; it decides nothing itself, so membership changes in one place only. It
 /// holds the firing spots its members claim, and the place Ruby went down behind cover when it holds one. A
@@ -28,6 +35,7 @@ public class Fight
     private readonly Dictionary<EnemyController, CoverSpot> _cover = new();
     private bool _loggedNoMuzzle;
     private HidingPocket _checkedPocket;
+    private int _unjudgedHold = -1;   // HoldId the found-or-popped-out warning was given for
     private bool _hasPocketDecision;
     private float _pocketDecisionTime;
     private bool _hasHoldSkip;
@@ -254,6 +262,17 @@ public class Fight
         return true;
     }
 
+    /// <summary>
+    /// True the first time it is asked in this hold (HoldId, so a re-flood is the same hold): the board warns once when it
+    /// can't tell whether she was found or popped out.
+    /// </summary>
+    public bool FirstUnjudgedSighting(HidingPocket pocket)
+    {
+        if (_unjudgedHold == pocket.HoldId) return false;
+        _unjudgedHold = pocket.HoldId;
+        return true;
+    }
+
     /// <summary>The ways out of where Ruby was last known to vanish, made from the newest fact a hunter holds. Null when there is none.</summary>
     public HuntPlan Plan { get; private set; }
 
@@ -338,12 +357,30 @@ public class Fight
         _briefLossSince = float.NaN;
         DealtCount = -1;
         DealtHold = 0;
+        SetPeek(PeekPhase.Settling, null, float.NaN);
         // Cover is round the pocket: with it gone every claim is. Each holder drops their own side of it when they act on
         // the change (EnemyCover.CatchUp), after their pause.
         _cover.Clear();
     }
 
     public void MarkPocketEmpty() => PocketFoundEmpty = true;
+
+    /// <summary>The double peek's phase (FightBoard sets it). Settling whenever no Charger is dealt.</summary>
+    public PeekPhase Peek { get; private set; }
+
+    /// <summary>When the phase began; in Settling, when both of the pair first stood in place (NaN until they have).</summary>
+    public float PeekSince { get; private set; } = float.NaN;
+
+    /// <summary>The Charger the phase is for: a new Charger starts the peek over from Settling.</summary>
+    public EnemyController PeekCharger { get; private set; }
+
+    /// <summary>Moves the double peek on, or starts it over for a new Charger (null: no peek, Settling). Only the board calls it.</summary>
+    internal void SetPeek(PeekPhase phase, EnemyController charger, float since)
+    {
+        Peek = phase;
+        PeekCharger = charger;
+        PeekSince = since;
+    }
 
     /// <summary>
     /// She was seen within reach of a pocket found empty while its holders were still taking that in, each in their own

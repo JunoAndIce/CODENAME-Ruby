@@ -117,3 +117,16 @@ the reticle (a yanked table tipping onto its side, `Tippable`, was built and the
 them along the sweep, and the spin carries on. Step 4, the chain acting at the node point, is shelved (2026-11-24), and so is a pose for the chain arm (no clip
 for it yet). The user play-tested a spin walked through a crowd. The branch closed there, and enemy work resumed
 with Enemy States 0.3.
+
+**Enemy States 0.3, from 2026-11-24** (`docs/specs/2026-11-24-enemy-states-0.3.md`): the first project is **the crate
+fight** (`docs/specs/2026-11-25-crate-fight.md`, `docs/plans/2026-11-25-crate-fight.md`): when Ruby ducks behind cover
+in a fight's sight, the fight holds the place she went down instead of losing her. Tasks 1 to 5 built ammo and reloads,
+the held pocket, officer cover round it, discipline and watching, and roles by headcount (the lone Watcher and the
+Holder, with suppressing fire). **2026-11-26, Task 6: the pair.** Two officers pinch the pocket from sides at least
+Pinch Angle apart, working round cover to cover, or, when it can't be pinched, double-peek it: the Charger rushes the
+corner after Pin Time while the Coverer holds her down, then peeks Peek Delay after the Charger arrives. Three play the
+pair's tactic with a Holder; a pair down to one backs off as a Watcher. This builds roadmap steps 4 and 5 (finding and
+using cover) in this form, round her hiding place. Two of step 6's settled points are superseded by the user's rulings
+of 2026-11-25: "a three never rushes" (three play the pair's tactic, charge included), and "one or two rush when a
+flanker is downed or grabbed in a bigger fight" (a pair's survivor backs off and plays it alone). Built, and play-tested by
+the user on 2026-11-27 along with the fixes, converge, fighting sight and the speed ramp that followed it.

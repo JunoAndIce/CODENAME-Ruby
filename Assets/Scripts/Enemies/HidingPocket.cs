@@ -54,6 +54,7 @@ public class HidingPocket
     // The spec's budget: the whole pocket is re-tested at most this often, or at once when who is watching changes.
     // Every cell every frame is a few hundred rays per officer per frame.
     private const float RefreshInterval = 0.2f;
+    private const int StandSearch = 3;    // cells round a point WasHiddenAt looks for the pocket's ground: she presses closer to a crate than a body's clearance
 
     // One flood at a time, collected before anything is worked out. Static: pockets are built one after another from
     // FightBoard, and refreshes run one after another too.
@@ -220,6 +221,33 @@ public class HidingPocket
         for (int i = 0; i < _vanishes.Count; i++)
             if (PathGrid.FlatDistance(_vanishes[i], point) <= reach) return true;
         return false;
+    }
+
+    /// <summary>
+    /// Whether the ground she stands on at point was hidden from every watcher at the last test (Refresh, or the build): the
+    /// pocket's ground cell nearest point within StandSearch cells. Seen there means an officer's new angle found her (her hiding
+    /// place is exposed); on ground already seen, she stepped out of it. Ruby pressed against a crate stands closer to it than an
+    /// officer's clearance, off the walkable ground the flood kept, hence the search. False, with nothing in hidden, when no
+    /// ground cell of the pocket lies that near (off the grid, or up on something): the caller can't tell and says so.
+    /// </summary>
+    public bool WasHiddenAt(Vector3 point, out bool hidden)
+    {
+        hidden = false;
+        if (_grid == null || !_grid.WorldToCell(point, out Vector2Int at)) return false;
+        int best = -1;
+        float bestDistance = float.PositiveInfinity;
+        for (int dx = -StandSearch; dx <= StandSearch; dx++)
+            for (int dz = -StandSearch; dz <= StandSearch; dz++)
+            {
+                if (!_groundIndex.TryGetValue(new Vector2Int(at.x + dx, at.y + dz), out int i)) continue;
+                float d = PathGrid.FlatDistance(_ground[i], point);
+                if (d >= bestDistance) continue;
+                bestDistance = d;
+                best = i;
+            }
+        if (best < 0) return false;
+        hidden = _hidden[best];
+        return true;
     }
 
     /// <summary>

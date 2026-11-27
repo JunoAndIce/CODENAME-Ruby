@@ -153,6 +153,15 @@ internal static class EnemyGizmos
                 Gizmos.DrawLine(eye, enemy.Cover.SuppressPoint);
                 Gizmos.DrawWireSphere(enemy.Cover.SuppressPoint, 0.15f);
             }
+            // The Charger's corner (the double peek): an X where they rush to, and their way there.
+            if (enemy.Cover.TryGetCorner(out Vector3 corner))
+            {
+                Gizmos.color = new Color(1f, 0.15f, 0.15f);
+                Vector3 c = corner + Vector3.up * 0.1f;
+                Gizmos.DrawLine(c + new Vector3(-0.3f, 0f, -0.3f), c + new Vector3(0.3f, 0f, 0.3f));
+                Gizmos.DrawLine(c + new Vector3(-0.3f, 0f, 0.3f), c + new Vector3(0.3f, 0f, -0.3f));
+                Gizmos.DrawLine(enemy.transform.position + Vector3.up * 0.1f, c);
+            }
             if (enemy.Fight != null && enemy.Fight.Pocket != null && enemy.Fight.TryGetBearing(enemy, out float bearing))
             {
                 Vector3 centre = enemy.Fight.Pocket.Centre + Vector3.up * 0.1f;

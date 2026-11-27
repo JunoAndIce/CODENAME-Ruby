@@ -13,7 +13,9 @@ using UnityEngine;
 /// all of this (AggroState), never gated by it. They don't watch without a break: how often and how long they look away
 /// from the pocket is their Discipline (spec 3), and Ruby's noise snaps their eyes back (OnNoise). The fight deals each a role by
 /// headcount (CoverRoles): it decides what side of the band they ask cover on, whether they fire at the pocket while they hold
-/// her down (Suppressing), and, for a lone Watcher, when they move to look again (Cover Patience).
+/// her down (Suppressing), and, for a lone Watcher, when they move to look again (Cover Patience). A pinching Flanker works round
+/// to their side a hop at a time; in a double peek the Charger rushes the pocket's corner once the fight says so (Fight.Peek),
+/// and the Coverer stops firing for the charge and steps out to peek after their Peek Delay.
 /// </summary>
 public class EnemyCover
 {
@@ -25,6 +27,9 @@ public class EnemyCover
     private const float StepRange = 0.6f;      // within this of cover the route has done its part: they step in a straight line the rest
     private const float Exact = 0.15f;         // on the spot: shielding is judged at it, not half a metre short
     private const float StepStuckTime = 0.75f; // a step that makes no progress this long is given up, and they watch from where they are
+    private const float FlankStep = 60f;       // a Flanker's pick asks a side at most this many degrees round from theirs: cover to cover, not one walk across
+    private const float FlankSlack = 20f;      // how far past either end of the arc toward their side a Flanker's stand may lie: a ring step (22.5°) always fits
+    private const float CornerReach = 0.4f;    // how close the Charger's rush gets to the corner before they count as there
 
     // Looking away. Discipline is the one knob (a model's, on the controller); these are its ends. A fixed rhythm would be a
     // timing to learn and walk by, so each interval and length is drawn about its value.
@@ -81,6 +86,8 @@ public class EnemyCover
     private float _lastSign = float.NegativeInfinity;
     private bool _noiseUnreported;
     private float _noiseSignAt;
+    private bool _noisePlaced;       // the unreported noise told where she stands (her gunshot or whip), at _noiseHer
+    private Vector3 _noiseHer;
 
     // Suppressing fire: standing exactly where they watch from (set by the walk, this step), and where the shots go.
     private bool _settled;
@@ -97,10 +104,20 @@ public class EnemyCover
     private int _noSpotHold = -1;
     private int _foundHold = -1;               // HoldId each once-only line was said for, so a spot flickering at the margin can't repeat it
     private int _firingHold = -1;
+    private int _flankFarHold = -1;
     private int _seenHold = -1;
     private readonly PickCadence _picks = new();   // one cadence for cover and the firing spot: a pick tries cover first
     private Vector3 _aimTarget;                // the exit nearest them, where the gun is kept: refreshed with each pick
     private bool _hasAimTarget;
+
+    // The Charger's rush (the double peek): the corner they run to, picked once a charge, and whether they got there or gave it up.
+    // Pocket cells by grid cell, for the corner's "outside the pocket": shared, as one officer picks at a time on the main thread.
+    private bool _hasCorner;
+    private Vector3 _corner;
+    private bool _atCorner;
+    private bool _chargeGaveUp;
+    private int _noCornerHold = -1;
+    private static readonly HashSet<Vector2Int> Hidden = new();
 
     // The last bit of a walk to cover is a step, not a route: a watchdog gives it up when it makes no progress.
     private Vector3 _stepFor;
@@ -135,6 +152,25 @@ public class EnemyCover
 
     /// <summary>They have a cover spot claimed (CoverSpots), walking to it or standing at it.</summary>
     public bool HasCover => _hasCover;
+
+    /// <summary>
+    /// They stand where they hold, as of their last step: at their cover's watch point, at their firing spot, or where they hold with
+    /// neither; for the Charger, at the corner or where they gave the charge up. The double peek's Pin Time waits for both of the pair.
+    /// </summary>
+    public bool InPlace => _settled;
+
+    /// <summary>The Charger has reached the pocket's corner.</summary>
+    public bool AtCorner => _atCorner;
+
+    /// <summary>The Charger's rush is over, at the corner or given up where they stand: the board moves the peek on to the Coverer.</summary>
+    public bool ChargeOver => _atCorner || _chargeGaveUp;
+
+    /// <summary>The corner the Charger rushes, for the overlay. False with no charge under way.</summary>
+    public bool TryGetCorner(out Vector3 corner)
+    {
+        corner = _corner;
+        return _hasCorner;
+    }
 
     /// <summary>
     /// The pick found no cover round the pocket: the user's pick A, a rule and not a fault. They hold at a firing spot in range
@@ -174,15 +210,24 @@ public class EnemyCover
     /// <summary>
     /// A sound of Ruby's own reached them (EnemySenses.Hear: her gunshot or whip, or an impact that is no bullet's): any look
     /// away ends and they face it for Noise Face Time, then go back to watching. Hearing it is no notice of her: what they do
-    /// about it is the stimulus map's business, as for any hearer. Nothing unless they hold the pocket (HoldsPocket).
+    /// about it is the stimulus map's business, as for any hearer. her is where the sound places Ruby herself, for her gunshot
+    /// or whip (what Hear teaches them as Heard), and null for an impact, which lands where the thing fell, not where she
+    /// stands: the board ends the hold when it places her beyond the pocket's reach. Nothing unless they hold the pocket (HoldsPocket).
     /// </summary>
-    public void OnNoise(Vector3 at)
+    public void OnNoise(Vector3 at, Vector3? her)
     {
         if (!HoldsPocket) return;
         bool wasAway = LookingAway;
         // A sign of her, for Cover Patience and the fight's Hold Time (the user's pick, 2026-11-26): recorded here, taken by the board.
         _lastSign = Time.time;
         _noiseSignAt = Time.time;
+        // A placed noise isn't overwritten by an unplaced one before the board takes it: the shot that told where she is still counts.
+        if (!_noiseUnreported) _noisePlaced = false;
+        if (her.HasValue)
+        {
+            _noisePlaced = true;
+            _noiseHer = her.Value;
+        }
         _noiseUnreported = true;
         _noiseAt = at;
         _noiseUntil = Time.time + NoiseFaceTime;
@@ -205,9 +250,10 @@ public class EnemyCover
     public bool Aims { get; private set; }
 
     /// <summary>
-    /// They hold her down with fire (spec 6): a Watcher or a Holder standing at their cover's watch point with their eyes on the
-    /// pocket (not looking away, not facing a noise). AggroState.HoldShoot adds what only it knows (not tracking her, the gun
-    /// loaded, Ruby on her feet) and fires at SuppressPoint. The pair's Coverer joins with the next step.
+    /// They hold her down with fire (spec 6): a Watcher, a Holder, a Flanker standing still (the pinch: whoever isn't moving), or the
+    /// Coverer before the charge, settled where they hold (their cover's watch point, or with no cover a firing spot or where they
+    /// stand, in range of the pocket) with their eyes on the pocket (not looking away, not facing a noise). AggroState.HoldShoot adds what only it knows (not tracking her, the gun loaded, Ruby on her feet) and fires at
+    /// SuppressPoint. The Charger never does: they go in.
     /// </summary>
     public bool Suppressing { get; private set; }
 
@@ -241,13 +287,17 @@ public class EnemyCover
 
     /// <summary>
     /// A noise of hers they heard that the board hasn't taken yet, once: FightBoard's advance folds it into the fight's Hold Time
-    /// clock (Fight.NoteSign), where the global rule allows it (OnNoise runs in Hear, outside the advance).
+    /// clock (Fight.NoteSign), where the global rule allows it (OnNoise runs in Hear, outside the advance). placed, with her,
+    /// when one of the noises since the last take told where she stands (OnNoise).
     /// </summary>
-    public bool TakeNoise(out float at)
+    public bool TakeNoise(out float at, out bool placed, out Vector3 her)
     {
         at = _noiseSignAt;
+        placed = _noiseUnreported && _noisePlaced;
+        her = _noiseHer;
         bool pending = _noiseUnreported;
         _noiseUnreported = false;
+        _noisePlaced = false;
         return pending;
     }
 
@@ -338,9 +388,13 @@ public class EnemyCover
         Fight fight = _enemy.Fight;
         bool live = fight != null && fight.Pocket == _pocket;
         TakeRole(fight, live, inSight);
-        if (live && (_picks.Asked || _picks.Scheduled) && _picks.Ready) Pick(fight);
+        // The Charger's rush once the fight has started it: no cover picks meanwhile, and no look away, which would turn them from
+        // the corner they run at.
+        bool charging = live && _role == CoverRole.Charger && fight.PeekCharger == _enemy && fight.Peek != PeekPhase.Settling;
+        if (!charging) ClearCharge();
+        if (live && !charging && (_picks.Asked || _picks.Scheduled) && _picks.Ready) Pick(fight);
         if (!_hasAimTarget) RefreshAimTarget();
-        TickLook(inSight);
+        TickLook(inSight || charging);
 
         // Ruby in sight first, then a noise of hers, then a look away; otherwise the exit. Everything below turns through
         // this one point, at Turn Speed, so a look away is a turn of the body (the cone follows it) and a walk's own turn
@@ -350,20 +404,34 @@ public class EnemyCover
             : LookingAway ? _lookAt
             : _aimTarget;
         _settled = false;
-        if (_hasCover)
+        if (charging) Charge(fight, inSight, faceAt);
+        else if (_hasCover)
         {
-            // Tall cover: watch from the peek, and step back behind it while the gun is down to reload.
+            // Tall cover: watch from the peek, and step back behind it while the gun is down to reload. The Coverer stays behind it
+            // too from the charge until their Peek Delay after the Charger reaches the corner, then steps out: her turning on the
+            // Charger shows her to them.
             bool reloading = _enemy.IsArmed && _enemy.Arms.IsReloading;
-            Approach(_cover.Low || reloading ? _cover.Stand : _cover.Peek, true, faceAt, inSight);
+            bool waitingToPeek = live && _role == CoverRole.Coverer
+                && (fight.Peek == PeekPhase.Charging || (fight.Peek == PeekPhase.Peeking && Time.time < fight.PeekSince + _enemy.PeekDelay));
+            Approach(_cover.Low || reloading || waitingToPeek ? _cover.Stand : _cover.Peek, true, faceAt, inSight);
         }
         else if (_firing.Has) Approach(_firing.Spot, false, faceAt, inSight);
-        else Hold(inSight, faceAt);
+        else
+        {
+            _settled = true;
+            Hold(inSight, faceAt);
+        }
 
         Aims = !LookingAway;
         // Holding her down needs the gun up on the pocket and eyes on it: not while they look away or face a noise of hers.
-        // Not once the pocket is found empty (HoldsPocket): they are about to search, and nothing is left to hold down.
-        Suppressing = live && HoldsPocket && _settled && _hasCover && _hasSuppressAt && Aims && Time.time >= _noiseUntil
-            && _role is CoverRole.Watcher or CoverRole.Holder;
+        // Not once the pocket is found empty (HoldsPocket): they are about to search, and nothing is left to hold down. The
+        // Coverer stops once the Charger starts moving (the user's ruling), so nobody fires past a mate running in. Without cover
+        // they hold her down from a firing spot too (the user's ruling: a role that pins her pins her from wherever it holds), but
+        // only in range: out of range the no-spot rule has their gun down. A cover stand is always inside the band.
+        bool holdsDown = _role is CoverRole.Watcher or CoverRole.Holder or CoverRole.Flanker
+            || (_role == CoverRole.Coverer && live && fight.Peek == PeekPhase.Settling);
+        bool inRange = _hasCover || (_enemy.IsArmed && _enemy.Arms.InRange(_pocket.Centre));
+        Suppressing = live && HoldsPocket && _settled && inRange && _hasSuppressAt && Aims && Time.time >= _noiseUntil && holdsDown;
         Vector3 forward = _enemy.transform.forward;
         forward.y = 0f;
         Vector3 position = _enemy.transform.position;
@@ -389,6 +457,7 @@ public class EnemyCover
             _role = role;
             _bearing = bearing;
             _picks.Ask();
+            ClearCharge();
         }
         if (inSight) _lastSign = Time.time;
 
@@ -552,6 +621,7 @@ public class EnemyCover
             // Not exact means the firing spot: place is _firing.Spot, which StillAt reads.
             if (_firing.StillAt(_enemy.transform.position))
             {
+                _settled = true;
                 Hold(inSight, faceAt);
                 return;
             }
@@ -561,8 +631,12 @@ public class EnemyCover
         if (result == NavResult.Moving) return;
         if (result == NavResult.Arrived)
         {
-            // Cover: the steps take it from here. A firing spot: they hold.
-            if (!exact) _firing.Arrived();
+            // Cover: the steps take it from here. A firing spot: they hold, in place.
+            if (!exact)
+            {
+                _firing.Arrived();
+                _settled = true;
+            }
             Hold(inSight, faceAt);
             return;
         }
@@ -601,6 +675,108 @@ public class EnemyCover
         _enemy.Movement.StepFacing(place, speed, faceAt);
     }
 
+    // The Charger's rush (spec 5, the double peek): at Chase Speed to the pocket's corner on their side, body and gun turned round it,
+    // and there they stop and hold; firing on sight runs beside it, as everywhere. A walk that can't get there is given up where they
+    // stand, said, and the charge counts as over, so the Coverer still peeks.
+    private void Charge(Fight fight, bool inSight, Vector3 faceAt)
+    {
+        if (ChargeOver)
+        {
+            _settled = true;
+            Hold(inSight, faceAt);
+            return;
+        }
+        if (!_hasCorner && !PickCorner(fight))
+        {
+            _chargeGaveUp = true;
+            _settled = true;
+            Hold(inSight, faceAt);
+            return;
+        }
+
+        NavResult result = _enemy.Movement.WalkFacing(_corner, CornerReach, _enemy.ChaseSpeed, faceAt);
+        if (result == NavResult.Moving) return;
+        _settled = true;
+        if (result == NavResult.Arrived)
+        {
+            _atCorner = true;
+            DebugLog.Info($"{_enemy.name} reaches the corner of the pocket at {_corner} and aims round it.", _enemy);
+        }
+        else
+        {
+            _chargeGaveUp = true;
+            DebugLog.Info($"{_enemy.name} cannot get to the corner of the pocket ({result}: {_enemy.Navigator.FailureReason}): they give the charge up and hold where they stand.", _enemy);
+        }
+        Hold(inSight, faceAt);
+    }
+
+    // The corner (spec 5): the walkable cell just outside the pocket beside its exit nearest them, so on their own side: of that
+    // exit's eight neighbours, those walkable and not hidden ground now, the one nearest them. Picked once a charge, so it doesn't
+    // move under them as the watch shrinks the pocket; the gun is turned on that exit. False with no exit or no such cell (a
+    // ruled case: the pocket is all but seen, or walled round), said once per hold.
+    private bool PickCorner(Fight fight)
+    {
+        PathGrid grid = fight.Floor;
+        Vector3 position = _enemy.transform.position;
+        bool hasExit = false;
+        Vector3 exit = default;
+        float best = float.PositiveInfinity;
+        foreach (PocketExit candidate in _pocket.Exits)
+        {
+            float d = PathGrid.FlatDistance(position, candidate.Cell);
+            if (d >= best) continue;
+            best = d;
+            exit = candidate.Cell;
+            hasExit = true;
+        }
+
+        bool found = false;
+        if (hasExit && grid != null && grid.WorldToCell(exit, out Vector2Int exitCell))
+        {
+            Hidden.Clear();
+            foreach (Vector3 cell in _pocket.Cells)
+                if (grid.WorldToCell(cell, out Vector2Int hidden)) Hidden.Add(hidden);
+            best = float.PositiveInfinity;
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    var next = new Vector2Int(exitCell.x + dx, exitCell.y + dz);
+                    if ((dx == 0 && dz == 0) || Hidden.Contains(next) || !grid.IsWalkable(next)) continue;
+                    Vector3 world = grid.CellToWorld(next);
+                    float d = PathGrid.FlatDistance(position, world);
+                    if (d >= best) continue;
+                    best = d;
+                    _corner = world;
+                    found = true;
+                }
+            }
+        }
+
+        if (!found)
+        {
+            if (_noCornerHold != _pocket.HoldId)
+            {
+                _noCornerHold = _pocket.HoldId;
+                DebugLog.Info($"{_enemy.name} has no corner of the pocket at {_pocket.Fact.Position} to rush ({(hasExit ? "no walkable ground outside it beside its nearest way out" : "it has no way out left")}): they give the charge up and hold where they stand (said once per hold).", _enemy);
+            }
+            return false;
+        }
+        _hasCorner = true;
+        _aimTarget = new Vector3(exit.x, _pocket.Centre.y, exit.z);
+        _hasAimTarget = true;
+        DebugLog.Info($"{_enemy.name} rushes the corner of the pocket at {_corner}, beside its way out nearest them, at Chase Speed.", _enemy);
+        return true;
+    }
+
+    // Nothing of a charge carries past it: a new role, the peek starting over, or a hold let go.
+    private void ClearCharge()
+    {
+        _hasCorner = false;
+        _atCorner = false;
+        _chargeGaveUp = false;
+    }
+
     // Their spot, picked again about once a second: cover that shields and sees, else (the user's pick A, "no cover") a
     // firing spot round the pocket, looking for cover again each second.
     private void Pick(Fight fight)
@@ -611,7 +787,19 @@ public class EnemyCover
         // patience wants another spot that sees what nobody has.
         bool look = _lookPick;
         _lookPick = false;
-        var ask = new CoverAsk { Avoid = avoid, FarHalf = _role == CoverRole.Watcher, Bearing = _bearing, Look = look };
+        float? bearing = _bearing;
+        SpotSide? hop = null;
+        if (_role == CoverRole.Flanker && _bearing.HasValue)
+        {
+            // The pinch, cover to cover: each pick asks a side at most Flank Step round from the one they stand on, toward theirs, so
+            // they work round in hops (whoever stands still holding her down) instead of one long walk across her line of fire.
+            // The hop is a hard arc, not just a pull: scored only, a well-placed spot on the far side outscored every one on theirs
+            // and the pair ended up side by side. The arc runs from where they stand, so the spot they are walking to stays in it.
+            float here = SpotFrame.BearingOf(_enemy.transform.position, _pocket.Centre);
+            bearing = here + Mathf.Clamp(Mathf.DeltaAngle(here, _bearing.Value), -FlankStep, FlankStep);
+            hop = SpotSide.Between(here, bearing.Value, FlankSlack);
+        }
+        var ask = new CoverAsk { Avoid = avoid, FarHalf = _role == CoverRole.Watcher, Bearing = bearing, Look = look, Side = hop };
         bool picked = CoverSpots.TryPick(_enemy, fight, _pocket, ask, out CoverSpot spot, out CoverFailure why);
         if (look && !picked && why == CoverFailure.NoNewLook)
         {
@@ -662,16 +850,29 @@ public class EnemyCover
         _hasCover = false;
         _noCover = true;
         SayNoCover(why);
-        PickFiring(fight, avoid);
+        PickFiring(fight, avoid, hop);
         RefreshAimTarget();
     }
 
     // No cover: a firing spot round the pocket's centre, with the clear line firing spots always need. In range they hold
-    // there; out of range they walk toward it, slowly. The cover pick runs again at the next one.
-    private void PickFiring(Fight fight, Vector3? avoid)
+    // there; out of range they walk toward it, slowly. The cover pick runs again at the next one. A Flanker (hop given) keeps
+    // to their side: a firing spot in this hop's arc, else anywhere on the way round to their side, else the no-spot rules.
+    private void PickFiring(Fight fight, Vector3? avoid, SpotSide? hop)
     {
         Vector3 centre = _pocket.Centre;
-        if (FiringSpots.TryPick(_enemy, fight, centre, fight.PocketReach(_pocket), out Vector3 spot, avoid))
+        FlowField reach = fight.PocketReach(_pocket);
+        bool found = FiringSpots.TryPick(_enemy, fight, centre, reach, out Vector3 spot, avoid, hop);
+        if (!found && hop.HasValue && _bearing.HasValue)
+        {
+            float here = SpotFrame.BearingOf(_enemy.transform.position, centre);
+            found = FiringSpots.TryPick(_enemy, fight, centre, reach, out spot, avoid, SpotSide.Between(here, _bearing.Value, FlankSlack));
+            if (found && _flankFarHold != _pocket.HoldId)
+            {
+                _flankFarHold = _pocket.HoldId;
+                DebugLog.Info($"{_enemy.name} finds neither cover nor a firing spot within a hop toward their side of the pinch: they take a firing spot farther round, still on the way to their side (said once per officer per pocket).", _enemy);
+            }
+        }
+        if (found)
         {
             if (_firing.Take(spot) && _firingHold != _pocket.HoldId)
             {
@@ -686,9 +887,9 @@ public class EnemyCover
         _noSpotHold = _pocket.HoldId;
         bool inRange = _enemy.IsArmed && _enemy.Arms.InRange(centre);
         if (inRange)
-            DebugLog.Info($"{_enemy.name} has no cover and no firing spot round the pocket either (none walkable, reachable, unclaimed and in a clear line, or they are cut off): they hold where they stand, in range, gun on it.", _enemy);
+            DebugLog.Info($"{_enemy.name} has no cover and no firing spot {(hop.HasValue ? "on their side of " : "round ")}the pocket either (none walkable, reachable, unclaimed and in a clear line, or they are cut off): they hold where they stand, in range, gun on it.", _enemy);
         else
-            Debug.LogWarning($"{_enemy.name} has no cover and no firing spot in range of the pocket at {centre}, and stands out of their gun's range of it (none walkable, reachable, unclaimed and in a clear line, or they are cut off): they stand where they are, gun down (said once per officer per pocket).", _enemy);
+            Debug.LogWarning($"{_enemy.name} has no cover and no firing spot {(hop.HasValue ? "on their side of the pinch " : "")}in range of the pocket at {centre}, and stands out of their gun's range of it (none walkable, reachable, unclaimed and in a clear line, or they are cut off): they stand where they are, gun down (said once per officer per pocket).", _enemy);
     }
 
     // Once per officer per hold: a re-flood of the hold is the same hold. Faults warn, the stated rules log.
@@ -777,6 +978,7 @@ public class EnemyCover
         _noSpotHold = -1;
         _foundHold = -1;
         _firingHold = -1;
+        _flankFarHold = -1;
         _seenHold = -1;
         _picks.Reset(ask: true);
         _hasAimTarget = false;
@@ -792,6 +994,8 @@ public class EnemyCover
         _settled = false;
         _hasSuppressAt = false;
         Suppressing = false;
+        ClearCharge();
+        _noCornerHold = -1;
         // No look away carries into a hold they have just taken or let go of: the clock starts with their first step of it.
         _lookScheduled = false;
         _lookingAway = false;
@@ -810,6 +1014,7 @@ public class EnemyCover
         AimPoint = default;
         _lastSign = float.NegativeInfinity;
         _noiseUnreported = false;
+        _noisePlaced = false;
         ClearPlace();
     }
 }

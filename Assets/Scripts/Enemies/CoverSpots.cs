@@ -52,6 +52,32 @@ public struct CoverAsk
     /// incumbent's bonus and isn't released when nothing passes (NoNewLook): they keep it.
     /// </summary>
     public bool Look;
+
+    /// <summary>
+    /// A side they must keep to: only stands within Side.Width degrees of Side.Bearing round the pocket's centre are judged at all
+    /// (SpotFrame.Frame.Side). Null: no hard side, only Bearing's pull.
+    /// </summary>
+    public SpotSide? Side;
+}
+
+/// <summary>An arc round a centre a pick must stay inside: Bearing (SpotFrame.BearingOf) give or take Width degrees.</summary>
+public struct SpotSide
+{
+    public float Bearing;
+    public float Width;
+
+    public SpotSide(float bearing, float width)
+    {
+        Bearing = bearing;
+        Width = width;
+    }
+
+    /// <summary>The arc from one bearing round to another the short way, widened by slack at both ends.</summary>
+    public static SpotSide Between(float from, float to, float slack)
+    {
+        float span = Mathf.DeltaAngle(from, to);
+        return new SpotSide(from + span * 0.5f, Mathf.Abs(span) * 0.5f + slack);
+    }
 }
 
 /// <summary>Why a cover pick has no answer, for the caller to say. None when it found one.</summary>
@@ -155,7 +181,7 @@ public static class CoverSpots
         // "Ground they can reach" is ground joined to the pocket. They must be on it too, or no spot is ground they can walk to.
         if (!reach.TryGetDistance(who.transform.position, out _)) return Fail(fight, who, CoverFailure.CutOff, out failure);
 
-        SpotFrame.Frame frame = SpotFrame.Begin(who, fight, grid, reach, centre, bandNear, bandFar, ask.Avoid);
+        SpotFrame.Frame frame = SpotFrame.Begin(who, fight, grid, reach, centre, bandNear, bandFar, ask.Avoid, ask.Side);
         Candidates.Clear();
 
         // Their own spot is judged first, outside the ray budget, so cover that still holds is never lost to four nearer

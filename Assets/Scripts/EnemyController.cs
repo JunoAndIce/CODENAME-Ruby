@@ -66,6 +66,10 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField] private bool _randomDiscipline = true;
     [Tooltip("The lone Watcher's patience, in seconds: with no sign of Ruby (a sighting, or a noise of hers: her shot, her whip landing, an impact she causes; never the officers' own fire) for this long, they walk cover to cover, slowly, to a spot that sees the ground nobody has seen, still in the far half of their gun's band. A careful look from range, never a charge. Keep it shorter than Hold Time (on Intel), or the hold gives up before they look.")]
     [SerializeField, Min(1f)] private float _coverPatience = 8f;
+    [Tooltip("The double peek, for a pair who can't pinch the pocket: seconds both must have stood in cover, holding her down, before the Charger rushes the corner. Read from the Charger.")]
+    [SerializeField, Min(0f)] private float _pinTime = 2f;
+    [Tooltip("The double peek: seconds after the Charger reaches the corner before the Coverer steps out to their own peek, so Ruby turning on the Charger shows herself to the Coverer. Read from the Coverer.")]
+    [SerializeField, Min(0f)] private float _peekDelay = 0.5f;
 
     [Header("Suspicion")]
     [Tooltip("A disturbance within this distance of where Ruby was last reported is searched for as an attack, not a problem, while that report is recent (Attack Near Time). Measured flat, in metres.")]
@@ -560,6 +564,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public float PeekStep => _peekStep;
     public float Discipline => _discipline;
     public float CoverPatience => _coverPatience;
+    public float PinTime => _pinTime;
+    public float PeekDelay => _peekDelay;
 
     /// <summary>
     /// Provoked to their limit and sent after Ruby (EnemyReactions.GoAfterRed), they have not yet had her in

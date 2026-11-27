@@ -1,6 +1,6 @@
 # The crate fight (Enemy States 0.3)
 
-**Status:** designed and approved 2026-11-25 (the user: "sounds good for now"), through the builder check. The first project of Enemy States 0.3
+**Status:** designed and approved 2026-11-25 (the user: "sounds good for now"), through the builder check. Tasks 1 to 5 built and play-tested; Task 6 (the pair: pinch and double peek, section 5) built 2026-11-26, play-tested 2026-11-27. The first project of Enemy States 0.3
 (`docs/specs/2026-11-24-enemy-states-0.3.md`, whose **Decided** section holds the user's rulings in their own words;
 this document builds on them and doesn't repeat the quotes). Calls marked *(my call)* are mine, for the user to
 check; everything else is the user's.
@@ -158,7 +158,10 @@ When the glimpse grace runs out in a fight, the fight decides whether to **hold*
   Pocket Reach of the held pocket, she's still in it. Members keep their cover, roles and any pinch or charge
   under way, fire from where they are, and when she ducks back the same pocket is held again, re-flooded from her
   new V. Only a sighting farther than Pocket Reach from the pocket ends the hold. Then the fight is back in plain
-  sight and firing spots resume.
+  sight and firing spots resume. *Amended after Task 6's play-test (the user's pick A, 2026-11-26):* seen within reach
+  on ground that was hidden from every watcher at the last look, she didn't pop out, she was **found** (the Charger
+  round the corner, a Flanker getting round), and the hold ends too. Only a sighting on ground they already watched
+  is a pop-out.
 - **Slipping out:** leaving through an exit nobody is watching at that moment goes unseen. The fight keeps
   holding a pocket that's empty, until it finds out.
 - **Found empty:** the moment the members' combined sight covers every pocket cell without seeing her, the pocket

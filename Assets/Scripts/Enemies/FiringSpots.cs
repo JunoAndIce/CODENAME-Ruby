@@ -59,9 +59,10 @@ public static class FiringSpots
     /// Picks their spot round target, on the reach field the caller chose for what it knows (ChaseReach round Ruby,
     /// Fight.PocketReach round a pocket): nothing here reads her true position. The pick is claimed in the fight, so nobody
     /// else takes it. False when no candidate is walkable, reachable, untaken and in a clear shot, or reach is null; their
-    /// claim is then released and the caller says what applies. avoid is a spot they just failed to reach.
+    /// claim is then released and the caller says what applies. avoid is a spot they just failed to reach; side, when given, is
+    /// the arc round target they must stand in (a Flanker keeping to theirs).
     /// </summary>
-    public static bool TryPick(EnemyController who, Fight fight, Vector3 target, FlowField reach, out Vector3 spot, Vector3? avoid = null)
+    public static bool TryPick(EnemyController who, Fight fight, Vector3 target, FlowField reach, out Vector3 spot, Vector3? avoid = null, SpotSide? side = null)
     {
         spot = default;
         PathGrid grid = PathGrid.At(who.transform.position);
@@ -80,7 +81,7 @@ public static class FiringSpots
             return false;
         }
 
-        SpotFrame.Frame frame = SpotFrame.Begin(who, fight, grid, reach, target, bandNear, bandFar, avoid);
+        SpotFrame.Frame frame = SpotFrame.Begin(who, fight, grid, reach, target, bandNear, bandFar, avoid, side);
         Candidates.Clear();
 
         bool hasCurrent = fight.TryGetClaim(who, out Vector3 current);

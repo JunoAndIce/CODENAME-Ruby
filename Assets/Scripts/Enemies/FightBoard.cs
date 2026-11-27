@@ -127,15 +127,57 @@ public class FightBoard
         // Ruby's own noise a holder heard since the last advance restarts the Hold Time clock as contact does (the user's pick,
         // 2026-11-26). Hear runs outside this advance and only records it (EnemyCover.OnNoise): LostPlayer reads nothing a
         // Tick or FixedTick wrote, and the clock is read below, in the advance.
+        EnemyController farHearer = null;
+        Vector3 farHer = default;
         foreach (EnemyController member in fight.MemberList)
-            if (member != null && member.Cover.TakeNoise(out float heard)) fight.NoteSign(heard);
+        {
+            if (member == null || !member.Cover.TakeNoise(out float heard, out bool placed, out Vector3 her)) continue;
+            fight.NoteSign(heard);
+            if (placed && farHearer == null && fight.Pocket != null && !fight.Pocket.Near(her, reach))
+            {
+                farHearer = member;
+                farHer = her;
+            }
+        }
+
+        // Heard farther than Pocket Reach from it, she has left it, as when seen there (the user's ruling, 2026-11-26): the hold is
+        // over, and the hunt goes after her newest news, the sound (Hear taught it as Heard; a sound is never a sighting to hold,
+        // so DecidePocket doesn't hold it). Only a noise that places her (her gunshot or whip): an impact lands where the thing
+        // fell, so a crate she threw at them from behind cover would end the hold she is still in. Without this, holders turned to
+        // her shots 15 m off for half a second and went back to watching the crate she had left, and each one restarted Hold Time.
+        if (farHearer != null && !contact)
+        {
+            DebugLog.Info($"{farHearer.name} hears Ruby at {farHer}, farther than {reach:0.#} m from where she went down, {fight.Pocket.Fact.Position}: she has left it, and {fight} stops holding it.", _intel);
+            ReleasePocket(fight);
+        }
 
         // Seen farther than Pocket Reach from it, she's in the open: the hold is over and firing spots take over.
-        // Within reach she popped out of it and is still in it, and everyone keeps their place.
         if (fight.Pocket != null && contact && !fight.Pocket.Near(spotter.PlayerTransform.position, reach))
         {
             DebugLog.Info($"{spotter.name} sees Ruby farther than {reach:0.#} m from where she went down, {fight.Pocket.Fact.Position}: she's in the open, and {fight} stops holding it.", _intel);
             ReleasePocket(fight);
+        }
+
+        // Seen within reach, it depends on the ground she stands on (the user's pick A, 2026-11-26). Hidden from every watcher at the
+        // last look: she hasn't moved out, an officer's new angle found her (the Charger round the corner, a Flanker getting
+        // round), so her hiding place is gone and firing spots take over. On ground they already watched: she popped out of it and
+        // is still in it, and everyone keeps their place. Without this a Charger who found her held the hold for good, shooting
+        // from where they stood while the rest fired at the crate. Read before this advance's refresh, which would count the
+        // finder's view of her and make it look like a pop-out.
+        if (fight.Pocket != null && contact)
+        {
+            HidingPocket hold = fight.Pocket;
+            Vector3 her = spotter.PlayerTransform.position;
+            if (!hold.WasHiddenAt(her, out bool found))
+            {
+                if (fight.FirstUnjudgedSighting(hold))
+                    Debug.LogWarning($"{spotter.name} sees Ruby at {her}, within {reach:0.#} m of where she went down, {hold.Fact.Position}, but no ground of the pocket lies within a metre and a half of her (off the grid, or up on something): nobody can tell whether she was found or popped out, so {fight} keeps holding it as a pop-out (said once per hold).", _intel);
+            }
+            else if (found)
+            {
+                DebugLog.Info($"{spotter.name} sees Ruby at {her}, on ground round where she went down, {hold.Fact.Position}, that nobody watching could see at the last look: her hiding place is found, and {fight} stops holding it.", _intel);
+                ReleasePocket(fight);
+            }
         }
 
         // Seen within reach of a pocket found empty while its holders were still taking that in, each in their own time:
@@ -238,6 +280,49 @@ public class FightBoard
                 if (fight.RoleOf(member) == CoverRole.None) deal = true;
 
         if (deal) CoverRoles.Deal(fight, _intel);
+        AdvancePeek(fight);
+    }
+
+    // The pair's double peek (spec 5), moved on here after the deal so both of the pair read one phase on this frame. Settling: once
+    // both stand in place (at their cover's watch point, their firing spot, or where they hold with neither), the Charger's Pin Time
+    // runs from when they first both did, then the charge. Charging: once the Charger is at the corner or has given the charge up,
+    // Peeking, stamped, so the Coverer's Peek Delay counts from the Charger's arrival. A new Charger starts it over; with none it rests.
+    // What each of them does in a phase is their EnemyCover's business: this only says which phase it is.
+    private void AdvancePeek(Fight fight)
+    {
+        EnemyController charger = null;
+        EnemyController coverer = null;
+        foreach (KeyValuePair<EnemyController, CoverRole> held in fight.Roles)
+        {
+            if (held.Key == null) continue;
+            if (held.Value == CoverRole.Charger) charger = held.Key;
+            else if (held.Value == CoverRole.Coverer) coverer = held.Key;
+        }
+        if (charger != fight.PeekCharger) fight.SetPeek(PeekPhase.Settling, charger, float.NaN);
+        if (charger == null) return;
+
+        switch (fight.Peek)
+        {
+            case PeekPhase.Settling:
+                // Both able and standing in place, as of their last step. One rearming or provoked (a loss the deal waits a second
+                // for) isn't stepping their cover, so their InPlace is stale: the peek waits, and no charge goes in uncovered.
+                if (coverer == null || !_able.Contains(charger) || !_able.Contains(coverer)) return;
+                if (!charger.Cover.InPlace || !coverer.Cover.InPlace) return;
+                if (float.IsNaN(fight.PeekSince))
+                {
+                    fight.SetPeek(PeekPhase.Settling, charger, Time.time);
+                    return;
+                }
+                if (Time.time - fight.PeekSince < charger.PinTime) return;
+                fight.SetPeek(PeekPhase.Charging, charger, Time.time);
+                DebugLog.Info($"{fight}: {charger.name} and {coverer.name} have held the pocket at {fight.Pocket.Fact.Position} from cover for {charger.PinTime:0.#} s (Pin Time): {charger.name} rushes the corner, and {coverer.name} stops firing.", _intel);
+                return;
+            case PeekPhase.Charging:
+                if (!_able.Contains(charger) || !charger.Cover.ChargeOver) return;
+                fight.SetPeek(PeekPhase.Peeking, charger, Time.time);
+                DebugLog.Info($"{fight}: {charger.name}'s charge is over ({(charger.Cover.AtCorner ? "at the corner" : "they gave it up where they stand")}): the Coverer peeks after their Peek Delay.", _intel);
+                return;
+        }
     }
 
     // Why a decision is put off or skipped, each said once per sighting (Fight.FirstHoldSkip).

@@ -52,6 +52,8 @@ public class Intel : MonoBehaviour
     [SerializeField, Range(0f, 90f)] private float _runOnAngle = 45f;
     [Tooltip("The backstop on every hold, in seconds: once nobody in the fight has had a sign of Ruby for this long, they give up the pocket and hunt the ways out, and Lose Sight Time takes over. Without it officers who can't see into the pocket hold an empty crate for good. A sign is seeing her (popping out within reach included) or a noise of hers a holder hears (her shot, her whip landing, an impact she causes; never the officers' own fire), and it starts the count over. Keep it longer than Cover Patience (on the officer): a lone Watcher looks again at Cover Patience, and the hold gives up Hold Time minus that after.")]
     [SerializeField, Min(0.5f)] private float _holdTime = 14f;
+    [Tooltip("A pair pinches the pocket (each works round to a side, cover to cover) only if each can reach a spot that sees into it from sides at least this many degrees apart round its middle, without walking inside their gun's Min Distance of it. Otherwise they double-peek: one rushes the corner while the other covers.")]
+    [SerializeField, Range(30f, 180f)] private float _pinchAngle = 100f;
 
     [Header("Debug")]
     [Tooltip("Draw how far each sound carried: the cells it reached, shaded by distance, against the plain circle its loudness would cover with no walls. Gizmos must be on.")]
@@ -109,6 +111,7 @@ public class Intel : MonoBehaviour
     public float PocketReach => _pocketReach;
     public float RunOnAngle => _runOnAngle;
     public float HoldTime => _holdTime;
+    public float PinchAngle => _pinchAngle;
 
     /// <summary>
     /// The row for a kind at a point. False when no map has one (the default map warns once about a
@@ -652,9 +655,22 @@ public class Intel : MonoBehaviour
         Vector3 c = pocket.Centre;
         Gizmos.DrawLine(c - Vector3.right * 0.3f, c + Vector3.right * 0.3f);
         Gizmos.DrawLine(c - Vector3.forward * 0.3f, c + Vector3.forward * 0.3f);
+
+        // The pinch: each Flanker's dealt side, a ray from the centre out to their ring, so the two sides and the angle between show.
+        Gizmos.color = new Color(1f, 0.8f, 0.2f);
+        foreach (KeyValuePair<EnemyController, CoverRole> held in fight.Roles)
+        {
+            if (held.Key == null || held.Value != CoverRole.Flanker || !fight.TryGetBearing(held.Key, out float side)) continue;
+            float radians = side * Mathf.Deg2Rad;
+            float length = Mathf.Max(2f, PathGrid.FlatDistance(c, held.Key.transform.position));
+            Gizmos.DrawLine(c, c + new Vector3(Mathf.Cos(radians), 0f, Mathf.Sin(radians)) * length);
+        }
 #if UNITY_EDITOR
         float unseen = fight.Unseen(pocket);
-        UnityEditor.Handles.Label(c + Vector3.up * 0.8f, $"{fight} holds: {pocket.Cells.Count} cells, {watched}/{pocket.Exits.Count} exits watched, no sign {unseen:0.0}/{holdTime:0.#} s, roles dealt to {(fight.DealtCount < 0 ? "none yet" : fight.DealtCount.ToString())}{(fight.PocketFoundEmpty ? ", found empty" : "")}");
+        bool pinch = false;
+        foreach (KeyValuePair<EnemyController, CoverRole> held in fight.Roles) pinch |= held.Value == CoverRole.Flanker;
+        string tactic = fight.PeekCharger != null ? $", double peek: {fight.Peek}" : pinch ? ", pinch" : "";
+        UnityEditor.Handles.Label(c + Vector3.up * 0.8f, $"{fight} holds: {pocket.Cells.Count} cells, {watched}/{pocket.Exits.Count} exits watched, no sign {unseen:0.0}/{holdTime:0.#} s, roles dealt to {(fight.DealtCount < 0 ? "none yet" : fight.DealtCount.ToString())}{tactic}{(fight.PocketFoundEmpty ? ", found empty" : "")}");
 #endif
     }
 

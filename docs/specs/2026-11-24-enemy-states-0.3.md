@@ -1,6 +1,6 @@
 # Enemy States 0.3
 
-**Status:** being designed (brainstorm, 2026-11-24 to 2026-11-25). The user's first notes are copied below as
+**Status:** designed (brainstorm, 2026-11-24 to 2026-11-25); its first project, the crate fight, is being built (through Task 6, the pair, built 2026-11-26 and play-tested 2026-11-27). The user's first notes are copied below as
 written; the decisions reached since are under **Decided**. **The biggest change is to be the Aggro state around
 crates.**
 

@@ -38,6 +38,12 @@ public static class SpotFrame
         public float Spacing;
         /// <summary>A spot they just failed to reach: left alone, or the pick would choose it again.</summary>
         public Vector3? Avoid;
+        /// <summary>
+        /// A side they must stand on, in degrees round Centre (BearingOf): a stand more than SideWidth from it is rejected, not
+        /// scored down, so a Flanker can't settle on the far side of the pocket because nothing better scored on theirs. Null: any side.
+        /// </summary>
+        public float? Side;
+        public float SideWidth;
     }
 
     private static readonly List<Vector3> MatePlaces = new();   // where each fight mate stands, or the place they claimed
@@ -61,12 +67,13 @@ public static class SpotFrame
     }
 
     /// <summary>A pick's frame, with its fight mates' places collected for the spread and line terms: the one way to start a pick.</summary>
-    public static Frame Begin(EnemyController who, Fight fight, PathGrid grid, FlowField reach, Vector3 centre, float near, float far, Vector3? avoid)
+    public static Frame Begin(EnemyController who, Fight fight, PathGrid grid, FlowField reach, Vector3 centre, float near, float far, Vector3? avoid, SpotSide? side = null)
     {
         var frame = new Frame
         {
             Who = who, Fight = fight, Grid = grid, Reach = reach, Centre = centre, Here = who.transform.position,
             Near = near, Far = far, Spacing = who.SpotSpacing, Avoid = avoid,
+            Side = side?.Bearing, SideWidth = side?.Width ?? 0f,
         };
         CollectMates(frame);
         return frame;
@@ -90,11 +97,12 @@ public static class SpotFrame
     }
 
     /// <summary>
-    /// Whether a stand may be considered at all: walkable, on the reach field, not the spot they just failed to reach, and not
-    /// within a spacing of ground a fight mate has taken, a firing spot or a cover stand alike.
+    /// Whether a stand may be considered at all: walkable, on the reach field, not the spot they just failed to reach, not
+    /// within a spacing of ground a fight mate has taken (a firing spot or a cover stand alike), and on the frame's side if it has one.
     /// </summary>
     public static bool Admits(in Frame f, Vector3 stand)
     {
+        if (f.Side.HasValue && Mathf.Abs(Mathf.DeltaAngle(BearingOf(stand, f.Centre), f.Side.Value)) > f.SideWidth) return false;
         if (!IsWalkableAt(f.Grid, stand)) return false;
         if (!f.Reach.TryGetDistance(stand, out _)) return false;
         if (f.Avoid.HasValue && PathGrid.FlatDistance(stand, f.Avoid.Value) < f.Spacing * 0.5f) return false;
