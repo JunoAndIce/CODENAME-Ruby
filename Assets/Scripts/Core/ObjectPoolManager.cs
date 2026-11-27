@@ -17,6 +17,7 @@ public class ObjectPoolManager : MonoBehaviour
 
     [SerializeField] private bool _addToDontDestroyOnLoad = true;
 
+    private static GameObject _holder;
     private static GameObject _particleSystemsEmpty;
     private static GameObject _gameObjectsEmpty;
     private static GameObject _soundFXEmpty;
@@ -26,6 +27,14 @@ public class ObjectPoolManager : MonoBehaviour
 
     private void Awake()
     {
+        // A reloaded level (Ruby's restart) brings a new Pooler, but the old holder survives the load (DontDestroyOnLoad)
+        // with every pooled object in it, bullets in flight included: they would fly on into the fresh level, and the
+        // new maps couldn't take them back. Switched off at once, so none ticks again before the end-of-frame destroy.
+        if (_holder != null)
+        {
+            _holder.SetActive(false);
+            Destroy(_holder);
+        }
         _objectPools = new Dictionary<GameObject, ObjectPool<GameObject>>();
         _cloneToPrefabMap = new Dictionary<GameObject, GameObject>();
         SetupEmpties();
@@ -34,6 +43,7 @@ public class ObjectPoolManager : MonoBehaviour
     private void SetupEmpties()
     {
         GameObject holder = new("Pooled Objects");
+        _holder = holder;
 
         _particleSystemsEmpty = new GameObject("Particle Systems");
         _particleSystemsEmpty.transform.SetParent(holder.transform);

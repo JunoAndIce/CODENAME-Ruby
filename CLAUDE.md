@@ -210,7 +210,7 @@ belong here.
 | [enemy-ai.md](docs/architecture/enemy-ai.md) | who owns what, update order, sight and detection, Aggro, fights and firing spots, Rearm, Patrol, rooms, Idle, firing range, knowledge and the pool, speech, stimuli and origins, the behaviour map, senses, debug overlays |
 | [enemy-searching-and-jobs.md](docs/architecture/enemy-searching-and-jobs.md) | `SearchingState`, group jobs (matching, steps, search areas and coverage, merging, telling, serious things, sending one to check, invariants), distraction and the provoked enemy |
 | [pathing.md](docs/architecture/pathing.md) | `PathGrid`, clearance and corner margin, flow fields, A\*, `GridNavigator`, personal space, `Steering` |
-| [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md) | `ImpactDamage`, knockdowns and getting up, corpses, Ruby's knockdown and revive, the ragdoll seam and `SkeletonRagdollBody` |
+| [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md) | `ImpactDamage`, knockdowns and getting up, corpses, Ruby's knockdown and the restart on her death, the ragdoll seam and `SkeletonRagdollBody` |
 | [weapons.md](docs/architecture/weapons.md) | guns, bullets, held vs loose, `GunHolder`, drops, Ruby's revolver, pooling |
 | [animation.md](docs/architecture/animation.md) | `CharacterAnimator`, stances, the animation set and Build Controller, legs, aim and the gun arm |
 | [project-history.md](docs/architecture/project-history.md) | which specs and plans built what, and what is next |
@@ -223,8 +223,8 @@ belong here.
 - **Move or turn an interpolated Rigidbody through the Rigidbody, never its Transform** (Ruby turns by
   `MoveRotation` in `FixedUpdate`). A Transform write is pushed back into the body at the next physics
   step with the interpolated position, which trails the real one, and the body jitters against the
-  camera (measured at about 3 px of frame-to-frame wobble at full speed). A deliberate teleport (a
-  revive) sets both.
+  camera (measured at about 3 px of frame-to-frame wobble at full speed). A deliberate teleport sets
+  both.
 - **The tether never moves Ruby.** Where the host can't follow, the rope limits her walk instead.
 - **Masses are real kilograms** from `Weight` and the shared `WeightTable`; a character's whole weight
   is `Weight.MassOf`, never `Rigidbody.mass` (a ragdolled root carries 2%).

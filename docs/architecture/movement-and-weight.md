@@ -25,7 +25,7 @@ how characters author movement:
   she turned until 2026-11-20 (`transform.LookAt` every frame). Measured walking at full speed,
   her on-screen position wobbled about 3.4 px from frame to frame (up to 6 px) before the change
   and 0.01 px after. Anything that must move or turn an interpolated body goes through the
-  Rigidbody; a revive's teleport sets both on purpose. (A test that writes the Transform in
+  Rigidbody; a deliberate teleport sets both on purpose. (A test that writes the Transform in
   `Application.onBeforeRender` does not reproduce it: write it in `Update`, as the old code did.)
 - **Her move ramps** (since 2026-11-20): her intended velocity moves toward input × Move Speed at
   a fixed rate, reaching full speed in Speed Up Time (0.12 s, turning too) and standing in Slow Down

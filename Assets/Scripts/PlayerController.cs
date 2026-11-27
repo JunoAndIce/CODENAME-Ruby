@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 
 [RequireComponent(typeof(CapsuleCollider))]
 public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKnockdown, IKnockback, IAnimatedCharacter
@@ -23,11 +25,9 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
     [Tooltip("How fast a push (a bullet's knockback) fades, in m/s per second. 20 fades a 4 m/s push in 0.2 s.")]
     [SerializeField, Min(1f)] private float _knockbackDeceleration = 20f;
 
-    [Header("Revive")]
-    [Tooltip("Where Ruby comes back after she dies: place it where her feet should stand. Left empty, she comes back where she stood when the level started.")]
-    [SerializeField] private Transform _revivePoint;
-    [Tooltip("Seconds after she dies before she's back on her feet at the Revive Point, in control again.")]
-    [SerializeField, Min(0f)] private float _reviveDelay = 2f;
+    [Header("Restart")]
+    [Tooltip("Seconds Ruby lies dead before the level restarts as it began.")]
+    [SerializeField, Min(0f), FormerlySerializedAs("_reviveDelay")] private float _restartDelay = 2f;
 
     // The control scheme's name in the input actions asset: a rename there must be matched here.
     private const string GamepadScheme = "Gamepad";
@@ -69,12 +69,9 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
     private Health _health;
     private IRagdollBody _ragdoll;
     private bool _downed;        // knocked down: physics owns the body until she gets up, or revives if dead
-    private float _deadFor;      // how long she's been dead, toward Revive Delay
+    private float _deadFor;      // how long she's been dead, toward Restart Delay
+    private bool _restarting;    // the reload is asked for: asked once, it lands within a frame or two
     // Where and how she started the level, for a revive with no Revive Point, and her bullets then.
-    private Vector3 _startPosition;
-    private Quaternion _startRotation;
-    private int _startBullets;
-    private float _rootAboveFeet;   // how high her root stands over the bottom of her capsule
     // Her right hand, which the chain is drawn from: the revolver is in her left (her animator's
     // Gun Hand), so the right is free. Found at start; null if the model has no humanoid right hand.
     private Transform _chainHand;
@@ -133,11 +130,7 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
         if (!TryGetComponent(out _ragdoll))
             Debug.LogError($"{name} has no IRagdollBody (SkeletonRagdollBody) — a knockdown can't ragdoll her.", this);
 
-        _startPosition = transform.position;
-        _startRotation = transform.rotation;
         _facing = transform.rotation;
-        _startBullets = _bulletCount;
-        _rootAboveFeet = transform.position.y - _capsule.bounds.min.y;
         FindChainHand();
 
         if (_grapple == null)
@@ -202,13 +195,13 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
     }
 
     // Gets her up once the ragdoll settles. Killed (by the hit, or a later one while down), she lies
-    // where she fell for Revive Delay, then comes back at the Revive Point.
+    // where she fell for Restart Delay, then the level restarts.
     private void UpdateDowned()
     {
         if (_health != null && _health.IsDead)
         {
             _deadFor += Time.deltaTime;
-            if (_deadFor >= _reviveDelay) Revive();
+            if (_deadFor >= _restartDelay && !_restarting) RestartLevel();
             return;
         }
         if (!_ragdoll.IsSettled) return;
@@ -219,34 +212,23 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
         _knockback = Vector3.zero;
     }
 
-    // An early revive, until there's a proper one: back on her feet at the Revive Point (or where she
-    // started the level), at full health and with the bullets she started with. The level is left as
-    // it is: officers that were hunting her lose sight of her and search.
-    private void Revive()
+    // Dead, the level starts over as it began (the user's ruling, 2026-11-26): the scene is loaded again, so every
+    // enemy, body, prop, gun and what the officers know is back to how it was saved, and Ruby is where she was
+    // placed, with her health and bullets. Reloading, not putting things back: restoring each object by hand would
+    // miss whatever a later system adds. The old early revive (back on her feet, the level left as it was) let
+    // officers who had killed her lose sight of her and search, which a death shouldn't buy. A scene missing from
+    // Build Settings can't be loaded by index: she stays down and it says why.
+    private void RestartLevel()
     {
-        // Stood up first, which gives her capsule and Animator back, then moved, bones and all.
-        _ragdoll.Recover();
-        Vector3 position = _startPosition;
-        Quaternion rotation = _startRotation;
-        if (_revivePoint != null)
+        _restarting = true;
+        Scene scene = gameObject.scene;
+        if (scene.buildIndex < 0)
         {
-            position = _revivePoint.position + Vector3.up * _rootAboveFeet;
-            rotation = Quaternion.Euler(0f, _revivePoint.eulerAngles.y, 0f);
+            Debug.LogError($"{name} died, but the level can't restart: the scene {scene.name} isn't in Build Settings (File > Build Profiles > Scene List), so it can't be loaded again. Ruby stays down.", this);
+            return;
         }
-        transform.SetPositionAndRotation(position, rotation);
-        _myRigidbody.position = position;
-        _myRigidbody.rotation = rotation;
-        _myRigidbody.linearVelocity = Vector3.zero;
-        _myRigidbody.angularVelocity = Vector3.zero;
-        _facing = rotation;
-
-        _health.Revive();
-        _bulletCount = _startBullets;
-        _moveVelocity = Vector3.zero;
-        _knockback = Vector3.zero;
-        _deadFor = 0f;
-        _downed = false;
-        DebugLog.Info($"{name} revived.", this);
+        DebugLog.Info($"{name} died: the level {scene.name} restarts.", this);
+        SceneManager.LoadScene(scene.buildIndex, LoadSceneMode.Single);
     }
 
     /// <summary>
@@ -286,14 +268,6 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
         if (!_downed && _health != null && _health.IsDead) KnockDown();
         if (_downed) UpdateDowned();
         else MovePlayer();
-    }
-
-    private void OnDrawGizmosSelected()
-    {
-        if (_revivePoint == null) return;
-        Gizmos.color = Color.cyan;
-        Gizmos.DrawWireSphere(_revivePoint.position, 0.4f);
-        Gizmos.DrawLine(_revivePoint.position, _revivePoint.position + _revivePoint.forward * 0.8f);
     }
 
     void MovePlayer()

@@ -62,11 +62,15 @@ gun (`CanShoot`), and `IGrappleUser.CanAct` makes the grapple stand down (`Stand
 whatever it holds, calls back a whip in flight, clears the trail and any charge). The grapple checks
 it in `FixedUpdate` too, because a knockdown lands in a collision callback that can fall between a
 physics step and the next `Update`. Alive, she gets up once the ragdoll settles. **Dead, she
-revives early:** she lies where she fell for Revive Delay (2 s), then stands at the Revive Point
-(a scene object on her PlayerController; empty, where she stood when the level started, with her
-feet on it), at full health (`Health.Revive`) and with the bullets she started with. The level is
-left as it is. A stand-in until a proper death and restart; a death without a knockdown still
-knocks her down, so the revive always starts. A body that never quite settles (a limb jittering
+restarts the level:** she lies where she fell for Restart Delay (2 s), then
+`PlayerController.RestartLevel` loads her scene again by its Build Settings index, so everything is as it began:
+officers, bodies, props, guns, what the AI knows, and Ruby where she was placed with her health and bullets (the
+user's ruling, 2026-11-26). Reloading rather than putting each thing back, which would miss whatever a later system
+adds. It replaced an early revive at a Revive Point that left the level as it was, so officers who had killed her lost
+sight of her and searched. A scene missing from Build Settings can't be reloaded: an error, and she stays down. The
+pool's holder survives a load (`DontDestroyOnLoad`), so the new `ObjectPoolManager` switches the old one off and
+destroys it, bullets in flight and all, before making its own. A death without a knockdown still knocks her down, so
+the restart always comes. A body that never quite settles (a limb jittering
 at rest) keeps a living Ruby down; it's rare, and there's no time limit on getting up yet.
 
 #### Ragdoll seam
