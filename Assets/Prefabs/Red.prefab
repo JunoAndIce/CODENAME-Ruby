@@ -3777,6 +3777,7 @@ MonoBehaviour:
   _aimArmWeight: 1
   _carryPoint: {x: 0.2, y: 1, z: 0.35}
   _carryWeight: 1
+  _animationSet: {fileID: 0}
 --- !u!1 &347947493280799532
 GameObject:
   m_ObjectHideFlags: 0
@@ -5140,7 +5141,6 @@ Transform:
   m_Children:
   - {fileID: 9185669972512957612}
   - {fileID: 3877115022029049779}
-  - {fileID: 2172326584470724959}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &3531262383432516905
@@ -5383,8 +5383,8 @@ MonoBehaviour:
   _gamepadFreeAimReach: 16
   _reticleRadius: 0.2
   _knockbackDeceleration: 20
-  _revivePoint: {fileID: 2172326584470724959}
-  _reviveDelay: 999
+  _revivePoint: {fileID: 0}
+  _reviveDelay: 3
 --- !u!114 &3079864505683304529
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5413,6 +5413,8 @@ MonoBehaviour:
   _settleSpeed: 0.4
   _settleAngularSpeed: 0.5
   _settleTime: 0.75
+  _calmSpeed: 1
+  _calmAngularDamping: 2
   _hitLocalShare: 0.3
 --- !u!114 &3258245533095552019
 MonoBehaviour:
@@ -31604,37 +31606,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &3330808556067024181
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2172326584470724959}
-  m_Layer: 0
-  m_Name: Revive Spot
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2172326584470724959
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3330808556067024181}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.65999985, y: 0, z: -0.03999996}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 2548270935237687031}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3337461271377984969
 GameObject:
   m_ObjectHideFlags: 0
@@ -70660,7 +70631,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Ruby.Game::GunController
   _bulletPrefab: {fileID: 5802336013507876380, guid: 92444344879663b42aad16c510e6da14, type: 3}
   _player: {fileID: 8039355173682972649}
-  _bulletSpeed: 18
+  _bulletSpeed: 32
   _bulletLifeTime: 2
   _timeBetweenShots: 0.01
   _firePoint: {fileID: 2553527541033741409}

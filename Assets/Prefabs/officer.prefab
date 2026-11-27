@@ -162,26 +162,37 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c831a698db3d6ff49af932a190f63372, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyController
-  _chaseSpeed: 13
+  _chaseSpeed: 12.5
+  _huntSpeedFactor: 0.6
   _patrolSpeed: 4
-  _aggressiveSpeedFactor: 1.2
+  _aggressiveSpeedFactor: 0.62
   _searchSpeed: 3
   _searchCreepFactor: 0.675
   _turnSpeed: 360
+  _speedUpTime: 0.25
+  _slowDownTime: 0.2
   _personalSpace: 2
-  _stuckTime: 0.98
-  _viewRange: 15
-  _viewAngle: 80
+  _stuckTime: 0.5
+  _viewRange: 20
+  _viewAngle: 135
   _closeRadius: 2.5
-  _eyeHeight: 0.5
+  _eyeHeight: 0.68
   _draggedDistance: 1
   _loseSightTime: 5
   _drawTime: 0.5
+  _plantTime: 0
+  _reactionTimeMin: 0.2
+  _reactionTimeMax: 0.8
   _speakInterval: 2
   _guessDistance: 10
   _spotSpacing: 2
   _coverMoveFactor: 0.6
   _peekStep: 1
+  _discipline: 0.5
+  _randomDiscipline: 1
+  _coverPatience: 8
+  _pinTime: 2
+  _peekDelay: 0.5
   _attackNearRadius: 20
   _attackNearTime: 15
   _sentToLookThreshold: 3
@@ -1794,6 +1805,10 @@ PrefabInstance:
     - target: {fileID: 4006947282758649360, guid: f354aaa5e5c53cb468fedd23750d8068, type: 3}
       propertyPath: m_Name
       value: Pistol
+      objectReference: {fileID: 0}
+    - target: {fileID: 4300750697352280589, guid: f354aaa5e5c53cb468fedd23750d8068, type: 3}
+      propertyPath: _bulletSpeed
+      value: 33
       objectReference: {fileID: 0}
     - target: {fileID: 6551856979550653786, guid: f354aaa5e5c53cb468fedd23750d8068, type: 3}
       propertyPath: m_LocalScale.x
