@@ -223,7 +223,15 @@ public class AggroState : EnemyStateBase
         // First, so a provoked enemy who has her in their view is cleared before anything below reads the flag.
         bool hasSight = Enemy.Vision.CanTrackPlayer();
         if (_hadSight && !hasSight)
-            DebugLog.Info($"{Enemy.name} lost sight of {Enemy.PlayerTransform.name} — blocked by {(Enemy.Vision.SightBlocker != null ? Enemy.Vision.SightBlocker.name : "something")}.", Enemy);
+        {
+            string why = Enemy.Vision.FightLoss switch
+            {
+                SightLoss.TooFar => $"farther than View Range ({Enemy.ViewRange:0.#} m)",
+                SightLoss.OutOfView => "out of their view, and they hadn't kept track of her",
+                _ => $"blocked by {(Enemy.Vision.SightBlocker != null ? Enemy.Vision.SightBlocker.name : "something")}",
+            };
+            DebugLog.Info($"{Enemy.name} lost sight of {Enemy.PlayerTransform.name} — {why}.", Enemy);
+        }
         _hadSight = hasSight;
 
         bool nothing = NothingToGoOn;

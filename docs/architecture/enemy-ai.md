@@ -77,8 +77,12 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   the circle. **The close circle is for Ruby alone** (`EnemyVision.InView`): everything else they
   notice by sight uses the cone only (`InCone`, see **Senses**). An officer's root never pitches in play (its rotation is frozen and only ever turned
   about Y), so this only covers one placed pitched in the scene. Idle officers aggro on sight like
-  the rest; an unarmed one also goes for a free gun in reach. Aggro keeps contact all round, at any
-  distance, while they see her. Damage and getting up from a ragdoll (thrown or dropped) enter Aggro from
+  the rest; an unarmed one also goes for a free gun in reach. **Fighting sight** (`EnemyVision.FightSees`, the user's
+  ruling 2026-11-26: "remove enemies' infinite vision") is a clear line within View Range, and her in view (cone or close
+  circle) or tracked: while they have had her within the glimpse grace (0.25 s) they keep her all round, so a fight
+  doesn't drop her when they turn to walk to a firing spot, but once lost she must be spotted in view again. It used to
+  be any clear line at any distance, all round: one across the floor tracked her through a doorway 30 m off, and one
+  with their back to her saw her step out behind them. Damage and getting up from a ragdoll (thrown or dropped) enter Aggro from
   any AI state. Short of seeing her, only two things send them to Aggro from a sense: seeing the
   chain drag or throw an enemy (see **Senses**), and a searcher provoked to their limit
   (`EnemyReactions.GoAfterRed`, see **Distraction**), who goes blind to her until she is in their view.
@@ -97,9 +101,10 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   until they are planted, and then the band and the spot take over again. So a chasing officer runs, stops, fires and
   runs on, and the stop is the tell the player reads. One already standing (holding the band, on their spot) fires
   at once, and the draw counts as standing. Holding a pocket, EnemyCover owns their feet, so nothing stops them there:
-  they fire, at her or suppressing, once they have stood Plant Time. Plant Time 0 fires on the move. **Contact is seeing her**, a clear line at any distance (`EnemyVision.InContactWithPlayer`); there is no
-  give-up radius. It used to make two rules of one idea: sight past it still taught them where she was but counted
-  as no contact.
+  they fire, at her or suppressing, once they have stood Plant Time. Plant Time 0 fires on the move, and the officer prefab sets 0, so the stop is a lever kept for tuning rather than how officers play now. **Contact is seeing her** by fighting sight (`EnemyVision.InContactWithPlayer`,
+  above); there is no separate give-up radius. One used to make two rules of one idea: sight past it still taught them
+  where she was but counted as no contact. View Range is the one limit now, and both contact and tracking use it. The
+  "lost sight" log names why: blocked, too far, or out of view (`EnemyVision.FightLoss`).
   **Out of sight they know her path, never her position.** Each Seen fact carries her heading
   (`RubyFact.Velocity`, averaged over her last half second in view, `EnemyAwareness.SampleVelocity`), and nothing is
   learned while she is out of sight. Sight Follow Through, which handed them her live position for a while, is
@@ -484,10 +489,10 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     gun), so `HidingPocket.Refresh` asks nothing of them; `Refresh` counts a cell or an exit only in the watcher's cone,
     which also catches a walk between covers turning them from an exit (no separate "walking" rule); and while holding,
     `EnemyVision.InContactWithPlayer` and `CanTrackPlayer` need her in the cone as well as in line, so an officer looking
-    away really doesn't see her behind them (the all-round Aggro sight would have made discipline a gap in a watch that
+    away really doesn't see her behind them (tracking all round would have made discipline a gap in a watch that
     has none). The cone gate and the noise gate are for **holding the pocket proper** (`EnemyCover.HoldsPocket`), not
     `Holding`, which also covers the search an officer acts on once the pocket is found empty: that officer is about to
-    leave Aggro and keeps the all-round sight the hunt gives. **Noise snaps attention** (`EnemySenses.Hear`, first thing,
+    leave Aggro and keeps the fighting sight the hunt gives. **Noise snaps attention** (`EnemySenses.Hear`, first thing,
     before the map's row): while holding the pocket, her gunshot
     or whip (a `Gunshot` or `WhipLanding` whose source is under her `PlayerController`) or an `Impact` whose source is no
     `Bullet` calls `EnemyCover.OnNoise`, which ends any look away and faces the noise 0.5 s, then goes back to watching.

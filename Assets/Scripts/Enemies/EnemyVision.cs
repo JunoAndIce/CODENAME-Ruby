@@ -7,6 +7,14 @@ using UnityEngine;
 /// read on every call: Start fills the player after Awake builds this, and retuning in the
 /// Inspector during Play must keep working.
 /// </summary>
+/// <summary>Why a fight's sight of Ruby failed (EnemyVision.FightLoss).</summary>
+public enum SightLoss
+{
+    Blocked,
+    TooFar,
+    OutOfView,
+}
+
 public class EnemyVision
 {
     private static readonly RaycastHit[] SightHits = new RaycastHit[16];
@@ -15,6 +23,12 @@ public class EnemyVision
     private int _sightFrame = -1;
     private bool _canSeePlayer;
     private Collider _sightBlocker;
+
+    // A fight's sight (FightSees), worked out once a frame: several transitions, the state and their fight mates ask.
+    private int _fightFrame = -1;
+    private bool _fightSees;
+    private float _lastFightSight = float.NegativeInfinity;   // when they last had her by FightSees: tracking carries on from it
+    private SightLoss _fightLoss;
 
     public EnemyVision(EnemyController enemy)
     {
@@ -72,22 +86,55 @@ public class EnemyVision
     }
 
     /// <summary>
-    /// Aggro's contact test: she is in sight, at any distance. Lose Sight Time ends the hunt, not a radius: a
-    /// give-up radius used to make two rules of one idea, sight past it still teaching them where she was while
-    /// counting as no contact. Never for a provoked enemy who hasn't laid eyes on her (StillProvokedUnseen), which
-    /// also keeps them from giving their fight mates contact (FightBoard.AnyInContact) that they haven't got. While they
-    /// hold a hiding pocket she must also be in their cone (FacingHerWhileHolding).
+    /// Aggro's contact test: she is in a fight's sight (FightSees). Lose Sight Time ends the hunt, not a separate radius.
+    /// Never for a provoked enemy who hasn't laid eyes on her (StillProvokedUnseen), which also keeps them from giving their
+    /// fight mates contact (FightBoard.AnyInContact) that they haven't got. While they hold a hiding pocket she must also
+    /// be in their cone (FacingHerWhileHolding).
     /// </summary>
-    public bool InContactWithPlayer() => !StillProvokedUnseen() && CanSeePlayer() && FacingHerWhileHolding();
+    public bool InContactWithPlayer() => !StillProvokedUnseen() && FightSees() && FacingHerWhileHolding();
 
     /// <summary>
-    /// Whether the hunt may use where Ruby really is: a clear line to her, at any distance, the all-round
-    /// sight Aggro gives. Every reader of sight in the hunt asks this and not CanSeePlayer (the chase, the
-    /// firing spot, shooting, holding the band, the call-out), so a provoked enemy who hasn't laid eyes on
-    /// her can't see her by any of them. While they hold a hiding pocket, only with her in their cone
-    /// (FacingHerWhileHolding).
+    /// Whether the hunt may use where Ruby really is: the same test as InContactWithPlayer. Every reader of sight in the
+    /// hunt asks this and not CanSeePlayer (the chase, the firing spot, shooting, holding the band, the call-out), so a
+    /// provoked enemy who hasn't laid eyes on her can't see her by any of them.
     /// </summary>
-    public bool CanTrackPlayer() => !StillProvokedUnseen() && CanSeePlayer() && FacingHerWhileHolding();
+    public bool CanTrackPlayer() => !StillProvokedUnseen() && FightSees() && FacingHerWhileHolding();
+
+    /// <summary>Why the last fight's sight failed, for the "lost sight" line: blocked (SightBlocker), too far, or out of view.</summary>
+    public SightLoss FightLoss
+    {
+        get
+        {
+            FightSees();
+            return _fightLoss;
+        }
+    }
+
+    // A fight's sight (the user: "remove enemies' infinite vision", 2026-11-26). It used to be any clear line to her, at any
+    // distance and all round, so an officer across the floor tracked her through a doorway 30 m off and one with their back
+    // to her saw her step out behind them. Now a clear line within View Range (15 m on the officer, their gun's Range), and
+    // either in their view (the cone or the close circle, as for noticing her) or tracked: while they have had her within
+    // the glimpse grace they keep her all round, as anyone keeps their eyes on someone they are fighting while they walk
+    // to a firing spot. Lost for longer than that, she must be spotted again in their view.
+    private bool FightSees()
+    {
+        if (_fightFrame == Time.frameCount) return _fightSees;
+        _fightFrame = Time.frameCount;
+        _fightSees = false;
+        PlayerController player = _enemy.Player;
+        if (player == null)
+        {
+            _fightLoss = SightLoss.Blocked;
+            return false;
+        }
+        Vector3 her = player.transform.position;
+        if (!CanSeePlayer()) _fightLoss = SightLoss.Blocked;
+        else if (FlatDistance(her) > _enemy.ViewRange) _fightLoss = SightLoss.TooFar;
+        else if (!InView(her) && Time.time - _lastFightSight > EnemyAwareness.GlimpseGrace) _fightLoss = SightLoss.OutOfView;
+        else _fightSees = true;
+        if (_fightSees) _lastFightSight = Time.time;
+        return _fightSees;
+    }
 
     /// <summary>
     /// Holding the place she hid, their eyes are where they face and not all round: one looking away (EnemyCover.LookingAway,
