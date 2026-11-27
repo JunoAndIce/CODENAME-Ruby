@@ -1,5 +1,16 @@
 using UnityEngine;
 
+/// <summary>Why a hunt's sight of Ruby (EnemyVision.CanTrackPlayer) fails: EnemyVision.FightLoss.</summary>
+public enum SightLoss
+{
+    None,            // they have her
+    Blocked,         // no clear line (SightBlocker names what's in the way)
+    TooFar,          // past View Range
+    OutOfView,       // out of their cone and close circle, and not tracked within the glimpse grace
+    OutOfHoldCone,   // holding a pocket, she is out of their cone (looking away, or behind them)
+    ProvokedUnseen,  // provoked and still blind to her until they lay eyes on her
+}
+
 /// <summary>
 /// One enemy's sight: the view cone and close circle, and the line to a point. Kept out of
 /// EnemyController so the controller doesn't carry the geometry. The tuning (View Range, View
@@ -7,14 +18,6 @@ using UnityEngine;
 /// read on every call: Start fills the player after Awake builds this, and retuning in the
 /// Inspector during Play must keep working.
 /// </summary>
-/// <summary>Why a fight's sight of Ruby failed (EnemyVision.FightLoss).</summary>
-public enum SightLoss
-{
-    Blocked,
-    TooFar,
-    OutOfView,
-}
-
 public class EnemyVision
 {
     private static readonly RaycastHit[] SightHits = new RaycastHit[16];
@@ -100,13 +103,19 @@ public class EnemyVision
     /// </summary>
     public bool CanTrackPlayer() => !StillProvokedUnseen() && FightSees() && FacingHerWhileHolding();
 
-    /// <summary>Why the last fight's sight failed, for the "lost sight" line: blocked (SightBlocker), too far, or out of view.</summary>
+    /// <summary>
+    /// Why CanTrackPlayer is false, for the "lost sight" line, checked in its order: provoked and unseen, then FightSees' own
+    /// reason (blocked, too far, out of view), then a holder's cone. None while they have her. All three gates are asked here:
+    /// FightSees' reason alone went stale when a later gate failed, and the line named an old blocker for a holder looking away.
+    /// </summary>
     public SightLoss FightLoss
     {
         get
         {
-            FightSees();
-            return _fightLoss;
+            if (StillProvokedUnseen()) return SightLoss.ProvokedUnseen;
+            if (!FightSees()) return _fightLoss;
+            if (!FacingHerWhileHolding()) return SightLoss.OutOfHoldCone;
+            return SightLoss.None;
         }
     }
 

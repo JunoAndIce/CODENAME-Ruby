@@ -104,7 +104,8 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   they fire, at her or suppressing, once they have stood Plant Time. Plant Time 0 fires on the move, and the officer prefab sets 0, so the stop is a lever kept for tuning rather than how officers play now. **Contact is seeing her** by fighting sight (`EnemyVision.InContactWithPlayer`,
   above); there is no separate give-up radius. One used to make two rules of one idea: sight past it still taught them
   where she was but counted as no contact. View Range is the one limit now, and both contact and tracking use it. The
-  "lost sight" log names why: blocked, too far, or out of view (`EnemyVision.FightLoss`).
+  "lost sight" log names why: blocked, too far, out of view, out of their cone while holding the place she hid, or
+  provoked and not yet seen her (`EnemyVision.FightLoss`, which asks every gate `CanTrackPlayer` does).
   **Out of sight they know her path, never her position.** Each Seen fact carries her heading
   (`RubyFact.Velocity`, averaged over her last half second in view, `EnemyAwareness.SampleVelocity`), and nothing is
   learned while she is out of sight. Sight Follow Through, which handed them her live position for a while, is
@@ -587,8 +588,10 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       warns once per fight when it doesn't.
     - **Two: the pinch, or the double peek.** The two with the shortest walks to the pocket (its reach,
       `Fight.PocketReach`; cut off counts as longest) are the pair. **`CoverRoles.CanPinch`** decides which they play:
-      each needs an open side, the two at least **Pinch Angle** apart round the pocket's centre (`Intel`, 100°). A side
-      (tried every 15°) is open when a spot on it on one of their band's rings is walkable, on the pocket's reach and
+      each needs an open side, the two at least **Pinch Angle** apart round the pocket's centre (`Intel`, 100°). The
+      sides are the spot picker's own 16 angles and rings (`SpotFrame.RingPoint`, one ring for a narrow band), so an open
+      side is one the picker has a stand on; at 22.5° a step, 100° works out as 112.5° apart. A side is open when one of
+      those candidates is walkable, on the pocket's reach and
       `SeesPocket` (cover or, failing that, a firing spot: the picker prefers cover once they are there), and they can
       walk round to it along an arc at their ring (their distance kept within the band), or up to 2 m wider, never
       narrower, so never inside their gun's Min Distance. It is sampled, not routed, because they get there a hop at a

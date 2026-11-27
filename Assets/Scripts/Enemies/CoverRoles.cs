@@ -24,10 +24,11 @@ public static class CoverRoles
         public float Walk;
     }
 
-    // The pinch test. Sides of the pocket are tried every SideStep degrees; the walk round to one is tried every ArcStep degrees
-    // along their ring, and up to ArcWidenings - 1 metres wider (a crate on the arc is walked round on its outside), never narrower.
-    private const float SideStep = 15f;
-    private const int Sides = 24;
+    // The pinch test. The sides of the pocket are the spot picker's own angles (SpotFrame.Angles), so an open side is one the picker
+    // has a stand on; the walk round to one is tried every ArcStep degrees along their ring, and up to ArcWidenings - 1 metres wider
+    // (a crate on the arc is walked round on its outside), never narrower.
+    private const int Sides = SpotFrame.Angles;
+    private const float SideStep = 360f / SpotFrame.Angles;
     private const float ArcStep = 5f;
     private const int ArcWidenings = 3;
 
@@ -185,8 +186,9 @@ public static class CoverRoles
     /// their gun's band is walkable, on the pocket's reach and sees into the pocket (cover or, failing that, a firing spot: the picker
     /// takes cover once they are there), and which they can walk round to without stepping inside their ring (their distance from the
     /// pocket kept within the band, so never inside their gun's Min Distance). Of the pairs of open sides, the least walking round,
-    /// each officer taking the side nearer them: they never cross over. Sampled, not routed: the sides every SideStep degrees, the walk
-    /// along an arc, which is how they go there (cover to cover, a step at a time). False, with the bearings zero, otherwise.
+    /// each officer taking the side nearer them: they never cross over. Sampled, not routed: the sides at the picker's angles and rings
+    /// (SpotFrame.RingPoint), so a side found open is one the picker can stand on, and the walk along an arc, which is how they go there
+    /// (cover to cover, a step at a time). The angles' spacing rounds Pinch Angle up to the next whole step. False, with the bearings zero, otherwise.
     /// </summary>
     public static bool CanPinch(Fight fight, EnemyController a, EnemyController b, out float bearingA, out float bearingB)
     {
@@ -242,11 +244,10 @@ public static class CoverRoles
         if (!FiringSpots.TryGetBand(who, out float near, out float far)) return false;
 
         float ring = Mathf.Clamp(PathGrid.FlatDistance(position, centre), near, far);
+        // The picker's frame, for its rings only: SpotFrame.Begin also collects the fight mates, which a pinch test has no use for.
+        var frame = new SpotFrame.Frame { Who = who, Grid = grid, Reach = reach, Centre = centre, Here = position, Near = near, Far = far, Spacing = who.SpotSpacing };
         for (int s = 0; s < Sides; s++)
-        {
-            float side = s * SideStep;
-            open[s] = WalkRoundOpen(grid, centre, position.y, here, side, ring) && SeesFromSide(who, pocket, grid, reach, position.y, side, near, far);
-        }
+            open[s] = WalkRoundOpen(grid, centre, position.y, here, s * SideStep, ring) && SeesFromSide(pocket, frame, s);
         return true;
     }
 
@@ -265,14 +266,16 @@ public static class CoverRoles
         return true;
     }
 
-    // Whether a spot on that side, on one of the band's rings, is ground they could stand on that sees into the pocket.
-    private static bool SeesFromSide(EnemyController who, HidingPocket pocket, PathGrid grid, FlowField reach, float y, float side, float near, float far)
+    // Whether one of the picker's candidates on that side (angle step `side`, any ring) is ground they could stand on that sees
+    // into the pocket.
+    private static bool SeesFromSide(HidingPocket pocket, in SpotFrame.Frame frame, int side)
     {
-        for (int r = 0; r < SpotFrame.Rings; r++)
+        int rings = SpotFrame.RingCount(frame);
+        for (int r = 0; r < rings; r++)
         {
-            Vector3 spot = OnRing(pocket.Centre, y, side, Mathf.Lerp(near, far, (r + 0.5f) / SpotFrame.Rings));
-            if (!SpotFrame.IsWalkableAt(grid, spot) || !reach.TryGetDistance(spot, out _)) continue;
-            if (CoverSpots.SeesPocket(who, spot, pocket)) return true;
+            Vector3 spot = SpotFrame.RingPoint(frame, r, rings, side);
+            if (!SpotFrame.IsWalkableAt(frame.Grid, spot) || !frame.Reach.TryGetDistance(spot, out _)) continue;
+            if (CoverSpots.SeesPocket(frame.Who, spot, pocket)) return true;
         }
         return false;
     }

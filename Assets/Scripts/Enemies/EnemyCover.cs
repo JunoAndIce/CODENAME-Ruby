@@ -737,19 +737,16 @@ public class EnemyCover
             foreach (Vector3 cell in _pocket.Cells)
                 if (grid.WorldToCell(cell, out Vector2Int hidden)) Hidden.Add(hidden);
             best = float.PositiveInfinity;
-            for (int dx = -1; dx <= 1; dx++)
+            foreach (Vector2Int step in PathGrid.Steps)
             {
-                for (int dz = -1; dz <= 1; dz++)
-                {
-                    var next = new Vector2Int(exitCell.x + dx, exitCell.y + dz);
-                    if ((dx == 0 && dz == 0) || Hidden.Contains(next) || !grid.IsWalkable(next)) continue;
-                    Vector3 world = grid.CellToWorld(next);
-                    float d = PathGrid.FlatDistance(position, world);
-                    if (d >= best) continue;
-                    best = d;
-                    _corner = world;
-                    found = true;
-                }
+                Vector2Int next = exitCell + step;
+                if (Hidden.Contains(next) || !grid.IsWalkable(next)) continue;
+                Vector3 world = grid.CellToWorld(next);
+                float d = PathGrid.FlatDistance(position, world);
+                if (d >= best) continue;
+                best = d;
+                _corner = world;
+                found = true;
             }
         }
 

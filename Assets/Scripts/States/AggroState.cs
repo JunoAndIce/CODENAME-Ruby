@@ -236,11 +236,15 @@ public class AggroState : EnemyStateBase
         bool hasSight = Enemy.Vision.CanTrackPlayer();
         if (_hadSight && !hasSight)
         {
-            string why = Enemy.Vision.FightLoss switch
+            SightLoss loss = Enemy.Vision.FightLoss;
+            string why = loss switch
             {
+                SightLoss.Blocked => $"blocked by {(Enemy.Vision.SightBlocker != null ? Enemy.Vision.SightBlocker.name : "something")}",
                 SightLoss.TooFar => $"farther than View Range ({Enemy.ViewRange:0.#} m)",
                 SightLoss.OutOfView => "out of their view, and they hadn't kept track of her",
-                _ => $"blocked by {(Enemy.Vision.SightBlocker != null ? Enemy.Vision.SightBlocker.name : "something")}",
+                SightLoss.OutOfHoldCone => "out of their cone while they hold where she hid (looking away, or she's behind them)",
+                SightLoss.ProvokedUnseen => "provoked, and they haven't laid eyes on her yet",
+                _ => $"for no reason sight can name ({loss}): a bug, since CanTrackPlayer is false",
             };
             DebugLog.Info($"{Enemy.name} lost sight of {Enemy.PlayerTransform.name} — {why}.", Enemy);
         }
@@ -504,9 +508,14 @@ public class AggroState : EnemyStateBase
                 ? $"{Enemy.name} covers {slot} in the hunt and looks outward round."
                 : $"{Enemy.name} covers {slot} in the hunt: nobody in {Enemy.Fight} has Ruby now, so they look outward round.", Enemy);
         }
+        LookRoundStep();
+    }
+
+    // One step of looking round from _lookBaseYaw. Looped: a mate in contact keeps the hunt going past one sweep, and a sweep
+    // that ran out left them frozen facing wherever they arrived. Each sweep ends where it began, so the wrap doesn't jump.
+    private void LookRoundStep()
+    {
         _lookElapsed += Time.fixedDeltaTime;
-        // Looped: a mate in contact keeps the hunt going past one sweep, and a sweep that ran out left them frozen
-        // facing wherever they arrived. Each sweep ends where it began, so the wrap doesn't jump.
         Enemy.Movement.LookAround(_lookBaseYaw, _lookElapsed % Enemy.LoseSightTime, Enemy.LoseSightTime);
     }
 
@@ -547,8 +556,7 @@ public class AggroState : EnemyStateBase
         if (_convergeArrived)
         {
             Enemy.Stop();
-            _lookElapsed += Time.fixedDeltaTime;
-            Enemy.Movement.LookAround(_lookBaseYaw, _lookElapsed % Enemy.LoseSightTime, Enemy.LoseSightTime);
+            LookRoundStep();
             return;
         }
 

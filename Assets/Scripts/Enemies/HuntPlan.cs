@@ -270,13 +270,11 @@ public class HuntPlan
 
     private static bool OpenBeyond(PathGrid grid, Vector2Int cell)
     {
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++)
-            {
-                if (dx == 0 && dz == 0) continue;
-                var next = new Vector2Int(cell.x + dx, cell.y + dz);
-                if (!CellIndex.ContainsKey(next) && grid.IsWalkable(next)) return true;
-            }
+        foreach (Vector2Int step in PathGrid.Steps)
+        {
+            Vector2Int next = cell + step;
+            if (!CellIndex.ContainsKey(next) && grid.IsWalkable(next)) return true;
+        }
         return false;
     }
 

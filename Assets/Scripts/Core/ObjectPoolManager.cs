@@ -82,7 +82,13 @@ public class ObjectPoolManager : MonoBehaviour
         if (!_objectPools.ContainsKey(objectToSpawn)) CreatePool(objectToSpawn, spawnPos, spawnRotation, poolType);
 
         GameObject obj = _objectPools[objectToSpawn].Get();
-        if (obj == null) return null;
+        if (obj == null)
+        {
+            // A pooled object destroyed while it sat in the pool (outside ReturnObjectToPool) comes back as null. Said, so the
+            // caller's NullReferenceException that follows has a cause instead of standing alone.
+            Debug.LogError($"The pool for {objectToSpawn.name} handed out an object that has been destroyed: something destroyed a pooled object instead of returning it to the pool. Nothing is spawned.");
+            return null;
+        }
 
         _cloneToPrefabMap.TryAdd(obj, objectToSpawn);
         obj.transform.SetPositionAndRotation(spawnPos, spawnRotation);
