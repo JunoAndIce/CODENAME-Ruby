@@ -584,6 +584,16 @@ public class FightBoard
             // still a hunt, so the flag alone would plan them once more. Only those actually holding: one who knows of
             // the pocket but whose pause hasn't run out is still hunting, and keeps their slot until it does.
             if (member.Cover.Holding) continue;
+            // Off every walkable floor (up on a tall prop they were thrown onto, say): they can't walk anywhere, so a slot
+            // would only be a way out nobody covers. Measured as "far", one was handed the way she was running and kept it
+            // while the two who could walk took side doors, and she was lost in the room she ran into. Left out, they free
+            // any slot they hold (below) and stand where they are; their navigator says why they can't move.
+            if (PathGrid.At(member.transform.position) == null)
+            {
+                if (fight.FirstWarning($"off grid {member.GetEntityId()}"))
+                    Debug.LogWarning($"{member.name} is on no walkable floor at {member.transform.position} (up on something?), so they can't walk a way out: {fight}'s hunt plan leaves them out and hands their way out to someone who can (said once per officer per fight).", member);
+                continue;
+            }
             _hunters.Add(member);
         }
 
@@ -606,10 +616,16 @@ public class FightBoard
         }
         if (!any) return;   // nobody hunting, or nobody knowing anything: the plan stands until someone does
 
-        if (fight.Plan == null || !fight.Plan.IsFrom(newest))
+        // News of where she is now converges on her (the user's pick B, 2026-11-26, spec 2026-11-26-converge): a Heard fact is
+        // always her own position at the moment (her gunshot or whip, a grab seen, a provoked officer told where she is), and a
+        // mate in contact has her now. Anything else is where she was when she went (a sighting she ran from, a vanish
+        // call-out): the ways out, as before. A change of mode with no newer fact (a mate's sight starting or ending between
+        // call-outs) builds the plan again.
+        bool converge = newest.Source == Knowledge.Heard || InContact(fight, out _);
+        if (fight.Plan == null || !fight.Plan.IsFrom(newest) || fight.Plan.Converge != converge)
         {
             if (fight.PlanFailedFor(newest)) return;   // tried and said; everyone hunts their own guess until news changes
-            if (!HuntPlan.TryBuild(newest, _hunters[0].GuessDistance, fight.Plan, _intel, out HuntPlan plan))
+            if (!HuntPlan.TryBuild(newest, _hunters[0].GuessDistance, fight.Plan, converge, _intel, out HuntPlan plan))
             {
                 // Said by TryBuild. With no plan everyone hunts their own guess, as before.
                 fight.NotePlanFailed(newest);

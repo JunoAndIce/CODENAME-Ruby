@@ -229,7 +229,7 @@ a { color: var(--accent); }
     <tr><td>View Range / View Angle / Close Radius (the circle is for Ruby only)</td><td class="where">EnemyController</td><td class="num">15 m / 80° / 2.5 m</td></tr>
     <tr><td>Eye Height</td><td class="where">EnemyController</td><td class="num">0.5 m</td></tr>
     <tr><td>Scan Interval (how often they look)</td><td class="where">EnemyController (fixed)</td><td class="num">0.2 s</td></tr>
-    <tr><td>Lose Sight Time (nobody in the fight sees Ruby for this long and it's lost)</td><td class="where">EnemyController</td><td class="num">5 s</td></tr>
+    <tr><td>Lose Sight Time (nobody in the fight sees Ruby for this long, not counting an officer's walk to where they hunt her, and it's lost for them)</td><td class="where">EnemyController</td><td class="num">5 s</td></tr>
     <tr><td>Glimpse Grace (a flicker of lost sight that doesn't count)</td><td class="where">EnemyAwareness (fixed)</td><td class="num">0.25 s</td></tr>
     <tr><td>Draw / Notice / Lose / Stand Down Time (the beats)</td><td class="where">EnemyController</td><td class="num">0.5 / 0.6 / 0.5 / 1 s</td></tr>
     <tr><td>Speak Interval (calling out Ruby while they see her)</td><td class="where">EnemyController</td><td class="num">2 s</td></tr>
@@ -895,8 +895,9 @@ a { color: var(--accent); }
   <li><strong>Firing spots.</strong> Each armed officer with Ruby in sight claims a firing spot of their own round her, at least 2 m from anyone else's, favouring a different angle from their mates'. A fight spreads into a loose crossfire instead of closing along one line.</li>
   <li><strong>The glimpse grace.</strong> Sight flickers at a crate's edge, so Ruby counts as gone only after a quarter second without it. Meanwhile they hold their spot and keep the gun on where she was, without firing.</li>
   <li><strong>Covering the ways out.</strong> Out of sight, the fight finds the ways out of where Ruby vanished: doorways, corridor ends, directions across an open room, out to 8 m of floor. The way she was heading goes to the nearest officer, every other opening gets an officer before any gets a second, and no route takes more than two. Everyone else spreads round the area at least 2 m apart. On arrival they face outward, down their route. A route holder keeps their route when a new call-out moves the plan a little.</li>
-  <li><strong>Losing her.</strong> When nobody in the fight has seen Ruby for 5 s (Lose Sight Time), the fight is lost. The officers hold the Lose beat, then start a Search job where they lost her, grown toward where she was heading. Officers past the job's cap patrol aggressively instead.</li>
-  <li><strong>Provoked.</strong> An officer on a search who is disturbed 3 times within 15 s (two within 1.5 s count as one) has had enough of Ruby and goes after her, to where the last disturbance came from. They see her only with their own eyes, in their cone, until a hit gives their all-round fighting sight back.</li>
+  <li><strong>Converging on her.</strong> When the fight knows where Ruby is right now but nobody hunting can see her (they hear her gunshot or whip, see her grab someone, or a mate has her in sight), the same routes become ways in. Each officer pauses for their own reaction time, then runs at full chase to their way in and straight on to her, so they come at her from two or three sides at once. Nobody waits for the others. If she's gone when they get there, they look round and the hunt carries on as usual.</li>
+  <li><strong>Losing her.</strong> When nobody in the fight has seen Ruby for 5 s (Lose Sight Time), the fight is lost. The clock waits while an officer walks to where they hunt her, so each gives up in their own time, about 5 s after getting there, not all at once. Each holds the Lose beat, then starts or joins a Search job where they lost her, grown toward where she was heading. Officers past the job's cap patrol aggressively instead.</li>
+  <li><strong>Provoked.</strong> An officer on a search who is disturbed 3 times within 15 s (two within 1.5 s count as one) has had enough of Ruby and goes after her, to where the last disturbance came from. They see her only with their own eyes, in their cone, until a hit gives their fighting sight back.</li>
 </ul>
 
 <h4 id="crate-fight">The crate fight: when Ruby ducks behind cover</h4>
@@ -963,7 +964,7 @@ a { color: var(--accent); }
 <ul>
   <li>Entered on seeing Ruby, on taking damage, on being told by a squadmate who sees her, or on getting up after being knocked down. From a calm state it starts with the Draw beat.</li>
   <li>In sight, they hunt Ruby at 13 m/s. Armed, they walk to a firing spot, stopping to fire (see <strong>Pistol</strong> and <a href="#working-together">Fights</a>).</li>
-  <li>Out of sight, they cover a way out of where she vanished, or spread round the area, and look outward, at Hunt Speed: 0.6 of their chase, so the full rush is for when they see her. An officer provoked into going after her still runs at full chase. They know her path, never her position.</li>
+  <li>Out of sight, they cover a way out of where she vanished, or spread round the area, and look outward, at Hunt Speed: 0.6 of their chase, so the full rush is for when they see her. When they know where she is right now (a shot or whip heard, a mate who sees her), they converge on her at full chase instead. An officer provoked into going after her still runs at full chase. They know her path, never her position.</li>
   <li>When nobody in the fight has seen her for 5 s, they hold the Lose beat and start searching. Knowing nothing at all of her ends the hunt at once.</li>
 </ul>
 

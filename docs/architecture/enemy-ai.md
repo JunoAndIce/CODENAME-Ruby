@@ -132,7 +132,9 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   - **Covering the ways out** (`HuntPlan`, `HuntAssigner`, `FightBoard.PlanHunt`; spec
     `docs/specs/2026-11-20-covering-the-ways-out.md`). Everyone told the same thing used to walk to the same guess,
     so a floor's worth of officers piled onto one spot and circled it, and when she turned the guess was somewhere
-    she never went. Now the fight splits them up:
+    she never went. Now the fight splits them up. A member on no walkable floor (`PathGrid.At` null: up on a tall prop
+    they were thrown onto) is left out of the plan, with a warning once per fight, and frees any slot: measured as merely
+    far, one kept the way she was running while the two who could walk took side doors (2026-11-26 play-test):
     - **The plan.** From the newest fact any member hunting out of sight holds (`AggroState.HuntingOutOfSight`;
       those in sight learn every frame, so only hunters' facts are read; a member holding the fight's pocket hunts
       nothing and is left out, see **The crate fight**), `HuntPlan.TryBuild` floods once from the
@@ -177,7 +179,17 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       a mate fought her behind it, and the sway read as idling. They keep their slot and nobody moves for it (getting a
       line on her is step 3's cover). Once nobody has her they turn back to the way out at Turn Speed and sweep it
       from the start. Each is logged once per slot reached: "look outward round" only when it really is the outward
-      look. Walking to the slot is unchanged. Without a slot (they haven't heard the plan's fact, or fight alone on no grid) they hunt their own guess as
+      look. Walking to the slot is unchanged. **Converge** (`HuntPlan.Converge`, `AggroState.Converge`; the user's pick B,
+      2026-11-26, spec `2026-11-26-converge.md`) replaces this whenever the plan is made from news of where she is now:
+      the newest fact is Heard (always her own position at that moment: her gunshot or whip, a grab seen, a provoked
+      officer told) or a fight mate has her in contact (`FightBoard.PlanHunt`, which also rebuilds the plan when only
+      the mode changes). The same flood and routes are then ways **in**: each hunter takes a reaction pause of their
+      own (Reaction Time Min to Max) turned toward her, runs at Chase Speed to their way in and on to her spot, so they
+      come at her from several sides, nobody waiting for a mate. One nearer her than their way in, or who can't reach
+      it, goes straight for her; at her spot (or unable to reach it) they look round and Lose Sight Time runs as for
+      any hunt. The converge is kept across the plan's rebuilds at each call-out and ends at the first step that isn't
+      one (seeing her, a hold, a hunt plan again), so the next starts with its own pause. With a mate in contact the
+      plan is always a converge now, so `FaceHerFromSlot` (2A) no longer comes into play. Without a slot (they haven't heard the plan's fact, or fight alone on no grid) they hunt their own guess as
       before, logged once per fact. A slot or guess that moves more than half a metre sends them on. One whose walk
       reports Blocked (Stuck Time) looks round where they stand instead of pushing at a mate's back, and one with
       no way there does the same; both log. Officers 70 m or more of path away can fail to plan a walk at all
@@ -187,7 +199,11 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       (a cross at V, the ranked routes, a line from each hunter to their spot).
   - **One timer, Lose Sight Time** (4 s, on the enemy), replaces Aggro Time, Sight Follow Through and Unseen Hold
     Time. It counts from the last time anyone in the fight had her in contact, the grace included, and when it
-    runs out `LostPlayer` sends them to search. Any glimpse, theirs or a mate's, starts it over. It waits while they
+    runs out `LostPlayer` sends them to search. Any glimpse, theirs or a mate's, starts it over. **It waits while
+    they walk** to where they hunt her (their way out, or their guess; `AggroState.OnHuntWalk`, below), so each
+    searches a Lose Sight Time after reaching their place, in their own time (the user's ruling, 2026-11-26: counted
+    from the fight's last contact alone, every member ran out on one frame, the ones still walking included, and they
+    turned to search as one, which read as inhuman). It waits while they
     hold the fight's pocket (see **The crate fight**): a pocket found empty sends its holders to search, each after
     their own pause, and a hold that ends any other way (Hold Time, seen in the open, a new vanish that runs on or can't be held) hands
     them back to the hunt with this clock counting again from where it waited. Knowing nothing at
@@ -207,16 +223,16 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   **A provoked enemy sees her only with their own eyes** (`EnemyController.ProvokedUnseen`; spec, "At their
   own limit they run at Ruby, and see her only with their own eyes"). `EnemyReactions.GoAfterRed` sets it
   before `Alert`, and only it: word of mouth, getting up and seeing the chain drag someone keep the
-  all-round sight above. **A hit restores it** (user ruling): damage that doesn't floor them clears the flag in
-  `EnemyController.HandleDamaged`, with a log line, and they fight as any damaged enemy does. While it is set the all-round sight doesn't apply: every sight read in Aggro is
+  fighting sight above. **A hit restores it** (user ruling): damage that doesn't floor them clears the flag in
+  `EnemyController.HandleDamaged`, with a log line, and they fight as any damaged enemy does. While it is set the fighting sight doesn't apply: every sight read in Aggro is
   `EnemyVision.CanTrackPlayer` (and contact `InContactWithPlayer`), false for them, so they hunt the guess of what
   they were told (the Heard fact, or anything newer they learn), get no glimpse grace, hold no firing spot and don't
   fire, and `EnemyAwareness.SeesPlayer` counts only `DetectsPlayer`, so they learn no Seen fact and call nothing out.
   They don't give up on the way: their Lose Sight Time waits while the walk to the guess is under way
-  (`AggroState.OnProvokedRun`), and once there it counts as for anyone.
-  With no way there at all they count down as anyone does, and after Search Travel Limit (20 s) of running
-  Lose Sight Time counts again, with a log line, so someone standing in their way can't keep them in Aggro for
-  good. A fight mate's contact keeps them in as it does anyone. It clears
+  (`AggroState.OnHuntWalk`, now the rule for every hunter, not only the provoked), and once there it counts.
+  With no way there at all they count down where they stand, and after Search Travel Limit (20 s) of walking since
+  anyone last had her, Lose Sight Time counts again, with a log line, so someone standing in their way can't keep
+  them in Aggro for good. A fight mate's contact keeps them in as it does anyone. It clears
   the first time `DetectsPlayer` holds (`EnemyVision.StillProvokedUnseen`, which whoever asks first runs,
   so every reader agrees within a frame), and then every normal rule follows, the call-out that brings
   others included. It also clears when they leave the hunt by any route (a lost fight, a grab, a knockdown,

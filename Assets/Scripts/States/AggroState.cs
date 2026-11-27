@@ -8,7 +8,8 @@ using UnityEngine;
 /// Out of sight they know her path, never her position (spec 2026-11-18): for the glimpse grace (EnemyAwareness,
 /// 0.25 s) they hold their spot and face where they last saw her, and past it they walk to where they guess she went
 /// (EnemyAwareness.TryGetGuess) and look round there. LostPlayer flips after Lose Sight Time without contact (their
-/// own sight of her, or a fight mate's), or at once with nothing to go on; the table then sends them to search.
+/// own sight of her, or a fight mate's), not counting their walk there, so each searches in their own time after
+/// arriving; or at once with nothing to go on. The table then sends them to search.
 /// When their fight holds the place she ducked behind cover (FightBoard, HidingPocket) they hold it instead
 /// (EnemyCover): Lose Sight Time waits, and while they hold it LostPlayer flips only when the fight finds it empty
 /// (they search). The hold also ends without a search, back to this hunt with Lose Sight Time counting again: on Hold
@@ -50,9 +51,18 @@ public class AggroState : EnemyStateBase
     private float _lookBaseYaw;
     private float _lookElapsed;
 
-    // A provoked enemy's run at where they were told Ruby is (see OnProvokedRun).
+    // Converging on her (Converge): kept while every step converges, cleared by the first step that doesn't (Step), so a
+    // plan rebuilt at each call-out carries on where they were instead of sending them back out to the rim.
+    private const float ConvergeMove = 2f;   // how far her spot must move from where they reached it to send them on again
+    private bool _convergeStep;              // the last step converged
+    private float _convergeMoveAt = float.NaN;   // when their reaction pause ends; NaN while not converging
+    private bool _convergeIn;                // past their way in (or never needed it): pushing on to her spot
+    private bool _convergeArrived;           // at her spot, looking round
+    private Vector3 _convergeArrivedAt;
+
+    // The walk out of sight to where they hunt her, their way out or their guess (see OnHuntWalk).
     private bool _chaseMoving;       // the last FixedTick's walk to the guess was under way: set there, read by Tick
-    private float _provokedRun;      // how long Lose Sight Time has waited on that run
+    private float _huntWalk;         // how long Lose Sight Time has waited on walks since anyone last had her
     private bool _loggedRunLimit;
 
     // Planting to fire: how long their feet have been still (no walk asked for, and the slide to a stop over), counted after each
@@ -118,11 +128,13 @@ public class AggroState : EnemyStateBase
         Firing = false;
         Aiming = false;
         HuntingOutOfSight = false;
+        _convergeStep = false;
+        EndConverge();
         _lostTimer = 0f;
         _loggedNothing = false;
         _hadSight = Enemy.Vision.CanTrackPlayer();
         _chaseMoving = false;
-        _provokedRun = 0f;
+        _huntWalk = 0f;
         _loggedRunLimit = false;
         _stoodFor = 0f;
         _spot.Clear();
@@ -243,27 +255,36 @@ public class AggroState : EnemyStateBase
         _loggedNothing = nothing;
 
         // One timer: time since anyone in the fight had her in contact. The glimpse grace sits inside it, not on top,
-        // and nothing pauses it but a provoked enemy's run to what they were told (OnProvokedRun) and holding the place
-        // she went down (she's behind that crate, not lost, while the fight holds it). Aggro Time and Sight Follow
-        // Through used to be two clocks, and the first ended the hunt while the second still had her.
-        if (Enemy.Vision.InContactWithPlayer() || MateInContact()) _lostTimer = 0f;
-        else if (!Enemy.Cover.Holding && !OnProvokedRun()) _lostTimer += Time.deltaTime;
+        // and nothing pauses it but the walk to where they hunt her (OnHuntWalk) and holding the place she went down
+        // (she's behind that crate, not lost, while the fight holds it). Aggro Time and Sight Follow Through used to be
+        // two clocks, and the first ended the hunt while the second still had her.
+        if (Enemy.Vision.InContactWithPlayer() || MateInContact())
+        {
+            _lostTimer = 0f;
+            _huntWalk = 0f;
+            _loggedRunLimit = false;
+        }
+        else if (!Enemy.Cover.Holding && !OnHuntWalk()) _lostTimer += Time.deltaTime;
     }
 
-    // They don't give up on the way (spec: "They don't give up on the way"): while a provoked enemy who hasn't
-    // laid eyes on her runs at where they were told she is, their Lose Sight Time waits; once they get there it
-    // counts as for anyone. Only while the walk is under way: with no way there at all they count down as anyone
-    // does. Bounded by Search Travel Limit, as a walk to a search spot is, so someone standing in their way for good
-    // can't keep them in Aggro for good: past it Lose Sight Time counts again, which is a rule and says so.
-    private bool OnProvokedRun()
+    // They don't give up on the way (spec: "They don't give up on the way"; for everyone since the user's ruling of
+    // 2026-11-26): while the walk to their way out or their guess is under way, their Lose Sight Time waits, and once
+    // they get there it counts. So each searches a Lose Sight Time after reaching their place, less what counted
+    // before they set off (the glimpse grace), not all on one frame: counted from the fight's last contact alone,
+    // every member ran out together, the one still walking included, and they turned to search as one, which reads
+    // as inhuman. Only while the walk is under way: with no way there at all they count down where they stand.
+    // Bounded by Search Travel Limit, as a walk to a search spot is, so someone standing in their way for good can't
+    // keep them in Aggro for good: past it Lose Sight Time counts again, which is a rule and says so. The budget
+    // starts over with each contact (a new loss of her is a new walk).
+    private bool OnHuntWalk()
     {
-        if (!Enemy.ProvokedUnseen || !_chaseMoving) return false;
-        _provokedRun += Time.deltaTime;
-        if (_provokedRun < Enemy.SearchTravelLimit) return true;
+        if (!_chaseMoving) return false;
+        _huntWalk += Time.deltaTime;
+        if (_huntWalk < Enemy.SearchTravelLimit) return true;
         if (!_loggedRunLimit)
         {
             _loggedRunLimit = true;
-            DebugLog.Info($"{Enemy.name} has run at where they were told Ruby is for {Enemy.SearchTravelLimit:0.#}s (Search Travel Limit) without getting there: their Lose Sight Time counts down again.", Enemy);
+            DebugLog.Info($"{Enemy.name} has walked to where they hunt Ruby for {Enemy.SearchTravelLimit:0.#}s (Search Travel Limit) without getting there: their Lose Sight Time counts down again.", Enemy);
         }
         return false;
     }
@@ -280,6 +301,10 @@ public class AggroState : EnemyStateBase
     {
         _chaseMoving = false;   // only a walk to the guess, this step, sets it
         HuntingOutOfSight = false;   // only HuntGuess, this step, sets it
+        // The last step didn't converge (in sight, holding, drawing, or the plan is a hunt again): a later converge starts
+        // over, with a pause of its own.
+        if (!_convergeStep) EndConverge();
+        _convergeStep = false;
         if (Enemy.PlayerTransform == null)
         {
             Enemy.Stop();
@@ -413,6 +438,11 @@ public class AggroState : EnemyStateBase
         Vector3 target;
         HuntSlot slot = default;
         bool slotted = Enemy.Fight != null && Enemy.Fight.TryGetSlot(Enemy, out slot);
+        if (slotted && Enemy.Fight.Plan != null && Enemy.Fight.Plan.Converge)
+        {
+            Converge(slot, Enemy.Fight.Plan.From);
+            return;
+        }
         if (slotted)
         {
             target = slot.Spot;
@@ -478,6 +508,81 @@ public class AggroState : EnemyStateBase
         // Looped: a mate in contact keeps the hunt going past one sweep, and a sweep that ran out left them frozen
         // facing wherever they arrived. Each sweep ends where it began, so the wrap doesn't jump.
         Enemy.Movement.LookAround(_lookBaseYaw, _lookElapsed % Enemy.LoseSightTime, Enemy.LoseSightTime);
+    }
+
+    // The fight knows where she is now and nobody hunting sees her (HuntPlan.Converge: the user's pick B, 2026-11-26, spec
+    // 2026-11-26-converge). Each takes a reaction pause of their own (Reaction Time Min to Max), turned toward her, so they
+    // don't all set off on one frame; then runs at Chase Speed to their way in, a different one each (HuntAssigner), and on
+    // to her spot, so they come at her from two or three sides at once. Nobody waits for a mate. One already nearer her
+    // than their way in goes straight for her. A way in they can't reach sends them straight for her too; her spot reached,
+    // or unreachable, they look round there, and Lose Sight Time runs as for any hunt. Seeing her ends it (the fight).
+    private void Converge(HuntSlot slot, Vector3 her)
+    {
+        _convergeStep = true;
+        Vector3 position = Enemy.transform.position;
+        if (float.IsNaN(_convergeMoveAt))
+        {
+            float pause = Random.Range(Enemy.ReactionTimeMin, Enemy.ReactionTimeMax);
+            _convergeMoveAt = Time.time + pause;
+            _convergeIn = PathGrid.FlatDistance(position, her) <= PathGrid.FlatDistance(slot.Spot, her);
+            _convergeArrived = false;
+            _looking = false;
+            DebugLog.Info(_convergeIn
+                ? $"{Enemy.name} knows Ruby is at {her} and is nearer her than any way in: after {pause:0.##} s they go straight for her."
+                : $"{Enemy.name} knows Ruby is at {her}: after {pause:0.##} s they come in by {slot}, then go for her.", Enemy);
+        }
+        if (Time.time < _convergeMoveAt)
+        {
+            Enemy.Stop();
+            Enemy.Movement.TurnToward(her);
+            return;
+        }
+
+        // She has moved on since they reached her spot (newer news): go again.
+        if (_convergeArrived && PathGrid.FlatDistance(her, _convergeArrivedAt) > ConvergeMove)
+        {
+            _convergeArrived = false;
+            _convergeIn = true;
+        }
+        if (_convergeArrived)
+        {
+            Enemy.Stop();
+            _lookElapsed += Time.fixedDeltaTime;
+            Enemy.Movement.LookAround(_lookBaseYaw, _lookElapsed % Enemy.LoseSightTime, Enemy.LoseSightTime);
+            return;
+        }
+
+        Vector3 target = _convergeIn ? her : slot.Spot;
+        NavResult result = Enemy.Movement.WalkTo(target, Enemy.SearchReach, Enemy.ChaseSpeed);
+        if (result == NavResult.Moving)
+        {
+            _chaseMoving = true;
+            return;
+        }
+        if (!_convergeIn)
+        {
+            _convergeIn = true;
+            DebugLog.Info(result == NavResult.Arrived
+                ? $"{Enemy.name} comes in by {slot}: on to where Ruby is, {her}."
+                : $"{Enemy.name} can't get to {slot} ({result}: {Enemy.Navigator.FailureReason}): they go straight for Ruby at {her}.", Enemy);
+            return;
+        }
+        _convergeArrived = true;
+        _convergeArrivedAt = her;
+        _lookBaseYaw = Enemy.transform.eulerAngles.y;
+        _lookElapsed = 0f;
+        DebugLog.Info(result == NavResult.Arrived
+            ? $"{Enemy.name} reaches where Ruby was, {her}, and doesn't see her: they look round."
+            : $"{Enemy.name} can't get to where Ruby is, {her} ({result}: {Enemy.Navigator.FailureReason}): they look round where they stand.", Enemy);
+    }
+
+    // Not converging any more: the next converge starts with its own pause. A look round her spot isn't carried into the hunt.
+    private void EndConverge()
+    {
+        if (!float.IsNaN(_convergeMoveAt)) _looking = false;
+        _convergeMoveAt = float.NaN;
+        _convergeIn = false;
+        _convergeArrived = false;
     }
 
     // Out of sight while a mate has her (the user's pick 2A, after step 2's second play-test: "they always turned away
