@@ -55,7 +55,7 @@ public class AggroState : EnemyStateBase
     private float _provokedRun;      // how long Lose Sight Time has waited on that run
     private bool _loggedRunLimit;
 
-    // Planting to fire: how long their feet have been still (the movement's intended speed 0), counted after each
+    // Planting to fire: how long their feet have been still (no walk asked for, and the slide to a stop over), counted after each
     // step's move. A shot waits for Plant Time of it (Planted), and one that comes due on the move stops them first.
     private float _stoodFor;
 
@@ -271,8 +271,9 @@ public class AggroState : EnemyStateBase
     public override void FixedTick()
     {
         Step();
-        // After the step's move, so the next step's shot reads how long they had stood before it.
-        _stoodFor = Enemy.Movement.IntendedSpeed > 0f ? 0f : _stoodFor + Time.fixedDeltaTime;
+        // After the step's move, so the next step's shot reads how long they had stood before it. Stood means the slide
+        // to a stop is over too: a shot from an officer still sliding isn't from a planted one.
+        _stoodFor = Enemy.Movement.IntendedSpeed > 0f || Enemy.Movement.Speed > 0f ? 0f : _stoodFor + Time.fixedDeltaTime;
     }
 
     private void Step()

@@ -19,6 +19,10 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [FormerlySerializedAs("_clearingSpeedFactor")] [SerializeField, Range(0.1f, 1f)] private float _searchCreepFactor = 0.75f;
     [Tooltip("How fast the body turns while walking a path, in degrees a second: lower makes wider arcs round bends. The legs' own turn on the model (CharacterAnimator's Turn Speed) is separate.")]
     [SerializeField, Min(1f)] private float _turnSpeed = 720f;
+    [Tooltip("Seconds from standing to full Chase Speed: their acceleration, the same at every speed, so a walk gets going sooner than a rush. Heavier than Ruby's, so a charge can be seen building. 0 is instant.")]
+    [SerializeField, Min(0f)] private float _speedUpTime = 0.25f;
+    [Tooltip("Seconds from full Chase Speed to standing: their braking, the same at every speed. Walking to a point they brake into it and stop on it; stopping anywhere else (to fire, a beat, a call) they slide this long. 0 is instant.")]
+    [SerializeField, Min(0f)] private float _slowDownTime = 0.2f;
     [Tooltip("The room they keep round other enemies, in metres from centre to centre. Walking any path they curve away from anyone inside this, harder the closer they are, and they don't choose a roaming or wandering spot inside it. Capsules touch at about 0.7 m, so below that it does nothing. 0 turns it off.")]
     [SerializeField, Min(0f)] private float _personalSpace = 1.5f;
     [Tooltip("Seconds without getting closer before a patrol move counts as blocked (another enemy on the spot, a prop, a jammed doorway).")]
@@ -242,6 +246,9 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public Transform PlayerTransform => _player == null ? null : _player.transform;
 
     internal float TurnSpeed => _turnSpeed;
+    // In m/s²: from the times at Chase Speed, so the rate is one for every speed. A time of 0 is instant.
+    internal float Acceleration => _speedUpTime > 0f ? _chaseSpeed / _speedUpTime : float.PositiveInfinity;
+    internal float Deceleration => _slowDownTime > 0f ? _chaseSpeed / _slowDownTime : float.PositiveInfinity;
     internal float LookSweepAngle => _lookSweepAngle;
     internal float LookSweepPeriod => _lookSweepPeriod;
 
@@ -631,7 +638,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     }
 
     /// <summary>Forwards to EnemyMovement.MoveToward; IPathAgent needs it here.</summary>
-    public void MoveToward(Vector3 target, float speed, bool mustReach) => Movement.MoveToward(target, speed, mustReach);
+    public void MoveToward(Vector3 target, float speed, bool mustReach, float stopIn) => Movement.MoveToward(target, speed, mustReach, stopIn);
 
     /// <summary>Forwards to EnemyMovement.Stop; states keep calling Enemy.Stop().</summary>
     public void Stop() => Movement.Stop();

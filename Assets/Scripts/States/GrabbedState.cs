@@ -11,7 +11,7 @@ public class GrabbedState : EnemyStateBase
 
     public override bool IsOverride => true;
 
-    // Stop the walk so leftover speed doesn't drift into the grab; from here the rope and
+    // Stop the walk dead, slide and all, so leftover speed doesn't drift into the grab; from here the rope and
     // physics own the body.
-    public override void Enter() => Enemy.Stop();
+    public override void Enter() => Enemy.Movement.Halt();
 }

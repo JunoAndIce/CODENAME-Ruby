@@ -192,4 +192,17 @@ A\* for individual ones**:
   takes explicitly, and `FlowField.TryGetStep` reports as `atGoal`). A field step rolls ahead and
   can't be orbited, except its last one, the goal cell, which they must reach: the descent ends
   there, so the point stops moving and a fast chaser of Ruby against a wall could circle it.
+- **Enemies speed up and slow down** (the user, 2026-11-26). `EnemyMovement.Drive` ramps the speed their legs drive
+  at toward the one asked for, at Acceleration (Chase Speed ÷ Speed Up Time, 0.25 s) or Deceleration (Chase Speed ÷
+  Slow Down Time, 0.2 s): one rate in m/s² for every speed, so a 4 m/s patrol is going in a fraction of the time a
+  15 m/s rush takes. As with Ruby's ramp (see movement-and-weight.md), it shapes the intent and `PushLimit` still clips
+  what is delivered. The speed ramps along the heading, which already turns at Turn Speed: a velocity lagging the
+  heading would carry them wide of corners the path was planned round. A new way keeps only the speed along it, so
+  doubling back starts from standing. `Stop` brakes (they slide up to Slow Down Time); `Halt` stops dead, for the grab
+  and the get-up, where speed from before would carry into what comes after; the draw's `Coast` sets the ramped
+  speed to its own. **They brake into the walk's end**, not each corner: `IPathAgent.MoveToward` takes `stopIn`, how
+  far along the path the walk ends (the remaining route, the clear line's length, or the goal cell's distance; a
+  field step short of it can't say and passes infinity), and they go no faster than √(2 × Deceleration × stopIn).
+  Without it a 15 m/s officer slid about 1.5 m past their spot after the navigator called it reached. Plant Time
+  counts only once the slide is over (`AggroState`, `EnemyMovement.Speed`), so no shot comes from an officer still sliding.
   Aggro's facing (`FaceTarget`, `StepAway`) stays instant: they aim at Ruby, they aren't walking a bend.

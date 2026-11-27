@@ -224,6 +224,7 @@ a { color: var(--accent); }
     <tr><td>Search Creep Factor (share of Search Speed while clearing a search)</td><td class="where">EnemyController</td><td class="num">0.675</td></tr>
     <tr><td>Aggressive Speed Factor (patrol speed once they're aggressive)</td><td class="where">EnemyController</td><td class="num">1.2× (0.1–3×)</td></tr>
     <tr><td>Turn Speed (how fast they turn while walking)</td><td class="where">EnemyController</td><td class="num">720°/s</td></tr>
+    <tr><td>Speed Up Time / Slow Down Time (standing to full Chase Speed and back)</td><td class="where">EnemyController</td><td class="num">0.25 s / 0.2 s</td></tr>
     <tr><td>Personal Space (kept from other officers)</td><td class="where">EnemyController</td><td class="num">2 m</td></tr>
     <tr><td>View Range / View Angle / Close Radius (the circle is for Ruby only)</td><td class="where">EnemyController</td><td class="num">15 m / 80° / 2.5 m</td></tr>
     <tr><td>Eye Height</td><td class="where">EnemyController</td><td class="num">0.5 m</td></tr>
@@ -714,6 +715,7 @@ a { color: var(--accent); }
   <li><strong><code>SpeedToFit</code> slows them just enough</strong> that the arc passes through the point. Within 30 degrees of straight ahead nothing is slowed, and they never drop below a tenth of their speed, so a point right behind them can't freeze them.</li>
   <li><strong>Only for points they must reach.</strong> That means a goal on a clear line, a route corner, or a field's last step into the goal cell (the <code>mustReach</code> flag). Any other field step rolls ahead of them every step and can't be orbited, so slowing there would only slow a chase on ordinary bends.</li>
   <li><strong>Turn Speed is tunable.</strong> Lower it for wider arcs. The legs' own turn on the model (<code>CharacterAnimator</code>) is a separate setting.</li>
+  <li><strong>They speed up and slow down.</strong> An officer takes Speed Up Time (0.25 s) to reach full Chase Speed from standing and Slow Down Time (0.2 s) to stop from it; a walk gets going quicker, since the rate is the same at every speed. Heading for a spot they brake into it and stop on it. Stopping anywhere else (to fire, for a beat) they slide to a halt, and turning back on themselves they start again from standing. A grab or getting up stops them dead.</li>
 </ul>
 
 <h4>When are they stuck?</h4>

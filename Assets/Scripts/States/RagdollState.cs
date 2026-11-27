@@ -58,7 +58,7 @@ public class RagdollState : EnemyStateBase
         }
 
         if (GotUp) return;
-        Enemy.Stop();
+        Enemy.Movement.Halt();   // stood up where the body lay: no slide left over from before they went down
         _getUpLeft -= Time.fixedDeltaTime;
     }
 
