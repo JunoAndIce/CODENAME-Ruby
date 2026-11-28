@@ -72,6 +72,9 @@ public struct SpotSide
         Width = width;
     }
 
+    /// <summary>Whether a bearing (SpotFrame.BearingOf) lies in the arc: the one test of a stand's side.</summary>
+    public bool Contains(float bearing) => Mathf.Abs(Mathf.DeltaAngle(bearing, Bearing)) <= Width;
+
     /// <summary>The arc from one bearing round to another the short way, widened by slack at both ends.</summary>
     public static SpotSide Between(float from, float to, float slack)
     {

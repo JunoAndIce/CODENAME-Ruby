@@ -27,8 +27,6 @@ public class EnemyCover
     private const float StepRange = 0.6f;      // within this of cover the route has done its part: they step in a straight line the rest
     private const float Exact = 0.15f;         // on the spot: shielding is judged at it, not half a metre short
     private const float StepStuckTime = 0.75f; // a step that makes no progress this long is given up, and they watch from where they are
-    private const float FlankStep = 60f;       // a Flanker's pick asks a side at most this many degrees round from theirs: cover to cover, not one walk across
-    private const float FlankSlack = 20f;      // how far past either end of the arc toward their side a Flanker's stand may lie: a ring step (22.5°) always fits
     private const float CornerReach = 0.4f;    // how close the Charger's rush gets to the corner before they count as there
 
     // Looking away. Discipline is the one knob (a model's, on the controller); these are its ends. A fixed rhythm would be a
@@ -105,6 +103,7 @@ public class EnemyCover
     private int _foundHold = -1;               // HoldId each once-only line was said for, so a spot flickering at the margin can't repeat it
     private int _firingHold = -1;
     private int _flankFarHold = -1;
+    private int _flankOpenHold = -1;
     private int _seenHold = -1;
     private readonly PickCadence _picks = new();   // one cadence for cover and the firing spot: a pick tries cover first
     private Vector3 _aimTarget;                // the exit nearest them, where the gun is kept: refreshed with each pick
@@ -786,15 +785,15 @@ public class EnemyCover
         _lookPick = false;
         float? bearing = _bearing;
         SpotSide? hop = null;
+        SpotSide? wayRound = null;
+        FlankPlan flank = default;
         if (_role == CoverRole.Flanker && _bearing.HasValue)
         {
-            // The pinch, cover to cover: each pick asks a side at most Flank Step round from the one they stand on, toward theirs, so
-            // they work round in hops (whoever stands still holding her down) instead of one long walk across her line of fire.
-            // The hop is a hard arc, not just a pull: scored only, a well-placed spot on the far side outscored every one on theirs
-            // and the pair ended up side by side. The arc runs from where they stand, so the spot they are walking to stays in it.
-            float here = SpotFrame.BearingOf(_enemy.transform.position, _pocket.Centre);
-            bearing = here + Mathf.Clamp(Mathf.DeltaAngle(here, _bearing.Value), -FlankStep, FlankStep);
-            hop = SpotSide.Between(here, bearing.Value, FlankSlack);
+            // The pinch, cover to cover, working round to their side (FlankPlan). Settled is as of their last step.
+            flank = FlankPlan.For(SpotFrame.BearingOf(_enemy.transform.position, _pocket.Centre), _bearing.Value, _settled);
+            bearing = flank.Bearing;
+            hop = flank.Hop;
+            wayRound = flank.WayRound;
         }
         var ask = new CoverAsk { Avoid = avoid, FarHalf = _role == CoverRole.Watcher, Bearing = bearing, Look = look, Side = hop };
         bool picked = CoverSpots.TryPick(_enemy, fight, _pocket, ask, out CoverSpot spot, out CoverFailure why);
@@ -846,23 +845,32 @@ public class EnemyCover
 
         _hasCover = false;
         _noCover = true;
-        SayNoCover(why);
-        PickFiring(fight, avoid, hop);
+        if (flank.MovingOn && why == CoverFailure.NoneShields)
+        {
+            // The user's ruling (2026-11-28): the pinch needs the angle more than the cover. Settled short of their side, the stand
+            // they hold is out of the hop, so with no cover further round they leave it for a firing spot on the way.
+            if (_flankOpenHold != _pocket.HoldId)
+            {
+                _flankOpenHold = _pocket.HoldId;
+                DebugLog.Info($"{_enemy.name} stands {flank.ShortBy:0}° short of their side of the pinch and no cover further round shields them: they leave cover for a firing spot on the way, since the pinch needs the angle more than the cover (said once per officer per pocket).", _enemy);
+            }
+        }
+        else SayNoCover(why);
+        PickFiring(fight, avoid, hop, wayRound);
         RefreshAimTarget();
     }
 
     // No cover: a firing spot round the pocket's centre, with the clear line firing spots always need. In range they hold
     // there; out of range they walk toward it, slowly. The cover pick runs again at the next one. A Flanker (hop given) keeps
-    // to their side: a firing spot in this hop's arc, else anywhere on the way round to their side, else the no-spot rules.
-    private void PickFiring(Fight fight, Vector3? avoid, SpotSide? hop)
+    // to their side: a firing spot in this hop's arc, else anywhere on the way round to their side (wayRound), else the no-spot rules.
+    private void PickFiring(Fight fight, Vector3? avoid, SpotSide? hop, SpotSide? wayRound)
     {
         Vector3 centre = _pocket.Centre;
         FlowField reach = fight.PocketReach(_pocket);
         bool found = FiringSpots.TryPick(_enemy, fight, centre, reach, out Vector3 spot, avoid, hop);
-        if (!found && hop.HasValue && _bearing.HasValue)
+        if (!found && wayRound.HasValue)
         {
-            float here = SpotFrame.BearingOf(_enemy.transform.position, centre);
-            found = FiringSpots.TryPick(_enemy, fight, centre, reach, out spot, avoid, SpotSide.Between(here, _bearing.Value, FlankSlack));
+            found = FiringSpots.TryPick(_enemy, fight, centre, reach, out spot, avoid, wayRound);
             if (found && _flankFarHold != _pocket.HoldId)
             {
                 _flankFarHold = _pocket.HoldId;
@@ -976,6 +984,7 @@ public class EnemyCover
         _foundHold = -1;
         _firingHold = -1;
         _flankFarHold = -1;
+        _flankOpenHold = -1;
         _seenHold = -1;
         _picks.Reset(ask: true);
         _hasAimTarget = false;

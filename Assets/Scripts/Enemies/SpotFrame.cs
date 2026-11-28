@@ -102,7 +102,7 @@ public static class SpotFrame
     /// </summary>
     public static bool Admits(in Frame f, Vector3 stand)
     {
-        if (f.Side.HasValue && Mathf.Abs(Mathf.DeltaAngle(BearingOf(stand, f.Centre), f.Side.Value)) > f.SideWidth) return false;
+        if (f.Side.HasValue && !new SpotSide(f.Side.Value, f.SideWidth).Contains(BearingOf(stand, f.Centre))) return false;
         if (!IsWalkableAt(f.Grid, stand)) return false;
         if (!f.Reach.TryGetDistance(stand, out _)) return false;
         if (f.Avoid.HasValue && PathGrid.FlatDistance(stand, f.Avoid.Value) < f.Spacing * 0.5f) return false;

@@ -598,15 +598,24 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       time. Of the pairs of open sides it takes the least walking round, each officer the side nearer them (they never
       cross over).
       - **Pinch:** both are **Flankers**, dealt those bearings. Each pick asks a side at most 60° round from the one they
-        stand on toward theirs (`EnemyCover.Pick`, Flank Step), so they work round cover to cover at Cover Move Speed;
+        stand on toward theirs (`EnemyCover.Pick`, `FlankPlan.FlankStep`), so they work round cover to cover at Cover Move Speed;
         whoever stands still where they hold suppresses, so while one moves the other holds her down. The hop is a
         **hard arc**, not only a pull: a stand is judged at all only between the side they stand on and the hop's, give or
-        take 20° (Flank Slack, so a 22.5° ring step always fits), through `CoverAsk.Side` / `SpotSide` into
+        take 20° (`FlankPlan.FlankSlack`, so a 22.5° ring step always fits), through `CoverAsk.Side` / `SpotSide` into
         `SpotFrame.Frame.Side`, which `SpotFrame.Admits` checks for both pickers. Scored only, a well-placed cover on the
-        far side outscored every spot on theirs and the pair ended side by side (found in play-testing). With no cover
-        in the arc they take a firing spot in it, else a firing spot anywhere on the way round to their side (logged
-        once per pocket), else the no-spot rules. Their combined sight closes the pocket: she is seen, a crossfire in
-        the open, or it is seen empty and they search.
+        far side outscored every spot on theirs and the pair ended side by side (found in play-testing). The arcs are
+        `FlankPlan`'s (tested in EditMode). **On their side** means within half a ring step (11.25°, `FlankPlan.SideSlack`)
+        of it, and there the arc is their side alone, so cover behind can't call them back. **Walking** to a stand short of
+        it, the arc reaches 20° behind them, so the spot they walk to stays in. **Settled short** of it, the arc starts
+        11.25° past where they stand, so the stand they hold is out and they must hop on. Kept as the incumbent, it beat
+        every stand further round on Keep Margin and nearness whenever the hop left was under about 45°, which the last
+        hop nearly always is: the pair stopped one hop short, about 75° apart, and the pocket never closed (found in play,
+        2026-11-28). No arc reaches more than 11.25° past their side, so they never overshoot into being short the other
+        way. With no cover in the arc they take a firing spot in it, else a firing spot anywhere on the way round to their
+        side (logged once per pocket), else the no-spot rules. Settled short with no cover further round, they **leave
+        their cover** for that firing spot (the user's ruling: the pinch needs the angle more than the cover; logged once
+        per pocket). Their combined sight closes the pocket: she is seen, a crossfire in the open, or it is seen empty and
+        they search.
       - **Otherwise the double peek:** the shorter walk is the **Charger**, the other the **Coverer**. The phase is the
         fight's (`Fight.Peek`, `PeekPhase { Settling, Charging, Peeking }`), moved on by the board after each deal
         (`FightBoard.AdvancePeek`), so both read one phase. **Settling:** both go to cover; the Coverer suppresses, the
