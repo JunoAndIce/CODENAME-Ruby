@@ -29,7 +29,7 @@
 1. **Switching control scheme mid-play** (mouse, then pad, then mouse): the pad reticle starts on the ring in the direction she was already aiming, not wherever it was left last time. Pinned in Task 3 (`StickAim.Reset`).
 2. **Floors not at y = 0:** the mouse aim ray hits the plane at Ruby's own height. The old code used y = 0 and set the height afterwards, so the aim slid off on any raised floor. Pinned in Task 3 (`TryMouseAim`); listed as a difference from the old game.
 3. **A cursor ray that misses the floor plane** (pointer off-window, camera edge cases): the aim keeps its last point and nothing jumps to the origin. Pinned in Task 3.
-4. **Camera targets that teleport, or a cursor exactly on Ruby:** the view snaps instead of gliding across the level, and a peek keeps its last direction. Pinned in Task 2.
+4. **Camera targets that teleport, or a cursor exactly on Ruby while peeking:** the view snaps instead of gliding across the level, and a centred cursor leaves the peeking view on her instead of swinging it to a side. Pinned in Task 2.
 5. **Props that overlap, or leave while marked:** two overlapping crates, one removed, still leave the shared cells blocked; a prop disabled while marked unmarks; a prop off every grid warns once. Pinned in Task 7.
 
 ---
@@ -59,26 +59,27 @@
 - Produces: `CameraFocus` (MonoBehaviour), with `internal void Follow(float deltaTime)` (all of `LateUpdate`'s work, called by it with `Time.deltaTime`), `internal void Bind(ICameraTarget target, Camera camera)` (what `Awake` does, callable from tests), and these pure helpers:
   - `internal static Vector2 LeadLimits(float halfHeight, float aspect, float playerMargin)`: `(halfHeight × aspect × (1 − margin), halfHeight × (1 − margin))`
   - `internal static Vector3 ClampToFrame(Vector3 lead, Vector3 right, Vector3 up, Vector2 limits)`
-  - `internal static Vector3 PeekLead(Vector3 direction, Vector3 right, Vector3 up, Vector2 limits)`: the direction stretched to the nearer frame side
   - `internal static float OrthoSizeAt(float baseSize, float height, float camHeight)`
 
-Behaviour is `camera.md` exactly: the rig places itself and the camera in one `LateUpdate`; it leans by Lead Fraction (clamped to the frame rectangle, never a radius); peek goes to the frame's edge in the aim's direction at Peek Damping and Peek Height; height scales the orthographic Size authored on the camera at Awake; a move over 5 m in a frame snaps; the lead's reach is derived each frame, never serialized. Target: its serialized field, else the first `ICameraTarget` in the scene; neither found, or no camera, logs an error and disables the rig.
+Behaviour is `camera.md`, with one change the user asked for (2026-12-01): the rig places itself and the camera in one `LateUpdate`; it leans by Lead Fraction of the aim's distance, clamped to the frame rectangle (never a radius); height scales the orthographic Size authored on the camera at Awake; a move over 5 m in a frame snaps; the lead's reach is derived each frame, never serialized. Target: its serialized field, else the first `ICameraTarget` in the scene; neither found, or no camera, logs an error and disables the rig.
 
-Defaults (the scene's tuned values): Lead Fraction 0.15, Damping 0.15, Peek Damping 0.08, Cam Height 15, Peek Height 19, Height Damping 0.1, Player Margin 0.151. The camera's orthographic Size in the old scene is 8.5 (camera.md says 6.25 and is stale; fix the doc).
+**Peek is controlled by distance, not direction.** The old peek (Hotline Miami's) threw the view to the frame's edge in the cursor's direction whatever its distance, so a cursor left near Ruby still swung the view out to a side. The new peek is the normal lean with a larger fraction: `ClampToFrame(toAim × Peek Fraction)` at Peek Damping, zooming to Peek Height. A cursor near her barely moves the view; one at the screen's edge reaches the frame's edge. There is no remembered peek direction and no `PeekLead`. This goes first in the differences list.
+
+Defaults (the scene's tuned values): Lead Fraction 0.15, Peek Fraction 0.5 (new, the user tunes it), Damping 0.15, Peek Damping 0.08, Cam Height 15, Peek Height 19, Height Damping 0.1, Player Margin 0.151. The camera's orthographic Size in the old scene is 8.5 (camera.md says 6.25 and is stale; fix the doc). `OnValidate` warns when Peek Fraction is below Lead Fraction (peeking would pull the view in).
 
 - [ ] **Step 1: Write the failing tests** in `CameraFocusTests.cs`:
   - `LeadLimitsAreHalfTheFrameLessTheMargin`: `LeadLimits(10, 2, 0.25)` == `(15, 7.5)`.
   - `ClampToFrameClampsEachAxisSeparately`: right `(1,0,0)`, up `(0,0,1)`, limits `(15, 7.5)`; lead `(20,0,20)` → `(15,0,7.5)`; lead `(3,0,2)` unchanged.
-  - `PeekLeadMeetsTheNearerSide`: direction `(1,0,0)` → `(15,0,0)`; direction `(0,0,1)` → `(0,0,7.5)`; diagonal `(0.7071,0,0.7071)` → z component 7.5 (± 0.001).
   - `OrthoSizeScalesWithHeight`: `OrthoSizeAt(8.5, 19, 15)` == 10.7667 (± 0.001); `OrthoSizeAt(8.5, 15, 15)` == 8.5.
   - `TeleportSnapsTheView`: a `FakeTarget : ICameraTarget` (a plain class in the test file) and a camera GameObject made in the test; `Bind`, `Follow(0.016f)`, move the target 6 m, `Follow(0.016f)`; the rig's position equals the target's position plus its lead (± 0.001). Moving it 1 m instead leaves the rig short of the target.
-  - `PeekWithTheAimOnTheTargetKeepsItsLastDirection`: aim 5 m along +x, peeking, `Follow` many frames; then aim exactly on the target; after more `Follow` calls the rig is still on the +x side.
+  - `PeekWithTheAimNearTheTargetBarelyMoves`: peeking with the aim 0.5 m along +x, `Follow` until settled → the rig is 0.25 m from the target (Peek Fraction 0.5, ± 0.01). With the aim exactly on the target → the rig settles on the target.
+  - `PeekLeansFurtherThanTheNormalLead`: aim 6 m along +x; settled not peeking the rig is 0.9 m out (0.15 × 6); settled peeking it is 3 m out (0.5 × 6), both ± 0.01, inside the frame limits.
   - `LeadNeverLeavesTheFrame`: aim 100 m away in eight directions, peeking and not; after settling, the target's offset from the rig is within `LeadLimits` on each screen axis.
   Tests create and `DestroyImmediate` every GameObject they make (a `try/finally` or `[TearDown]`).
 - [ ] **Step 2:** Run the EditMode tests (`unity command test run --caller plugin --skill unity-cli --mode editor --filter Ruby.Tests.EditMode --filter-type assembly`, against the rebuild editor). Expected: compile failure or FAIL.
 - [ ] **Step 3:** Implement `ICameraTarget` and `CameraFocus` as specified, with an `OnValidate` that clears a Target that isn't an `ICameraTarget` and warns, and `OnDrawGizmosSelected` drawing the lead rectangle and the rig point.
 - [ ] **Step 4:** Run the tests. Expected: all PASS. Run `python tools/compile_check.py`. Expected: exit 0.
-- [ ] **Step 5:** Rewrite `camera.md` for the new code (Size 8.5, the `Follow` seam, what's tested).
+- [ ] **Step 5:** Rewrite `camera.md` for the new code (Size 8.5, peek by distance, the `Follow` seam, what's tested). Create `docs/architecture/rebuild-layer-1-differences.md` with its first entry: peek follows the cursor's distance instead of throwing the view to the frame edge (the user, 2026-12-01).
 - [ ] **Step 6:** Commit ("Rebuild the camera rig").
 
 The camera can't be tried until something implements `ICameraTarget` (Task 3), so its play check-in is shared with Task 3.
@@ -120,7 +121,7 @@ Defaults (Ruby's prefab): Gamepad Free Aim Speed 30, Gamepad Free Aim Reach 16, 
   - Main Camera: Orthographic, Size 8.5, rotation (90, 0, 0).
   - "CameraFocus" empty GameObject with `CameraFocus`, Camera set to Main Camera, Target left empty.
   - "Ruby" capsule: CapsuleCollider radius 0.35, height 2, material `No Friction`; Rigidbody mass 60, Interpolate, freeze rotation X, Y, Z; `PlayerInput` with Actions `InputSystem_Actions`, Default Map `Player`, Behavior `Invoke C Sharp Events` (nothing to wire); `PlayerController`. A child cube at the front shows her facing.
-- [ ] **Step 7: Check-in (camera and aim).** The user plays against the old game: lean toward the cursor, Shift peek to the frame edge with zoom out, the reticle under the cursor (including on the platform), the pad ring at 9 m, free aim on L2 and the snap back, and switching mouse ↔ pad. Following a moving target waits for Task 5. Record what feels different in the layer's "Differences from the old game" list (kept in `docs/architecture/rebuild-layer-1-differences.md`, created at the first entry, starting with Review Focus 2).
+- [ ] **Step 7: Check-in (camera and aim).** The user plays against the old game: lean toward the cursor, Shift peek following the cursor's distance with zoom out (tune Peek Fraction here), the reticle under the cursor (including on the platform), the pad ring at 9 m, free aim on L2 and the snap back, and switching mouse ↔ pad. Following a moving target waits for Task 5. Record what feels different in the layer's "Differences from the old game" list (kept in `docs/architecture/rebuild-layer-1-differences.md`, created in Task 2 with the peek change, then Review Focus 2 here).
 
 ### Task 4: Weight and walking into things
 
