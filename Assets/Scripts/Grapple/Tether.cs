@@ -1,749 +1,452 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static VelocityUtil;
 
 /// <summary>
-/// Rope between the player and a node's host, as a velocity constraint rather than a joint. It
-/// never moves the player: every correction goes to the host, and where the host can't follow
-/// (a fixed anchor, a stuck or heavy host, the rope at its length) the rope stops the player's
-/// walk instead, through IGrappleUser.LimitMove. Tension reads out as the corrective impulse.
+/// The rope between Ruby and a hooked node, solved as a velocity constraint once a physics step. It writes velocity
+/// onto the host and never onto her: where the host can't follow, the walk limit it returns is what stops her.
+///
+/// Loose, the rope pays out as the ends separate, up to Max Chain Length, and never takes slack back. Held (Gripped),
+/// it keeps its length and drags the host after her, yielding slowly only under a pull the host can't follow in a
+/// step. The host is corrected toward her at no more than a servo cap that shrinks with its weight against hers, the
+/// same share the walking push rule lets through, so a heavy host comes slowly and a fixed one not at all.
+///
+/// The correction has two parts. Keeping pace with her stays on the host, as momentum should. Closing the gap is taken
+/// back off at the next step: left on, it would carry the host past the length and into her. Her walk limit counts the
+/// gap the host closes this step, so the two don't both close it and leave the rope short.
+///
+/// The rope is measured along its pivots (RopeWraps). Wrapped, her walk limit runs along the first span and the host
+/// is pulled toward the last pivot, so a crate dragged round a corner comes round it instead of through the wall.
+///
+/// Distances are flat: this is a top-down game, and a node on a tall post shouldn't shorten the rope.
 /// </summary>
-public class Tether
+public sealed class Tether : IDisposable
 {
-    // ---- tuning ---------------------------------------------------------------
+    internal const float MaxCorrection = 20f;
+    private const float YieldSpeed = 2.5f;
+    // Kept between Ruby and the host's colliders at the rope's shortest.
+    private const float Clearance = 0.1f;
+    // How long a yank keeps hauling, so one step's contact with the floor can't eat it.
+    private const float YankBite = 0.2f;
+    // A yank stops hauling this near the rope's shortest, so it doesn't slam the host into her.
+    private const float ParkMargin = 0.05f;
+    // A fan-out slower than this over the ground is done.
+    private const float FanOutDoneSpeed = 0.5f;
 
-    // The fastest the servo moves a host to close a gap, in m/s, before its weight scales it down.
-    const float MaxCorrectionSpeed = 20f;
+    private static readonly List<Collider> Colliders = new();
 
-    // How fast a held rope pays out under a pull the servo can't absorb, in m/s: the hand
-    // failing a little instead of a hard wall.
-    const float YieldSpeed = 2.5f;
+    private readonly Rigidbody _player;
+    private readonly GrappleNode _node;
+    private readonly Rigidbody _host;
+    private readonly IGrabbable _grabbable;
+    private readonly bool _hasHost;
+    private readonly CollisionDetectionMode _hostCollisionMode;
+    private readonly float _maxChainLength;
+    private readonly float _servoCap;
+    private readonly RopeWraps _wraps;
+    private readonly TetherSpin _spin;
+    // The faster of the two close-in spin speeds, which sizes the parked cap.
+    private readonly float _closeIn;
+    private readonly HostContacts _contacts;
+    private readonly PassThrough _passThrough = new();
+    private readonly Collider[] _playerColliders;
+    private readonly Collider[] _hostColliders;
+    // A double tap's spin: at the radius it's at, for as long as the hand holds.
+    private bool _spinHere;
+    // The charge's shake: how far it has the host off its own path now, how far round it is, and when it was last set.
+    private Vector3 _jiggleOffset;
+    private float _jigglePhase;
+    private float _jiggleLast = float.NaN;
+    private bool _disposed;
+    // Last step's gap-closing velocity on the host, taken back off before this step's correction.
+    private Vector3 _catchUpDirection;
+    private float _catchUp;
+    // The rope's path last step: what a pull starts from, so slack goes first.
+    private float _path;
+    private float _yankSpeed;
+    private float _yankLeft;
+    // The upward part of the yank's haul along the rope: all the lift KeepDown lets a host keep, and only in a bite.
+    private float _yankLift;
+    private bool _stopApproach;
 
-    // Gap kept between the player and a held host's body at the park distance.
-    const float Clearance = 0.1f;
-
-    // How long a yank keeps hauling, in seconds (see YankStep).
-    const float YankBiteSeconds = 0.2f;
-
-
-    // ---- the two ends -----------------------------------------------------------
-
-    readonly Rigidbody _player;
-    readonly Rigidbody _host;     // null for static-world nodes
-    readonly GrappleNode _node;
-    // Whole-body weights: a ragdolling body's Rigidbody.mass is only one bone's share.
-    readonly float _playerMass;
-    readonly float _hostMass;     // 0 for static-world nodes
-
-    // A moving host no heavier than the player: one that can be parked and spun.
-    readonly bool _spinnable;
-    // How much of her walk the player keeps while dragging the host, by the walking push rule:
-    // clamp01(1 - host mass / player mass). Zero for anything fixed or as heavy as her.
-    readonly float _dragFraction;
-    // The servo's cap on this host: MaxCorrectionSpeed x the square root of the drag fraction. A
-    // gentler weight curve than walking drag, so heavier still comes in slower, but an enemy
-    // (fraction 0.17) comes at 8 m/s rather than a sluggish 3. It always covers her drag speed,
-    // since the root of a fraction is never smaller than the fraction.
-    readonly float _pullSpeed;
-    readonly float _spinSpeed;              // a parked host's full speed around the player at the park distance, m/s
-    readonly float _spinSpeedFar;           // its full speed at max length; between the two it grows with the radius
-    readonly float _spinSpeedHeld;          // a spin reeled all the way in and held: the fastest, at its own speed
-    readonly float _spinUpTime;             // seconds the spin takes to get close to full speed
-    readonly float _spinBounce;             // share of its spin speed a parked host keeps when it bounces off something
-    readonly float _spinDelay;              // seconds the hand must hold the host in at the park distance before it spins
-    readonly float _releaseGrip;            // newtons her hand brakes the chain with as a let-go spin runs it out
-    readonly float _parkedCorrectionSpeed;  // the servo's cap while parked (see the constructor)
-
-    readonly Collider[] _playerColliders;
-    readonly Collider[] _hostColliders;   // empty for static-world nodes
-
-    // A parked host that keeps less than this share of the sideways speed it should have kept
-    // through a step was stopped by something (a wall, a crate, an enemy), and bounces.
-    const float StoppedShare = 0.5f;
-    // Below this spin speed (m/s), noise in a slow orbit could read as a stop.
-    const float MinBounceSpeed = 2f;
-
-    // ---- the rope -----------------------------------------------------------------
-
-    float _length;
-    float _pathLength;           // how far the rope actually runs, through any wraps, at the last solve
-    Vector3 _hostPivot;          // the last wrap, which the host's end pulls toward, while caught on a corner
-    float _yankSpeed;            // a yank's speed toward her for this host (see Yank)
-    float _yankLeft;             // seconds of the yank's bite still to haul
-    readonly float _minLength;   // fully reeled, the chain becomes a rod at this length
-    readonly float _maxLength;
-    bool _stopInward;            // a reel just stopped: the next solve halts the host's approach (see StopReel)
-    readonly PassThrough _passThrough = new();   // player/host collisions, off while parked
-    // What the host touches, for telling a spin's real hits from floor snags. Added to the host for
-    // the tether's life (null for static-world nodes) and removed at End.
-    readonly HostContacts _contacts;
-    readonly bool _addedContacts;
-
-    /// <summary>
-    /// The player's hand on the chain. Held, the rope keeps its length, shrinking only by reel
-    /// and tap. Loose, it slides out as the ends separate, up to max length, and never takes
-    /// slack back in by itself.
-    /// </summary>
+    public float Length { get; private set; }
+    /// <summary>The shortest the rope gets: Min Chain Length, or the length that keeps the host's colliders clear of
+    /// hers, whichever is longer.</summary>
+    public float MinLength { get; }
+    /// <summary>Her hand is on the chain: the rope keeps its length instead of paying out.</summary>
     public bool Gripped { get; set; }
-
-    /// <summary>
-    /// The user's aim point (the reticle), handed in before each solve: a spin starts the short way
-    /// round toward it (see ChooseSpinDirection).
-    /// </summary>
-    public Vector3 AimPoint { get; set; }
-
-    public GrappleNode Node => _node;
-    public Vector3 Anchor => _node.AnchorPoint;
-    public float Length => _length;
-    public float AttachDistance { get; }
-
-    /// <summary>Corrective force applied by the last solve. Compare against node break strength.</summary>
-    public float Tension { get; private set; }
-
-    /// <summary>False when the far end can't be moved (world, immovable, or as heavy as the player): pull does nothing.</summary>
-    public bool CanPull => _dragFraction > 0f;
-
-    /// <summary>Whether the far end can move, and so can be thrown.</summary>
-    public bool HasHost => _host != null;
-
-    /// <summary>The body on the far end, or null for the static world.</summary>
+    /// <summary>The node or its host was destroyed or switched off; the tether no longer acts on it. Read live, so a
+    /// frame with no physics step since the host went still knows.</summary>
+    public bool HostGone =>
+        _node == null || !_node.isActiveAndEnabled || (_hasHost && (_host == null || !_host.gameObject.activeInHierarchy));
+    /// <summary>The share of her outward walk the host lets through by being dragged (0 for static world).</summary>
+    public float DragFraction { get; }
+    /// <summary>The body the rope holds; null on static world.</summary>
     public Rigidbody Host => _host;
-
-    /// <summary>The last solve had the host parked: held at min length, spinning around the player.</summary>
+    /// <summary>Where the rope is caught, nearest her first.</summary>
+    public IReadOnlyList<Vector3> Wraps => _wraps.Points;
+    /// <summary>She can move the host by pulling: false for static world and anything as heavy as her.</summary>
+    public bool CanPull => DragFraction > 0f;
+    // The rope's length with its slack taken in.
+    private float Taut => Mathf.Min(Length, _path);
+    /// <summary>Spinning round her: she is the pivot and walks freely, carrying it.</summary>
     public bool IsParked { get; private set; }
+    /// <summary>A spin the hand let go of, running out, braked by her grip.</summary>
+    public bool IsFanningOut { get; private set; }
+    /// <summary>The reticle, which a spin starts toward. The grapple sets it before each solve.</summary>
+    public Vector3 AimPoint { private get; set; }
+    private bool FullyReeled => Length <= MinLength + 0.001f;
 
-    // Set by each solve: how the rope limits the player's walk away from the far end (or the
-    // first wrap). See SetMoveLimit.
-    bool _hasMoveLimit;
-    Vector3 _limitOutward;
-    float _limitSlackSpeed;
+    public static float MinLengthFor(float minChainLength, float playerReach, float hostReach) =>
+        Mathf.Max(minChainLength, playerReach + hostReach + Clearance);
 
-    float _jigglePhase;
-    Vector3 _jiggleOffset;   // how far the jiggle has the host off its own path right now
+    public static float LaunchLength(float distance, float minLength, float maxChainLength) =>
+        Mathf.Clamp(distance, minLength, maxChainLength);
 
-    // The parked spin's own speed, revving toward Spin Speed. Kept here rather than read back off
-    // the host: each step the rod takes some of the host's sideways speed (it moves in straight
-    // steps around a circle), and a rev-up measured after that loss stalls far below Spin Speed.
-    float _spinNow;
-    float _spinDirection = 1f;   // +1 counter-clockwise from above, -1 clockwise
-
-    // The spin waits for a deliberate beat: the hand must hold the host in at the park distance
-    // for Spin Delay before it spins (armed), and stays armed until the hand lets go. Before, a
-    // reel spun the host the moment it arrived, so holding to pull a little too long spun it
-    // instead, and a tap that brought it all the way in spun it while the tap's bite held the rope.
-    float _heldInFor;
-    bool _spinArmed;
-    // A double tap's spin: the host spins at the distance it's at, not reeled in, while the hand
-    // holds (see SpinHere). _wrapped is whether the last solve had the rope caught on a corner.
-    bool _spinHere;
-    // Whether the spin has had its first step since it parked (see Spin). Not wasParked: the rod
-    // step returns before Spin, so a park whose first step was a rod step reached Spin with stale
-    // speed, direction and wall contact from the last spin, and could read them as a bounce.
-    bool _spinStarted;
-    // Which way round the reticle chose when this hold's spin armed (+1 counter-clockwise, -1
-    // clockwise, 0 none yet or the reticle was on the line), used by the spin's first step. After
-    // that first step, re-parks in the same hold keep the way it was going (_holdDirection), so a
-    // bounce's reversal or a corner catch isn't undone by the reticle. Both clear when the hand lets go.
-    float _chosenDirection;
-    bool _holdDirection;
-    // Within this angle of the line from her to the host, the reticle picks no side.
-    const float AimOnLineDegrees = 5f;
-    bool _wrapped;
-
-    // A spin the hand let go of, still fanning out: her hand brakes the chain as it runs out (see
-    // BrakeFanOut) until the host slows, the rope reaches max length, or she grips again.
-    bool _fanningOut;
-    // Below this speed over the ground (m/s), a fan-out is over.
-    const float FanOutDoneSpeed = 0.5f;
-
-    bool IsFullyReeled => _length <= _minLength + 0.001f;
-
-    public Tether(Rigidbody player, GrappleNode node, float length, float minLength, float maxLength,
-                  float spinSpeed, float spinSpeedFar, float spinSpeedHeld, float spinUpTime, float spinBounce, float spinDelay, float releaseGrip)
+    /// <summary>Hooks `node` with a rope of `length`, clamped to the host's min length and Max Chain Length.</summary>
+    public Tether(Rigidbody player, GrappleNode node, float length, float minChainLength, float maxChainLength,
+                  SpinTuning spin)
     {
-        _spinDelay = spinDelay;
-        _releaseGrip = releaseGrip;
-        _spinSpeed = spinSpeed;
-        _spinSpeedFar = spinSpeedFar;
-        _spinSpeedHeld = spinSpeedHeld;
-        _spinUpTime = spinUpTime;
-        _spinBounce = spinBounce;
         _player = player;
         _node = node;
+        _maxChainLength = maxChainLength;
         _host = node.IsStaticWorld ? null : node.Host;
-        _maxLength = maxLength;
-        _playerMass = Weight.MassOf(player);
-        _hostMass = _host != null ? Weight.MassOf(_host) : 0f;
-        _spinnable = _host != null && _hostMass <= _playerMass;
-        _dragFraction = _host != null ? Mathf.Clamp01(1f - _hostMass / _playerMass) : 0f;
-        _pullSpeed = MaxCorrectionSpeed * Mathf.Sqrt(_dragFraction);
-        _playerColliders = Footprint.SolidColliders(player);
-        _hostColliders = _host != null ? Footprint.SolidColliders(_host) : System.Array.Empty<Collider>();
-        if (_host != null)
+        _hasHost = _host != null;
+
+        if (_hasHost)
         {
-            // Anything on the chain can end up fast: spun, thrown (a 20 kg crate leaves at about
-            // 90 m/s) or flung. Discrete detection only checks positions at each step, so a fast
-            // prop skips clean through a 0.7 m enemy and the hit never happens. Left on after the
-            // tether ends, since the thrown body is still flying.
+            DragFraction = PushLimit.Share(_host.mass, player.mass);
+            // A host hauled at the servo cap would tunnel through thin walls under discrete detection.
+            _hostCollisionMode = _host.collisionDetectionMode;
             _host.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            _addedContacts = !_host.TryGetComponent(out _contacts);
-            if (_addedContacts) _contacts = _host.gameObject.AddComponent<HostContacts>();
-            _contacts.Ignore(player);
-            // Nothing on her own chain ever hurts her: reeled in fast, or slipping out of her spin
-            // into her, it would otherwise hit hard enough to knock her down.
-            ImpactDamage.SetHarmless(player.transform, _host.transform, true);
+
+            Footprint.SolidColliders(player, Colliders);
+            _playerColliders = Colliders.ToArray();
+            float playerReach = Footprint.Reach(Colliders, player.worldCenterOfMass);
+            Footprint.SolidColliders(_host, Colliders);
+            _hostColliders = Colliders.ToArray();
+            float hostReach = Footprint.Reach(Colliders, node.AnchorPoint);
+            MinLength = MinLengthFor(minChainLength, playerReach, hostReach);
+
+            _contacts = _host.gameObject.AddComponent<HostContacts>();
+            _contacts.IgnoreBody(player);
+            _grabbable = node.Grabbable;
+        }
+        else MinLength = minChainLength;
+
+        _spin = new TetherSpin(spin);
+        _closeIn = Mathf.Max(spin.SpinSpeed, spin.SpinSpeedHeld);
+
+        _servoCap = MaxCorrection * Mathf.Sqrt(DragFraction);
+        _wraps = new RopeWraps(player, node);
+        _path = Flat(node.AnchorPoint - player.worldCenterOfMass).magnitude;
+        Length = LaunchLength(length, MinLength, maxChainLength);
+        node.IsOccupied = true;
+        _grabbable?.Grabbed();
+    }
+
+    /// <summary>One physics step: pays out, corrects the host, and returns the limit on her walk for the step
+    /// (`default`, which limits nothing, once the host is gone).</summary>
+    public WalkLimit Solve(float dt)
+    {
+        if (HostGone) return default;
+        if (_hasHost) KeepDown();
+
+        Vector3 from = _player.worldCenterOfMass, anchor = _node.AnchorPoint;
+        // A spun or fanning host's rope passes through anything that moves: the host is what should hit them.
+        _wraps.Update(from, anchor, IsParked || IsFanningOut);
+        bool wrapped = _wraps.Points.Count > 0;
+        Vector3 firstPivot = wrapped ? _wraps.Points[0] : anchor;
+        Vector3 outward = Flat(from - firstPivot);
+        // Standing on the pivot, no direction is away from it, so this step limits nothing; the host is still solved.
+        bool onPivot = outward.sqrMagnitude < 1e-8f;
+        if (onPivot) DebugLog.Info("Tether: she stands on the rope's pivot, so this step leaves her walk alone.");
+        else outward.Normalize();
+
+        float path = _wraps.PathLength(from, anchor);
+        _path = path;
+
+        bool wasParked = IsParked;
+        // Taken once, whatever this step does; a spin let go fans out instead of stopping.
+        bool stop = _stopApproach && !wasParked;
+        _stopApproach = false;
+        if (!Gripped) _spinHere = false;
+        bool runningOut = !Gripped && path > Length && Length < _maxChainLength;
+
+        // A caught rope never parks. Fully reeled and held counts as held in however wide the host swings, or a
+        // swinging host reeled in orbits out there faster than the plain cap can pull it tighter, and never parks.
+        float parkedCap = TetherSpin.ParkedCap(_closeIn, MinLength, dt);
+        bool parkable = _hasHost && CanPull && Gripped && !wrapped && (FullyReeled || _spinHere);
+        PayOut(path, dt, parkable ? parkedCap : _servoCap);
+        bool heldIn = parkable && (FullyReeled || path - Length <= parkedCap * dt);
+        IsParked = _hasHost && _spin.Park(Gripped, heldIn, _spinHere, dt, from, anchor, AimPoint, _host.linearVelocity);
+        if (wasParked && !IsParked && !Gripped) IsFanningOut = true;
+        else if (Gripped || wrapped) IsFanningOut = false;   // caught on a corner, the corner takes the run
+        if (IsParked != wasParked)
+        {
+            if (IsParked) _passThrough.Ignore(_playerColliders, _hostColliders, 0f, 0f);
+            else _passThrough.Clear();
         }
 
-        // A moving body can't be reeled closer than its size allows. Parked inside its own size,
-        // it overlaps the player, and the rod and the collision fight every step.
-        _minLength = _host == null
-            ? minLength
-            : Mathf.Max(minLength, Footprint.Reach(_playerColliders, player.worldCenterOfMass)
-                                   + Footprint.Reach(_hostColliders, node.AnchorPoint) + Clearance);
-        _length = Mathf.Clamp(length, _minLength, _maxLength);
-        AttachDistance = Vector3.Distance(node.AnchorPoint, player.worldCenterOfMass);
-        _pathLength = AttachDistance;
+        if (IsParked)
+        {
+            ParkedStep(from, anchor, parkedCap, dt);
+            return default;   // she carries the spinning host wherever she walks
+        }
 
-        // Holding a host on a circle takes an inward pull of spin² / radius each step on top of any
-        // ordinary correction. Under the plain cap a fast spin can't be held: the rope stretches
-        // and the host unparks.
-        float closeIn = Mathf.Max(_spinSpeed, _spinSpeedHeld);   // the fastest spin at the park distance
-        _parkedCorrectionSpeed = MaxCorrectionSpeed + closeIn * closeIn / _minLength * Time.fixedDeltaTime;
+        float hostCloses = 0f;
+        if (_hasHost)
+        {
+            TakeBackCatchUp();
+            // Wrapped, the host's span ends at a pivot that doesn't move, so it closes against that, not her.
+            Vector3 lastPivot = wrapped ? _wraps.Points[_wraps.Points.Count - 1] : from;
+            Vector3 pivotVelocity = wrapped ? Vector3.zero : _player.linearVelocity;
+            Vector3 towardPivot = Flat(lastPivot - anchor).normalized;
+            if (stop) StopApproach(towardPivot);
+            if (path > Length)
+                hostCloses = PullHost(towardPivot, path - Length, pivotVelocity, dt);
+            if (_yankLeft > 0f) YankStep(lastPivot - anchor, pivotVelocity, path, dt);
+            if (IsFanningOut) BrakeFanOut(-towardPivot, runningOut, dt);
+        }
+
+        if (onPivot) return default;
+        float limit = Gripped ? Length : _maxChainLength;
+        return new WalkLimit(outward, (limit - path) / dt + hostCloses, DragFraction);
     }
 
-    // ---- verbs ------------------------------------------------------------------------
-
-    /// <summary>
-    /// Reel in at `speed` m/s for `seconds`, never faster than this host can be pulled (the
-    /// servo's weight-scaled cap), so the rope doesn't run ahead of a heavy host and stretch.
-    /// Reeling never pays out.
-    /// </summary>
-    public void ReelIn(float speed, float seconds)
-        => _length = Mathf.Max(_minLength, Taut - Mathf.Min(speed, _pullSpeed) * seconds);
-
-    /// <summary>
-    /// The reel stopped mid-pull: at the next solve the host loses its speed toward the player (or
-    /// toward the corner the rope bends round), so it stays at the length reeled to instead of
-    /// coasting on into her. Not after a spin, which fans out as it always has.
-    /// </summary>
-    public void StopReel() => _stopInward = true;
-
-    /// <summary>
-    /// A double tap: spin the host at the distance it's at, without reeling it in, for as long as
-    /// the hand holds (Gripped). Any slack is taken up first, so it spins on a taut rope. It spins
-    /// at once: a double tap is already deliberate, so Spin Delay doesn't apply. A rope caught on a
-    /// corner never spins, so there it waits, held, and spins once the rope comes clear: a wide
-    /// spin in a room sweeps onto corners often, and dropping the spin the first time it caught one
-    /// ended it for good while the button was still held. False while it's waiting like that.
-    /// </summary>
-    public bool SpinHere()
+    // Nothing on the chain rises off the floor by itself. At spin speed a hit on a low crate, a table or a corner kicks
+    // the host upward, and kept, the kick carried it over the walls and past the floor's edge, where it fell for good.
+    // Falling is left alone. A yank's bite keeps the lift it asked for along the rope, so a host below her still comes
+    // up it: taken off each step, the yank's top-up along the rope put back only a sliver of it.
+    private void KeepDown()
     {
-        if (!_spinnable) return false;
-        _length = Mathf.Max(_minLength, Taut);
-        _spinHere = true;
-        return !_wrapped;
+        float allowed = _yankLeft > 0f ? _yankLift : 0f;
+        Vector3 velocity = _host.linearVelocity;
+        if (velocity.y > allowed) _host.linearVelocity = new Vector3(velocity.x, allowed, velocity.z);
     }
 
-    /// <summary>
-    /// A pull tap, the yank: for Yank Bite Seconds the host is hauled toward her (or toward the
-    /// corner the rope bends round) at `impulse` / its mass, so heavier comes slower in proportion,
-    /// as a real yank would, never faster than `maxSpeed`, so a light thing yanked into someone
-    /// doesn't hit like a throw. Slack is taken up first; the rope then goes slack behind the host as
-    /// it comes, and the next pull takes that up. Before, a tap shortened the rope and the servo closed
-    /// the gap in one step, so the speed was the gap x 100 up to the weight cap: past about 8 cm every
-    /// enemy yank hit the cap whatever the setting, and below it every weight came at the same speed.
-    /// </summary>
+    // Only what the host still carries in that direction: one stopped by a wall isn't pushed back off it.
+    private void TakeBackCatchUp()
+    {
+        if (_catchUp <= 0f) return;
+        float still = Mathf.Clamp(Vector3.Dot(_host.linearVelocity, _catchUpDirection), 0f, _catchUp);
+        _host.linearVelocity -= _catchUpDirection * still;
+        _catchUp = 0f;
+    }
+
+    // Drives the host along its span toward the pivot (her, unwrapped): first to keep pace with the pivot, then to close
+    // `gap` at no more than the servo cap. Returns the speed at which it closes the gap this step.
+    private float PullHost(Vector3 towardHer, float gap, Vector3 pivotVelocity, float dt)
+    {
+        _host.WakeUp();
+        float closing = Vector3.Dot(Flat(_host.linearVelocity - pivotVelocity), towardHer);
+        float keepPace = Mathf.Max(0f, -closing);
+        float target = Mathf.Min(gap / dt, _servoCap);
+        float catchUp = Mathf.Max(0f, target - Mathf.Max(closing, 0f));
+        _host.linearVelocity += towardHer * (keepPace + catchUp);
+        _catchUp = catchUp;
+        _catchUpDirection = towardHer;
+        return target;
+    }
+
+    /// <summary>Shortens the rope by `speed` (no faster than the host can be hauled) over `seconds`, from taut. Does
+    /// nothing when she can't pull it.</summary>
+    public void ReelIn(float speed, float seconds)
+    {
+        if (!CanPull) return;
+        Length = Mathf.Max(MinLength, Taut - Mathf.Min(speed, _servoCap) * seconds);
+    }
+
+    /// <summary>Hauls the host toward her for a short bite at `impulse` over its mass, no faster than `maxSpeed`. Takes
+    /// in the slack first, so a yank isn't spent on it. Does nothing when she can't pull it.</summary>
     public void Yank(float impulse, float maxSpeed)
     {
-        _length = Mathf.Max(_minLength, Taut);
-        if (_host == null) return;
-        _yankSpeed = Mathf.Min(impulse / _hostMass, maxSpeed);
-        _yankLeft = YankBiteSeconds;
-        TetherLog.Event($"YANK  {impulse:0} N s on {_hostMass:0} kg: {_yankSpeed:0.0} m/s toward her for {YankBiteSeconds} s");
+        if (!CanPull || HostGone) return;
+        Length = Mathf.Max(MinLength, Taut);
+        _yankSpeed = Mathf.Min(impulse / _host.mass, maxSpeed);
+        _yankLeft = YankBite;
+        _yankLift = 0f;
+        _host.WakeUp();
     }
 
-    // One step of a yank's bite: the host's speed toward her along the rope is brought up to the
-    // yank's speed if it's slower. Held for the whole bite, not kicked once: a table whose feet catch
-    // the floor stops dead after a kick, but hauled on through its middle while its feet hold, it
-    // tips (measured: a kick slid a table broadside and tipped it 0 degrees; the old pull along the
-    // rope, which kept hauling until its bite was taken up, flipped one over). Along the rope's own
-    // line, not flattened, so a low node (a table's leg) pulls up as well as in. The bite ends early
-    // once the host is in at the park distance.
-    void YankStep(Vector3 pivot, Vector3 reference, float pathLength)
+    /// <summary>Next step, takes off the host's approach toward her, measured against the ground, so a reel let go
+    /// leaves the host where it is instead of coasting into her.</summary>
+    public void StopReel()
     {
-        _yankLeft -= Time.fixedDeltaTime;
-        if (pathLength <= _minLength + 0.05f)
+        if (CanPull) _stopApproach = true;
+    }
+
+    private void StopApproach(Vector3 towardPivot)
+    {
+        _yankLeft = 0f;
+        float closing = Vector3.Dot(Flat(_host.linearVelocity), towardPivot);
+        if (closing > 0f) _host.linearVelocity -= towardPivot * closing;
+    }
+
+    // Along the rope's own line, not flattened, so a host below her comes up the rope rather than into the floor.
+    private void YankStep(Vector3 alongRope, Vector3 pivotVelocity, float path, float dt)
+    {
+        _yankLeft -= dt;
+        if (path <= MinLength + ParkMargin || alongRope.sqrMagnitude < 1e-8f)
         {
             _yankLeft = 0f;
             return;
         }
-        Vector3 inward = pivot - _node.AnchorPoint;
-        if (inward.sqrMagnitude < 0.0001f) return;
-        inward.Normalize();
-        float coming = Vector3.Dot(_host.linearVelocity - reference, inward);
+        Vector3 inward = alongRope.normalized;
+        _yankLift = Mathf.Max(0f, inward.y) * _yankSpeed;
+        float coming = Vector3.Dot(_host.linearVelocity - pivotVelocity, inward);
         if (coming < _yankSpeed) _host.linearVelocity += inward * (_yankSpeed - coming);
     }
 
-    // Where a pull starts from: the rope's length with any slack hauled in first. A yanked host
-    // coasts on inside the rope, and loose rope never takes slack back by itself, so pulling from
-    // the length alone spent every later tap on slack: measured, 3 m of it after one yank, more than
-    // a whole tap, and the host never moved again. The hand hauling the chain is the player pulling,
-    // not the rope taking slack back.
-    float Taut => Mathf.Min(_length, _pathLength);
-
-    /// <summary>
-    /// The rope runs its full length (within Clothesline.TautTolerance): a held spin, or the fan-out
-    /// running out through her braking hand. Slack rope isn't a chain swept across anyone.
-    /// </summary>
-    public bool IsTaut => _pathLength >= _length - Clothesline.TautTolerance;
-
-    /// <summary>
-    /// A spin the hand let go of is running out, braked by her grip (BrakeFanOut). Like a spin, its
-    /// rope passes through anything that moves: caught on the first enemy in its arc, it bent round
-    /// them, the catch ended the brake, and the clothesline never got to floor them.
-    /// </summary>
-    public bool IsFanningOut => _fanningOut;
-
-    /// <summary>
-    /// Send the host along `direction` (the player's aim). Its velocity is replaced, not added to,
-    /// so a spinning host leaves on the aim instead of curving off. Speed is split by mass; the
-    /// player takes none of it.
-    /// </summary>
-    public void Throw(Vector3 direction, float impulse)
+    /// <summary>A double tap: spins the host at the radius it's at, for as long as the hand holds, at once and without
+    /// reeling in. Slack is taken up first. A rope caught on a corner waits, held, and spins once it comes clear. Does
+    /// nothing when she can't pull it.</summary>
+    public void SpinHere()
     {
-        if (_host == null) return;
+        if (!CanPull) return;
+        Length = Mathf.Max(MinLength, Taut);
+        _spinHere = true;
+    }
 
-        direction.y = 0f;
-        if (direction.sqrMagnitude < 0.0001f) return;
-
-        float invP = 1f / _playerMass;
-        float invT = 1f / _hostMass;
+    /// <summary>Sends the host along `aimDirection` (flattened). Its flat velocity is replaced, not added to, so a spinning
+    /// host leaves on the aim instead of curving off. The speed is split by mass, light things flying faster; her own
+    /// velocity is untouched.</summary>
+    public void Throw(Vector3 aimDirection, float impulse)
+    {
+        if (!_hasHost)
+        {
+            Debug.LogError("Tether.Throw on static world: there is nothing to throw.");
+            return;
+        }
+        if (HostGone) return;   // the grapple lets go of a host that's gone
+        _catchUp = 0f;          // replaced with the throw, so nothing is left to take back
+        float invPlayer = 1f / _player.mass, invHost = 1f / _host.mass;
         _host.WakeUp();
-        VelocityUtil.SetFlatVelocity(_host, direction.normalized * (impulse * invT / (invP + invT)));
+        VelocityUtil.SetFlatVelocity(_host, Flat(aimDirection).normalized * (impulse * invHost / (invPlayer + invHost)));
+    }
+
+    /// <summary>Letting go of a spin: the host keeps its flat speed but turns onto `aimDirection`, so a release goes
+    /// where she points instead of off along the swing.</summary>
+    public void AimRelease(Vector3 aimDirection)
+    {
+        if (!_hasHost)
+        {
+            Debug.LogError("Tether.AimRelease on static world: there is nothing to send.");
+            return;
+        }
+        if (HostGone) return;   // the grapple lets go of a host that's gone
+        _catchUp = 0f;          // its speed is turned onto the aim, so nothing is left to take back
+        float speed = Flat(_host.linearVelocity).magnitude;
+        VelocityUtil.SetFlatVelocity(_host, Flat(aimDirection).normalized * speed);
     }
 
     /// <summary>
-    /// Letting go of a spin: the host keeps its speed but turns onto `direction` (the player's
-    /// aim), so a release goes where she points instead of off along the swing.
+    /// Shakes the host across the rope, `amplitude` metres at `frequency` shakes a second, `now` the time; an amplitude
+    /// of 0 settles it back onto its own path. It moves the body's position by the change in offset, never its velocity,
+    /// because the parked spin resets sideways speed every step. Static world has nothing to shake.
     /// </summary>
-    public void AimRelease(Vector3 direction)
+    public void Jiggle(float amplitude, float frequency, float now)
     {
-        if (_host == null || !IsParked) return;
+        if (!_hasHost || HostGone) return;
+        Vector3 side = Vector3.Cross(Flat(_node.AnchorPoint - _player.worldCenterOfMass), Vector3.up);
+        if (amplitude <= 0f || side.sqrMagnitude < 1e-8f)
+        {
+            // Only a shake to undo touches the body: a position write resets its interpolation, and done every step of
+            // holding it, the host would stutter against the camera.
+            if (_jiggleOffset != Vector3.zero) _host.position -= _jiggleOffset;
+            _jiggleOffset = Vector3.zero;
+            _jigglePhase = 0f;
+            _jiggleLast = float.NaN;
+            return;
+        }
 
-        direction.y = 0f;
-        if (direction.sqrMagnitude < 0.0001f) return;
-
-        float speed = VelocityUtil.Flatten(_host.linearVelocity).magnitude;
-        VelocityUtil.SetFlatVelocity(_host, direction.normalized * speed);
-    }
-
-    /// <summary>The chain is letting go: give back anything the tether switched off.</summary>
-    public void End()
-    {
-        // Off the chain it's an ordinary body again (a throw first passes through her for a moment).
-        if (_host != null) ImpactDamage.SetHarmless(_player.transform, _host.transform, false);
-        if (_addedContacts && _contacts != null) Object.Destroy(_contacts);   // a dead host's is already gone
-        StopJiggle();
-        SetPassThrough(false);
-    }
-
-    /// <summary>
-    /// Switch off collisions between the player and the host for `seconds`, outliving the tether.
-    /// Call it once the host has been let go: its colliders are gathered then.
-    /// </summary>
-    internal void PassThroughAfterEnd(PassThrough passThrough, float seconds)
-    {
-        // Gathered now, not reused from the tether's start: an officer let go goes limp and collides
-        // through their bones, which were switched off while they were held.
-        if (_host != null) passThrough.Begin(_playerColliders, Footprint.BodyColliders(_host), seconds);
-    }
-
-    /// <summary>
-    /// One physics step of shaking the host sideways across the rope, `amplitude` metres at
-    /// `frequency` Hz. It moves the body's position rather than its velocity: a parked host's
-    /// sideways speed is reset to the spin every step, which would erase a velocity shake. Each
-    /// step moves only by the change in offset, so the host never drifts off its path.
-    /// </summary>
-    public void Jiggle(float amplitude, float frequency)
-    {
-        if (_host == null) return;
-
-        Vector3 side = Vector3.Cross(VelocityUtil.Flatten(_node.AnchorPoint - _player.worldCenterOfMass), Vector3.up);
-        if (side.sqrMagnitude < 0.0001f) return;
-
-        _jigglePhase += 2f * Mathf.PI * frequency * Time.fixedDeltaTime;
+        // Round by the time since the last shake, so quickening at full charge doesn't jump the phase.
+        if (!float.IsNaN(_jiggleLast)) _jigglePhase += 2f * Mathf.PI * frequency * (now - _jiggleLast);
+        _jiggleLast = now;
         Vector3 offset = side.normalized * (amplitude * Mathf.Sin(_jigglePhase));
         _host.position += offset - _jiggleOffset;
         _jiggleOffset = offset;
     }
 
-    /// <summary>Settle the host back onto its path.</summary>
-    public void StopJiggle()
+    // The rope is a rod while parked, both ways: it holds the host at the rope's length while she walks, then the spin
+    // sets its sideways speed round her. Measured against her, since she is the pivot.
+    private void ParkedStep(Vector3 from, Vector3 anchor, float cap, float dt)
     {
-        if (_host != null && _jiggleOffset != Vector3.zero) _host.position -= _jiggleOffset;
-        _jiggleOffset = Vector3.zero;
-        _jigglePhase = 0f;
-    }
-
-    /// <summary>The walk limit from the last solve. See IGrappleUser.LimitMove.</summary>
-    public bool TryGetMoveLimit(out Vector3 outward, out float slackSpeed, out float dragFraction)
-    {
-        outward = _limitOutward;
-        slackSpeed = _limitSlackSpeed;
-        dragFraction = _dragFraction;
-        return _hasMoveLimit;
-    }
-
-    // ---- the physics step -----------------------------------------------------------
-
-    /// <summary>
-    /// Enforce rope length for this step, on the host alone. Stretched, the servo pulls the host
-    /// in. Held at min length, the rope is a rod both ways. Parked (held at min length with a
-    /// spinnable host), the host spins around the player, who walks freely and carries it. A
-    /// rope caught on geometry solves the host's end against its last wrap instead.
-    /// </summary>
-    public void Solve(IReadOnlyList<Vector3> wraps = null)
-    {
-        Tension = 0f;
-        _hasMoveLimit = false;
-        bool wasParked = IsParked;
-        IsParked = false;
-        // Taken once, whatever this step does, so a stop never lingers to catch a later approach.
-        bool stopInward = _stopInward && !wasParked;
-        _stopInward = false;
-
-        _wrapped = wraps != null && wraps.Count > 0;
-        if (!Gripped) _spinHere = false;   // the hand let go of a double tap's spin
-
-        if (_wrapped)
-        {
-            SolveWrapped(wraps, stopInward);
-            return;
-        }
-
-        Vector3 delta = _node.AnchorPoint - _player.worldCenterOfMass;
-        float dist = delta.magnitude;
-        if (dist <= 0.0001f) return;
-        Vector3 dir = delta / dist;   // player -> anchor
-
-        _pathLength = dist;
-        bool held = Gripped;
-        // A host that can park gets the parked cap already here, so the spin's own stretch
-        // neither counts as overload (which pays rope out) nor rules out parking.
-        // Parkable reeled all the way in, or anywhere on a double tap's spin.
-        bool reeledIn = held && IsFullyReeled && _spinnable;
-        bool parkable = reeledIn || (_spinHere && Gripped);
-        bool runningOut = !held && dist > _length && _length < _maxLength;   // loose rope paying out this step
-        PayOut(dist, held, parkable ? _parkedCorrectionSpeed : MaxCorrectionSpeed);
-
-        // Reeled all the way in counts as held in however wide the host swings; a double tap's spin
-        // needs its rope taut. A swinging host reeled in speeds up as its circle shrinks (a skater
-        // pulling their arms in): measured, an enemy let go from a double-tap spin and reeled back in
-        // reached 50 m/s by 1.75 m, beyond what the plain cap (about 8 m/s for an enemy) could pull
-        // any tighter, so with the rope fully reeled it orbited out there, never counted as in, and
-        // never parked until Ruby moved. Parked, the spin takes its speed in hand and the parked cap
-        // draws it in. (Pulling it in with the parked cap before it parked was tried: each step's
-        // correction fed the orbit, and it climbed to 145 m/s.)
-        bool heldIn = reeledIn || (parkable && dist - _length <= _parkedCorrectionSpeed * Time.fixedDeltaTime);
-        // Only the hand arms it, never a tap. Once armed, a bounce that stretches the rope for
-        // a step re-parks at once rather than waiting out the delay again.
-        _heldInFor = Gripped && heldIn ? _heldInFor + Time.fixedDeltaTime : 0f;
-        if (!Gripped)
-        {
-            _spinArmed = false;
-            _chosenDirection = 0f;
-            _holdDirection = false;
-        }
-        else if (_heldInFor >= _spinDelay || _spinHere)
-        {
-            if (!_spinArmed) _chosenDirection = ChooseSpinDirection(dir);
-            _spinArmed = true;
-        }
-        bool parked = heldIn && (_spinArmed || wasParked);
-        IsParked = parked;
-        if (!parked) _spinStarted = false;
-        if (wasParked && !parked && !Gripped) _fanningOut = true;   // the hand let go of a spin
-        else if (Gripped) _fanningOut = false;
-        SetPassThrough(parked);
-        // Spinning, she carries the host wherever she walks, so the rope doesn't hold her back.
-        if (!parked) SetMoveLimit(-dir, dist, held);
-
-        if (_host == null) return;   // nothing the rope can move
-
-        _host.WakeUp();   // a sleeping body ignores velocity writes
-        if (stopInward) StopApproach(-dir);
-        Vector3 relative = _host.linearVelocity - _player.linearVelocity;
-        float cap = parked ? _parkedCorrectionSpeed : _pullSpeed;
-
-        if (held && IsFullyReeled && dist < _length - 0.0001f)
-        {
-            CorrectHost(dir, _length - dist, relative, cap);   // rod: push out to park distance
-            return;
-        }
-
-        if (dist > _length + 0.0001f) CorrectHost(-dir, dist - _length, relative, cap);   // pull
-
-        if (_yankLeft > 0f && !parked) YankStep(_player.worldCenterOfMass, _player.linearVelocity, dist);
-        if (_fanningOut) BrakeFanOut(dir, runningOut);
-        if (parked) Spin();
-    }
-
-    // Let go of a spin, the chain runs out through her hand, and her grip brakes it: Release Grip
-    // newtons along the rope, toward her, so the host slows by grip / its mass. A light crate is
-    // caught almost at once; an enemy carries its momentum further before she stops it, as a
-    // real chain sliding through a hand would. Only while rope is actually running out, and only
-    // up to the speed it runs out at: tension can stop the run, never haul the host back in. It
-    // acts along the rope, so the host curves round her as it fans out instead of flying off
-    // straight. Before, nothing slowed it: it left at the full spin speed until the chain snapped
-    // tight at max length and swung it round, which the user found exaggerated. Measured against
-    // the ground, not against her: relative to her, walking away after letting go read as the
-    // host running out, so the brake towed it along behind her and the fan-out never ended.
-    void BrakeFanOut(Vector3 dir, bool runningOut)
-    {
-        Vector3 ground = VelocityUtil.Flatten(_host.linearVelocity);
-        if (_length >= _maxLength || ground.magnitude < FanOutDoneSpeed)
-        {
-            _fanningOut = false;
-            TetherLog.Event($"FAN OUT done  len={_length:F1}");
-            return;
-        }
-        if (!runningOut) return;   // slack: the host coasts inside the rope, nothing pulls on it
-
-        Vector3 outward = VelocityUtil.Flatten(dir);
-        if (outward.sqrMagnitude < 0.0001f) return;
-        outward.Normalize();
-        float runOut = Vector3.Dot(ground, outward);   // the host's own run away from her
-        if (runOut <= 0f) return;
-        float slow = Mathf.Min(_releaseGrip / _hostMass * Time.fixedDeltaTime, runOut);
-        _host.linearVelocity -= outward * slow;
-    }
-
-    // Takes off the host's flat speed along `inward` (toward her, or the corner the rope bends
-    // round), so it stops where the reel left it. Measured against the ground, not against her:
-    // relative to her, walking toward the host would read as its approach, and cancelling that
-    // would shove it away at her walking speed.
-    void StopApproach(Vector3 inward)
-    {
-        inward = VelocityUtil.Flatten(inward);
-        if (inward.sqrMagnitude < 0.0001f) return;
-        inward.Normalize();
-
-        float closing = Vector3.Dot(_host.linearVelocity, inward);
-        if (closing > 0f) _host.linearVelocity -= inward * closing;
-        TetherLog.Event($"REEL STOP  took off {Mathf.Max(0f, closing):0.0} m/s of approach");
-    }
-
-    // Fix `error` metres by moving the host along `push`, at up to `cap` less however fast it
-    // already closes the gap (so it never oscillates).
-    void CorrectHost(Vector3 push, float error, Vector3 relative, float cap)
-    {
-        float closing = Vector3.Dot(relative, push);
-        float drive = Mathf.Max(0f, Mathf.Min(error / Time.fixedDeltaTime, cap) - closing);
-        _host.linearVelocity += push * drive;
-        Tension = drive * _hostMass / Time.fixedDeltaTime;
-    }
-
-    // The rope stops the walk rather than pulling her back: through LimitMove the player may walk
-    // away from the far end at most (limit - distance) / dt + drag fraction x her outward speed.
-    // The limit is the current length when held, max length when loose. With slack she walks
-    // freely; at the limit she drags the host at her drag fraction; and a host that doesn't
-    // follow (fixed, stuck, as heavy as her) leaves the rope stretched, so the negative slack
-    // eats the drag and she stops.
-    void SetMoveLimit(Vector3 outward, float pathLength, bool held)
-    {
-        outward = VelocityUtil.Flatten(outward);
-        if (outward.sqrMagnitude < 0.0001f) return;
-
-        float limit = held ? _length : _maxLength;
-        _hasMoveLimit = true;
-        _limitOutward = outward.normalized;
-        _limitSlackSpeed = (limit - pathLength) / Time.fixedDeltaTime;
-    }
-
-
-    // Loose, the rope slides out to wherever the ends are. Held, it yields only to a stretch the
-    // servo can't close in one step at `cap`: yielding to the small outward drift of circling
-    // would creep the rope longer forever.
-    void PayOut(float pathLength, bool held, float cap)
-    {
-        if (pathLength <= _length || _length >= _maxLength) return;
-        if (!held)
-            _length = Mathf.Min(pathLength, _maxLength);
-        else if (pathLength - _length > cap * Time.fixedDeltaTime)
-            _length = Mathf.Min(Mathf.Min(pathLength, _length + YieldSpeed * Time.fixedDeltaTime), _maxLength);
-    }
-
-    // While parked, the host can't collide with the player: a spun body tumbles, and a bounce
-    // can carry it into the player between two steps of the rod.
-    void SetPassThrough(bool on)
-    {
-        if (on == _passThrough.IsOn) return;
-        if (on) _passThrough.Begin(_playerColliders, _hostColliders);
-        else _passThrough.End();
-    }
-
-    // The host orbits the player and revs up toward the spin speed like an arm winding up: each
-    // step closes a share of the gap, sized so it is about 95% there after Spin Up Time (three
-    // time constants). It keeps going round the way it started, and something that stops it
-    // bounces it back the other way instead of letting the spin grind it into a wall.
-    void Spin()
-    {
-        Vector3 offset = VelocityUtil.Flatten(_node.AnchorPoint - _player.worldCenterOfMass);
-        if (offset.sqrMagnitude < 0.0001f) return;
-
-        Vector3 counterClockwise = Vector3.Cross(offset.normalized, Vector3.up);
-        float along = Vector3.Dot(_host.linearVelocity - _player.linearVelocity, counterClockwise);
-
-        if (!_spinStarted)
-        {
-            _spinStarted = true;
-            if (_chosenDirection != 0f || _holdDirection)
-            {
-                // The way the reticle chose (or, re-parking in the same hold, the way it was going).
-                // Moving the other way already, it revs up from standstill rather than snapping round.
-                if (_chosenDirection != 0f) _spinDirection = _chosenDirection;
-                _chosenDirection = 0f;
-                _spinNow = Mathf.Max(0f, along * _spinDirection);
-            }
-            else
-            {
-                // The rev-up starts from however fast, and whichever way, it arrived.
-                _spinDirection = along < 0f ? -1f : 1f;
-                _spinNow = Mathf.Abs(along);
-            }
-            _holdDirection = true;
-            _contacts.TakeWall();   // a wall touched before the spin began isn't a hit on it
-        }
-        else
-        {
-            // Lost speed alone isn't a hit: a tumbling box snags its corners on the floor, and
-            // reversing on every snag kept the spin from ever building. A bounce also needs the
-            // host to have touched something wall-like this step.
-            Collider wall = _contacts.TakeWall();
-            if (wall != null && _spinNow > MinBounceSpeed
-                && along * _spinDirection < ExpectedAfterStep(offset.magnitude) * StoppedShare)
-            {
-                TetherLog.Event($"SPIN BOUNCE off {wall.name} at {_spinNow:0.0} m/s");
-                _spinDirection = -_spinDirection;
-                _spinNow *= _spinBounce;
-            }
-        }
-
-        Vector3 tangent = counterClockwise * _spinDirection;
-        float current = along * _spinDirection;
-        float share = _spinUpTime > 0f ? 1f - Mathf.Exp(-3f * Time.fixedDeltaTime / _spinUpTime) : 1f;
-        float full = _spinHere ? SpinSpeedAt(offset.magnitude) : _spinSpeedHeld;
-        _spinNow += (full - _spinNow) * share;
-        _host.linearVelocity += tangent * (_spinNow - current);
-    }
-
-    // A double tap's spin speed at this radius: Spin Speed at the park distance, growing in a
-    // straight line to Spin Speed Far at max length. At one speed for every radius a wide spin
-    // turned slowly (an 8 m one took 1.9 s a circle, eight times a 1 m one) and looked lazy, so it's
-    // faster further out, which also hits harder there. Reeled all the way in and held, it spins at
-    // Spin Speed Held instead, the fastest: the full commitment, which the user wanted to hit
-    // hardest. The parked cap is sized for the faster of Spin Speed and Spin Speed Held at the park
-    // distance, which covers every radius: holding a host on its circle takes speed² / radius a
-    // step, largest close in (40 m/s at 1 m needs 16 m/s a step, inside a cap of about 36; at 8 m,
-    // 2).
-    float SpinSpeedAt(float radius)
-        => Mathf.Lerp(_spinSpeed, _spinSpeedFar, Mathf.InverseLerp(_minLength, _maxLength, radius));
-
-    // Which way round a spin starts: the short way toward the reticle, +1 counter-clockwise seen from
-    // above, -1 clockwise, so the player picks which way it sweeps into a crowd by where they aim.
-    // The reticle on the line from her to the host (ahead of it, or straight behind her) picks no
-    // side: 0, and the spin keeps whichever way the host was already moving. That's the rule for it,
-    // logged so it can't pass for a dropped choice.
-    float ChooseSpinDirection(Vector3 dir)
-    {
-        Vector3 toHost = VelocityUtil.Flatten(dir);
-        Vector3 toAim = VelocityUtil.Flatten(AimPoint - _player.worldCenterOfMass);
-        if (toHost.sqrMagnitude < 0.0001f || toAim.sqrMagnitude < 0.0001f)
-        {
-            TetherLog.Event("SPIN DIRECTION  no reticle direction: it keeps the way it's moving");
-            return 0f;
-        }
-        float side = Vector3.SignedAngle(toHost, toAim, Vector3.up);   // positive: clockwise seen from above
-        if (Mathf.Abs(side) < AimOnLineDegrees || Mathf.Abs(side) > 180f - AimOnLineDegrees)
-        {
-            TetherLog.Event($"SPIN DIRECTION  reticle on the line ({side:0} deg): it keeps the way it's moving");
-            return 0f;
-        }
-        float direction = side > 0f ? -1f : 1f;
-        TetherLog.Event($"SPIN DIRECTION  toward the reticle ({side:0} deg): {(direction > 0f ? "counter-clockwise" : "clockwise")}");
-        return direction;
-    }
-
-    // The sideways speed an unobstructed host keeps through one step: it moves in a straight line
-    // and the rod turns it back onto the circle, which costs more the further round it gets in a
-    // step. A bounce is judged against this, not the full spin speed, so a fast spin never reads
-    // its own geometry as a hit.
-    float ExpectedAfterStep(float radius)
-    {
-        float step = _spinNow * Time.fixedDeltaTime / Mathf.Max(radius, 0.01f);
-        return _spinNow / Mathf.Sqrt(1f + step * step);
-    }
-
-    // ---- wrapped solve ----------------------------------------------------------------
-
-    // Wrap pivots are static, so the rope genuinely redirects: the host's end servos toward the
-    // last pivot, and the walk is limited along the player's own span, away from the first.
-    void SolveWrapped(IReadOnlyList<Vector3> wraps, bool stopInward)
-    {
-        SetPassThrough(false);   // a caught rope never parks
-        _fanningOut = false;     // caught on a corner, the corner takes the run, not her hand
-        Vector3 playerPos = _player.worldCenterOfMass;
-        Vector3 anchor = _node.AnchorPoint;
-
-        float pathLen = 0f;
-        Vector3 prev = playerPos;
-        foreach (Vector3 w in wraps)
-        {
-            pathLen += Vector3.Distance(prev, w);
-            prev = w;
-        }
-        float lastSpanLen = Vector3.Distance(prev, anchor);
-        float pathLen2 = pathLen + lastSpanLen;
-
-        _pathLength = pathLen2;
-        bool held = Gripped;
-        _hostPivot = wraps[wraps.Count - 1];
-        PayOut(pathLen2, held, MaxCorrectionSpeed);
-        SetMoveLimit(playerPos - wraps[0], pathLen2, held);
-
-        if (_host == null) return;
+        _catchUp = 0f;
+        _yankLeft = 0f;
+        Vector3 offset = Flat(anchor - from);
+        float radius = offset.magnitude;
+        if (radius < 1e-4f) return;
+        Vector3 outward = offset / radius;
 
         _host.WakeUp();
-        if (stopInward) StopApproach(wraps[wraps.Count - 1] - _host.worldCenterOfMass);
-        float availN = _length - (pathLen2 - lastSpanLen);
-        Vector3 hostPull = SolveEnd(_host, wraps[wraps.Count - 1], availN, _pullSpeed);
-        _host.linearVelocity += hostPull;
-        Tension = hostPull.magnitude * _hostMass / Time.fixedDeltaTime;
-        if (_yankLeft > 0f) YankStep(_hostPivot, Vector3.zero, pathLen2);
+        Vector3 relative = _host.linearVelocity - _player.linearVelocity;
+        float radial = Vector3.Dot(relative, outward);
+        float wanted = Mathf.Clamp((Length - radius) / dt, -cap, cap);
+        _host.linearVelocity += outward * (wanted - radial);
+
+        SpinTuning tuning = _spin.Tuning;
+        float full = _spinHere
+            ? TetherSpin.SpinSpeedAt(radius, MinLength, _maxChainLength, tuning.SpinSpeed, tuning.SpinSpeedFar)
+            : tuning.SpinSpeedHeld;
+        _host.linearVelocity += _spin.Step(outward, relative, _contacts.TakeWall(), full, radius, dt);
     }
 
-    // The host's end against a static pivot. Returns the velocity change for the caller to apply.
-    static Vector3 SolveEnd(Rigidbody body, Vector3 pivot, float spanLength, float cap)
+    // Let go of a spin, the chain runs out through her hand and her grip brakes it along the rope, so the host slows by
+    // grip over its mass and curves round her as it fans out. Only while rope runs out, and only up to the host's own
+    // run away from her, so it stops the run without hauling the host back. Measured against the ground: against her,
+    // walking away after letting go read as the host running out, and the brake towed it behind her forever.
+    private void BrakeFanOut(Vector3 awayFromPivot, bool runningOut, float dt)
     {
-        Vector3 to = pivot - body.worldCenterOfMass;
-        float d = to.magnitude;
-        if (d <= spanLength + 0.0001f || d < 0.0001f) return Vector3.zero;
+        Vector3 ground = Flat(_host.linearVelocity);
+        if (Length >= _maxChainLength || ground.magnitude < FanOutDoneSpeed)
+        {
+            IsFanningOut = false;
+            return;
+        }
+        if (!runningOut) return;   // slack: the host coasts inside the rope
 
-        Vector3 dir = to / d;
-        float positional = (d - spanLength) / Time.fixedDeltaTime;
-        float separating = -Vector3.Dot(body.linearVelocity, dir);   // + when moving away from the pivot
-        float drive = Mathf.Max(0f, Mathf.Min(positional, cap) + separating);
-        return dir * drive;
+        float runOut = Vector3.Dot(ground, awayFromPivot);
+        if (runOut <= 0f) return;
+        float slow = Mathf.Min(_spin.Tuning.ReleaseGrip / _host.mass * dt, runOut);
+        _host.linearVelocity -= awayFromPivot * slow;
     }
 
-    // ---- logging ------------------------------------------------------------------------
-
-    public string Describe()
+    // Loose rope follows the ends apart. Held rope gives only to a pull `cap` couldn't absorb this step, and then
+    // slowly, so a hard yank on a heavy host slips instead of standing like a rod, and a spin's own small outward drift
+    // never creeps the rope longer.
+    private void PayOut(float distance, float dt, float cap)
     {
-        float speed = _player.linearVelocity.magnitude;
-        // The node and host may be destroyed by now (detaching because they were): don't read them then.
-        string node = _node != null ? _node.name : "(destroyed)";
-        string host = _host == null ? "static or gone" : $"{_host.name} m={_hostMass}";
-        string hand = Gripped ? "held" : "loose";
-        return $"node={node} len={_length:F1} hand={hand} tension={Tension:F0} playerSpeed={speed:F1} host=({host})";
+        if (distance <= Length || Length >= _maxChainLength) return;
+        if (!Gripped)
+            Length = Mathf.Min(distance, _maxChainLength);
+        else if (distance - Length > cap * dt)
+            Length = Mathf.Min(distance, Length + YieldSpeed * dt, _maxChainLength);
+    }
+
+    /// <summary>Frees the node and gives the host back its collision detection and the speed it carried before this
+    /// step's catch-up, which left on would carry a host let go mid-drag on into her. Safe to call twice, and after the
+    /// host is destroyed.</summary>
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (_node != null) _node.IsOccupied = false;
+        if (_host != null)
+        {
+            TakeBackCatchUp();
+            _host.collisionDetectionMode = _hostCollisionMode;
+        }
+        _passThrough.Clear();
+        // Destroy waits for the frame's end, which edit mode never reaches, and refuses to run there.
+        if (_contacts != null)
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(_contacts);
+            else UnityEngine.Object.DestroyImmediate(_contacts);
+        }
+        // Last, after any throw or aimed release has set the velocity. Told whenever it still exists, even when only the
+        // node went away, or it would stay held for good; a destroyed one has no one left to tell.
+        if (_grabbable is UnityEngine.Object alive && alive != null) _grabbable.Released();
     }
 }

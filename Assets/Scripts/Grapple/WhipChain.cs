@@ -2,201 +2,176 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// The whip as drawn: a Verlet chain whose ends are pinned (head at the player, tail at the
-/// anchor) with simulated interior points that resist stretch, allow slack and push out of
-/// nearby colliders. It moves no rigidbodies; Tether.Solve is the only force path.
+/// The chain as drawn: a Verlet rope from her hand to the node. It is only the look. Tether is the physics, and
+/// nothing here pushes a body or limits her walk.
+///
+/// At launch the chain is coiled at the hand. The tail strikes toward the node and the rope unfurls behind it. Once the
+/// tail lands it is pinned to the node, and the rope hangs slack or pulls straight with the length it is given.
+/// Segments resist stretch only: free slack is what lets the coil unfurl and the rope drape. Points are pinned at the
+/// rope's pivots, so the chain hugs the corners it's caught on.
 /// </summary>
-public class WhipChain
+public sealed class WhipChain
 {
-    const int Segments = 18;           // chain nodes = Segments + 1
-    const int Iterations = 10;         // constraint passes per step (stiffness)
-    const float StrikeSpeed = 45f;     // m/s the tail travels during fly-out
-    const float MaxFlightTime = 0.25f; // far targets strike faster, so the trip never feels like a dead wait
-    const float ArriveSnap = 0.3f;     // distance at which the tail counts as landed
-    const float Damping = 0.88f;       // air drag on interior nodes
-    const float RopeThickness = 0.1f;  // push-out radius against colliders
+    private const int Segments = 18;
+    // Constraint passes per step: the rope's stiffness.
+    private const int Iterations = 10;
+    private const float StrikeSpeed = 45f;
+    // Far targets strike faster than StrikeSpeed, so the trip out never feels like a dead wait.
+    private const float MaxFlightSeconds = 0.25f;
+    private const float ArriveSnap = 0.3f;
+    // Air drag on the free points.
+    private const float Damping = 0.88f;
+    private const float RopeThickness = 0.1f;
+    // How fast a crack's wave runs down the chain, in m/s: sets how long a crack lasts.
+    private const float CrackWaveSpeed = 80f;
+    // The crack's hump: its peak sideways speed, and its width as a share of the chain.
+    private const float CrackPushSpeed = 45f;
+    private const float CrackWidth = 0.1f;
 
-    // Crack: a lateral hump swept hand to tail for a pull bite or a throw, randomized per crack
-    // so the flail never reads as canned.
-    public const float CrackWaveSpeed = 80f;   // m/s the wavefront travels (sets crack duration)
-    const float CrackPushSpeed = 45f;          // peak lateral push of the hump, m/s
-    const float CrackSigma = 0.1f;             // hump width, as a fraction of the chain
+    private readonly Vector3[] _points = new Vector3[Segments + 1];
+    private readonly Vector3[] _previous = new Vector3[Segments + 1];
+    private readonly Rigidbody _holder;
+    private readonly Rigidbody _hookedBody;
+    private readonly Collider _hookedMount;
+    private readonly Collider[] _colliders = new Collider[32];
+    private readonly int[] _pins = new int[RopeWraps.MaxPivots];
+    private readonly float _strikeSpeed;
 
-    readonly Vector3[] _pos = new Vector3[Segments + 1];
-    readonly Vector3[] _old = new Vector3[Segments + 1];
-    readonly Rigidbody _excludeBody;   // the player: the rope passes through its holder
-    readonly Collider[] _cols = new Collider[16];
-    readonly int[] _pins = new int[8];  // chain nodes pinned at wrap points
+    private Vector3 _tail;
+    private int _colliderCount;
+    private int _pinCount;
+    private bool _warnedFull;
+    // The crack's wavefront, 0 at the hand to 1 at the tail; at or past 1 no crack is running.
+    private float _crackFront = 1f;
+    private float _crackSeconds;
+    private Vector3 _crackSide;
+    private float _crackStrength;
 
-    Vector3 _tip;                       // tail position while flying
-    float _strikeSpeed;
-    bool _arrived;
-    float _ropeLength;
-    int _colCount;
-    int _pinCount;
-
-    bool _crack;
-    float _crackT;                      // wavefront progress, 0 at hand to 1 at tail
-    float _crackDur = 1f;
-    Vector3 _crackSide;
-    float _crackJitter = 1f;
-
+    public Vector3[] Points => _points;
     public int PointCount => Segments + 1;
-    public Vector3[] Points => _pos;
-    public bool Arrived => _arrived;
+    /// <summary>The tail has reached the node; from now on it is pinned there.</summary>
+    public bool Arrived { get; private set; }
 
-    public WhipChain(Vector3 head, Vector3 target, float ropeLength, Rigidbody excludeBody)
+    /// <summary>How long a crack's wave takes to run down a chain of `length`, in seconds.</summary>
+    public static float CrackSeconds(float length) => Mathf.Clamp(length / CrackWaveSpeed, 0.1f, 0.3f);
+
+    /// <summary>A chain coiled at `head` about to strike at `target`. The rope passes through `holder`'s colliders, so
+    /// it doesn't snag on the body that throws it, and through what `hooked` (null for none) is mounted on, so the tail
+    /// lies on its node instead of being pushed off the side of the crate it holds.</summary>
+    public WhipChain(Vector3 head, Vector3 target, float ropeLength, Rigidbody holder, GrappleNode hooked)
     {
-        _ropeLength = ropeLength;
-        _excludeBody = excludeBody;
-        _tip = head;
-        _strikeSpeed = Mathf.Max(StrikeSpeed, Vector3.Distance(target, head) / MaxFlightTime);
-
-        // Coiled at the hand; the strike unfurls it.
+        _holder = holder;
+        // A static world node's body may be a whole level of walls, which the rope must still keep out of.
+        _hookedBody = hooked != null && !hooked.IsStaticWorld ? hooked.Host : null;
+        _hookedMount = hooked != null ? hooked.Mount : null;
+        _tail = head;
+        _strikeSpeed = Mathf.Max(StrikeSpeed, Vector3.Distance(head, target) / MaxFlightSeconds);
         for (int i = 0; i <= Segments; i++)
         {
-            _pos[i] = head;
-            _old[i] = head;
+            _points[i] = head;
+            _previous[i] = head;
         }
     }
 
-    /// <summary>Pin the tail to whatever target Step is given from now on (a thrown host it trails).</summary>
-    public void Ride() => _arrived = true;
-
-    /// <summary>Sweep a crack wave from hand to tail over `seconds`, in a random direction and strength.</summary>
+    /// <summary>Sweeps a hump down the chain from hand to tail over `seconds`, to a random side and strength, so no two
+    /// cracks look alike.</summary>
     public void BeginCrack(float seconds)
     {
-        _crack = true;
-        _crackT = 0f;
-        _crackDur = Mathf.Max(0.05f, seconds);
-        Vector3 axis = _pos[Segments] - _pos[0];
-        axis = axis.sqrMagnitude > 0.001f ? axis.normalized : Vector3.up;
-        Vector3 side = Random.onUnitSphere;
-        side -= axis * Vector3.Dot(side, axis);
-        if (side.sqrMagnitude < 0.01f) side = Vector3.Cross(axis, Random.onUnitSphere);
+        _crackFront = 0f;
+        _crackSeconds = Mathf.Max(0.05f, seconds);
+        Vector3 axis = _points[Segments] - _points[0];
+        axis = axis.sqrMagnitude > 1e-6f ? axis.normalized : Vector3.up;
+        Vector3 side = Vector3.ProjectOnPlane(Random.onUnitSphere, axis);
+        // A random direction almost along the chain has no side to speak of; any perpendicular will do.
+        if (side.sqrMagnitude < 0.01f) side = Vector3.Cross(axis, Mathf.Abs(axis.y) < 0.9f ? Vector3.up : Vector3.right);
         _crackSide = side.normalized;
-        _crackJitter = Random.Range(0.7f, 1.4f);
+        _crackStrength = Random.Range(0.7f, 1.4f);
     }
 
     /// <summary>
-    /// One physics step (Verlet needs the fixed timestep). target is read live, so a moving host
-    /// redirects the flying whip and drags the landed tail; chain nodes pin to the wraps so the
-    /// tendril hugs the corners the rope is caught on.
+    /// One physics step. `target` is read live, so a moving host turns the flying tail and drags the landed one.
+    /// `ropeLength` is the rope's length: shorter than the path through `wraps` (the pivots, nearest the head first;
+    /// null for none) it stretches to connect them anyway.
     /// </summary>
-    public void Step(Vector3 head, Vector3 target, float ropeLength, IReadOnlyList<Vector3> wraps = null)
+    public void Step(Vector3 head, Vector3 target, float ropeLength, IReadOnlyList<Vector3> wraps, float dt)
     {
-        _ropeLength = ropeLength;
-
-        int last = Segments;
-        if (!_arrived)
+        if (!Arrived)
         {
-            Vector3 to = target - _tip;
-            float step = _strikeSpeed * Time.fixedDeltaTime;
-            if (to.magnitude <= Mathf.Max(step, ArriveSnap))
-            {
-                _arrived = true;
-                _tip = target;
-            }
-            else _tip += to / to.magnitude * step;
+            Vector3 toTarget = target - _tail;
+            float stride = _strikeSpeed * dt;
+            if (toTarget.magnitude <= Mathf.Max(stride, ArriveSnap))
+                Arrived = true;
+            else
+                _tail += toTarget / toTarget.magnitude * stride;
         }
-        _pos[last] = _arrived ? target : _tip;
-        _old[last] = _pos[last];
 
-        _pos[0] = head;
-        _old[0] = head;
+        Pin(0, head);
+        Pin(Segments, Arrived ? target : _tail);
 
         for (int i = 1; i < Segments; i++)
         {
-            Vector3 temp = _pos[i];
-            _pos[i] += (_pos[i] - _old[i]) * Damping;
-            _old[i] = temp;
+            Vector3 was = _points[i];
+            _points[i] += (_points[i] - _previous[i]) * Damping;
+            _previous[i] = was;
         }
+        Crack(dt);
 
-        if (_crack)
+        FindColliders();
+        float rest = Mathf.Max(ropeLength, PinWraps(wraps)) / Segments;
+        for (int pass = 0; pass < Iterations; pass++)
         {
-            _crackT += Time.fixedDeltaTime / _crackDur;
-            for (int i = 1; i < Segments; i++)
-            {
-                float d = (float)i / Segments - _crackT;
-                float w = Mathf.Exp(-(d * d) / (2f * CrackSigma * CrackSigma));
-                if (w > 0.01f)
-                    _pos[i] += _crackSide * (w * CrackPushSpeed * _crackJitter * Time.fixedDeltaTime);
-            }
-            if (_crackT >= 1f) _crack = false;
-        }
-
-        SnapshotCollisions();
-
-        float pathLen = PinWraps(wraps);
-
-        // The path through the wraps is the honest taut length; if the ends are momentarily
-        // further apart than the rope, rest stretches so the chain still connects them.
-        float rest = Mathf.Max(_ropeLength, pathLen) / Segments;
-
-        for (int it = 0; it < Iterations; it++)
-        {
-            for (int i = 0; i < Segments; i++) ResolveSegment(i, rest);
-            ResolveCollisions();
+            for (int i = 0; i < Segments; i++) Resolve(i, rest);
+            PushOutOfColliders();
         }
     }
 
-    // Pins chain nodes at the wrap points, spaced by arc length along the wrap path, and returns
-    // that path's length.
-    float PinWraps(IReadOnlyList<Vector3> wraps)
+    private void Crack(float dt)
+    {
+        if (_crackFront >= 1f) return;
+        _crackFront += dt / _crackSeconds;
+        for (int i = 1; i < Segments; i++)
+        {
+            float d = (float)i / Segments - _crackFront;
+            float hump = Mathf.Exp(-(d * d) / (2f * CrackWidth * CrackWidth));
+            if (hump > 0.01f) _points[i] += _crackSide * (hump * CrackPushSpeed * _crackStrength * dt);
+        }
+    }
+
+    private void Pin(int index, Vector3 at)
+    {
+        _points[index] = at;
+        _previous[index] = at;
+    }
+
+    // Pins a point at each pivot, spaced by how far along the path the pivot is, and returns the path's length.
+    private float PinWraps(IReadOnlyList<Vector3> wraps)
     {
         _pinCount = 0;
-        float pathLen = 0f;
-        Vector3 prev = _pos[0];
-        if (wraps != null)
+        int count = wraps == null ? 0 : Mathf.Min(wraps.Count, _pins.Length);
+        float path = 0f;
+        Vector3 previous = _points[0];
+        for (int i = 0; i < count; i++)
         {
-            foreach (Vector3 w in wraps)
-            {
-                pathLen += Vector3.Distance(prev, w);
-                prev = w;
-            }
+            path += Vector3.Distance(previous, wraps[i]);
+            previous = wraps[i];
         }
-        pathLen += Vector3.Distance(prev, _pos[Segments]);
+        path += Vector3.Distance(previous, _points[Segments]);
+        if (count == 0 || path < 1e-4f) return path;
 
-        if (wraps == null || wraps.Count == 0) return pathLen;
-
-        float cum = 0f;
-        prev = _pos[0];
-        foreach (Vector3 w in wraps)
+        float along = 0f;
+        previous = _points[0];
+        for (int i = 0; i < count; i++)
         {
-            cum += Vector3.Distance(prev, w);
-            prev = w;
-            int pin = Mathf.Clamp(Mathf.RoundToInt(cum / pathLen * Segments), 1, Segments - 1);
-            _pins[_pinCount++] = pin;
-            _pos[pin] = w;
-            _old[pin] = w;
+            along += Vector3.Distance(previous, wraps[i]);
+            previous = wraps[i];
+            int index = Mathf.Clamp(Mathf.RoundToInt(along / path * Segments), 1, Segments - 1);
+            _pins[_pinCount++] = index;
+            Pin(index, wraps[i]);
         }
-        return pathLen;
+        return path;
     }
 
-    // Resists stretch only: free slack is what lets the coil unfurl and the rope drape.
-    void ResolveSegment(int a, float rest)
-    {
-        int b = a + 1;
-        Vector3 delta = _pos[b] - _pos[a];
-        float dist = delta.magnitude;
-        if (dist <= rest || dist < 0.000001f) return;
-
-        Vector3 dir = delta / dist;
-        float err = dist - rest;
-        bool aPinned = IsPinned(a);
-        bool bPinned = IsPinned(b);
-
-        if (aPinned && bPinned) return;
-        if (aPinned) _pos[b] -= dir * err;
-        else if (bPinned) _pos[a] += dir * err;
-        else
-        {
-            _pos[a] += dir * (err * 0.5f);
-            _pos[b] -= dir * (err * 0.5f);
-        }
-    }
-
-    bool IsPinned(int index)
+    private bool IsPinned(int index)
     {
         if (index == 0 || index == Segments) return true;
         for (int i = 0; i < _pinCount; i++)
@@ -204,85 +179,119 @@ public class WhipChain
         return false;
     }
 
-    // One snapshot per step over the rope's bounds: colliders don't move between iterations.
-    void SnapshotCollisions()
+    private void Resolve(int a, float rest)
     {
-        Bounds b = new(_pos[0], Vector3.zero);
-        for (int i = 1; i <= Segments; i++) b.Encapsulate(_pos[i]);
-        b.Expand(0.6f);
+        int b = a + 1;
+        Vector3 delta = _points[b] - _points[a];
+        float distance = delta.magnitude;
+        if (distance <= rest || distance < 1e-6f) return;
 
-        _colCount = Physics.OverlapBoxNonAlloc(
-            b.center, b.extents + Vector3.one * RopeThickness, _cols,
-            Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
-
-        // The whip never collides with its holder.
-        for (int i = 0; i < _colCount; i++)
+        Vector3 correction = delta / distance * (distance - rest);
+        bool aPinned = IsPinned(a), bPinned = IsPinned(b);
+        if (aPinned && bPinned) return;
+        if (aPinned) _points[b] -= correction;
+        else if (bPinned) _points[a] += correction;
+        else
         {
-            if (_cols[i].attachedRigidbody != _excludeBody) continue;
-            _cols[i] = _cols[_colCount - 1];
-            _colCount--;
-            i--;
+            _points[a] += correction * 0.5f;
+            _points[b] -= correction * 0.5f;
         }
     }
 
-    void ResolveCollisions()
+    // Colliders are found once a step, over the rope's bounds: they don't move between passes.
+    private void FindColliders()
     {
-        for (int c = 0; c < _colCount; c++)
-        {
-            Collider col = _cols[c];
-            if (col == null) continue;
+        var bounds = new Bounds(_points[0], Vector3.zero);
+        for (int i = 1; i <= Segments; i++) bounds.Encapsulate(_points[i]);
+        bounds.Expand(0.6f + RopeThickness * 2f);
 
-            if (col is BoxCollider box) PushOutOfBox(box);
-            else if (col is SphereCollider sphere) PushOutOfSphere(col, sphere.radius);
-            else if (col is CapsuleCollider cap) PushOutOfSphere(col, cap.radius);
+        _colliderCount = Physics.OverlapBoxNonAlloc(bounds.center, bounds.extents, _colliders, Quaternion.identity,
+                                                    ~0, QueryTriggerInteraction.Ignore);
+        if (_colliderCount == _colliders.Length && !_warnedFull)
+        {
+            _warnedFull = true;
+            Debug.LogWarning($"WhipChain: the rope overlaps {_colliders.Length} or more colliders, so it may draw through some of them.");
+        }
+
+        for (int i = _colliderCount - 1; i >= 0; i--)
+        {
+            Collider collider = _colliders[i];
+            Rigidbody body = collider.attachedRigidbody;
+            bool ownEnd = collider == _hookedMount || (body != null && (body == _holder || body == _hookedBody));
+            if (ownEnd) _colliders[i] = _colliders[--_colliderCount];
         }
     }
 
-    // XZ only: this is a top-down game.
-    void PushOutOfBox(BoxCollider box)
+    // On the floor plane, since this is a top-down game, and only for points within a collider's height. Round shapes
+    // keep it out of the circle the tether measures them by; a mesh has no simple footprint and the drawn rope passes
+    // through it.
+    private void PushOutOfColliders()
     {
-        Transform t = box.transform;
-        // InverseTransformPoint gives unscaled local coordinates, so the inside test uses
-        // box.size directly; scale only enters when picking the nearest face.
-        float hx = box.size.x * 0.5f;
-        float hz = box.size.z * 0.5f;
-        Vector3 lossy = t.lossyScale;
+        for (int c = 0; c < _colliderCount; c++)
+        {
+            Collider collider = _colliders[c];
+            if (collider == null) continue;
+            Bounds bounds = collider.bounds;
+            switch (collider)
+            {
+                case BoxCollider box:
+                    PushOutOfBox(box, bounds);
+                    break;
+                case SphereCollider:
+                case CapsuleCollider:
+                    PushOutOfCircle(bounds.center, Footprint.Radius(collider), bounds);
+                    break;
+            }
+        }
+    }
 
+    private static bool WithinHeight(Vector3 point, Bounds bounds) =>
+        point.y >= bounds.min.y - RopeThickness && point.y <= bounds.max.y + RopeThickness;
+
+    // Out through the nearest side of the face the box rests on, or up onto its top when that is nearer: the floor is a
+    // box under the whole level, and a rope lying on it pushed out sideways is thrown to its edge, against the outer
+    // wall. A box mid-tumble has no such face, and the rope draws through it until it settles.
+    private void PushOutOfBox(BoxCollider box, Bounds bounds)
+    {
+        if (!Footprint.BoxFootprint(box, out Vector3 centre, out Vector3 halfA, out Vector3 halfB)) return;
+        float lengthA = halfA.magnitude, lengthB = halfB.magnitude;
+        if (lengthA < 1e-6f || lengthB < 1e-6f) return;
+        Vector3 alongA = halfA / lengthA, alongB = halfB / lengthB;
         for (int i = 1; i < Segments; i++)
         {
-            Vector3 local = t.InverseTransformPoint(_pos[i]);
-            float dx = local.x;
-            float dz = local.z;
-            float px = hx - Mathf.Abs(dx);
-            float pz = hz - Mathf.Abs(dz);
-            if (px <= 0f || pz <= 0f) continue;
+            if (!WithinHeight(_points[i], bounds)) continue;
+            Vector3 offset = _points[i] - centre;
+            float a = Vector3.Dot(offset, alongA), b = Vector3.Dot(offset, alongB);
+            float insideA = lengthA - Mathf.Abs(a), insideB = lengthB - Mathf.Abs(b);
+            if (insideA <= 0f || insideB <= 0f) continue;
 
-            bool alongX = px * Mathf.Abs(lossy.x) < pz * Mathf.Abs(lossy.z);
-            Vector3 world = t.TransformPoint(new Vector3(
-                alongX ? hx * Mathf.Sign(dx) : dx,
-                local.y,
-                alongX ? dz : hz * Mathf.Sign(dz)));
-
-            _pos[i] = new Vector3(world.x, _pos[i].y, world.z);
             // Rest on the surface, not in it.
-            Vector3 away = new(_pos[i].x - t.position.x, 0f, _pos[i].z - t.position.z);
-            if (away.sqrMagnitude > 0.000001f)
-                _pos[i] += away.normalized * RopeThickness * 0.5f;
+            float top = bounds.max.y + RopeThickness * 0.5f, insideTop = top - _points[i].y;
+            if (insideTop <= 0f) continue;
+            if (insideTop < insideA && insideTop < insideB)
+            {
+                _points[i].y = top;
+                continue;
+            }
+            if (insideA < insideB) a = Mathf.Sign(a) * (lengthA + RopeThickness * 0.5f);
+            else b = Mathf.Sign(b) * (lengthB + RopeThickness * 0.5f);
+            Vector3 pushed = centre + alongA * a + alongB * b;
+            _points[i] = new Vector3(pushed.x, _points[i].y, pushed.z);
         }
     }
 
-    void PushOutOfSphere(Collider col, float radius)
+    private void PushOutOfCircle(Vector3 centre, float radius, Bounds bounds)
     {
-        Vector3 c = col.transform.position;
-        float r = radius * Mathf.Max(Mathf.Abs(col.transform.lossyScale.x), Mathf.Abs(col.transform.lossyScale.z)) + RopeThickness;
-
+        float reach = radius + RopeThickness;
         for (int i = 1; i < Segments; i++)
         {
-            Vector3 off = _pos[i] - c;
-            off.y = 0f;
-            float d = off.magnitude;
-            if (d >= r || d < 0.000001f) continue;
-            _pos[i] = new Vector3(c.x + off.x / d * r, _pos[i].y, c.z + off.z / d * r);
+            if (!WithinHeight(_points[i], bounds)) continue;
+            Vector3 offset = _points[i] - centre;
+            offset.y = 0f;
+            float distance = offset.magnitude;
+            if (distance >= reach || distance < 1e-6f) continue;
+            Vector3 pushed = centre + offset / distance * reach;
+            _points[i] = new Vector3(pushed.x, _points[i].y, pushed.z);
         }
     }
 }
