@@ -5383,8 +5383,7 @@ MonoBehaviour:
   _gamepadFreeAimReach: 16
   _reticleRadius: 0.2
   _knockbackDeceleration: 20
-  _revivePoint: {fileID: 0}
-  _reviveDelay: 3
+  _restartDelay: 3
 --- !u!114 &3079864505683304529
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5430,12 +5429,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GrappleController
   _maxChainLength: 9
   _minChainLength: 1
+  _snapRadius: 2
   _yankImpulse: 230
   _yankMaxSpeed: 40
   _reelSpeed: 10
   _pullTapWindow: 0.2
   _doubleTapWindow: 0.12
-  _snapRadius: 2
   _spinSpeed: 32
   _spinSpeedFar: 40
   _spinSpeedHeld: 40
@@ -5443,8 +5442,6 @@ MonoBehaviour:
   _spinDelay: 0.25
   _releaseGrip: 2500
   _spinBounce: 0.7
-  _impactRules: {fileID: 11400000, guid: da1308e32c44e0541b92d14e65cf4d38, type: 2}
-  _clotheslineFling: 0.5
   _throwImpulse: 120
   _tapThreshold: 0.3
   _fullChargeTime: 0.8
@@ -5454,7 +5451,7 @@ MonoBehaviour:
   _jiggleMaxAmplitude: 0.1
   _jiggleFrequency: 12
   _jiggleFullFrequency: 22
-  _chain: {fileID: 0}
+  _chainHand: {fileID: 2823484179840006512}
   _aimOrbSize: 0.4
 --- !u!1 &516040268296293905
 GameObject:

@@ -133,7 +133,7 @@ public class Room : MonoBehaviour
     // Set by RoomIndex for every room it found, so a room that appears later can tell it was missed.
     internal bool Seen { get; set; }
 
-    // Rooms are read once, when Intel wakes. One enabled afterwards was never indexed, and would
+    // Rooms are read once, at Intel's Start. One enabled afterwards was never indexed, and would
     // otherwise sit in the scene doing nothing without a word.
     private void OnEnable()
     {

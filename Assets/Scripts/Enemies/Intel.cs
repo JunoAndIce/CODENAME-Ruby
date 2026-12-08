@@ -184,8 +184,11 @@ public class Intel : MonoBehaviour
     {
         _board = new JobBoard(this);
         _fights = new FightBoard(this);
-        _roomIndex = new RoomIndex(this);
     }
+
+    // The room index asks each floor's grid what it covers, which a grid answers only once baked. The grids bake in
+    // their Start, at an earlier order (-40) than Intel's, and the enemies, who read rooms, start after Intel.
+    private void Start() => _roomIndex = new RoomIndex(this);
 
     /// <summary>Whether Awake has built the room index, so a Room enabled later can tell it was missed.</summary>
     public bool HasRoomIndex => _roomIndex != null;

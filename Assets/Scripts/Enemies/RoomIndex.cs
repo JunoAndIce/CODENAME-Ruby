@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Every enabled Room, found once, with its floor, its parent and whether it holds rooms worked out.
-/// A plain class that Intel owns, built in Awake. Rooms never move on a floor at runtime, so nothing
+/// A plain class that Intel owns, built in its Start, once the floors have baked. Rooms never move on a floor at runtime, so nothing
 /// here is rebuilt. Lookups scan a short list sorted smallest first and allocate nothing.
 /// </summary>
 public class RoomIndex

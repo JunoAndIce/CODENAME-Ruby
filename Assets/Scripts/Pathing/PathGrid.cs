@@ -16,6 +16,9 @@ using UnityEngine;
 /// The layout (where it stands, Size, Height, Cell Size, the agent's shape, Corner Margin) is read once, at bake: every
 /// index, footprint and query keeps it until the next bake, so props marked under it are unmarked under it too.
 /// </summary>
+// Early, so the bake at Start comes before the default-order Starts: a game that reads its floors at Start finds them
+// baked.
+[DefaultExecutionOrder(-40)]
 public class PathGrid : MonoBehaviour
 {
     [Tooltip("Metres covered along X and Z.")]
