@@ -122,6 +122,11 @@ public sealed class Tether : IDisposable
             _hostCollisionMode = _host.collisionDetectionMode;
             _host.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
+            // Told first, so the host takes the shape it will be held in before it is measured: a corpse at rest has only
+            // trigger colliders, and a ragdolled enemy collides through their bones until the grab stands them up.
+            _grabbable = node.Grabbable;
+            _grabbable?.Grabbed();
+
             Footprint.SolidColliders(player, Colliders);
             _playerColliders = Colliders.ToArray();
             float playerReach = Footprint.Reach(Colliders, player.worldCenterOfMass);
@@ -132,7 +137,6 @@ public sealed class Tether : IDisposable
 
             _contacts = _host.gameObject.AddComponent<HostContacts>();
             _contacts.IgnoreBody(player);
-            _grabbable = node.Grabbable;
         }
         else MinLength = minChainLength;
 
@@ -144,7 +148,6 @@ public sealed class Tether : IDisposable
         _path = Flat(node.AnchorPoint - player.worldCenterOfMass).magnitude;
         Length = LaunchLength(length, MinLength, maxChainLength);
         node.IsOccupied = true;
-        _grabbable?.Grabbed();
     }
 
     /// <summary>One physics step: pays out, corrects the host, and returns the limit on her walk for the step
