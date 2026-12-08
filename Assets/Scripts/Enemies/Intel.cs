@@ -662,7 +662,7 @@ public class Intel : MonoBehaviour
         {
             if (held.Key == null || held.Value != CoverRole.Flanker || !fight.TryGetBearing(held.Key, out float side)) continue;
             float radians = side * Mathf.Deg2Rad;
-            float length = Mathf.Max(2f, PathGrid.FlatDistance(c, held.Key.transform.position));
+            float length = Mathf.Max(2f, VelocityUtil.FlatDistance(c, held.Key.transform.position));
             Gizmos.DrawLine(c, c + new Vector3(Mathf.Cos(radians), 0f, Mathf.Sin(radians)) * length);
         }
 #if UNITY_EDITOR

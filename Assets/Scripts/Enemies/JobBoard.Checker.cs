@@ -57,7 +57,7 @@ public partial class JobBoard
         foreach (EnemyController member in job.Members)
         {
             if (skipChecking && job.TryGetCheck(member, out _)) continue;
-            float distance = PathGrid.FlatDistance(member.transform.position, job.Point);
+            float distance = VelocityUtil.FlatDistance(member.transform.position, job.Point);
             if (distance >= best) continue;
             best = distance;
             nearest = member;

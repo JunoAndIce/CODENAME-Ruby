@@ -125,7 +125,7 @@ public class EnemyMemory
     /// </summary>
     public bool NoteRaisedAt(Vector3 point, float radius)
     {
-        if (_hasRaisedAt && PathGrid.FlatDistance(_raisedAt, point) < radius) return false;
+        if (_hasRaisedAt && VelocityUtil.FlatDistance(_raisedAt, point) < radius) return false;
         _raisedAt = point;
         _hasRaisedAt = true;
         return true;

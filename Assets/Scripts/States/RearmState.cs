@@ -100,7 +100,7 @@ public class RearmState : EnemyStateBase
     private float GapTo(Gun gun)
     {
         Vector3 position = Enemy.transform.position;
-        return PathGrid.FlatDistance(position, gun.ClosestPoint(position)) - Enemy.BodyRadius;
+        return VelocityUtil.FlatDistance(position, gun.ClosestPoint(position)) - Enemy.BodyRadius;
     }
 
     private void PickUp()
@@ -144,7 +144,7 @@ public class RearmState : EnemyStateBase
     {
         if (!_unreachable.TryGetValue(gun, out (Vector3 position, float time) mark)) return false;
         bool recent = Time.time - mark.time < ForgetAfterSeconds
-                      && PathGrid.FlatDistance(gun.transform.position, mark.position) <= ForgetAfterMoving;
+                      && VelocityUtil.FlatDistance(gun.transform.position, mark.position) <= ForgetAfterMoving;
         if (!recent) _unreachable.Remove(gun);
         return recent;
     }

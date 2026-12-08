@@ -569,7 +569,7 @@ public class GroupJob
     {
         if (Kind == JobKind.Search && !asCheck) return UpgradeSearch(incident);
 
-        bool moved = PathGrid.FlatDistance(Point, incident.Point) > SamePlace;
+        bool moved = VelocityUtil.FlatDistance(Point, incident.Point) > SamePlace;
         bool becomesSearch = kind == JobKind.Search && Kind == JobKind.Check;
 
         // Point and the area move together, and only on a move, which starts the job over and throws its
@@ -593,7 +593,7 @@ public class GroupJob
     // A Search's upgrade: it rises, and moves only its source, keeping its area and what was seen (see Upgrade).
     private bool UpgradeSearch(Incident incident)
     {
-        bool stays = PathGrid.FlatDistance(Point, incident.Point) <= SamePlace || Area.InRoom(incident.Point);
+        bool stays = VelocityUtil.FlatDistance(Point, incident.Point) <= SamePlace || Area.InRoom(incident.Point);
         Elevate(incident.Reason);
         RaisePriority(incident.Priority);
         if (stays) return false;

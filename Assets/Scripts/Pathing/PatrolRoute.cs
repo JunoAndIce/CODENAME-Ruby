@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
-/// <summary>Loop goes round the points in order. Random picks any point but the one they're on and the one they came from.</summary>
-public enum PatrolMode { Loop, Random }
+/// <summary>Loop goes round the points in order, Ping Pong there and back, and Random picks any point but the one they're
+/// on and the one they came from.</summary>
+// Values are explicit because Unity saves the number: a new mode takes a new number.
+public enum PatrolMode { Loop = 0, PingPong = 1, Random = 2 }
 
 /// <summary>One stop on a patrol route: an area to reach, so a centre someone else stands on can't stall the walk.</summary>
 [Serializable]
@@ -45,14 +47,22 @@ public class PatrolRoute
     public bool Wanders => _points.Count == 1 && _points[0].Area.Span >= WanderSpan;
 
     /// <summary>
-    /// The point after `index`, having come from `cameFrom` (−1 for none). Random never repeats the point they stand on
-    /// and avoids going back; when that leaves nothing (two points) going back is the only walk.
+    /// The point after `index`, having come from `cameFrom` (−1 for none). Ping Pong turns at either end, flipping
+    /// `direction` (+1 or −1). Random never repeats the point they stand on and avoids going back; when that leaves nothing
+    /// (two points) going back is the only walk.
     /// </summary>
-    public int Next(int index, int cameFrom)
+    public int Next(int index, int cameFrom, ref int direction)
     {
         int count = _points.Count;
         if (count <= 1) return 0;
         if (_mode == PatrolMode.Loop) return (index + 1) % count;
+        if (_mode == PatrolMode.PingPong)
+        {
+            int next = index + direction;
+            if (next >= 0 && next < count) return next;
+            direction = -direction;
+            return index + direction;
+        }
 
         bool avoidBack = cameFrom >= 0 && cameFrom < count && cameFrom != index && count > 2;
         int choices = count - 1 - (avoidBack ? 1 : 0);

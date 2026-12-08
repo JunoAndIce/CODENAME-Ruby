@@ -766,7 +766,7 @@ public class SearchingState : EnemyStateBase
     // so several sent to one source stop where the first ones stand instead of pushing at them for good.
     // By the user's rule a member who can't reach it is taken off the job: no ground near the source they can
     // reach, or no path into the circle (after the warning). A stall short of the circle isn't "can't
-    // reach", so they keep trying (MoveToArea steers on every call and keep returning Blocked until they make
+    // reach", so they keep trying (WalkToArea steers on every call and keep returning Blocked until they make
     // progress), and Search Travel Limit (TickJob) bounds it.
     private bool WalkToSource(GroupJob job)
     {
@@ -804,7 +804,7 @@ public class SearchingState : EnemyStateBase
 
         float radius = Enemy.Intel.SearchStartRadius;
         Vector3 position = Enemy.transform.position;
-        if (PathGrid.FlatDistance(position, source) <= radius && Enemy.CanSeeSpot(source))
+        if (VelocityUtil.FlatDistance(position, source) <= radius && Enemy.CanSeeSpot(source))
         {
             Arrive($"{Enemy.name} reaches the source of {job}");
             return true;
@@ -825,7 +825,7 @@ public class SearchingState : EnemyStateBase
                 return false;
             default:
                 if (!_loggedBlocked)
-                    DebugLog.Info($"{Enemy.name} is blocked {PathGrid.FlatDistance(position, source):0.#} m from the source of {job}, outside Search Start Radius; they keep trying.", Enemy);
+                    DebugLog.Info($"{Enemy.name} is blocked {VelocityUtil.FlatDistance(position, source):0.#} m from the source of {job}, outside Search Start Radius; they keep trying.", Enemy);
                 _loggedBlocked = true;
                 return false;
         }

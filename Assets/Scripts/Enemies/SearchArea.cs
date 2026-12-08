@@ -100,7 +100,7 @@ public class SearchArea
             return Growth.Refused;
         }
         for (int i = 0; i < _places.Count; i++)
-            if (PathGrid.FlatDistance(_places[i], spot) <= PointSpacing) return Growth.AlreadyThere;
+            if (VelocityUtil.FlatDistance(_places[i], spot) <= PointSpacing) return Growth.AlreadyThere;
 
         int roomsBefore = _rooms.Count, groundBefore = _ground.Count;
         SeedKept();
@@ -192,7 +192,7 @@ public class SearchArea
         float best = float.MaxValue;
         for (int i = 0; i < _places.Count; i++)
         {
-            float distance = PathGrid.FlatDistance(_places[i], spot);
+            float distance = VelocityUtil.FlatDistance(_places[i], spot);
             if (distance > PointSpacing || distance >= best) continue;
             best = distance;
             place = _places[i];
@@ -223,8 +223,8 @@ public class SearchArea
     private bool FloodPatch(Vector3 place, float radius, Intel intel)
     {
         GridArea circle = GridArea.Circle(place, radius);
-        if (!_floor.ResolveArea(circle, place, out _, out Vector3 start)) return false;
-        if (!_floor.CollectGround(start, _floor.CellSize, circle.Contains, Reached)) return false;
+        if (!_floor.ResolveArea(circle, place, PropRule.Careful, out _, out Vector3 start)) return false;
+        if (!_floor.CollectGround(start, _floor.CellSize, circle.Contains, PropRule.Careful, Reached)) return false;
 
         _current = new List<Vector3>();
         _patchGround.Add(_current);
@@ -277,7 +277,7 @@ public class SearchArea
                     hasSeed = true;
                 }
                 if (!_floor.WorldToCell(seed, out Vector2Int seedCell) || Flooded.Contains(seedCell)) continue;
-                if (!_floor.CollectGround(seed, _floor.CellSize, room.Contains, RoomCells)) continue;
+                if (!_floor.CollectGround(seed, _floor.CellSize, room.Contains, PropRule.Careful, RoomCells)) continue;
                 foreach (Vector3 cellPoint in RoomCells)
                 {
                     if (_floor.WorldToCell(cellPoint, out Vector2Int cell)) Flooded.Add(cell);
@@ -361,7 +361,7 @@ public class SearchArea
         if (floor == null) return false;
         if (floor == _floor)
             for (int i = 0; i < _places.Count; i++)
-                if (PathGrid.FlatDistance(point, _places[i]) <= _radii[i]) return true;
+                if (VelocityUtil.FlatDistance(point, _places[i]) <= _radii[i]) return true;
         return InRoom(point, floor);
     }
 

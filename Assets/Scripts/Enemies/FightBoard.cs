@@ -77,7 +77,7 @@ public class FightBoard
         foreach (EnemyController member in members)
         {
             if (member == null) continue;
-            nearest = Mathf.Min(nearest, PathGrid.FlatDistance(member.transform.position, from));
+            nearest = Mathf.Min(nearest, VelocityUtil.FlatDistance(member.transform.position, from));
         }
         return nearest;
     }
@@ -438,7 +438,7 @@ public class FightBoard
             bool knows = (poolHasIt && member.Intel == _intel)
                 || (member.Awareness.TryGetNewestRedFact(out RubyFact known) && SameSighting(known, newest));
             if (!knows) continue;
-            float distance = PathGrid.FlatDistance(member.transform.position, newest.Position);
+            float distance = VelocityUtil.FlatDistance(member.transform.position, newest.Position);
             if (distance < nearest)
             {
                 nearest = distance;
@@ -502,7 +502,7 @@ public class FightBoard
     // One sighting, however it reached them: the same time and place (a sighting and a mate's call-out can share a
     // frame, so time alone isn't enough), whatever its source.
     private static bool SameSighting(RubyFact a, RubyFact b) =>
-        a.Time == b.Time && PathGrid.FlatDistance(a.Position, b.Position) <= 0.01f;
+        a.Time == b.Time && VelocityUtil.FlatDistance(a.Position, b.Position) <= 0.01f;
 
     private void DropOldPocket(Fight fight, string why)
     {

@@ -134,7 +134,7 @@ public partial class JobBoard
     {
         bool already = job.TryGetCheck(who, out Vector3 was);
         job.SendToCheck(who, thing.Point);
-        DebugLog.Info($"{job} sends {who.name} to check {thing} ({PathGrid.FlatDistance(who.transform.position, thing.Point):0.#} m away){(already ? $", on from what they were checking at {was}" : "")}; {note}.", who);
+        DebugLog.Info($"{job} sends {who.name} to check {thing} ({VelocityUtil.FlatDistance(who.transform.position, thing.Point):0.#} m away){(already ? $", on from what they were checking at {was}" : "")}; {note}.", who);
     }
 
     /// <summary>A member has finished checking what they were sent to: they return to their part in the job.</summary>

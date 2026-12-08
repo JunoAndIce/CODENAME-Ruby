@@ -71,7 +71,7 @@ public partial class JobBoard
             job.Callee = null;
             return false;
         }
-        DebugLog.Info($"{job.Lead.name} turns to {next.name} ({PathGrid.FlatDistance(job.Lead.transform.position, next.transform.position):0.#} m away) and calls them in.", job.Lead);
+        DebugLog.Info($"{job.Lead.name} turns to {next.name} ({VelocityUtil.FlatDistance(job.Lead.transform.position, next.transform.position):0.#} m away) and calls them in.", job.Lead);
         return true;
     }
 

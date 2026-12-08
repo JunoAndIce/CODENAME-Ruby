@@ -93,7 +93,7 @@ public class HuntPlan
     /// Whether this plan was made from that fact. Position as well as time: two facts in one frame (a sighting and a
     /// mate's call-out) can share a time.
     /// </summary>
-    public bool IsFrom(RubyFact fact) => fact.Time == FactTime && PathGrid.FlatDistance(fact.Position, From) <= 0.01f;
+    public bool IsFrom(RubyFact fact) => fact.Time == FactTime && VelocityUtil.FlatDistance(fact.Position, From) <= 0.01f;
 
     /// <summary>
     /// The point furthest along a heading, less half its sideways stray, among points ahead of from: the guess at
@@ -185,7 +185,7 @@ public class HuntPlan
                 float best = RouteWidth;
                 foreach (int i in RimOrder)
                 {
-                    float d = PathGrid.FlatDistance(ReachedPoints[i], old.Spot);
+                    float d = VelocityUtil.FlatDistance(ReachedPoints[i], old.Spot);
                     if (d >= best || NearRoute(ReachedPoints[i])) continue;
                     best = d;
                     nearest = i;
@@ -214,7 +214,7 @@ public class HuntPlan
         if (heading != Vector3.zero)
             RimOrder.Sort((a, b) => Vector3.Dot(Flat(ReachedPoints[b] - from).normalized, heading).CompareTo(Vector3.Dot(Flat(ReachedPoints[a] - from).normalized, heading)));
         else
-            RimOrder.Sort((a, b) => PathGrid.FlatDistance(ReachedPoints[b], from).CompareTo(PathGrid.FlatDistance(ReachedPoints[a], from)));
+            RimOrder.Sort((a, b) => VelocityUtil.FlatDistance(ReachedPoints[b], from).CompareTo(VelocityUtil.FlatDistance(ReachedPoints[a], from)));
         foreach (int i in RimOrder)
         {
             if (_routes.Count >= MaxRoutes) break;
@@ -273,7 +273,7 @@ public class HuntPlan
         foreach (Vector2Int step in PathGrid.Steps)
         {
             Vector2Int next = cell + step;
-            if (!CellIndex.ContainsKey(next) && grid.IsWalkable(next)) return true;
+            if (!CellIndex.ContainsKey(next) && grid.IsWalkable(next, PropRule.Careful)) return true;
         }
         return false;
     }
@@ -300,7 +300,7 @@ public class HuntPlan
         float best = float.MaxValue;
         foreach (int i in piece)
         {
-            float d = PathGrid.FlatDistance(ReachedPoints[i], centre);
+            float d = VelocityUtil.FlatDistance(ReachedPoints[i], centre);
             if (d >= best) continue;
             best = d;
             middle = ReachedPoints[i];
@@ -311,7 +311,7 @@ public class HuntPlan
     private bool NearRoute(Vector3 point)
     {
         foreach (HuntRoute route in _routes)
-            if (PathGrid.FlatDistance(route.Spot, point) < RouteWidth) return true;
+            if (VelocityUtil.FlatDistance(route.Spot, point) < RouteWidth) return true;
         return false;
     }
 
@@ -327,7 +327,7 @@ public class HuntPlan
             bool crowded = false;
             foreach (Vector3 kept in _ground)
             {
-                if (PathGrid.FlatDistance(kept, point) >= GroundSpacing) continue;
+                if (VelocityUtil.FlatDistance(kept, point) >= GroundSpacing) continue;
                 crowded = true;
                 break;
             }

@@ -212,10 +212,10 @@ public class AggroState : EnemyStateBase
             Vector3 known = Enemy.Awareness.TryGetNewestRed(out Vector3 newest) ? newest : Enemy.transform.position;
             // Where they guessed she went, so the search covers it as well as where she vanished. Null when the guess
             // is the vanish point itself (no heading, nothing ahead): there is nothing more to take in.
-            Vector3? guess = Enemy.Awareness.TryGetGuess(out Vector3 guessed) && PathGrid.FlatDistance(guessed, known) > GuessMove ? guessed : (Vector3?)null;
+            Vector3? guess = Enemy.Awareness.TryGetGuess(out Vector3 guessed) && VelocityUtil.FlatDistance(guessed, known) > GuessMove ? guessed : (Vector3?)null;
             // A spot with no way in would take everyone off the job for not reaching it, so the search
             // starts from the ground nearest it. Its area still takes in where she was.
-            if (Enemy.Navigator.TryGetNearestReachable(known, out Vector3 reachable) && reachable != known)
+            if (Enemy.Navigator.TryNearestReachable(known, out Vector3 reachable) && reachable != known)
             {
                 DebugLog.Info($"{Enemy.name} can't reach {known}, where they lost Ruby: the search starts from {reachable}, the nearest they can get.", Enemy);
                 known = reachable;
@@ -364,7 +364,7 @@ public class AggroState : EnemyStateBase
             Shoot(false);
             return;
         }
-        Move move = Engage(armed, PathGrid.FlatDistance(Enemy.transform.position, her), minDistance);
+        Move move = Engage(armed, VelocityUtil.FlatDistance(Enemy.transform.position, her), minDistance);
         // Backing away is for someone they can see closing on them; in the grace they hold.
         if (move == Move.BackAway && grace) move = Move.Hold;
         // Backing away inside the gun's Min Distance stays as it is; everywhere else a spot of their own decides.
@@ -455,7 +455,7 @@ public class AggroState : EnemyStateBase
             }
             LogNoSlot();
         }
-        if (_looking && PathGrid.FlatDistance(target, _lookAt) > GuessMove) _looking = false;
+        if (_looking && VelocityUtil.FlatDistance(target, _lookAt) > GuessMove) _looking = false;
         if (!_looking)
         {
             // Hunt Speed: the full rush is for when they see her, so an unseen Ruby has time to slip away. A provoked
@@ -526,7 +526,7 @@ public class AggroState : EnemyStateBase
         if (!_converging)
         {
             _converging = true;
-            _convergeIn = PathGrid.FlatDistance(position, her) <= PathGrid.FlatDistance(slot.Spot, her);
+            _convergeIn = VelocityUtil.FlatDistance(position, her) <= VelocityUtil.FlatDistance(slot.Spot, her);
             _convergeArrived = false;
             _looking = false;
             DebugLog.Info(_convergeIn
@@ -535,7 +535,7 @@ public class AggroState : EnemyStateBase
         }
 
         // She has moved on since they reached her spot (newer news): go again.
-        if (_convergeArrived && PathGrid.FlatDistance(her, _convergeArrivedAt) > ConvergeMove)
+        if (_convergeArrived && VelocityUtil.FlatDistance(her, _convergeArrivedAt) > ConvergeMove)
         {
             _convergeArrived = false;
             _convergeIn = true;
@@ -665,7 +665,7 @@ public class AggroState : EnemyStateBase
         if (FiringSpots.TryPick(Enemy, fight, ruby, FiringSpots.ChaseReach(Enemy), out Vector3 spot, avoid))
         {
             if (_spot.Take(spot))
-                DebugLog.Info($"{Enemy.name} takes a firing spot {PathGrid.FlatDistance(spot, ruby):0.#} m from Ruby.", Enemy);
+                DebugLog.Info($"{Enemy.name} takes a firing spot {VelocityUtil.FlatDistance(spot, ruby):0.#} m from Ruby.", Enemy);
             return;
         }
 
@@ -681,7 +681,7 @@ public class AggroState : EnemyStateBase
     private bool OutsideBand(Vector3 ruby)
     {
         if (!FiringSpots.TryGetBand(Enemy, out float near, out float far)) return false;
-        float ring = PathGrid.FlatDistance(_spot.Spot, ruby);
+        float ring = VelocityUtil.FlatDistance(_spot.Spot, ruby);
         return !FiringSpots.InKeepBand(ring, near, far, Enemy.SpotSpacing * 0.5f);
     }
 

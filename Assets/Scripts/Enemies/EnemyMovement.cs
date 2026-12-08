@@ -72,7 +72,7 @@ public class EnemyMovement
     {
         if (!body.TryGetComponent(out GridObstacle obstacle)) return false;
         if (_enemy.PropRule == PropRule.Careful || !obstacle.IsLight) return true;
-        obstacle.NotePressed();
+        obstacle.NotePressed(Time.fixedTime);
         return false;
     }
 
@@ -221,7 +221,7 @@ public class EnemyMovement
         if (bent.sqrMagnitude < 0.0001f) return direction;
 
         PathGrid grid = PathGrid.At(position);
-        if (grid == null || !grid.HasLineOfSight(position, position + bent.normalized * RoomLookAhead)) return direction;
+        if (grid == null || !grid.HasLineOfSight(position, position + bent.normalized * RoomLookAhead, 1, PropRule.Careful)) return direction;
         return bent;
     }
 
@@ -243,7 +243,7 @@ public class EnemyMovement
             EnemyController other = enemies[i];
             if (other == null || other == _enemy || other.Health.IsDead || other.IsOverridden) continue;
             Vector3 at = other.transform.position;
-            if (PathGrid.At(at) == floor && PathGrid.FlatDistance(at, point) < _enemy.PersonalSpace) return true;
+            if (PathGrid.At(at) == floor && VelocityUtil.FlatDistance(at, point) < _enemy.PersonalSpace) return true;
         }
         return false;
     }
@@ -401,11 +401,13 @@ public class EnemyMovement
         _enemy.transform.LookAt(target);
     }
 
-    /// <summary>Pathfind to a fixed point around walls; stops on arrival.</summary>
-    public NavResult PathTo(Vector3 target, float speed) => _enemy.Navigator.MoveTo(target, speed);
+    // The navigator steps with physics and takes the time from its caller; the states call these from their physics tick.
 
-    /// <summary>Walk to a patrol point's area along an A* route.</summary>
-    public NavResult PatrolTo(PatrolPoint point, float speed) => _enemy.Navigator.MoveToArea(point.Area, speed);
+    /// <summary>Pathfind to a fixed point around walls; stops on arrival.</summary>
+    public NavResult PathTo(Vector3 target, float speed) => _enemy.Navigator.WalkTo(target, speed, Time.fixedTime);
+
+    /// <summary>Walk to a patrol point's area.</summary>
+    public NavResult PatrolTo(PatrolPoint point, float speed) => _enemy.Navigator.WalkToArea(point.Area, speed, Time.fixedTime);
 
     /// <summary>
     /// A random spot in a wandered area, at least a quarter of the way across it from here (half a
@@ -462,19 +464,19 @@ public class EnemyMovement
         _faceNextMove = false;
     }
 
-    /// <summary>Walk until within reach of a point, along an A* route.</summary>
-    public NavResult WalkTo(Vector3 point, float reach, float speed) => _enemy.Navigator.MoveToArea(GridArea.Circle(point, reach), speed);
+    /// <summary>Walk until within reach of a point.</summary>
+    public NavResult WalkTo(Vector3 point, float reach, float speed) => _enemy.Navigator.WalkToArea(GridArea.Circle(point, reach), speed, Time.fixedTime);
 
     /// <summary>Chase the player along this floor's shared flow field, or as near as they can get when she stands where the grid has no way in.</summary>
     public void PathToPlayer(float speed)
     {
         PlayerController player = _enemy.Player;
-        if (player != null) _enemy.Navigator.ChaseTo(player.transform, speed, getClose: true);
+        if (player != null) _enemy.Navigator.ChaseTo(player.transform, speed, Time.fixedTime, getClose: true);
     }
 
     /// <summary>
     /// Chase another body along its floor's shared field, which every chaser of it reads (a team
     /// following its checker). Stops and warns once when it is on another floor or no grid.
     /// </summary>
-    public void ChaseTo(Transform target, float speed) => _enemy.Navigator.ChaseTo(target, speed);
+    public void ChaseTo(Transform target, float speed) => _enemy.Navigator.ChaseTo(target, speed, Time.fixedTime);
 }

@@ -105,7 +105,7 @@ public static class SpotFrame
         if (f.Side.HasValue && !new SpotSide(f.Side.Value, f.SideWidth).Contains(BearingOf(stand, f.Centre))) return false;
         if (!IsWalkableAt(f.Grid, stand)) return false;
         if (!f.Reach.TryGetDistance(stand, out _)) return false;
-        if (f.Avoid.HasValue && PathGrid.FlatDistance(stand, f.Avoid.Value) < f.Spacing * 0.5f) return false;
+        if (f.Avoid.HasValue && VelocityUtil.FlatDistance(stand, f.Avoid.Value) < f.Spacing * 0.5f) return false;
         if (f.Fight.IsTakenNear(stand, f.Spacing, f.Who)) return false;
         return true;
     }
@@ -118,13 +118,13 @@ public static class SpotFrame
     public static float Score(in Frame f, Vector3 stand, bool keeping)
     {
         float range = f.Who.Arms.HeldGun.Range;
-        float near = 1f - Mathf.Clamp01(PathGrid.FlatDistance(f.Here, stand) / range);
+        float near = 1f - Mathf.Clamp01(VelocityUtil.FlatDistance(f.Here, stand) / range);
 
         float mid = (f.Near + f.Far) * 0.5f;
         // Floored at half a spacing: a gun whose Min Distance nears its Range has a collapsed band, which would score every
         // spot off the ring by a centimetre as zero.
         float half = Mathf.Max(f.Spacing * 0.5f, (f.Far - f.Near) * 0.5f);
-        float band = keeping ? 1f : 1f - Mathf.Clamp01(Mathf.Abs(PathGrid.FlatDistance(stand, f.Centre) - mid) / half);
+        float band = keeping ? 1f : 1f - Mathf.Clamp01(Mathf.Abs(VelocityUtil.FlatDistance(stand, f.Centre) - mid) / half);
 
         float angle = BearingOf(stand, f.Centre);
         float gap = 180f;
@@ -140,7 +140,7 @@ public static class SpotFrame
         return NearWeight * near + BandWeight * band + SpreadWeight * spread - LineWeight * line;
     }
 
-    public static bool IsWalkableAt(PathGrid grid, Vector3 point) => grid.WorldToCell(point, out Vector2Int cell) && grid.IsWalkable(cell);
+    public static bool IsWalkableAt(PathGrid grid, Vector3 point) => grid.WorldToCell(point, out Vector2Int cell) && grid.IsWalkable(cell, PropRule.Careful);
 
     public static float DistanceToSegment(Vector3 point, Vector3 a, Vector3 b)
     {

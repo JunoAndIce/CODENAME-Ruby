@@ -51,7 +51,7 @@ public static class FiringSpots
         if (grid == null) return null;
         // Forceful, as Aggro's rule is. It only refreshes when read as a route, so ask it to.
         FlowField field = grid.FieldToward(who.PlayerTransform, PropRule.Forceful);
-        field.Refresh();
+        field.Refresh(Time.time);
         return field;
     }
 
@@ -90,7 +90,7 @@ public static class FiringSpots
             // Their own spot is a candidate with a bonus, unless it has gone bad: past the band's far side by more
             // than half a spacing (the target has moved), inside the gun's Min Distance (no slack there: they
             // would walk in, be backed away, and walk in again), or no longer reachable.
-            float ring = PathGrid.FlatDistance(current, target);
+            float ring = VelocityUtil.FlatDistance(current, target);
             if (InKeepBand(ring, bandNear, bandFar, frame.Spacing * 0.5f) && TryScore(frame, current, keeping: true, out float score))
                 Candidates.Add(new Candidate { Spot = current, Score = score + KeepMargin });
         }
@@ -102,7 +102,7 @@ public static class FiringSpots
             {
                 Vector3 candidate = SpotFrame.RingPoint(frame, r, rings, a);
                 // While the target stands still their current spot is one of these points, and it is already in with its bonus.
-                if (hasCurrent && PathGrid.FlatDistance(candidate, current) < 0.01f) continue;
+                if (hasCurrent && VelocityUtil.FlatDistance(candidate, current) < 0.01f) continue;
                 if (TryScore(frame, candidate, keeping: false, out float score))
                     Candidates.Add(new Candidate { Spot = candidate, Score = score });
             }
@@ -155,7 +155,7 @@ public static class FiringSpots
         // straight line there must stay outside it. They are already inside it only while backing away, which is
         // not a walk to a spot.
         float gunMin = f.Near;
-        if (PathGrid.FlatDistance(f.Here, f.Centre) >= gunMin && SpotFrame.DistanceToSegment(f.Centre, f.Here, spot) < gunMin) return false;
+        if (VelocityUtil.FlatDistance(f.Here, f.Centre) >= gunMin && SpotFrame.DistanceToSegment(f.Centre, f.Here, spot) < gunMin) return false;
 
         score = SpotFrame.Score(f, spot, keeping);
         return true;

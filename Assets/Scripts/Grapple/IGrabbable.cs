@@ -9,7 +9,8 @@ public interface IGrabbable
 
     /// <summary>
     /// The chain let go: thrown, flung from a spin, or dropped. The tether has already given the body its velocity, so one
-    /// report covers all three.
+    /// report covers all three; `thrown` is true for a throw or a spin's aimed release, which anyone watching reads as a
+    /// throw, and false for a plain drop.
     /// </summary>
-    void Released();
+    void Released(bool thrown);
 }

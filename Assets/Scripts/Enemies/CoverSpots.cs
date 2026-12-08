@@ -201,7 +201,7 @@ public static class CoverSpots
             // A look spot held on the way is judged by the look's rule (current.ForLook) and kept outright while it passes: a
             // ring spot that beat it on score would turn the slow walk round.
             bool lookHeld = current.ForLook;
-            float ring = PathGrid.FlatDistance(current.Stand, centre);
+            float ring = VelocityUtil.FlatDistance(current.Stand, centre);
             if (FiringSpots.InKeepBand(ring, bandNear, bandFar, frame.Spacing * 0.5f)
                 && TryScore(frame, current.Stand, ask, true, out float score))
             {
@@ -226,7 +226,7 @@ public static class CoverSpots
             {
                 Vector3 candidate = SpotFrame.RingPoint(frame, r, rings, a);
                 // While the pocket stands still their current spot is one of these points, and it is already judged.
-                if (hasCurrent && PathGrid.FlatDistance(candidate, current.Stand) < 0.01f) continue;
+                if (hasCurrent && VelocityUtil.FlatDistance(candidate, current.Stand) < 0.01f) continue;
                 // One cheap ray first: most ring points in a room are open to the pocket, and ranking them by score alone
                 // spent the whole budget on spots with no cover at all.
                 if (TryScore(frame, candidate, ask, false, out float score)
@@ -344,7 +344,7 @@ public static class CoverSpots
         float best = float.PositiveInfinity;
         for (int i = 0; i < exits.Count; i++)
         {
-            float d = PathGrid.FlatDistance(exits[i].Cell, stand);
+            float d = VelocityUtil.FlatDistance(exits[i].Cell, stand);
             if (d >= best) continue;
             best = d;
             nearest = exits[i].Cell;
@@ -390,7 +390,7 @@ public static class CoverSpots
     {
         score = 0f;
         if (!SpotFrame.Admits(f, stand)) return false;
-        if (ask.FarHalf && PathGrid.FlatDistance(stand, f.Centre) < (f.Near + f.Far) * 0.5f) return false;
+        if (ask.FarHalf && VelocityUtil.FlatDistance(stand, f.Centre) < (f.Near + f.Far) * 0.5f) return false;
 
         float bearing = 0f;
         if (ask.Bearing.HasValue)
@@ -424,7 +424,7 @@ public static class CoverSpots
         for (int i = 0; i < exits.Count; i++)
         {
             Vector3 cell = exits[i].Cell;
-            float distance = PathGrid.FlatDistance(cell, stand);
+            float distance = VelocityUtil.FlatDistance(cell, stand);
             if (distance < nearestDistance)
             {
                 nearestDistance = distance;
@@ -476,7 +476,7 @@ public static class CoverSpots
             Vector3 cell = Pool[i];
             float angle = Mathf.Atan2(cell.z - origin.z, cell.x - origin.x);
             int sector = Mathf.Min(ExitBudget - 1, Mathf.FloorToInt((angle + Mathf.PI) / (Mathf.PI * 2f) * ExitBudget));
-            float distance = PathGrid.FlatDistance(cell, point);
+            float distance = VelocityUtil.FlatDistance(cell, point);
             if (distance >= SectorDistance[sector]) continue;
             SectorDistance[sector] = distance;
             SectorBest[sector] = i;

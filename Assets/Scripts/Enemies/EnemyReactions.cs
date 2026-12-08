@@ -278,7 +278,7 @@ public class EnemyReactions
         if (_enemy.Awareness.TryGetNewestRedFact(out RubyFact fact))
         {
             float age = Time.time - fact.Time;
-            float distance = PathGrid.FlatDistance(fact.Position, point);
+            float distance = VelocityUtil.FlatDistance(fact.Position, point);
             // Floors are independent: news of Ruby upstairs says nothing about a thud downstairs, whatever
             // their flat distance. A fact or point on no grid isn't near anything. That isn't warned here
             // because it can't arise unwarned: a point off every grid was warned where it came from (Hear,

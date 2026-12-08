@@ -550,9 +550,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         }
     }
 
-    // Corpses too: a dead enemy stays a body the chain can swing and throw.
-    public bool CanBeGrabbed => true;
-
     /// <summary>On the chain right now. A death mid-swing reads this to stay held.</summary>
     public bool IsHeld => BodyState.IsHeld;
 
@@ -595,7 +592,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         return Fight != null && Fight.TryGetClaim(this, out spot);
     }
 
-    public void EnterGrabbed()
+    void IGrabbable.Grabbed()
     {
         BodyState.PopGun();
         BodyState.NoteHeld();
@@ -604,14 +601,13 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     }
 
     /// <summary>
-    /// Rope let go without a throw (dropped, or the node destroyed): it falls, limp, at the speed it
-    /// had. Let go while spun (`wasSpun`), the grapple has already turned that speed onto Ruby's aim,
-    /// so it flies out along it; otherwise it crumples. A corpse just tumbles.
+    /// The chain let go, having already given the body its velocity: thrown or flung from a spin (`thrown`), it flies on;
+    /// dropped, it crumples at the speed it had. A corpse just tumbles.
     /// </summary>
-    public void EndGrab(bool wasSpun)
+    void IGrabbable.Released(bool thrown)
     {
-        // Let go mid-spin they fly out along her aim, which is a throw to anyone watching. A plain drop isn't.
-        BodyState.NoteReleased(wasSpun);
+        // A throw or a spin's release is a throw to anyone watching. A plain drop isn't.
+        BodyState.NoteReleased(thrown);
         if (Health.IsDead)
         {
             Dead.LetGo(Body.linearVelocity);
@@ -619,24 +615,10 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         }
         if (_state.Current != Grabbed) return;
 
+        // Flattened, keeping speed: an upward throw redirects along the floor, so throw distance depends on the throw's
+        // strength, never its angle.
         Ragdoll.Launch(VelocityUtil.Flatten(Body.linearVelocity));
-        _state.SetState(Ragdoll, wasSpun ? "let go mid-spin by the chain" : "dropped by the chain");
-    }
-
-    public void Release(Vector3 velocity)
-    {
-        BodyState.NoteReleased(true);
-        if (Health.IsDead)
-        {
-            Dead.LetGo(velocity);
-            return;
-        }
-        if (_state.Current != Grabbed) return;
-
-        // Flattened, keeping speed: an upward throw redirects along the floor, so throw
-        // distance depends on the throw's strength, never its angle.
-        Ragdoll.Launch(VelocityUtil.Flatten(velocity));
-        _state.SetState(Ragdoll, "thrown");
+        _state.SetState(Ragdoll, thrown ? "thrown by the chain" : "dropped by the chain");
     }
 
     /// <summary>Forwards to EnemyMovement.MoveToward; IPathAgent needs it here.</summary>

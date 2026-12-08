@@ -40,6 +40,7 @@ public sealed class Tether : IDisposable
     private readonly GrappleNode _node;
     private readonly Rigidbody _host;
     private readonly IGrabbable _grabbable;
+    private bool _thrown;   // a throw or an aimed release sent the host, for Released
     private readonly bool _hasHost;
     private readonly CollisionDetectionMode _hostCollisionMode;
     private readonly float _maxChainLength;
@@ -321,6 +322,7 @@ public sealed class Tether : IDisposable
         }
         if (HostGone) return;   // the grapple lets go of a host that's gone
         _catchUp = 0f;          // replaced with the throw, so nothing is left to take back
+        _thrown = true;
         float invPlayer = 1f / _player.mass, invHost = 1f / _host.mass;
         _host.WakeUp();
         VelocityUtil.SetFlatVelocity(_host, Flat(aimDirection).normalized * (impulse * invHost / (invPlayer + invHost)));
@@ -337,6 +339,7 @@ public sealed class Tether : IDisposable
         }
         if (HostGone) return;   // the grapple lets go of a host that's gone
         _catchUp = 0f;          // its speed is turned onto the aim, so nothing is left to take back
+        _thrown = true;
         float speed = Flat(_host.linearVelocity).magnitude;
         VelocityUtil.SetFlatVelocity(_host, Flat(aimDirection).normalized * speed);
     }
@@ -447,6 +450,6 @@ public sealed class Tether : IDisposable
         }
         // Last, after any throw or aimed release has set the velocity. Told whenever it still exists, even when only the
         // node went away, or it would stay held for good; a destroyed one has no one left to tell.
-        if (_grabbable is UnityEngine.Object alive && alive != null) _grabbable.Released();
+        if (_grabbable is UnityEngine.Object alive && alive != null) _grabbable.Released(_thrown);
     }
 }

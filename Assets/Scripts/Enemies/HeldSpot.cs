@@ -23,7 +23,7 @@ public sealed class HeldSpot
     /// </summary>
     public bool Take(Vector3 spot)
     {
-        bool fresh = !Has || PathGrid.FlatDistance(spot, Spot) > 0.01f;
+        bool fresh = !Has || VelocityUtil.FlatDistance(spot, Spot) > 0.01f;
         if (fresh) At = false;
         Spot = spot;
         Has = true;
@@ -51,7 +51,7 @@ public sealed class HeldSpot
     /// <summary>Whether they stand on it this step: shoved past Leave off it, they no longer do and walk back.</summary>
     public bool StillAt(Vector3 position)
     {
-        if (At && PathGrid.FlatDistance(position, Spot) > Leave) At = false;
+        if (At && VelocityUtil.FlatDistance(position, Spot) > Leave) At = false;
         return At;
     }
 }

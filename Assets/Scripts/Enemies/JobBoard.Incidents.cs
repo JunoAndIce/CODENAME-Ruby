@@ -196,13 +196,13 @@ public partial class JobBoard
         if (found == GroundFound.Nearest)
         {
             forTeam = false;
-            DebugLog.Info($"{job}'s place {job.Point} has no way in that {who.name} can reach, on its side or otherwise, so they walk to the nearest ground in sight of it they can reach, {start} ({PathGrid.FlatDistance(job.Point, start):0.#} m off), and spread out from there. It is their alone, not kept for the team.", who);
+            DebugLog.Info($"{job}'s place {job.Point} has no way in that {who.name} can reach, on its side or otherwise, so they walk to the nearest ground in sight of it they can reach, {start} ({VelocityUtil.FlatDistance(job.Point, start):0.#} m off), and spread out from there. It is their alone, not kept for the team.", who);
             return true;
         }
 
         job.SetStart(start);
         if (found == GroundFound.Preferred)
-            DebugLog.Info($"{job}'s place {job.Point} has no way in, so its members walk to the nearest of its area's ground they can reach, {start} ({PathGrid.FlatDistance(job.Point, start):0.#} m off), and spread out from there.", who);
+            DebugLog.Info($"{job}'s place {job.Point} has no way in, so its members walk to the nearest of its area's ground they can reach, {start} ({VelocityUtil.FlatDistance(job.Point, start):0.#} m off), and spread out from there.", who);
         return true;
     }
 

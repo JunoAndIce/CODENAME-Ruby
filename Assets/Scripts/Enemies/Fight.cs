@@ -105,12 +105,12 @@ public class Fight
         foreach (KeyValuePair<EnemyController, Vector3> claim in _claims)
         {
             if (claim.Key == null || claim.Key == except) continue;
-            if (PathGrid.FlatDistance(claim.Value, point) < spacing) return true;
+            if (VelocityUtil.FlatDistance(claim.Value, point) < spacing) return true;
         }
         foreach (KeyValuePair<EnemyController, CoverSpot> claim in _cover)
         {
             if (claim.Key == null || claim.Key == except) continue;
-            if (PathGrid.FlatDistance(claim.Value.Stand, point) < spacing) return true;
+            if (VelocityUtil.FlatDistance(claim.Value.Stand, point) < spacing) return true;
         }
         return false;
     }
@@ -142,17 +142,17 @@ public class Fight
     public FlowField PocketReach(HidingPocket pocket)
     {
         if (Floor == null) return null;
-        _pocketReach ??= new FlowField(Floor, PropRule.Forceful);
-        if (!_pocketReachFlooded || PathGrid.FlatDistance(_pocketReachFrom, pocket.Origin) > 0.01f)
+        _pocketReach ??= new FlowField(Floor, PropRule.Forceful, null);
+        if (!_pocketReachFlooded || VelocityUtil.FlatDistance(_pocketReachFrom, pocket.Origin) > 0.01f)
         {
-            _pocketReach.Flood(pocket.Origin);
+            _pocketReach.Flood(pocket.Origin, Floor.MaxFlowDistance);
             _pocketReachFrom = pocket.Origin;
             _pocketReachFlooded = true;
         }
         else
         {
             // A rebake can re-flood it here and lose the goal, so the check below covers this branch too.
-            _pocketReach.Refresh();
+            _pocketReach.Refresh(Time.time);
         }
 
         if (_pocketReach.HasGoal) return _pocketReach;
@@ -313,7 +313,7 @@ public class Fight
         _failedFactPosition = fact.Position;
     }
 
-    public bool PlanFailedFor(RubyFact fact) => _hasFailedFact && fact.Time == _failedFactTime && PathGrid.FlatDistance(fact.Position, _failedFactPosition) <= 0.01f;
+    public bool PlanFailedFor(RubyFact fact) => _hasFailedFact && fact.Time == _failedFactTime && VelocityUtil.FlatDistance(fact.Position, _failedFactPosition) <= 0.01f;
 
     /// <summary>
     /// The place Ruby went down behind cover that the fight holds (HidingPocket), or null. Only the board sets it, in

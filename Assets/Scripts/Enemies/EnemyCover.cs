@@ -433,7 +433,7 @@ public class EnemyCover
         Vector3 forward = _enemy.transform.forward;
         forward.y = 0f;
         Vector3 position = _enemy.transform.position;
-        Vector3 aim = position + forward.normalized * PathGrid.FlatDistance(position, _aimTarget);
+        Vector3 aim = position + forward.normalized * VelocityUtil.FlatDistance(position, _aimTarget);
         aim.y = _aimTarget.y;
         AimPoint = aim;
     }
@@ -556,7 +556,7 @@ public class EnemyCover
         {
             EnemyController mate = members[i];
             if (mate == null || mate == _enemy || mate.Health.IsDead) continue;
-            float d = PathGrid.FlatDistance(position, mate.transform.position);
+            float d = VelocityUtil.FlatDistance(position, mate.transform.position);
             if (d >= best) continue;
             best = d;
             nearest = mate;
@@ -596,13 +596,13 @@ public class EnemyCover
     // half a metre short can be out of the shield. A walk that cannot get there drops the spot and asks for another.
     private void Approach(Vector3 place, bool exact, Vector3 faceAt, bool inSight)
     {
-        float distance = PathGrid.FlatDistance(_enemy.transform.position, place);
+        float distance = VelocityUtil.FlatDistance(_enemy.transform.position, place);
         float speed = _enemy.PatrolSpeed * _enemy.CoverMoveFactor;
 
         if (exact)
         {
             if (distance > StepRange) _stepGaveUp = false;
-            if (distance <= Exact || (_stepGaveUp && PathGrid.FlatDistance(place, _stepFor) < 0.01f))
+            if (distance <= Exact || (_stepGaveUp && VelocityUtil.FlatDistance(place, _stepFor) < 0.01f))
             {
                 _settled = true;
                 Hold(inSight, faceAt);
@@ -650,7 +650,7 @@ public class EnemyCover
     // good, so after StepStuckTime without gaining ground they watch from where they stand, and say so.
     private void Step(Vector3 place, float distance, float speed, Vector3 faceAt, bool inSight)
     {
-        if (PathGrid.FlatDistance(place, _stepFor) > 0.01f)
+        if (VelocityUtil.FlatDistance(place, _stepFor) > 0.01f)
         {
             _stepFor = place;
             _stepBest = float.PositiveInfinity;
@@ -721,7 +721,7 @@ public class EnemyCover
         float best = float.PositiveInfinity;
         foreach (PocketExit candidate in _pocket.Exits)
         {
-            float d = PathGrid.FlatDistance(position, candidate.Cell);
+            float d = VelocityUtil.FlatDistance(position, candidate.Cell);
             if (d >= best) continue;
             best = d;
             exit = candidate.Cell;
@@ -738,9 +738,9 @@ public class EnemyCover
             foreach (Vector2Int step in PathGrid.Steps)
             {
                 Vector2Int next = exitCell + step;
-                if (Hidden.Contains(next) || !grid.IsWalkable(next)) continue;
+                if (Hidden.Contains(next) || !grid.IsWalkable(next, PropRule.Careful)) continue;
                 Vector3 world = grid.CellToWorld(next);
-                float d = PathGrid.FlatDistance(position, world);
+                float d = VelocityUtil.FlatDistance(position, world);
                 if (d >= best) continue;
                 best = d;
                 _corner = world;
@@ -824,8 +824,8 @@ public class EnemyCover
                 DebugLog.Info($"{_enemy.name} has found cover round the pocket after holding without: they walk to it.", _enemy);
             }
             _noCover = false;
-            if (!_hasCover || PathGrid.FlatDistance(spot.Stand, _cover.Stand) > 0.01f)
-                DebugLog.Info($"{_enemy.name} {(look ? "moves to another cover for a new look," : "takes cover")} {PathGrid.FlatDistance(spot.Stand, _pocket.Centre):0.#} m from the pocket, {(spot.Low ? "low: they see over it" : "tall: they step out to see")}.", _enemy);
+            if (!_hasCover || VelocityUtil.FlatDistance(spot.Stand, _cover.Stand) > 0.01f)
+                DebugLog.Info($"{_enemy.name} {(look ? "moves to another cover for a new look," : "takes cover")} {VelocityUtil.FlatDistance(spot.Stand, _pocket.Centre):0.#} m from the pocket, {(spot.Low ? "low: they see over it" : "tall: they step out to see")}.", _enemy);
             if (look)
             {
                 _lookSince = Time.time;
@@ -881,7 +881,7 @@ public class EnemyCover
             if (_firing.Take(spot) && _firingHold != _pocket.HoldId)
             {
                 _firingHold = _pocket.HoldId;
-                DebugLog.Info($"{_enemy.name} has no cover and takes a firing spot {PathGrid.FlatDistance(spot, centre):0.#} m from the pocket.", _enemy);
+                DebugLog.Info($"{_enemy.name} has no cover and takes a firing spot {VelocityUtil.FlatDistance(spot, centre):0.#} m from the pocket.", _enemy);
             }
             return;
         }
@@ -938,7 +938,7 @@ public class EnemyCover
         Vector3 position = _enemy.transform.position;
         foreach (PocketExit exit in _pocket.Exits)
         {
-            float d = PathGrid.FlatDistance(position, exit.Cell);
+            float d = VelocityUtil.FlatDistance(position, exit.Cell);
             if (d >= best) continue;
             best = d;
             _aimTarget = exit.Cell;

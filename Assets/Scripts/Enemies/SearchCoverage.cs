@@ -188,7 +188,7 @@ public class SearchCoverage
             if (blocks > fewestBlocks) continue;
             // A walk is never shorter than the crow: a point already farther in a straight line than the best walk so
             // far can't beat it, so it isn't read, and the flood never has to spread out to it.
-            float crow = PathGrid.FlatDistance(from, candidate);
+            float crow = VelocityUtil.FlatDistance(from, candidate);
             if (blocks == fewestBlocks && nearestReached && crow >= nearest) continue;
             float metres = 0f;
             bool reached = walk != null && walk.TryGetDistance(candidate, out metres) && metres <= bound;
@@ -248,7 +248,7 @@ public class SearchCoverage
         for (int i = 0; i < RecheckTries; i++)
         {
             Vector3 candidate = ground[Random.Range(0, ground.Count)];
-            float distance = PathGrid.FlatDistance(from, candidate);
+            float distance = VelocityUtil.FlatDistance(from, candidate);
             if (distance < minDistance || distance <= farthest || NearAnotherClaim(who, candidate)) continue;
             farthest = distance;
             point = candidate;
@@ -262,7 +262,7 @@ public class SearchCoverage
     private bool NearAnotherClaim(EnemyController who, Vector3 candidate)
     {
         foreach (KeyValuePair<EnemyController, Vector3> claim in _claims)
-            if (claim.Key != who && PathGrid.FlatDistance(claim.Value, candidate) < ClaimSpacing) return true;
+            if (claim.Key != who && VelocityUtil.FlatDistance(claim.Value, candidate) < ClaimSpacing) return true;
         return false;
     }
 

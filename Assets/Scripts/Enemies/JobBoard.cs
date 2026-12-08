@@ -278,10 +278,10 @@ public partial class JobBoard
     // FindMatch ranks ahead of a match by Job Match Radius alone.
     private bool Covers(GroupJob job, Vector3 point, out float distance, out bool inRoom)
     {
-        distance = PathGrid.FlatDistance(job.Point, point);
+        distance = VelocityUtil.FlatDistance(job.Point, point);
         if (job.Area != null)
             for (int i = 0; i < job.Area.Places.Count; i++)
-                distance = Mathf.Min(distance, PathGrid.FlatDistance(job.Area.Places[i], point));
+                distance = Mathf.Min(distance, VelocityUtil.FlatDistance(job.Area.Places[i], point));
         inRoom = false;
         // One emptied mid-walk is only waiting to be removed.
         if (!job.IsOpen) return false;

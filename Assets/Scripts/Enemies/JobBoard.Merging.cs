@@ -72,7 +72,7 @@ public partial class JobBoard
     private void Merge(GroupJob older, GroupJob younger, Room shared)
     {
         // Built inside the call, so it compiles away with the rest of the line when logging is off.
-        DebugLog.Info($"{younger} is about the same place as {older} ({(shared != null ? $"both search {shared.name}" : $"{PathGrid.FlatDistance(older.Point, younger.Point):0.#} m apart")}): they merge into {older}.", _intel);
+        DebugLog.Info($"{younger} is about the same place as {older} ({(shared != null ? $"both search {shared.name}" : $"{VelocityUtil.FlatDistance(older.Point, younger.Point):0.#} m apart")}): they merge into {older}.", _intel);
 
         // Taken before anything changes: Leave empties the younger as it goes.
         _moving.Clear();
@@ -125,7 +125,7 @@ public partial class JobBoard
                 who.Searching.Dismiss($"{older} has no room for them and no open spot {ExtraSpotNear:0.#} to {ExtraSpotFar:0.#} m from {older.Point} was found in {ExtraSpotTries} tries that no other job covers or shares a room with (or the place is on no grid), so they go back to patrol");
                 continue;
             }
-            DebugLog.Info($"{who.name} has no room on {older}: they search {spot} ({PathGrid.FlatDistance(older.Point, spot):0.#} m from it) instead.", who);
+            DebugLog.Info($"{who.name} has no room on {older}: they search {spot} ({VelocityUtil.FlatDistance(older.Point, spot):0.#} m from it) instead.", who);
             StartJob(who, new Incident(spot, older.Reason, older.Priority), JobKind.Search, searchArea);
         }
         _extras.Clear();
@@ -151,7 +151,7 @@ public partial class JobBoard
         var area = GridArea.Circle(older.Point, ExtraSpotFar);
         for (int attempt = 0; attempt < ExtraSpotTries; attempt++)
         {
-            if (!grid.RandomSpotInArea(area, older.Point, ExtraSpotNear, out spot)) continue;
+            if (!grid.RandomSpotInArea(area, older.Point, ExtraSpotNear, PropRule.Careful, out spot)) continue;
             if (FindMatch(spot) != null) continue;
             var candidate = new SearchArea(spot, _intel.SearchAreaRadius, _intel);
             if (AnyJobSharesRoom(candidate)) continue;

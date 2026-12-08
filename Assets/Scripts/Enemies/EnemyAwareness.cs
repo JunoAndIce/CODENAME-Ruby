@@ -203,7 +203,7 @@ public class EnemyAwareness
             DebugLog.Info($"{_enemy.name} finds no ground ahead of where they lost Ruby, {fact.Position}, along her heading: they hunt that spot itself.", _enemy);
             return fact.Position;
         }
-        DebugLog.Info($"{_enemy.name} guesses Ruby went to {best}, {PathGrid.FlatDistance(best, fact.Position):0.#} m on from {fact.Position} along her heading ({speed:0.#} m/s).", _enemy);
+        DebugLog.Info($"{_enemy.name} guesses Ruby went to {best}, {VelocityUtil.FlatDistance(best, fact.Position):0.#} m on from {fact.Position} along her heading ({speed:0.#} m/s).", _enemy);
         return best;
     }
 

@@ -132,7 +132,7 @@ public class HidingPocket
         {
             bool known = false;
             for (int j = 0; j < _holdCells.Count && !known; j++)
-                known = PathGrid.FlatDistance(_holdCells[j], previous._holdCells[i]) < 0.01f;
+                known = VelocityUtil.FlatDistance(_holdCells[j], previous._holdCells[i]) < 0.01f;
             if (!known) _holdCells.Add(previous._holdCells[i]);
         }
     }
@@ -189,7 +189,7 @@ public class HidingPocket
     /// Whether this pocket was made from that fact. Position as well as time, as HuntPlan.IsFrom: two facts in one
     /// frame (a sighting and a mate's call-out) can share a time.
     /// </summary>
-    public bool IsFrom(RubyFact fact) => fact.Time == Fact.Time && PathGrid.FlatDistance(fact.Position, Fact.Position) <= 0.01f;
+    public bool IsFrom(RubyFact fact) => fact.Time == Fact.Time && VelocityUtil.FlatDistance(fact.Position, Fact.Position) <= 0.01f;
 
     /// <summary>
     /// Whether they know Ruby went down here: their newest fact about her is the one it was made from (they saw her
@@ -219,7 +219,7 @@ public class HidingPocket
     public bool Near(Vector3 point, float reach)
     {
         for (int i = 0; i < _vanishes.Count; i++)
-            if (PathGrid.FlatDistance(_vanishes[i], point) <= reach) return true;
+            if (VelocityUtil.FlatDistance(_vanishes[i], point) <= reach) return true;
         return false;
     }
 
@@ -240,7 +240,7 @@ public class HidingPocket
             for (int dz = -StandSearch; dz <= StandSearch; dz++)
             {
                 if (!_groundIndex.TryGetValue(new Vector2Int(at.x + dx, at.y + dz), out int i)) continue;
-                float d = PathGrid.FlatDistance(_ground[i], point);
+                float d = VelocityUtil.FlatDistance(_ground[i], point);
                 if (d >= bestDistance) continue;
                 bestDistance = d;
                 best = i;
@@ -278,10 +278,10 @@ public class HidingPocket
         // snap somewhere arbitrary or reach nothing. As AggroState.Exit does for a search, the nearest ground a member
         // can reach stands in for it. Asked before the flood: it floods the member's own field, not the scratch one.
         Vector3 origin = v;
-        if (grid.WorldToCell(v, out Vector2Int vCell) && !grid.IsWalkable(vCell))
+        if (grid.WorldToCell(v, out Vector2Int vCell) && !grid.IsWalkable(vCell, PropRule.Careful))
         {
             EnemyController asker = Nearest(Eyes, v);
-            if (asker == null || !asker.Navigator.TryGetNearestReachable(v, out Vector3 reachable))
+            if (asker == null || !asker.Navigator.TryNearestReachable(v, out Vector3 reachable))
             {
                 Debug.LogWarning($"{fight} can't hold where Ruby went down, {v}: it is blocked on the grid (tight against something) and {(asker == null ? "no member in Aggro is left to reach ground near it" : $"{asker.name} can reach no ground near it")}. They cover the ways out instead.", intel);
                 return false;
@@ -384,7 +384,7 @@ public class HidingPocket
                 {
                     if (dx == 0 && dz == 0) continue;
                     var next = new Vector2Int(cell.x + dx, cell.y + dz);
-                    if (!_groundIndex.ContainsKey(next) && _grid.IsWalkable(next)) runsOn = true;
+                    if (!_groundIndex.ContainsKey(next) && _grid.IsWalkable(next, PropRule.Careful)) runsOn = true;
                 }
             if (runsOn) _runOnCells.Add(_ground[i]);
         }
@@ -486,7 +486,7 @@ public class HidingPocket
                     {
                         if (!_hidden[j] && seen < 0) seen = j;
                     }
-                    else if (!runsOn && _grid.IsWalkable(next))
+                    else if (!runsOn && _grid.IsWalkable(next, PropRule.Careful))
                     {
                         runsOn = true;
                         open = next;
@@ -497,7 +497,7 @@ public class HidingPocket
             var exit = new PocketExit(_ground[i], runsOn);
             if (!runsOn) exit.Watcher = _seer[seen];
             _exits.Add(exit);
-            _exitOpens.Add(runsOn ? Raise(_grid.StandPoint(open), height) : default);
+            _exitOpens.Add(runsOn ? Raise(_grid.StandPoint(open, PropRule.Careful), height) : default);
         }
         SeenWhole = _cells.Count == 0;
 
@@ -580,7 +580,7 @@ public class HidingPocket
         float best = float.PositiveInfinity;
         foreach (EnemyController member in members)
         {
-            float d = PathGrid.FlatDistance(member.transform.position, point);
+            float d = VelocityUtil.FlatDistance(member.transform.position, point);
             if (d >= best) continue;
             best = d;
             nearest = member;

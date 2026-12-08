@@ -48,9 +48,7 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
     private Vector3 _moveVelocity;
     private Vector3 _knockback;  // a push carried on top of the move, fading on its own
     private bool _hasMoveLimit;  // set by the grapple each step it applies, used once
-    private Vector3 _limitOutward;
-    private float _limitSlackSpeed;
-    private float _limitDragFraction;
+    private WalkLimit _walkLimit;
     private Vector3 _aimPoint;
     // Gamepad: the reticle relative to her, so it moves with her and stays put when the stick rests.
     private Vector3 _reticleOffset;
@@ -71,10 +69,6 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
     private bool _downed;        // knocked down: physics owns the body until she gets up, or revives if dead
     private float _deadFor;      // how long she's been dead, toward Restart Delay
     private bool _restarting;    // the reload is asked for: asked once, it lands within a frame or two
-    // Where and how she started the level, for a revive with no Revive Point, and her bullets then.
-    // Her right hand, which the chain is drawn from: the revolver is in her left (her animator's
-    // Gun Hand), so the right is free. Found at start; null if the model has no humanoid right hand.
-    private Transform _chainHand;
 
     public Vector3 AimPoint => _aimPoint;
 
@@ -83,8 +77,6 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
     /// she can shoot over doesn't shield). NaN, with an error at Awake, when she has no GunController or it has no Fire Point.
     /// </summary>
     public float MuzzleHeight => _gun != null && _gun._firePoint != null ? _gun._firePoint.position.y - transform.position.y : float.NaN;
-    // Without a hand (logged at start) the chain is drawn from her centre, so it still shows.
-    public Vector3 ChainHand => _chainHand != null ? _chainHand.position : _myRigidbody.worldCenterOfMass;
     public bool TriggerPressed => _triggerPressed;
     /// <summary>False while knocked down, or while a throw charges, when left click is the throw rather than a shot.</summary>
     public bool CanShoot => !_downed && (_grapple == null || !_grapple.BlocksGun);
@@ -131,7 +123,6 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
             Debug.LogError($"{name} has no IRagdollBody (SkeletonRagdollBody) — a knockdown can't ragdoll her.", this);
 
         _facing = transform.rotation;
-        FindChainHand();
 
         if (_grapple == null)
             Debug.LogError($"{name} has no GrappleController, so the gamepad reticle has no chain length to ring her at: it sits on her until one is added.", this);
@@ -151,23 +142,6 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
         if (_reticle == null) return;
         if (_downed) _reticle.Hide();
         else _reticle.Show(_aimPoint);
-    }
-
-    // Looked up on the humanoid rig rather than wired in the Inspector, so a new model needs no
-    // setup. A model without one is reported, never quietly drawn from somewhere else.
-    private void FindChainHand()
-    {
-        Animator animator = GetComponentInChildren<Animator>();
-        string problem = animator == null ? "no Animator under her"
-            : !animator.isHuman ? $"her Animator ({animator.name}) isn't humanoid"
-            : null;
-        if (problem == null)
-        {
-            _chainHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-            if (_chainHand == null) problem = $"her Animator ({animator.name}) has no right hand bone mapped";
-        }
-        if (problem != null)
-            Debug.LogError($"{name}: can't find her right hand for the chain ({problem}), so the chain is drawn from her centre.", this);
     }
 
     /// <summary>
@@ -210,6 +184,8 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
         _facing = transform.rotation;   // she gets up facing wherever she fell, not where she aimed before
         _downed = false;
         _knockback = Vector3.zero;
+        // StandDown switched the grapple off when she went down.
+        if (_grapple != null) _grapple.enabled = true;
     }
 
     // Dead, the level starts over as it began (the user's ruling, 2026-11-26): the scene is loaded again, so every
@@ -364,13 +340,11 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
 
         // The push rides on the move and passes the same limits, so a wall, a heavy body or the rope
         // stops it like a step she took.
-        Vector3 move = PushLimit.Limit(_capsule, _moveVelocity + _knockback);
+        Vector3 move = PushLimit.Limit(_capsule, _moveVelocity + _knockback, null);
         _knockback = Vector3.MoveTowards(_knockback, Vector3.zero, _knockbackDeceleration * Time.fixedDeltaTime);
         if (_hasMoveLimit)
         {
-            float outward = Vector3.Dot(move, _limitOutward);
-            float allowed = Mathf.Max(0f, _limitSlackSpeed + _limitDragFraction * outward);
-            if (outward > allowed) move -= _limitOutward * (outward - allowed);
+            move = _walkLimit.Apply(move);
             _hasMoveLimit = false;
         }
         VelocityUtil.SetFlatVelocity(_myRigidbody, move);
@@ -378,11 +352,9 @@ public class PlayerController : MonoBehaviour, IGrappleUser, ICameraTarget, IKno
         _myRigidbody.MoveRotation(_facing);
     }
 
-    public void LimitMove(Vector3 outward, float slackSpeed, float dragFraction)
+    public void LimitMove(WalkLimit limit)
     {
         _hasMoveLimit = true;
-        _limitOutward = outward;
-        _limitSlackSpeed = slackSpeed;
-        _limitDragFraction = dragFraction;
+        _walkLimit = limit;
     }
 }

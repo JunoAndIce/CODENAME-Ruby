@@ -243,7 +243,7 @@ public static class CoverRoles
         System.Array.Clear(open, 0, open.Length);
         if (!FiringSpots.TryGetBand(who, out float near, out float far)) return false;
 
-        float ring = Mathf.Clamp(PathGrid.FlatDistance(position, centre), near, far);
+        float ring = Mathf.Clamp(VelocityUtil.FlatDistance(position, centre), near, far);
         // The picker's frame, for its rings only: SpotFrame.Begin also collects the fight mates, which a pinch test has no use for.
         var frame = new SpotFrame.Frame { Who = who, Grid = grid, Reach = reach, Centre = centre, Here = position, Near = near, Far = far, Spacing = who.SpotSpacing };
         for (int s = 0; s < Sides; s++)

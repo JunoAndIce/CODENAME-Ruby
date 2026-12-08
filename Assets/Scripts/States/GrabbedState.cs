@@ -3,7 +3,7 @@
 /// stays dynamic: the tether solver moves its host by writing velocity, and a kinematic body
 /// silently ignores assigned velocity, so the enemy would hang frozen in place instead of being
 /// dragged when the player walks off at full chain length. Leaves on a throw (Release → Ragdoll),
-/// a drop (EndGrab), or death.
+/// a drop (IGrabbable.Released), or death.
 /// </summary>
 public class GrabbedState : EnemyStateBase
 {
