@@ -130,7 +130,7 @@ public class EnemyReactions
             return true;
         }
 
-        _enemy.BeginSearch(new SearchRequest(incident, walkThere));
+        _enemy.BeginSearch(new SearchRequest(incident, walkThere), $"checks {incident.Reason} at {incident.Point}");
         DebugLog.Info($"{_enemy.name} starts a search at {incident.Point}: {incident.Reason} at priority {incident.Priority}.", _enemy);
         return true;
     }
@@ -164,7 +164,7 @@ public class EnemyReactions
         Vector3 ruby = _enemy.Player.transform.position;
         _enemy.Memory.Learn(new RubyFact(ruby, Time.time, Knowledge.Heard));
         BecomeWary();
-        if (_enemy.Alert())
+        if (_enemy.Alert($"saw {victim.name} {how}"))
             DebugLog.Info($"{_enemy.name} sees {victim.name} {how}: they go for Ruby at {ruby}.", _enemy);
     }
 
@@ -242,7 +242,7 @@ public class EnemyReactions
         _enemy.Memory.Learn(new RubyFact(ruby.transform.position, Time.time, Knowledge.Heard));
         DebugLog.Info($"{_enemy.name}: Enemies have been disturbed too much! ({count} disturbances in {_enemy.DistractionMemory:0.#}s, the last {last}); they go after Ruby at {ruby.transform.position}, and sees her only once she is in their view.", _enemy);
         _enemy.ProvokedUnseen = true;
-        if (_enemy.Alert()) return;
+        if (_enemy.Alert("provoked too often: goes after Ruby")) return;
 
         // Investigate only counts in Searching, so Alert can't refuse them; if a later route ever calls this
         // where it can, the flag mustn't wait on a state change that isn't coming.

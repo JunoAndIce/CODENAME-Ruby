@@ -7,23 +7,26 @@ Split out of `CLAUDE.md` to keep the per-prompt context small. Read it before ch
 Moved here from `CLAUDE.md` (2026-11-24), which keeps the rules in short.
 
 [StateMachine.cs](../../Assets/Scripts/Core/StateMachine/StateMachine.cs) is generic; the enemy runs on it.
-It keys nodes **by `Type`**, so there is exactly one instance per state class per machine — state
-objects are constructed once in `Awake` and reused, never allocated per transition.
+It keys states **by `Type`**, so there is exactly one instance per state class per machine — state
+objects are constructed once in `Awake` and reused, never allocated per transition. Handing it a second
+instance of a class it already has throws, rather than quietly using the first.
 
 Two ways in:
 
 - **Declared transitions.** The whole enemy graph is built in one place —
-  `EnemyController.BuildTransitions()` — as `At(from, to, predicate)` / `Any(to, predicate)` pairs,
-  where predicates are `FuncPredicate` lambdas polled each `Tick`. **States never name other
+  `EnemyController.BuildTransitions()` — as `At(from, to, when, why)` / `Any(to, when, why)` rows,
+  where `when` is a `Func<bool>` polled each `Tick` and `why` says what the row means ("sees Ruby").
+  **States never name other
   states.** A state exposes a bool (`AggroState.LostPlayer`, `SearchingState.Finished`) and the
   table reads it. **The table's order is its priority:** the machine keeps transitions in lists, tries
-  the any-state ones first (`Any(Dead, ...)`), then the current state's in the order they were added,
-  and the first whose condition holds wins. So a row's place in `BuildTransitions` is a rule: the
+  the any-state ones first (`Any(Dead, ...)`, skipped while already in their target so they can't hold
+  that state's own rows back), then the current state's in the order they were added, and the first
+  whose condition holds wins. So a row's place in `BuildTransitions` is a rule: the
   Aggro rows are listed before the Rearm ones so an unarmed enemy who sees Ruby takes Aggro first
   (which hands on to Rearm). Move a row and you change who wins. The machine transitions first and
   ticks the state after, inside `Update`.
 - **External `SetState`.** Things done *to* an actor can't be polled for, so they bypass the table:
-  `EnemyController.Alert()` (damaged, or told by word of mouth), `BeginSearch()` (starts a search
+  `EnemyController.Alert(why)` (damaged, or told by word of mouth), `BeginSearch(request, why)` (starts a search
   from Idle or Patrol: reached through `Investigate` and `FollowJob`, see [enemy-searching-and-jobs.md](enemy-searching-and-jobs.md)),
   `EnterGrabbed()`, `EndGrab()` (rope let go without a throw: flings or spins in place),
   `Release()` (thrown), `KnockDown()` (a hit at Knockdown Speed). These guard on current state
@@ -33,13 +36,27 @@ Two ways in:
 `StateMachine.Changed` reports every change, the table's and `SetState`'s alike, as (from, to) between
 the old state's Exit and the new one's Enter. It is for state the owner keeps across several states,
 which no one Exit can clear because Exit doesn't know where it goes: `EnemyController` uses it to drop
-`ProvokedUnseen` on any way out of the hunt (see the Aggro section below).
+`ProvokedUnseen` on any way out of the hunt (see the Aggro section below). An Exit or a `Changed` handler
+that calls `SetState` throws: its change would run inside this one, entering the new state from one
+already left.
+
+**Every change carries its reason.** A row's `why`, or the one `SetState` was given, is in
+`StateMachine.Reason` before `Changed` is raised, and `EnemyController.OnStateChanged` logs each change
+as `Enemy (2): Patrol → Aggro: sees Ruby` through `DebugLog.Info`, so a change nobody expected can be
+traced to the one decision that made it.
 
 AI states (Idle/Patrol/Searching/Aggro/Rearm) are told apart from **overrides** (Grabbed/Ragdoll/Dead)
 that are imposed externally by `EnemyStateBase.IsOverride`, and every "can they act?" test reads
 `EnemyController.IsOverridden`, not a repeated `is GrabbedState or RagdollState or DeadState`.
 `KnockDown` keeps its own set, which differs (it lets a getting-up Ragdoll be floored again). The enemy
 plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
+
+#### State marks
+
+`EnemyController` reads `EnemyStateBase.Mark` from the current state each frame and shows it above the enemy with
+`StateMark`. Aggro and Rearm show a red `!`; Searching shows a yellow `?`; Idle, Patrol and overrides show none.
+The mark is a collider-free code-built `TextMesh`, independent of the body rotation, so it remains readable from above
+and cannot interfere with sight or bullets. Its font or shader setup reports one error if unavailable.
 
 #### Enemy AI
 
@@ -184,12 +201,12 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       2026-11-26, spec `2026-11-26-converge.md`) replaces this whenever the plan is made from news of where she is now:
       the newest fact is Heard (always her own position at that moment: her gunshot or whip, a grab seen, a provoked
       officer told) or a fight mate has her in contact (`FightBoard.PlanHunt`, which also rebuilds the plan when only
-      the mode changes). The same flood and routes are then ways **in**: each hunter takes a reaction pause of their
-      own (Reaction Time Min to Max) turned toward her, runs at Chase Speed to their way in and on to her spot, so they
+      the mode changes). The same flood and routes are then ways **in**: each hunter sets off at once (the user,
+      2026-12-08: the reaction pause it began with went) at Chase Speed to their way in and on to her spot, so they
       come at her from several sides, nobody waiting for a mate. One nearer her than their way in, or who can't reach
       it, goes straight for her; at her spot (or unable to reach it) they look round and Lose Sight Time runs as for
       any hunt. The converge is kept across the plan's rebuilds at each call-out and ends at the first step that isn't
-      one (seeing her, a hold, a hunt plan again), so the next starts with its own pause. With a mate in contact the
+      one (seeing her, a hold, a hunt plan again), so the next starts over. With a mate in contact the
       plan is always a converge now, so `FaceHerFromSlot` (2A) no longer comes into play. Without a slot (they haven't heard the plan's fact, or fight alone on no grid) they hunt their own guess as
       before, logged once per fact. A slot or guess that moves more than half a metre sends them on. One whose walk
       reports Blocked (Stuck Time) looks round where they stand instead of pushing at a mate's back, and one with
@@ -205,8 +222,8 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     searches a Lose Sight Time after reaching their place, in their own time (the user's ruling, 2026-11-26: counted
     from the fight's last contact alone, every member ran out on one frame, the ones still walking included, and they
     turned to search as one, which read as inhuman). It waits while they
-    hold the fight's pocket (see **The crate fight**): a pocket found empty sends its holders to search, each after
-    their own pause, and a hold that ends any other way (Hold Time, seen in the open, a new vanish that runs on or can't be held) hands
+    hold the fight's pocket (see **The crate fight**): a pocket found empty sends its holders to search at once, and
+    a hold that ends any other way (Hold Time, seen in the open, a new vanish that runs on or can't be held) hands
     them back to the hunt with this clock counting again from where it waited. Knowing nothing at
     all ends the hunt at once, with a log line. There is no hold at a spot any more, so Known Spot Radius and the
     "stalled behind someone" rule went with it. One who never saw her in this fight (up from a throw, told by word
@@ -241,29 +258,27 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
   handles. **Rearm keeps it:** an unarmed provoked enemy going for a gun hasn't seen her, and hands
   straight back to Aggro.
 - **Beats** (`EnemyBeat`, a plain class the controller owns; spec `docs/specs/2026-11-20-smooth-transitions.md`).
-  Officers roll into four moments instead of snapping between states: the **Draw** on first sight of Ruby,
-  a **Notice** before checking something, the **Lose** hold on where they last knew her before searching,
-  and the **Stand Down** at a search's end. One runs at a time: a kind, a length tuned on the controller
-  (Draw Time 0.5 s, Notice Time 0.6 s, Lose Time 0.5 s, Stand Down Time 1 s; a distraction's Notice runs
+  Officers roll into three moments instead of snapping between states: the **Draw** on first sight of Ruby,
+  a **Notice** before checking something, and the **Stand Down** at a search's end. Losing her starts no beat:
+  after a hunt or a hold they search at once (the user, 2026-12-08; the Lose beat that held the gun on her last
+  spot for Lose Time went, though its `AnimBeat.Lose` slot is still in the animation set, unused). One runs at a
+  time: a kind, a length tuned on the controller (Draw Time 0.5 s, Notice Time 0.6 s, Stand Down Time 1 s; a
+  distraction's Notice runs
   Distraction Time), a point to turn toward at Turn Speed, and the feet. Every beat but the draw plants
   them; the draw lets the momentum they had run down inside it (`EnemyMovement.Coast`), so a walking officer
   doesn't freeze mid-stride. The state that starts a beat waits while it runs, and `EnemyBeat.FixedTick`
   runs after the state's in `FixedUpdate`, so it has the last word on facing and feet.
   - **Cancelled on every change of state** (`OnStateChanged`, before the new state's Enter), so a beat never
     outlives the state that started it, and the interrupts the user chose come from the table with no
-    rule of the beat's own: a hit, grab, knockdown or death cuts any beat, and Ruby seen during a Notice,
-    Lose or Stand Down cuts straight to Aggro. Nothing else does: a disturbance during a Lose or Stand
-    Down is counted toward their limit but doesn't turn them (a log line says so). The controller keeps
-    the state they came from (`PreviousState`) and the beat that change cut short (`BeatCutShort`).
+    rule of the beat's own: a hit, grab, knockdown or death cuts any beat, and Ruby seen during a Notice
+    or Stand Down cuts straight to Aggro. Nothing else does: a disturbance during a Stand Down is counted
+    toward their limit but doesn't turn them (a log line says so). The controller keeps the state they came
+    from (`PreviousState`).
   - **The draw is Ruby's window to act first** (the user's pick): for Draw Time Aggro doesn't fire or move
     them, while sight, Lose Sight Time and knowledge count on (`AggroState.Drawing`). Only from calm
     (`CameFromCalm`: Idle, Patrol, Searching; word of mouth and a hit from calm included), never back from
-    Rearm or a fall or on a glimpse mid-fight, and not when she steps back in during the Lose beat, while
-    the gun is still on her spot. The Aggro-to-Rearm row waits for it, so an unarmed officer still
+    Rearm or a fall or on a glimpse mid-fight. The Aggro-to-Rearm row waits for it, so an unarmed officer still
     flinches and turns before going for a gun. Draw Time 0 is no window: the beat ends on its first step.
-  - **Lose** holds the gun on the newest place they know of her, the search's own centre (the controller's
-    `HoldingLastSpot` makes the stance Aim and the target that spot). One who knew nothing of her, handed
-    through Aggro by Rearm without a sighting, skips it.
 - **Fights** (`FightBoard` and `Fight`, in `Enemies/`). Everyone in Aggro belongs to one fight per floor,
   all equal. `FightBoard` is a plain class `Intel` owns and ticks beside the job board, forwarding `Join`
   and `AnyInContact`; it never moves anyone. `AggroState.Enter` calls `Join`: they take the fight
@@ -369,18 +384,17 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     member nearest it can reach (`GridNavigator.TryGetNearestReachable`, as `AggroState.Exit` does), and says so.
   - **Each officer in their own time** (`EnemyCover.CatchUp`; the user's pick 1A after step 2's second play-test:
     "enemies all behave quite robotically. They all stop at the same time, all start moving at the same time"). The
-    fight decides its hold for everyone on one frame, but each member acts on a change in it (the hold begins; it
-    ends because she's in the open, Hold Time ran out, a new vanish ran on or the pocket moved to a new place; or it's
-    found empty and they search) only after a pause of their own, rolled when they first see the change between
-    **Reaction Time Min** and **Max** (0.2 s and 0.8 s, on the controller), afresh for every change: a change that
-    changes back before they act is forgotten, and one that changes again rolls a new pause. Until then they carry on
-    as they were, still hunting (in the hunt plan, with their slot) or still holding the pocket they held, even after
-    the fight has let it go. A re-flood of the hold they hold is the same hold (`HidingPocket.HoldId`, carried by
+    fight decides its hold for everyone on one frame, but each member takes up a hold (it begins, or a new place
+    replaces it) only after a pause of their own, rolled when they first see it between **Reaction Time Min** and
+    **Max** (0.2 s and 0.8 s, on the controller), afresh if it changes again first; a hold that ends before they take
+    it up is forgotten. Until then they carry on as they were, still hunting (in the hunt plan, with their slot). A hold
+    ending (she's in the open, Hold Time ran out, a new vanish ran on, or it's found empty and they search) is acted on
+    at once, on the frame the fight decides it (the user, 2026-12-08: "no pause after a hold"). A re-flood of the hold they hold is the same hold (`HidingPocket.HoldId`, carried by
     `ContinueHold`): they take its new cells at once, no pause. `FightBoard.Advance` runs the catch-up for every
     member right after `HoldPocket` and before `PlanHunt`, in Intel's advance before the enemies, so `LostPlayer`
     reads what was decided this frame plus the officer's own timer. Firing at her on sight is never delayed: it
-    doesn't come through the hold. One log line per officer per change, with the pause ("holds where Ruby went
-    down, ..., after 0.4 s"; "lets go of the pocket ... after 0.6 s"; the search's in `AggroState.Exit`).
+    doesn't come through the hold. One log line per officer per change ("holds where Ruby went down, ..., after
+    0.4 s"; "lets go of the pocket ...: back to the hunt"; the search's in `AggroState.Exit`).
   - **Who holds it** (`EnemyCover.Holding`): a member in Aggro who has taken up their fight's hold on a pocket they
     know of and not yet let go of it (see above). Knowing of it (`HidingPocket.KnownBy`): their newest fact is the one it was made from (they saw her go, or heard the call-out or
     the pool: no psychic knowledge), or any fact of any kind (seen, heard, told or pooled) within Pocket Reach of it
@@ -391,12 +405,12 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     built that nobody knows of by this rule: the board says so once per pocket (`Fight.FirstSeenPocket`), and the hunt
     goes on until someone does. A holder hunts
     nothing (`FightBoard.PlanHunt` leaves out those actually holding and frees their slot; one still in their pause
-    hunts on), holds no firing spot of their own, and their **Lose Sight Time waits**. They go to cover (see **Officer
+    to take it up hunts on), holds no firing spot of their own, and their **Lose Sight Time waits**. They go to cover (see **Officer
     cover**, next), turn to the pocket's nearest exit at Turn Speed, and hold the gun where the body faces, at the
     exit's distance (`EnemyCover.FixedTick`; `AggroState.HoldShoot`: within range, and down while reloading, as
     everywhere in the hunt). Fed straight to the body and the gun, a re-flood or a patch shrinking under the watch
-    snapped both round. Once the fight has let the pocket go, while their pause to act on that runs, they go on to the
-    spot they had and pick no new one.
+    snapped both round. Should the fight have let the pocket go before `CatchUp` acts on it, they go on to the spot
+    they had and pick no new one.
   - **Officer cover** (`CoverSpots`, a static picker like `FiringSpots`, claims in the `Fight`; spec 3). A holder moves
     to a **cover spot** that shields them from the pocket and still sees it, judged by live rays and never a tag or a
     list, so a crate pushed, thrown or destroyed stops being cover the next time it is judged.
@@ -453,7 +467,7 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
       stops within 0.5 m of the goal, so the last 0.6 m is straight steps (`StepFacing`) to the exact spot, where the
       shield is judged; a step with no progress for 0.75 s is given up and they watch from where they stand, with a log
       line. A walk that is blocked or unreachable drops the spot, avoids it 3 s and picks again at once. A holder moves
-      only after their pause (`CatchUp`) and stops when the hold ends; firing at her on sight is never delayed.
+      only after their pause to take up the hold (`CatchUp`) and stops when the hold ends; firing at her on sight is never delayed.
     - **Claims** (`Fight.ClaimCover` and friends) are kept apart from the firing spots' (a hold ending drops one without the other), though both pickers check both. They go when the pocket is cleared
       (`ClearPocket`, which covers the pocket ending, being withdrawn and a new place replacing it), when a holder acts on
       a change in the hold (`ClearPlace`) or leaves Aggro (`Reset`), and when the board prunes a member. A re-flood of
@@ -488,7 +502,7 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     (up to some 6 m from V at a 3 m reach), so "in it" reached metres into the open: she counted as popped out but still
     in the pocket while standing in plain sight, which restarts Hold Time, and the hold ran 90 s in a play-test. The
     earlier Vs count so a holder still on an earlier V's fact after a re-flood (`KnownBy`) doesn't drop out of cover.
-    Skipped while nobody holds the pocket (every holder still in their pause
+    Skipped while nobody holds the pocket (every member still in their pause to take it up
     included): an unheld pocket casts no rays.
   - **Discipline and watching** (`EnemyCover.LookingAway`, `Watching`, `OnNoise`; spec 4). Holders don't watch without
     a break, and how steadily is **Discipline** (0 to 1, on the controller, set per character model; default 0.5;
@@ -518,12 +532,12 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     away and the first snap of a hold are logged once per officer (as is a discipline that never looks away); with no flat
     facing there is no side to look to, which warns once.
   - **Found empty.** The moment no ground within Pocket Reach of V is hidden from the watching members, without anyone
-    in contact, the pocket is empty (`Fight.MarkPocketEmpty`, logged), and each holder's `LostPlayer` turns true once
-    their own pause has run out (`EnemyCover.Searching`; it was at once, the user's earlier "IMMEDIATELY", until pick
-    1A): `AggroState.Exit` says so, with the pause, and starts today's search from the newest fact, which is V. The
-    pocket is dropped once its last holder has gone, not before, so nobody whose pause hasn't run out reads no pocket
-    and hunts. Seen within reach while holders are still taking it in, she's on it after all: the fight withdraws the
-    finding (`Fight.WithdrawPocketEmpty`, logged), and those who haven't gone keep holding.
+    in contact, the pocket is empty (`Fight.MarkPocketEmpty`, logged), and each holder's `LostPlayer` turns true that
+    frame (`EnemyCover.Searching`; the user's earlier "IMMEDIATELY", back on 2026-12-08 after pick 1A had given it a
+    pause): `AggroState.Exit` says so and starts today's search from the newest fact, which is V, with no Lose beat.
+    The pocket is dropped once its last holder has gone, not before. Seen within reach in the same frame, she's on it
+    after all: the fight withdraws the finding (`Fight.WithdrawPocketEmpty`, logged), and those who haven't gone keep
+    holding.
   - **Popping out and ducking back.** Seen within Pocket Reach of where she went down (or an earlier place of the hold) **on
     ground a watcher already saw**, she popped out and is still in it: holders keep their place and fire at her from where
     they are. **Found** (the user's pick A, 2026-11-26): seen within reach standing on ground that was hidden from every
@@ -553,7 +567,7 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
     folds it into the clock in the advance, because `LostPlayer` must read nothing a Tick or FixedTick wrote and the
     clock is read in the advance. A re-flood comes from a sighting, so it never restarts the clock on its own.
     A lone Watcher thus looks again at Cover Patience (8 s) and the hold gives up 6 s after that with nothing. Holders who let go of a pocket for
-    any reason, each after their pause, and whose next step is a hunt are handed to the same frame's hunt plan
+    any reason, at once, and whose next step is a hunt are handed to the same frame's hunt plan
     (`FightBoard.CatchUpCover`): planned by their last step, a hold, they hunted their own guess for a step first. The sighting stays decided, so the
     same pocket isn't rebuilt from it. This is the backstop for every headcount, until officers move to see into it.
   - **Roles by headcount** (`CoverRoles`, `Fight.RoleOf` / `SetRole`, `FightBoard.DealRoles`; spec 5). The fight counts

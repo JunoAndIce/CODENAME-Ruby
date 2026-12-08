@@ -5,7 +5,7 @@ using UnityEngine;
 /// One officer's part in holding the place Ruby went down (spec 2026-11-25-crate-fight): while they hold a pocket,
 /// AggroState hands them here instead of the hunt, and they keep their gun on the pocket rather than walking to where
 /// they guess she went. The fight decides the pocket (FightBoard, HidingPocket) for everyone on one frame; each officer
-/// acts on a change in it in their own time (CatchUp), so a fight doesn't stop and start in lockstep. A plain class the
+/// takes up a new hold in their own time (CatchUp), so a fight doesn't stop in lockstep, and leaves one at once. A plain class the
 /// controller owns, like EnemyBeat: no serialized field lives here, and the tuning it needs is read from the controller.
 /// Once they hold, they move to cover round the pocket (CoverSpots) at Cover Move Speed, gun up on it: cover that shields
 /// them from her and still sees it, low (seen from the spot) or tall (seen from a step beside it, stepping back to reload).
@@ -41,12 +41,11 @@ public class EnemyCover
 
     private readonly EnemyController _enemy;
 
-    // What they act on, and the pocket it is about (null while they hunt). Kept past the fight letting the pocket go,
-    // so a holder whose pause hasn't run out goes on holding what they held.
+    // What they act on, and the pocket it is about (null while they hunt).
     private Order _acted;
     private HidingPocket _pocket;
 
-    // A change the fight made that they haven't acted on yet, and when their pause for it runs out.
+    // A hold the fight began that they haven't taken up yet, and when their pause for it runs out.
     private bool _pending;
     private Order _pendingOrder;
     private int _pendingHold;   // HidingPocket.HoldId of the change: a re-flood of it isn't a new change
@@ -131,14 +130,14 @@ public class EnemyCover
 
     /// <summary>
     /// They hold a pocket: their fight held one they know of (HidingPocket.KnownBy: they saw her go or were told, never
-    /// psychic) and their pause to act on it has run out, and they haven't yet acted on its end. Lose Sight Time waits
+    /// psychic), their pause to take it up has run out, and the fight hasn't ended it. Lose Sight Time waits
     /// meanwhile, and the hunt plan leaves them out. True too once they act on it being found empty (Searching), until
     /// they leave the hunt.
     /// </summary>
     public bool Holding => _acted != Order.Hunt;
 
     /// <summary>
-    /// The pocket they held was found empty and their pause has run out: AggroState.LostPlayer sends them to search.
+    /// The pocket they held was found empty: AggroState.LostPlayer sends them to search, the same frame.
     /// </summary>
     public bool Searching => _acted == Order.Search;
 
@@ -184,11 +183,8 @@ public class EnemyCover
         return _hasCover;
     }
 
-    /// <summary>The pocket they hold, which their fight may already have let go of while their pause runs. Null while they hunt.</summary>
+    /// <summary>The pocket they hold. Null while they hunt.</summary>
     public HidingPocket Pocket => _pocket;
-
-    /// <summary>The pause before the change they last acted on, in seconds, for the logs.</summary>
-    public float LastPause { get; private set; }
 
     /// <summary>
     /// Their eyes are on the pocket, so what is in their cone with a clear line counts as seen (HidingPocket.Refresh): they
@@ -303,10 +299,11 @@ public class EnemyCover
     /// <summary>
     /// Once a frame, from FightBoard's advance, after the fight has decided its hold (the user's pick 1A, after step 2's
     /// second play-test: "They all stop at the same time, all start moving at the same time"). What the fight says for
-    /// them now is compared with what they act on; a change is taken in after a pause of their own, rolled between
-    /// Reaction Time Min and Max when they first see it, and rolled afresh for every change, so a change that changes
-    /// again before they act starts a new pause. Until then they carry on as they were. Firing on sight is never held
-    /// up: it doesn't come through here. Written in Intel's advance, before the enemies, so the table's LostPlayer reads
+    /// them now is compared with what they act on. A hold beginning (or a new one replacing it) is taken up after a pause
+    /// of their own, rolled between Reaction Time Min and Max when they first see it and rolled afresh if it changes again
+    /// first; until then they carry on as they were. A hold ending, back to the hunt or to search a pocket found empty, is acted
+    /// on at once (the user, 2026-12-08: no pause after a hold). Firing on sight is never held up: it doesn't come through
+    /// here. Written in Intel's advance, before the enemies, so the table's LostPlayer reads
     /// this frame's answer. True when they let go of a hold on this call (back to the hunt), so the fight's hunt plan
     /// can take them on this frame.
     /// </summary>
@@ -326,24 +323,26 @@ public class EnemyCover
             return false;
         }
 
-        if (!_pending || _pendingOrder != wanted || _pendingHold != hold)
+        // Only taking up a hold waits: leaving one, to hunt or to search, is acted on this frame.
+        if (wanted == Order.Hold)
         {
-            _pending = true;
-            _pendingOrder = wanted;
-            _pendingHold = hold;
-            _pause = Random.Range(_enemy.ReactionTimeMin, _enemy.ReactionTimeMax);
-            _due = Time.time + _pause;
+            if (!_pending || _pendingOrder != wanted || _pendingHold != hold)
+            {
+                _pending = true;
+                _pendingOrder = wanted;
+                _pendingHold = hold;
+                _pause = Random.Range(_enemy.ReactionTimeMin, _enemy.ReactionTimeMax);
+                _due = Time.time + _pause;
+            }
+            if (Time.time < _due) return false;
         }
-        if (Time.time < _due) return false;
 
         Order was = _acted;
         HidingPocket left = _pocket;
         _acted = wanted;
         _pocket = wanted == Order.Hunt ? null : fightPocket;
         _pending = false;
-        LastPause = _pause;
-        // The cover and firing spot they held were for the hold they have just let go of or replaced: claims go now, not
-        // when the fight cleared the pocket, which may have been up to a pause ago.
+        // The cover and firing spot they held were for the hold they have just let go of or replaced: claims go now.
         ClearPlace();
 
         switch (wanted)
@@ -352,9 +351,9 @@ public class EnemyCover
                 DebugLog.Info($"{_enemy.name} holds where Ruby went down, {_pocket.Fact.Position}, after {_pause:0.##} s: they go to cover round it and keep their gun on it.", _enemy);
                 break;
             case Order.Hunt:
-                DebugLog.Info($"{_enemy.name} lets go of the pocket at {left.Fact.Position} after {_pause:0.##} s: back to the hunt.", _enemy);
+                DebugLog.Info($"{_enemy.name} lets go of the pocket at {left.Fact.Position}: back to the hunt.", _enemy);
                 break;
-            // Order.Search: AggroState.Exit says it, with the pause, as they leave the hunt to search.
+            // Order.Search: AggroState.Exit says it as they leave the hunt to search.
         }
         return was != Order.Hunt && wanted == Order.Hunt;
     }
@@ -362,11 +361,11 @@ public class EnemyCover
     /// <summary>
     /// A step of holding: they go to their cover (or, with none, a firing spot round the pocket) slowly, body and gun
     /// turned on the pocket's nearest exit the whole way, and stand there. With Ruby in sight (she popped out within reach
-    /// of it, or their pause to let go of it hasn't run out yet) they face her instead, so the gun the hunt fires at her
+    /// of it) they face her instead, so the gun the hunt fires at her
     /// isn't turned across the body. The gun is held where the body faces, at the exit's distance: a re-flood or a patch
     /// shrinking under the watch moves the exits, and fed straight to the body and the gun it snapped both round, so the
-    /// body turns at Turn Speed and the aim follows it. Once the fight has let the pocket go, while their pause to act on
-    /// that runs, they go on to the spot they had and pick no new one: the claims went with the pocket.
+    /// body turns at Turn Speed and the aim follows it. Should the fight have let the pocket go before CatchUp acts on it,
+    /// they go on to the spot they had and pick no new one: the claims went with the pocket.
     /// </summary>
     public void FixedTick(bool inSight)
     {
@@ -440,8 +439,8 @@ public class EnemyCover
     }
 
     // What the fight dealt them for this hold (CoverRoles). A change repicks their cover at once: a role asks for a side of the band
-    // (the Watcher the far half, an extra Holder a side nobody watches). Not live (the fight has let the pocket go, their pause
-    // running) they hold no role, so nothing is fired at a pocket the fight no longer holds. A Watcher with no sign of her for Cover
+    // (the Watcher the far half, an extra Holder a side nobody watches). Not live (the fight has let the pocket go) they hold no
+    // role, so nothing is fired at a pocket the fight no longer holds. A Watcher with no sign of her for Cover
     // Patience (the user: "they need to see Ruby again after 8 or so seconds") asks for a new look: they walk to another cover,
     // slowly, that sees the ground nobody has seen, still in the far half. It is a careful look from range, never a charge, and it
     // is what lets one officer do more than hold an empty crate for the Hold Time that remains.

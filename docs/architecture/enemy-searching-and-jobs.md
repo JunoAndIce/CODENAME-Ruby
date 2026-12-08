@@ -6,8 +6,8 @@ Split out of `CLAUDE.md` to keep the per-prompt context small. Read it before ch
 
 - **Beats round a search** (spec `docs/specs/2026-11-20-smooth-transitions.md`, `EnemyBeat` under Beats in
   `enemy-ai.md`). Entering from Idle or Patrol, they stop and turn to what they are going to check, seen or
-  heard, for Notice Time before the first step; after a lost fight they hold the gun on the newest place they
-  know of Ruby for Lose Time. The stand-down, alone (`SearchStep.StandDown`, which now ends as soon as the
+  heard, for Notice Time before the first step; after a lost fight they start at once, with no beat (the user,
+  2026-12-08). The stand-down, alone (`SearchStep.StandDown`, which now ends as soon as the
   beat has played) or on a job (once each time `JobStep.StandDown` comes; the job's clock times it with the
   same Stand Down Time), is the Stand Down beat. The search's `Tick` and `FixedTick` wait behind any beat,
   which replaced the old distraction pause. Anything else reaching Searching warns and starts no beat.

@@ -58,14 +58,12 @@ public class EnemyBeat
     /// <summary>Moves what they turn toward: Ruby moving during the draw, a disturbance merged into a notice.</summary>
     public void Face(Vector3 point) => FacePoint = point;
 
-    /// <summary>Ends the running beat at once. Returns the kind it cut short, None when nothing was running.</summary>
-    public AnimBeat Cancel()
+    /// <summary>Ends the running beat at once, if one is running.</summary>
+    public void Cancel()
     {
-        if (!Running) return AnimBeat.None;
-        AnimBeat cut = Kind;
-        DebugLog.Info($"{_enemy.name}'s {cut} beat is cut short.", _enemy);
+        if (!Running) return;
+        DebugLog.Info($"{_enemy.name}'s {Kind} beat is cut short.", _enemy);
         EndRunning();
-        return cut;
     }
 
     public void FixedTick()
@@ -73,8 +71,6 @@ public class EnemyBeat
         if (!Running) return;
 
         _enemy.Movement.TurnToward(FacePoint);
-        // Having lost Ruby, the gun stays on where they last saw her (lowered on the beat's end).
-        if (_enemy.HoldingLastSpot) _enemy.Arms.AimAt(FacePoint);
         if (Kind == AnimBeat.Draw)
         {
             // The draw keeps the momentum they had and runs it down inside the beat, so a walking officer
@@ -94,8 +90,6 @@ public class EnemyBeat
 
     private void EndRunning()
     {
-        // The search lowers the gun to Rest; whoever comes next (Aggro, if she is back) raises it again.
-        if (Kind == AnimBeat.Lose && _enemy.Arms != null) _enemy.Arms.Lower();
         Running = false;
         Kind = AnimBeat.None;
         _elapsed = 0f;

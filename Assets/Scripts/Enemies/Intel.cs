@@ -332,7 +332,7 @@ public class Intel : MonoBehaviour
             for (int i = 0; i < hearers.Count; i++)
             {
                 hearers[i].Memory.Learn(told);
-                if (hearers[i].Alert()) joined++;
+                if (hearers[i].Alert($"told by {speaker.name} where Ruby is")) joined++;
             }
         }
         finally

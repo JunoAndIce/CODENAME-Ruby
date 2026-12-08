@@ -26,6 +26,8 @@ public enum SearchStep { Walk, Look, StandDown, Done }
 /// </summary>
 public class SearchingState : EnemyStateBase
 {
+    public override string Mark => "?";
+
     private Vector3 _target;
     private StimulusResponse _reason;
     private int _priority;
@@ -127,22 +129,12 @@ public class SearchingState : EnemyStateBase
     }
 
     // They roll into the search (spec 2026-11-20-smooth-transitions). From calm they stop and take in what they are
-    // going to check, seen or heard: the Notice beat. Having lost Ruby they hold their gun on where they last saw
-    // her: the Lose beat. Nothing else reaches Searching (the table and BeginSearch), so anything else is a bug.
+    // going to check, seen or heard: the Notice beat. Having lost Ruby, after a hunt or a hold, they search at once
+    // (the user, 2026-12-08: no pause after a hold or a hunt). Nothing else reaches Searching (the table and
+    // BeginSearch), so anything else is a bug.
     private void StartEntryBeat(bool afterLostFight)
     {
-        if (afterLostFight)
-        {
-            // The newest place they know of her, which is also where the search is centred (AggroState.Exit): where
-            // they last saw her, unless a mate's word is newer. One who knew nothing of her (an unarmed officer
-            // handed through Aggro by Rearm without a sighting) has no spot to hold on: their LastSeenPosition was
-            // stale or never set, and turned them to it.
-            if (Enemy.Awareness.TryGetNewestRed(out Vector3 known))
-                Enemy.Beat.Start(AnimBeat.Lose, known, Enemy.LoseTime);
-            else
-                DebugLog.Info($"{Enemy.name} lost a fight in which they knew nothing of Ruby: no spot to hold their gun on, so no Lose beat.", Enemy);
-            return;
-        }
+        if (afterLostFight) return;
         if (Enemy.PreviousState is IdleState or PatrolState)
         {
             Enemy.Beat.Start(AnimBeat.Notice, Job != null ? Job.Point : _target, Enemy.NoticeTime);

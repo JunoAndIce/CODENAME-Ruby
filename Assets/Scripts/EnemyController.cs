@@ -49,9 +49,9 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0f)] private float _drawTime = 0.5f;
     [Tooltip("Seconds they must stand still before each shot: a shot that comes due while they move stops them, gun up on her, until it has passed. Their fire then always comes from a planted enemy, a tell the player can read and step away from. One who has already stood that long (holding their band, on their spot, at cover) fires at once. 0 = they fire on the move.")]
     [SerializeField, Min(0f)] private float _plantTime = 0.25f;
-    [Tooltip("The least pause, in seconds, before they act on a change in their fight's hold on where Ruby hid: it begins, it ends, or it's found empty and they search. Each officer rolls their own pause between Min and Max for every change, so a fight doesn't stop and start in lockstep. Firing at her when they see her is never delayed.")]
+    [Tooltip("The least pause, in seconds, before they take up their fight's hold on where Ruby hid. Each officer rolls their own pause between Min and Max for every new hold, so a fight doesn't stop in lockstep. A hold ending (back to the hunt, or found empty and they search) is acted on at once, and firing at her when they see her is never delayed.")]
     [SerializeField, Min(0f)] private float _reactionTimeMin = 0.2f;
-    [Tooltip("The longest pause, in seconds, before they act on a change in their fight's hold (see Reaction Time Min). Until it runs out they carry on as they were, still hunting or still holding.")]
+    [Tooltip("The longest pause, in seconds, before they take up their fight's hold (see Reaction Time Min). Until it runs out they carry on as they were.")]
     [SerializeField, Min(0f)] private float _reactionTimeMax = 0.8f;
     [Tooltip("While they see Ruby, they call out her position this often, in seconds (and at once on first sight). Speech reaches others immediately; the shared pool takes longer.")]
     [SerializeField, Min(0.1f)] private float _speakInterval = 1f;
@@ -102,8 +102,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0f)] private float _standDownTime = 1f;
     [Tooltip("Seconds they stop and turn toward something before going to check it, coming in from calm. The Notice slot's clip is stretched to fit.")]
     [SerializeField, Min(0f)] private float _noticeTime = 0.6f;
-    [Tooltip("Seconds they hold their gun on where they last saw Ruby, after losing her, before the search starts. The Lose slot's clip is stretched to fit.")]
-    [SerializeField, Min(0f)] private float _loseTime = 0.5f;
     [Tooltip("How far, in degrees, their body turns to each side of where they were facing while they look around.")]
     [SerializeField, Range(0f, 180f)] private float _lookSweepAngle = 70f;
     [Tooltip("Seconds for one full sweep, left to right and back.")]
@@ -155,6 +153,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField] private PlayerController _player;
 
     private readonly StateMachine _state = new();
+    private StateMark _stateMark;
     private CapsuleCollider _capsule;
     private float _nextRearm;   // after giving up on a gun, no new attempt before this time
 
@@ -188,7 +187,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     internal float ReactionTimeMin => _reactionTimeMin;
     internal float ReactionTimeMax => _reactionTimeMax;
     public float NoticeTime => _noticeTime;
-    public float LoseTime => _loseTime;
     public float StandDownTime => _standDownTime;
     public float FollowDistance => _followDistance;
     public float DistractionTime => _distractionTime;
@@ -282,9 +280,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     /// <summary>The state they were in before the last change: whether Aggro and Searching start a beat depends on it.</summary>
     internal IState PreviousState { get; private set; }
 
-    /// <summary>The beat the last change of state cut short, None when none was running. Seeing Ruby during the Lose beat skips the draw.</summary>
-    internal AnimBeat BeatCutShort { get; private set; }
-
     /// <summary>Coming in from calm: the draw only comes from here, never back from Rearm or a fall, nor on a glimpse mid-fight.</summary>
     internal bool CameFromCalm => PreviousState is IdleState or PatrolState or SearchingState;
     /// <summary>The scene's shared pool, or null when there is none (an error was logged at Start).</summary>
@@ -312,6 +307,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     private void Awake()
     {
+        _stateMark = new StateMark(name);
         Body = GetComponent<Rigidbody>();
         _capsule = GetComponent<CapsuleCollider>();
         Health = GetComponent<Health>();
@@ -360,16 +356,20 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     // Aggro, where clearing it would have given them all-round sight on hearsay.
     private void OnStateChanged(IState from, IState to)
     {
+        DebugLog.Info($"{name}: {NameOf(from)} → {NameOf(to)}: {_state.Reason}", this);
+
         // A beat belongs to the state that started it: any change ends it, which is what lets a hit, a grab or
         // Ruby cut one short through the table with no rule of the beat's own. Before the new state's Enter, so
-        // that Enter can start its own and read what was cut.
+        // that Enter can start its own.
         PreviousState = from;
-        BeatCutShort = Beat.Cancel();
+        Beat.Cancel();
 
         if (!ProvokedUnseen || to is AggroState or RearmState) return;
         ProvokedUnseen = false;
         DebugLog.Info($"{name} leaves the hunt for {to.GetType().Name} without having laid eyes on Ruby: they are no longer provoked, and their next fight sees her as any does.", this);
     }
+
+    private static string NameOf(IState state) => state == null ? "(none)" : state.GetType().Name.Replace("State", "");
 
     private void Start()
     {
@@ -377,7 +377,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         // A range post is the spot, so they walk there at the start of play.
         PostPosition = _postSpot != null ? _postSpot.Position : transform.position;
         PostYaw = _postSpot != null ? _postSpot.FacingYaw : transform.eulerAngles.y;
-        _state.SetState(HasActiveRoute ? Patrol : (EnemyStateBase)Idle);
+        _state.SetState(HasActiveRoute ? Patrol : (EnemyStateBase)Idle, HasActiveRoute ? "where they start: has a route" : "where they start: no route");
 
         Intel = FindAnyObjectByType<Intel>();
         if (Intel == null) Debug.LogError($"{name}: no Intel in the scene — officers can't share what they see or hear each other.", this);
@@ -386,6 +386,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     private void OnDestroy()
     {
+        _stateMark?.Destroy();
         // The fight board can still poll them (AnyInContact) until its next prune: a destroyed enemy has
         // left the hunt like any other route out, so nothing they leave behind reads as provoked.
         ProvokedUnseen = false;
@@ -396,11 +397,16 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     private void OnEnable() => Health.OnDamaged += HandleDamaged;
 
-    private void OnDisable() => Health.OnDamaged -= HandleDamaged;
+    private void OnDisable()
+    {
+        Health.OnDamaged -= HandleDamaged;
+        _stateMark?.Show(null, default);
+    }
 
     private void Update()
     {
         _state.Tick();
+        _stateMark.Show((_state.Current as EnemyStateBase)?.Mark, transform.position);
         Awareness.Update();
         DebugDrawPath();
     }
@@ -442,43 +448,39 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     private void OnDrawGizmos() => EnemyGizmos.DrawRoutes(this);
 
-    // The whole transition graph, in one place. States never name each other.
+    // The whole transition graph, in one place. States never name each other. Each row says why it is taken, and that
+    // reason goes in the change's log line (OnStateChanged).
     private void BuildTransitions()
     {
-        At(Idle, Aggro, new FuncPredicate(DetectsPlayer));
-        At(Patrol, Aggro, new FuncPredicate(DetectsPlayer));
-        At(Searching, Aggro, new FuncPredicate(DetectsPlayer));
+        _state.At(Idle, Aggro, DetectsPlayer, "sees Ruby");
+        _state.At(Patrol, Aggro, DetectsPlayer, "sees Ruby");
+        _state.At(Searching, Aggro, DetectsPlayer, "sees Ruby");
 
-        At(Aggro, Searching, new FuncPredicate(() => Aggro.LostPlayer));
+        _state.At(Aggro, Searching, () => Aggro.LostPlayer, "lost Ruby");
 
         // Unarmed with a free gun in reach: they go for it from any AI state. The rows above are listed
         // first, so they win: an unarmed enemy who notices Ruby takes Aggro first, and Aggro hands on to Rearm.
-        At(Idle, Rearm, new FuncPredicate(WantsGun));
-        At(Patrol, Rearm, new FuncPredicate(WantsGun));
-        At(Searching, Rearm, new FuncPredicate(WantsGun));
+        _state.At(Idle, Rearm, WantsGun, "unarmed, and a free gun in reach");
+        _state.At(Patrol, Rearm, WantsGun, "unarmed, and a free gun in reach");
+        _state.At(Searching, Rearm, WantsGun, "unarmed, and a free gun in reach");
         // Not while drawing: an unarmed officer who has just seen Ruby flinches and turns first.
-        At(Aggro, Rearm, new FuncPredicate(() => WantsGun() && !Aggro.Drawing));
+        _state.At(Aggro, Rearm, () => WantsGun() && !Aggro.Drawing, "unarmed, and a free gun in reach");
         // Always back to the hunt: an enemy only loses its gun to Ruby, so it knows she's around.
-        At(Rearm, Aggro, new FuncPredicate(() => Rearm.Armed || Rearm.GaveUp));
+        _state.At(Rearm, Aggro, () => Rearm.Armed, "armed again: back after Ruby");
+        _state.At(Rearm, Aggro, () => Rearm.GaveUp, "gave up on the gun: back after Ruby");
 
-        At(Searching, Patrol, new FuncPredicate(() => Searching.Finished && HasActiveRoute));
-        At(Searching, Idle, new FuncPredicate(() => Searching.Finished && !HasActiveRoute));
+        _state.At(Searching, Patrol, () => Searching.Finished && HasActiveRoute, "search over: back to their route");
+        _state.At(Searching, Idle, () => Searching.Finished && !HasActiveRoute, "search over: back to their post");
 
         // The route they walk follows how aggressive they are (IsAggressive), so becoming aggressive can hand an
         // idle enemy a route to walk, or leave a patroller with none for their mode and send them to their post.
-        At(Idle, Patrol, new FuncPredicate(() => HasActiveRoute));
-        At(Patrol, Idle, new FuncPredicate(() => !HasActiveRoute));
+        _state.At(Idle, Patrol, () => HasActiveRoute, "has a route to walk");
+        _state.At(Patrol, Idle, () => !HasActiveRoute, "has no route for their mode");
 
-        At(Ragdoll, Aggro, new FuncPredicate(() => Ragdoll.GotUp && !Health.IsDead));
+        _state.At(Ragdoll, Aggro, () => Ragdoll.GotUp && !Health.IsDead, "back on their feet");
 
-        Any(Dead, new FuncPredicate(() => Health.IsDead));
+        _state.Any(Dead, () => Health.IsDead, "killed");
     }
-
-    private void At(IState from, IState to, IPredicate condition)
-        => _state.AddTransition(from, to, condition);
-
-    private void Any(EnemyStateBase to, IPredicate condition)
-        => _state.AddAnyTransition(to, condition);
 
     private bool DetectsPlayer() => Vision.DetectsPlayer();
 
@@ -513,17 +515,17 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         }
         BodyState.DropGun();
         Ragdoll.Launch(launchVelocity);
-        _state.SetState(Ragdoll);
+        _state.SetState(Ragdoll, "knocked down");
     }
 
     // Externally driven transitions. Nothing can poll for these, so they bypass the table.
     // EnemyReactions.Investigate is one too: a sound happens once, so there is nothing for the table to poll.
-    /// <summary>Sends them into Aggro (hurt, or told by an enemy who sees Ruby). True when that moved them: not when they were already there, or can't act.</summary>
-    public bool Alert()
+    /// <summary>Sends them into Aggro (hurt, or told by an enemy who sees Ruby); `why` goes in the change's log line. True when that moved them: not when they were already there, or can't act.</summary>
+    public bool Alert(string why)
     {
         if (IsOverridden) return false;
         if (_state.Current == Aggro) return false;
-        _state.SetState(Aggro);
+        _state.SetState(Aggro, why);
         return true;
     }
 
@@ -537,7 +539,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
             DebugLog.Info($"{name} is hit while provoked: they are no longer blind to Ruby and fights as any damaged enemy does.", this);
         }
         IState before = _state.Current;
-        Alert();
+        Alert("hurt");
         // A hit cuts any beat (spec 2026-11-20-smooth-transitions). A change of state has already cut it, and a draw
         // the hit started from calm is the new state's own; only one still in the same state, shot mid-draw in
         // Aggro, has a beat left running here, and it ends: they fight back at once.
@@ -598,7 +600,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         BodyState.PopGun();
         BodyState.NoteHeld();
         if (Health.IsDead) Dead.Grab();
-        else _state.SetState(Grabbed);
+        else _state.SetState(Grabbed, "grabbed by the chain");
     }
 
     /// <summary>
@@ -618,7 +620,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         if (_state.Current != Grabbed) return;
 
         Ragdoll.Launch(VelocityUtil.Flatten(Body.linearVelocity));
-        _state.SetState(Ragdoll);
+        _state.SetState(Ragdoll, wasSpun ? "let go mid-spin by the chain" : "dropped by the chain");
     }
 
     public void Release(Vector3 velocity)
@@ -634,7 +636,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         // Flattened, keeping speed: an upward throw redirects along the floor, so throw
         // distance depends on the throw's strength, never its angle.
         Ragdoll.Launch(VelocityUtil.Flatten(velocity));
-        _state.SetState(Ragdoll);
+        _state.SetState(Ragdoll, "thrown");
     }
 
     /// <summary>Forwards to EnemyMovement.MoveToward; IPathAgent needs it here.</summary>
@@ -677,7 +679,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
             return;
         }
 
-        BeginSearch(request);
+        BeginSearch(request, $"sent on {job}");
     }
 
     /// <summary>
@@ -685,10 +687,10 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     /// request, and entering with none is an error. Aggro's exit asks alone (RequestSearch), because
     /// the table makes that transition.
     /// </summary>
-    internal void BeginSearch(SearchRequest request)
+    internal void BeginSearch(SearchRequest request, string why)
     {
         RequestSearch(request);
-        _state.SetState(Searching);
+        _state.SetState(Searching, why);
     }
 
     /// <summary>
@@ -724,13 +726,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         // Tied upright on the chain, a corpse is restrained like the living; off it, it keeps its pose.
         DeadState => IsHeld ? AnimStance.Restrained : AnimStance.Frozen,
         IdleState => Idle.Practising ? AnimStance.Aim : AnimStance.Rest,
-        // Having lost Ruby, they hold the gun on where they last saw her for the Lose beat, then lower it to search.
-        SearchingState => HoldingLastSpot ? AnimStance.Aim : AnimStance.Rest,
         _ => AnimStance.Rest,
     };
-
-    /// <summary>In the Lose beat with the gun in range of where they last saw Ruby: they hold it on that spot.</summary>
-    internal bool HoldingLastSpot => Beat.Kind == AnimBeat.Lose && Arms != null && Arms.InRange(Beat.FacePoint);
 
     /// <summary>
     /// Held, knocked down or dead: an override state (EnemyStateBase.IsOverride) is running, so the
@@ -759,11 +756,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         {
             point = Aggro.AimPoint;
             return Aggro.Aiming;
-        }
-        if (HoldingLastSpot)
-        {
-            point = Beat.FacePoint;
-            return true;
         }
         point = _player != null ? _player.transform.position : default;
         return _player != null && Stance == AnimStance.Aim;

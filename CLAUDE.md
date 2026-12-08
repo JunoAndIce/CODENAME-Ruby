@@ -92,7 +92,7 @@ The scripts are split into assembly definitions so the systems can be lifted int
 | `Ruby.Weapons` | `Weapons/` | Core | guns, bullets, gun hands |
 | `Ruby.Animation` | `Animation/` | none | `IAnimatedCharacter`, `CharacterAnimator`, `CharacterAnimationSet`, the stance, weapon and beat enums |
 | `Ruby.Animation.Editor` | `Animation/Editor/` | Animation | `CharacterControllerBuilder`, the set's Build Controller button, `BeatSlots` |
-| `Ruby.Game` | the root, `States/` and `Enemies/` | all of the above, Input System | player, enemy, Ruby's revolver and bullets, every state, and in `Enemies/` the squad's brain and the enemy's parts: `Intel` (the scene's one hub), the plain classes it owns (`KnowledgePool`, `JobBoard` with `GroupJob` and its `SearchArea`, `FloorReach`, `RoomIndex` with `Room`), `RangeSpot` (a firing-range post placed in the scene), the hunt's `HuntPlan` and `HuntAssigner` (covering the ways out of where Ruby vanished), each enemy's own parts (`EnemyMemory`, `EnemySenses`, `EnemyVision`, `EnemyReactions`, `EnemyMovement`, `EnemyAwareness`, `EnemyBodyState`, `EnemyBeat`, `EnemyGizmos`), the value types they pass (`Incident`, `SearchRequest`) and the behaviour map with its `Severity` |
+| `Ruby.Game` | the root, `States/` and `Enemies/` | all of the above, Input System | player, enemy, Ruby's revolver and bullets, every state, and in `Enemies/` the squad's brain (`Intel` and the plain classes it owns) and each enemy's parts: the full list is under *Enemy AI* in [enemy-ai.md](docs/architecture/enemy-ai.md) |
 | `Ruby.Game.Editor` | `Editor/` | Game, Pathing, Animation, Animation.Editor | `EnemyControllerEditor`, `RoomEditor`, `AreaHandles` (the outline and edge dragging both share) |
 
 The systems reach the game only through interfaces declared in their own assembly, which the
@@ -129,40 +129,20 @@ else, it belongs outside the machine.
 
 ### The state machine
 
-[StateMachine.cs](Assets/Scripts/Core/StateMachine/StateMachine.cs) is generic; the enemy runs on it.
-It keys nodes **by `Type`**, so there is exactly one instance per state class per machine — state
-objects are constructed once in `Awake` and reused, never allocated per transition.
+[StateMachine.cs](Assets/Scripts/Core/StateMachine/StateMachine.cs) is generic; the enemy runs on it. The
+full write-up is under *The state machine* in [enemy-ai.md](docs/architecture/enemy-ai.md). The rules:
 
-Two ways in:
-
-- **Declared transitions.** The whole enemy graph is built in one place —
-  `EnemyController.BuildTransitions()` — as `At(from, to, predicate)` / `Any(to, predicate)` pairs,
-  where predicates are `FuncPredicate` lambdas polled each `Tick`. **States never name other
-  states.** A state exposes a bool (`AggroState.LostPlayer`, `SearchingState.Finished`) and the
-  table reads it. **The table's order is its priority:** the machine keeps transitions in lists, tries
-  the any-state ones first (`Any(Dead, ...)`), then the current state's in the order they were added,
-  and the first whose condition holds wins. So a row's place in `BuildTransitions` is a rule: the
-  Aggro rows are listed before the Rearm ones so an unarmed enemy who sees Ruby takes Aggro first
-  (which hands on to Rearm). Move a row and you change who wins. The machine transitions first and
-  ticks the state after, inside `Update`.
-- **External `SetState`.** Things done *to* an actor can't be polled for, so they bypass the table:
-  `EnemyController.Alert()` (damaged, or told by word of mouth), `BeginSearch()` (starts a search
-  from Idle or Patrol: reached through `Investigate` and `FollowJob`, see [enemy-searching-and-jobs.md](docs/architecture/enemy-searching-and-jobs.md)),
-  `EnterGrabbed()`, `EndGrab()` (rope let go without a throw: flings or spins in place),
-  `Release()` (thrown), `KnockDown()` (a hit at Knockdown Speed). These guard on current state
-  themselves. `SetState` itself stays on `EnemyController`: the decisions behind it live in
-  `EnemyReactions`, which asks the controller to move them.
-
-`StateMachine.Changed` reports every change, the table's and `SetState`'s alike, as (from, to) between
-the old state's Exit and the new one's Enter. It is for state the owner keeps across several states,
-which no one Exit can clear because Exit doesn't know where it goes: `EnemyController` uses it to drop
-`ProvokedUnseen` on any way out of the hunt (see Aggro in [enemy-ai.md](docs/architecture/enemy-ai.md)).
-
-AI states (Idle/Patrol/Searching/Aggro/Rearm) are told apart from **overrides** (Grabbed/Ragdoll/Dead)
-that are imposed externally by `EnemyStateBase.IsOverride`, and every "can they act?" test reads
-`EnemyController.IsOverridden`, not a repeated `is GrabbedState or RagdollState or DeadState`.
-`KnockDown` keeps its own set, which differs (it lets a getting-up Ragdoll be floored again). The enemy
-plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
+- **One instance per state class**, keyed by `Type`, built once in `Awake` and reused.
+- **The whole graph is `EnemyController.BuildTransitions()`**, as `At(from, to, when, why)` /
+  `Any(to, when, why)` rows. **States never name other states;** they expose a bool the table reads.
+- **The table's order is its priority:** any-state rows first, then the current state's in the order
+  added; the first that holds wins. Move a row and you change who wins.
+- **Things done *to* an actor bypass the table** through `SetState` (`Alert`, `BeginSearch`,
+  `EnterGrabbed`, `EndGrab`, `Release`, `KnockDown`), which guard on current state themselves. The
+  decisions live in `EnemyReactions`.
+- **Every change carries a reason** that is logged: give every new row and `SetState` call a `why`.
+  `StateMachine.Changed` is for state kept across several states; calling `SetState` from it or an Exit throws.
+- **"Can they act?" reads `EnemyController.IsOverridden`** (Grabbed/Ragdoll/Dead), never a repeated type test.
 
 ### Input flows one way
 
@@ -251,10 +231,8 @@ belong here.
   (`PlayerController._moveSpeed`, `GunController._bulletSpeed`) predate this and haven't been migrated.
 - Tuning values live on the controller, not the state — states read `Enemy.PatrolSpeed`, they don't
   own a speed field.
-- **Characters collide with their root capsule only.** Visual children (models, the gun, eyes) carry
-  no colliders: a protruding child collider snags corners and makes the body far wider than it looks.
-  The model can be big for readability; the capsule stays slim. The one exception is a ragdolled
-  character: its bones' colliders take over while the capsule is off, never both at once.
+- Visual children (models, the gun, eyes) carry no colliders: a protruding one snags corners and makes
+  the body far wider than it looks. The model can be big for readability; the capsule stays slim.
 - `OnValidate` enforces invariants between serialized values (give-up radius outside view range and the close circle, etc.).
 - `OnDrawGizmosSelected` visualises radii, routes, paths and camera lead. Add gizmos for anything
   spatial you introduce.

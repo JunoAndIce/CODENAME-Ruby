@@ -178,7 +178,7 @@ MonoBehaviour:
   _closeRadius: 2.5
   _eyeHeight: 0.68
   _draggedDistance: 1
-  _loseSightTime: 5
+  _loseSightTime: 0.5
   _drawTime: 0.5
   _plantTime: 0
   _reactionTimeMin: 0.2
@@ -204,7 +204,6 @@ MonoBehaviour:
   _lookTime: 2
   _standDownTime: 1
   _noticeTime: 0.81
-  _loseTime: 0.5
   _lookSweepAngle: 30
   _lookSweepPeriod: 2
   _distractionTime: 1.5

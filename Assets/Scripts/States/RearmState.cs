@@ -11,6 +11,8 @@ using UnityEngine;
 /// </summary>
 public class RearmState : EnemyStateBase
 {
+    public override string Mark => "!";
+
     // "During aggro and rearm enemies should push objects out of the way if they can": light props only.
     public override PropRule PropRule => PropRule.Forceful;
 

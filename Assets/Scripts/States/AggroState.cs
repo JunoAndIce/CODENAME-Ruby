@@ -13,8 +13,8 @@ using UnityEngine;
 /// When their fight holds the place she ducked behind cover (FightBoard, HidingPocket) they hold it instead
 /// (EnemyCover): Lose Sight Time waits, and while they hold it LostPlayer flips only when the fight finds it empty
 /// (they search). The hold also ends without a search, back to this hunt with Lose Sight Time counting again: on Hold
-/// Time, when she's seen in the open, or when a new vanish runs on or can't be held. Each officer acts on every such
-/// change after a pause of their own (EnemyCover.CatchUp), carrying on as they were until then.
+/// Time, when she's seen in the open, or when a new vanish runs on or can't be held. Each officer takes up a hold after
+/// a pause of their own (EnemyCover.CatchUp) and leaves one, to hunt or to search, at once.
 /// Covering a way out of where she vanished while a fight mate has her, they face where she is and hold their gun
 /// on it, not the outward look round; the outward look comes back once nobody has her.
 /// Every read of sight here is EnemyVision.CanTrackPlayer, never CanSeePlayer: a provoked enemy who hasn't
@@ -23,6 +23,8 @@ using UnityEngine;
 /// </summary>
 public class AggroState : EnemyStateBase
 {
+    public override string Mark => "!";
+
     // "During aggro and rearm enemies should push objects out of the way if they can": light props only.
     public override PropRule PropRule => PropRule.Forceful;
 
@@ -55,7 +57,7 @@ public class AggroState : EnemyStateBase
     // plan rebuilt at each call-out carries on where they were instead of sending them back out to the rim.
     private const float ConvergeMove = 2f;   // how far her spot must move from where they reached it to send them on again
     private bool _convergeStep;              // the last step converged
-    private float _convergeMoveAt = float.NaN;   // when their reaction pause ends; NaN while not converging
+    private bool _converging;   // converging on where the fight knows she is (Converge), since the step it began
     private bool _convergeIn;                // past their way in (or never needed it): pushing on to her spot
     private bool _convergeArrived;           // at her spot, looking round
     private Vector3 _convergeArrivedAt;
@@ -80,8 +82,8 @@ public class AggroState : EnemyStateBase
         {
             if (Enemy.Vision.InContactWithPlayer()) return false;
             // Holding the place she went down behind cover: she isn't lost while they hold it, only once the fight has
-            // found it empty and their own pause to take that in has run out. Their cover is caught up in FightBoard's
-            // advance this frame, from this frame's fight and their own timer, before the table reads it.
+            // found it empty. Their cover is caught up in FightBoard's advance this frame, from this frame's fight,
+            // before the table reads it.
             if (Enemy.Cover.Holding) return Enemy.Cover.Searching;
             // A fight mate with her in contact keeps the whole fight going: they stay in, hunting what they
             // are told, instead of a member behind a wall giving up while another has her.
@@ -151,18 +153,12 @@ public class AggroState : EnemyStateBase
     }
 
     // Only from calm (Idle, Patrol, Searching), word of mouth and a hit from calm included: back from Rearm or a fall,
-    // or on a glimpse mid-fight, the gun is already up. Nor when she steps back in during the Lose beat, while the
-    // gun is still held on her last spot (spec 2026-11-20-smooth-transitions).
+    // or on a glimpse mid-fight, the gun is already up.
     private void StartDraw()
     {
         if (!Enemy.CameFromCalm)
         {
             DebugLog.Info($"{Enemy.name} comes into the hunt from {Enemy.PreviousState?.GetType().Name ?? "nothing"}: no draw, they are already up.", Enemy);
-            return;
-        }
-        if (Enemy.BeatCutShort == AnimBeat.Lose)
-        {
-            DebugLog.Info($"{Enemy.name} sees Ruby again while still holding on her last spot: no draw, straight back to the fight.", Enemy);
             return;
         }
         Enemy.Beat.Start(AnimBeat.Draw, DrawFacePoint(), Enemy.DrawTime);
@@ -195,19 +191,18 @@ public class AggroState : EnemyStateBase
         HuntingOutOfSight = false;
         // Rearming, grabbed or searching, they hold no spot (the board drops it too, if they leave the fight).
         ReleaseSpot();
-        // Read before the cover is reset: a holder's LostPlayer is their cover's (found empty, taken in after their own
-        // pause), and a reset cover would read as not lost.
+        // Read before the cover is reset: a holder's LostPlayer is their cover's (found empty), and a reset cover would
+        // read as not lost.
         bool lost = LostPlayer;
         bool foundEmpty = Enemy.Cover.Searching;
         HidingPocket heldPocket = Enemy.Cover.Pocket;
-        float pause = Enemy.Cover.LastPause;
         Enemy.Cover.Reset();
         if (lost)
         {
             // The newest fact is the pocket's V (or a newer fact within reach of it), so the search below already
             // starts from the pocket.
             DebugLog.Info(foundEmpty
-                ? $"{Enemy.name} has lost Ruby: the pocket where she went down, {heldPocket.Fact.Position}, was found empty, and {pause:0.##} s later they search."
+                ? $"{Enemy.name} has lost Ruby: the pocket where she went down, {heldPocket.Fact.Position}, was found empty: they search."
                 : _lostTimer >= Enemy.LoseSightTime
                 ? $"{Enemy.name} has lost Ruby: nobody in their fight has seen her for {Enemy.LoseSightTime:0.#}s (Lose Sight Time)."
                 : $"{Enemy.name} has lost Ruby: they know nothing of where she is.", Enemy);
@@ -306,7 +301,7 @@ public class AggroState : EnemyStateBase
         _chaseMoving = false;   // only a walk to the guess, this step, sets it
         HuntingOutOfSight = false;   // only HuntGuess, this step, sets it
         // The last step didn't converge (in sight, holding, drawing, or the plan is a hunt again): a later converge starts
-        // over, with a pause of its own.
+        // over.
         if (!_convergeStep) EndConverge();
         _convergeStep = false;
         if (Enemy.PlayerTransform == null)
@@ -520,31 +515,23 @@ public class AggroState : EnemyStateBase
     }
 
     // The fight knows where she is now and nobody hunting sees her (HuntPlan.Converge: the user's pick B, 2026-11-26, spec
-    // 2026-11-26-converge). Each takes a reaction pause of their own (Reaction Time Min to Max), turned toward her, so they
-    // don't all set off on one frame; then runs at Chase Speed to their way in, a different one each (HuntAssigner), and on
-    // to her spot, so they come at her from two or three sides at once. Nobody waits for a mate. One already nearer her
+    // 2026-11-26-converge). Each sets off at once (the user, 2026-12-08: no pause after a hold or a hunt) at Chase Speed to
+    // their way in, a different one each (HuntAssigner), and on to her spot, so they come at her from two or three sides at once. Nobody waits for a mate. One already nearer her
     // than their way in goes straight for her. A way in they can't reach sends them straight for her too; her spot reached,
     // or unreachable, they look round there, and Lose Sight Time runs as for any hunt. Seeing her ends it (the fight).
     private void Converge(HuntSlot slot, Vector3 her)
     {
         _convergeStep = true;
         Vector3 position = Enemy.transform.position;
-        if (float.IsNaN(_convergeMoveAt))
+        if (!_converging)
         {
-            float pause = Random.Range(Enemy.ReactionTimeMin, Enemy.ReactionTimeMax);
-            _convergeMoveAt = Time.time + pause;
+            _converging = true;
             _convergeIn = PathGrid.FlatDistance(position, her) <= PathGrid.FlatDistance(slot.Spot, her);
             _convergeArrived = false;
             _looking = false;
             DebugLog.Info(_convergeIn
-                ? $"{Enemy.name} knows Ruby is at {her} and is nearer her than any way in: after {pause:0.##} s they go straight for her."
-                : $"{Enemy.name} knows Ruby is at {her}: after {pause:0.##} s they come in by {slot}, then go for her.", Enemy);
-        }
-        if (Time.time < _convergeMoveAt)
-        {
-            Enemy.Stop();
-            Enemy.Movement.TurnToward(her);
-            return;
+                ? $"{Enemy.name} knows Ruby is at {her} and is nearer her than any way in: they go straight for her."
+                : $"{Enemy.name} knows Ruby is at {her}: they come in by {slot}, then go for her.", Enemy);
         }
 
         // She has moved on since they reached her spot (newer news): go again.
@@ -584,11 +571,11 @@ public class AggroState : EnemyStateBase
             : $"{Enemy.name} can't get to where Ruby is, {her} ({result}: {Enemy.Navigator.FailureReason}): they look round where they stand.", Enemy);
     }
 
-    // Not converging any more: the next converge starts with its own pause. A look round her spot isn't carried into the hunt.
+    // Not converging any more: the next converge starts over. A look round her spot isn't carried into the hunt.
     private void EndConverge()
     {
-        if (!float.IsNaN(_convergeMoveAt)) _looking = false;
-        _convergeMoveAt = float.NaN;
+        if (_converging) _looking = false;
+        _converging = false;
         _convergeIn = false;
         _convergeArrived = false;
     }
