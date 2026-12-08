@@ -64,6 +64,7 @@ public class GridNavigator
     private Vector2Int _approachGoalCell = new(int.MinValue, int.MinValue);
     private Vector3 _approachSpot;
     private bool _approachWarned;
+    private bool _approached;   // this step's chase went to its approach
 
     public GridNavigator(IPathAgent agent) => _agent = agent;
 
@@ -108,7 +109,16 @@ public class GridNavigator
         if (targetGrid != grid)
             return Fail($"{target.name} is on another floor ({PathGrid.NameOf(targetGrid)}), not this one ({grid.name}): standing still.");
 
-        return Follow(grid, grid.FieldToward(target, _agent.PropRule), target.position, target.name, speed, now, getClose);
+        _approached = false;
+        NavResult result = Follow(grid, grid.FieldToward(target, _agent.PropRule), target.position, target.name, speed, now, getClose);
+        // A chase that found its way again forgets the approach, so a later one looks afresh and warns again. Only here:
+        // the approach's own walk follows too, and forgetting there would warn every step.
+        if (!_approached)
+        {
+            _approachWarned = false;
+            _approachGoalCell = new Vector2Int(int.MinValue, int.MinValue);
+        }
+        return result;
     }
 
     /// <summary>
@@ -300,8 +310,6 @@ public class GridNavigator
             return Fail($"no path to {goalName} on {grid.name} (walled off, or past Max Flow Distance): standing still.");
         }
 
-        _approachWarned = false;
-        _approachGoalCell = new Vector2Int(int.MinValue, int.MinValue);   // the next approach looks again
         _field = field;
         Steer(Followed.Field, steer, speed, atGoal, atGoal ? distance : float.PositiveInfinity);
         return NavResult.Moving;
@@ -312,6 +320,7 @@ public class GridNavigator
     // timer ran out lost her while she hadn't moved. Only for a hunt: a walk to a post still stops and says so.
     private NavResult Approach(PathGrid grid, Vector3 goal, string goalName, float speed, float now)
     {
+        _approached = true;
         grid.WorldToCell(goal, out Vector2Int goalCell);
         if (goalCell != _approachGoalCell)
         {
