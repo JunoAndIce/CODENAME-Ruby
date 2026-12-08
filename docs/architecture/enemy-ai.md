@@ -28,8 +28,8 @@ Two ways in:
 - **External `SetState`.** Things done *to* an actor can't be polled for, so they bypass the table:
   `EnemyController.Alert(why)` (damaged, or told by word of mouth), `BeginSearch(request, why)` (starts a search
   from Idle or Patrol: reached through `Investigate` and `FollowJob`, see [enemy-searching-and-jobs.md](enemy-searching-and-jobs.md)),
-  `EnterGrabbed()`, `EndGrab()` (rope let go without a throw: flings or spins in place),
-  `Release()` (thrown), `KnockDown()` (a hit at Knockdown Speed). These guard on current state
+  the chain's `IGrabbable.Grabbed()` and `Released(thrown)` (thrown or flung from a spin it flies on, dropped it
+  crumples), `KnockDown()` (a hit at Knockdown Speed). These guard on current state
   themselves. `SetState` itself stays on `EnemyController`: the decisions behind it live in
   `EnemyReactions`, which asks the controller to move them.
 
@@ -210,9 +210,8 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
       plan is always a converge now, so `FaceHerFromSlot` (2A) no longer comes into play. Without a slot (they haven't heard the plan's fact, or fight alone on no grid) they hunt their own guess as
       before, logged once per fact. A slot or guess that moves more than half a metre sends them on. One whose walk
       reports Blocked (Stuck Time) looks round where they stand instead of pushing at a mate's back, and one with
-      no way there does the same; both log. Officers 70 m or more of path away can fail to plan a walk at all
-      (`GridPathfinder`'s 20,000-cell limit) and look round where they stand: that predates this, and in a real
-      chase they are already near.
+      no way there does the same; both log. A walk floods only as far as it needs, so distance alone no longer fails
+      one.
     - Selected, an enemy draws their slot and a ray down the route; with `Intel` selected each fight draws its plan
       (a cross at V, the ranked routes, a line from each hunter to their spot).
   - **One timer, Lose Sight Time** (4 s, on the enemy), replaces Aggro Time, Sight Follow Through and Unseen Hold

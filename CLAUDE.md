@@ -60,12 +60,13 @@ Hub, or `UNITY_EDITOR=/path/to/Editor/Data`. It reads package assemblies from
 everything compiles.
 
 **EditMode tests** live in `Assets/Tests/EditMode/` (assembly `Ruby.Tests.EditMode`, editor-only, outside
-`Assets/Scripts`, so the offline check skips it and Unity compiles it). They cover the grid, the flood and A\* on
-small built floors (`TestFloor` places static walls far from the origin and bakes through `PathGrid.Bake`, internal
-for the tests), and the shared spot rules (`PickCadence`, `HeldSpot`). With the editor open and not in Play mode:
+`Assets/Scripts`, so the offline check skips it and Unity compiles it). They cover the grid, its floods, the navigator
+and patrol routes on small built floors (`TestFloor` places static walls and props far from the origin and bakes
+through `PathGrid.Bake`, internal for the tests), the camera, the grapple's tether (`TetherRig`), the state machine,
+and the shared spot rules (`PickCadence`, `HeldSpot`). With the editor open and not in Play mode:
 
 ```bash
-unity command test run --caller plugin --skill unity-cli --mode editor --filter Ruby.Tests.EditMode --filter-type assembly
+unity command test run --caller plugin --skill unity-cli --mode editor --filter Ruby.Tests.EditMode --filter-type assembly --project-path "E:/Unity/Projects/CODENAME-Ruby"
 ```
 
 The runner swaps in an untitled scene of its own and restores the open one after; a test must not create scenes.
@@ -86,7 +87,7 @@ The scripts are split into assembly definitions so the systems can be lifted int
 | Assembly | Folder (under `Assets/Scripts/`) | References | Holds |
 | --- | --- | --- | --- |
 | `Ruby.Core` | `Core/` | none | state machine, `Health`, impact damage, `VelocityUtil`, weight classes, ragdolls (seam and skeleton), `IKnockback`, pooling, `DebugLog`, the stimulus bus (`Stimuli`, `StimulusRules`) and `Disturbance` |
-| `Ruby.Pathing` | `Pathing/` | none | grid, flow fields (bounded floods with a distance query), A\*, `GridNavigator`, `Steering`, patrol routes |
+| `Ruby.Pathing` | `Pathing/` | Core | grid, props on it (`GridObstacle`, prop rules), flow fields (the chase field, walks' own fields, scratch floods), `GridNavigator`, `Steering`, areas and patrol routes |
 | `Ruby.CameraRig` | `CameraRig/` | none | `CameraFocus` |
 | `Ruby.Grapple` | `Grapple/` | Core, Input System | grapple, tether, whip, nodes |
 | `Ruby.Weapons` | `Weapons/` | Core | guns, bullets, gun hands |
@@ -100,8 +101,8 @@ game implements:
 
 | Interface | Declared in | Implemented by | What the system needs from it |
 | --- | --- | --- | --- |
-| `IGrappleUser` | Grapple | `PlayerController` | aim, a walk limit, whether she can act |
-| `IGrabbable` | Grapple | `EnemyController` | grab, drag and throw it |
+| `IGrappleUser` | Grapple | `PlayerController` | her aim point; it takes the rope's `WalkLimit` on her walk each step |
+| `IGrabbable` | Grapple | `EnemyController` | told when the chain takes them (`Grabbed`) and lets them go (`Released(thrown)`) |
 | `IPathAgent` | Pathing | `EnemyController` | a body for `GridNavigator` to steer |
 | `ICameraTarget` | CameraRig | `PlayerController` | a position, an aim point, peek |
 | `IBulletTarget` | Weapons | `EnemyController` | whether a body stops bullets (only while held on the chain) |
@@ -138,7 +139,7 @@ full write-up is under *The state machine* in [enemy-ai.md](docs/architecture/en
 - **The table's order is its priority:** any-state rows first, then the current state's in the order
   added; the first that holds wins. Move a row and you change who wins.
 - **Things done *to* an actor bypass the table** through `SetState` (`Alert`, `BeginSearch`,
-  `EnterGrabbed`, `EndGrab`, `Release`, `KnockDown`), which guard on current state themselves. The
+  the chain's `Grabbed` and `Released(thrown)`, `KnockDown`), which guard on current state themselves. The
   decisions live in `EnemyReactions`.
 - **Every change carries a reason** that is logged: give every new row and `SetState` call a `why`.
   `StateMachine.Changed` is for state kept across several states; calling `SetState` from it or an Exit throws.
@@ -184,12 +185,12 @@ belong here.
 
 | Doc | Covers |
 | --- | --- |
-| [camera.md](docs/architecture/camera.md) | `CameraFocus`: follow, lead, peek, zoom by height |
-| [grapple.md](docs/architecture/grapple.md) | whip, `Tether`, grip and reel, the parked spin and its bounce, grab, charged throw, the rope's walk limit, pull |
+| [camera.md](docs/architecture/camera.md) | `CameraFocus`: follow, lead, peek, zoom (orthographic, by Size), the test seam |
+| [grapple.md](docs/architecture/grapple.md) | marking, the whip, the tether and its walk limit, corners, pull, the parked spin, the charged throw and letting go, grabbing enemies, standing down; the clothesline kept as the spec for later |
 | [movement-and-weight.md](docs/architecture/movement-and-weight.md) | `VelocityUtil`, knockback, `Weight` and `WeightTable`, `PushLimit`, props that block enemies |
 | [enemy-ai.md](docs/architecture/enemy-ai.md) | who owns what, update order, sight and detection, Aggro, fights and firing spots, Rearm, Patrol, rooms, Idle, firing range, knowledge and the pool, speech, stimuli and origins, the behaviour map, senses, debug overlays |
 | [enemy-searching-and-jobs.md](docs/architecture/enemy-searching-and-jobs.md) | `SearchingState`, group jobs (matching, steps, search areas and coverage, merging, telling, serious things, sending one to check, invariants), distraction and the provoked enemy |
-| [pathing.md](docs/architecture/pathing.md) | `PathGrid`, clearance and corner margin, flow fields, A\*, `GridNavigator`, personal space, `Steering` |
+| [pathing.md](docs/architecture/pathing.md) | `PathGrid`'s bake and its order, tight cells, clearance and Corner Margin, props and prop rules, flow fields and scratch floods, areas and patrol routes, `GridNavigator` (chase, approach, walks, ground searches), `Steering` |
 | [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md) | `ImpactDamage`, knockdowns and getting up, corpses, Ruby's knockdown and the restart on her death, the ragdoll seam and `SkeletonRagdollBody` |
 | [weapons.md](docs/architecture/weapons.md) | guns, bullets, held vs loose, `GunHolder`, drops, Ruby's revolver, pooling |
 | [animation.md](docs/architecture/animation.md) | `CharacterAnimator`, stances, the animation set and Build Controller, legs, aim and the gun arm |
@@ -239,11 +240,8 @@ belong here.
 - Comments explain **why**, not what, and often name the failure mode being avoided. Match that.
 - **Playtest logging is off by default.** Chatter (hits, lost sight, what an officer heard and why
   they search) goes through `DebugLog.Info`, `[Conditional("RUBY_DEBUG_LOGS")]`. The tether's
-  events go through `TetherLog`, on its own define, `RUBY_TETHER_LOGS`, because a held tether
-  solves every few steps and drowns the rest. Turn either on by adding its symbol under Project
-  Settings > Player > Scripting Define Symbols; they are independent. Without a define the calls
-  compile away, message and all. Pathing can't reference Core, so it gates
-  its one bake line with `#if RUBY_DEBUG_LOGS`. Real problems (a skipped patrol point, a missing
+  lines go through it too. Turn it on by adding the symbol under Project Settings > Player >
+  Scripting Define Symbols. Without it the calls compile away, message and all. Real problems (a skipped patrol point, a missing
   component) stay `Debug.LogWarning` / `LogError`, always on. Code inside `#if RUBY_DEBUG_LOGS`
   isn't compiled by `tools/compile_check.py`, so say so when a change touches any. Unity 6 writes
   the live editor log to the project's `Logs/Editor.log`, not `%LOCALAPPDATA%`, so read that for a

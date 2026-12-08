@@ -46,15 +46,13 @@ sent hunting in the next `Update`, and a hit in between still meets a standing e
 
 **Dead enemies are corpses, never destroyed.** `DeadState` darkens the enemy (`EnemyBodyState.Darken`,
 Corpse Brightness through MaterialPropertyBlocks, so shared materials are untouched) and keeps its
-body, which the chain can still grab, swing and throw (`CanBeGrabbed` is always true). The state
+body, which the chain can still grab, swing and throw . The state
 tracks the body: **held** while the rope has it (a death mid-swing stays on the chain, read from
 `EnemyController.IsHeld`), **loose** while it tumbles, and **at rest** once settled, frozen with
 trigger colliders (`IRagdollBody.Rest`), so Ruby and enemies walk over it and nothing collides with
 it. Grabbing stands it up, tied upright in the restrained pose like a living officer (`Hold`); a
 throw or drop tumbles it again, limp (`DeadState.LetGo`), and it hits like any body. A corpse takes
-no more damage. `GrappleController.LandWhip`
-calls `EnterGrabbed` before building the tether, because a body at rest has trigger colliders until
-then and the tether sizes the park distance from solid ones.
+no more damage. The tether reports `Grabbed` when it takes the host.
 
 `PlayerController.KnockDown` ragdolls Ruby (her `SkeletonRagdollBody`) and takes her control away,
 the one deliberate exception to "never take movement away": `_downed` stops movement, aim and the
