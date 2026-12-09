@@ -5826,9 +5826,9 @@ MonoBehaviour:
   _agentRadius: 0.35
   _agentHeight: 2
   _floorClearance: 0.1
-  _maxFlowDistance: 90
   _cornerMargin: 0.5
   _wallCost: 20
+  _maxFlowDistance: 90
   _shoveLimitKg: 20
   _propSkin: 0.15
   _propSkinCost: 60
@@ -9695,7 +9695,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1115923259
 Transform:
   m_ObjectHideFlags: 0
@@ -14247,11 +14247,11 @@ MonoBehaviour:
   _target: {fileID: 0}
   _camera: {fileID: 330585545}
   _leadFraction: 0.15
+  _peekFraction: 0.5
   _damping: 0.15
   _peekDamping: 0.08
-  _camHeight: 15
-  _peekHeight: 19
-  _heightDamping: 0.1
+  _peekZoom: 1.27
+  _zoomDamping: 0.1
   _playerMargin: 0.151
 --- !u!4 &1497746887
 Transform:
@@ -16918,7 +16918,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &1809169664
 Transform:
   m_ObjectHideFlags: 0
