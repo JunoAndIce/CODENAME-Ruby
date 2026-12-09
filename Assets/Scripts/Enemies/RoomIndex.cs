@@ -92,9 +92,9 @@ public class RoomIndex
             }
         }
 
-        // A room holding no rooms is searched whole and fills speech (SearchArea, Intel.Say). That is right
-        // for an office and wrong for a room placed over a whole floor to give it a map: with nothing inside
-        // it, every search there would clear the floor and every shout would reach everyone on it. More than
+        // A room holding no rooms is searched whole (SearchArea). That is right for an office and wrong for a
+        // room placed over a whole floor to give it a map: with nothing inside it, every search there would
+        // clear the floor. More than
         // half its grid's area is the line, warned once here, at load. Not refused: the designer may mean it.
         foreach (Room room in _rooms)
         {
@@ -102,7 +102,7 @@ public class RoomIndex
             Vector2 size = room.Floor.Size;
             float floorArea = size.x * size.y;
             if (floorArea <= 0f || room.Area <= 0.5f * floorArea) continue;
-            Debug.LogWarning($"Room '{room.Name}' holds no rooms and covers {room.Area:0} m², more than half of its floor '{room.Floor.name}' ({floorArea:0} m²). A room holding no rooms is searched whole and carries speech across all of it, so any search that reaches it clears that whole area and a shout in it reaches everyone in it. If it is there to give the floor a map, place the offices inside it as rooms of their own, so it holds them.", room);
+            Debug.LogWarning($"Room '{room.Name}' holds no rooms and covers {room.Area:0} m², more than half of its floor '{room.Floor.name}' ({floorArea:0} m²). A room holding no rooms is searched whole, so any search that reaches it clears that whole area. If it is there to give the floor a map, place the offices inside it as rooms of their own, so it holds them.", room);
         }
     }
 

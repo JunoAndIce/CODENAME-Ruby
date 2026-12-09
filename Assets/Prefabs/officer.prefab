@@ -168,17 +168,18 @@ MonoBehaviour:
   _aggressiveSpeedFactor: 0.62
   _searchSpeed: 3
   _searchCreepFactor: 0.675
-  _turnSpeed: 360
+  _turnSpeed: 720
   _speedUpTime: 0.25
   _slowDownTime: 0.2
   _personalSpace: 2
-  _stuckTime: 0.5
+  _stuckTime: 1
   _viewRange: 20
   _viewAngle: 135
   _closeRadius: 2.5
+  _motionRadius: 10
   _eyeHeight: 0.68
   _draggedDistance: 1
-  _loseSightTime: 0.5
+  _loseSightTime: 2.5
   _drawTime: 0.5
   _plantTime: 0
   _reactionTimeMin: 0.2
@@ -344,8 +345,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a9cc6c94a501a81199bfc06faf1f912e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrappleNode
-  _breakStrength: 300
-  _grabable: 1
 --- !u!1001 &311987217187909926
 PrefabInstance:
   m_ObjectHideFlags: 0

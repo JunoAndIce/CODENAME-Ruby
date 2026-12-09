@@ -52,8 +52,9 @@ public class EnemyVision
     /// <summary>
     /// Whether a point is in the cone in front of them (View Angle, centred on their facing) out to View
     /// Range. Every visual notice of a thing asks this: corpses, loose guns, moving bodies, an enemy on the
-    /// chain, seen killed or seen thrown (spec 2026-11-19-sight-through-the-cone). The all-round Motion Radius
-    /// and a separate corpse range gave them eyes in the back of their head. With no horizontal facing
+    /// chain, seen killed or seen thrown (spec 2026-11-19-sight-through-the-cone). A 20 m all-round motion
+    /// sweep and a separate corpse range gave them eyes in the back of their head; the one thing seen all round
+    /// besides Ruby is a fast body inside the small Motion Radius (InMotionRing). With no horizontal facing
     /// there's no cone. Their root never pitches in play (its rotation is frozen and only turned about Y),
     /// so that only covers an enemy placed pitched in the scene.
     /// </summary>
@@ -67,6 +68,13 @@ public class EnemyVision
         if (!TryFlatForward(_enemy.transform, out Vector3 forward)) return false;
         return Vector3.Angle(forward, offset) <= _enemy.ViewAngle * 0.5f;
     }
+
+    /// <summary>
+    /// Whether a point is inside Motion Radius, all round: a body moving there at Notice Speed or faster is
+    /// noticed whichever way they face (EnemySenses.Consider). Only the shape, measured flat; the line is
+    /// still checked.
+    /// </summary>
+    public bool InMotionRing(Vector3 point) => FlatDistance(point) <= _enemy.MotionRadius;
 
     private float FlatDistance(Vector3 point)
     {

@@ -261,11 +261,12 @@ public class Intel : MonoBehaviour
 
     /// <summary>
     /// A spoken report: every other living enemy within Speech Range along the floor learns it at
-    /// once, as Told, and it goes in the inbox too. Measured in path metres, so a shout doesn't
-    /// carry through a wall to the room behind it. It is also **word of mouth**: an enemy who sees
-    /// Ruby recruits everyone who hears them, whatever they were doing, so each one is alerted into
-    /// Aggro (not the grabbed, ragdolling or dead, which Alert refuses). Piece 6 will cap how many
-    /// of them fight; until then everyone told joins.
+    /// once, as Told, and it goes in the inbox too. It carries as a sound does (Hear): in path
+    /// metres on the speaker's floor, so a shout doesn't carry through a wall to the room behind it,
+    /// however near. It is also **word of mouth**: an enemy who sees Ruby recruits everyone who hears
+    /// them, whatever they were doing, so each one is alerted into Aggro (not the grabbed,
+    /// ragdolling or dead, which Alert refuses). Piece 6 will cap how many of them fight; until then
+    /// everyone told joins.
     /// </summary>
     public void Say(EnemyController speaker, RubyFact fact)
     {
@@ -278,13 +279,12 @@ public class Intel : MonoBehaviour
                 Debug.LogWarning($"{speaker.name} is on no PathGrid, so nobody hears them: speech travels along the floor, which needs a grid.", speaker);
             return;
         }
-        // Against a blocked cell the path range reaches no one, but their room still hears them, so this
-        // warns and goes on to the room fill instead of returning.
-        bool noReach = status == FloorReach.Status.NoReach;
-        if (noReach)
+        if (status == FloorReach.Status.NoReach)
         {
+            // Mirrors Hear: no walkable ground within reach of the speaker is a setup problem, not silence.
             if (_speech.FirstNoReach(speaker))
-                Debug.LogWarning($"{speaker.name}'s speech reaches no one along the floor: no walkable ground is within reach of where they stand (against a blocked cell?). Only their room hears them.", speaker);
+                Debug.LogWarning($"{speaker.name}'s speech reaches no one: no walkable ground is within reach of where they stand (against a blocked cell?).", speaker);
+            return;
         }
         RubyFact told = fact.WithSource(Knowledge.Told);
         // Collected first, while the scratch field is intact, and told afterwards, as Hear does:
@@ -293,39 +293,20 @@ public class Intel : MonoBehaviour
         bool nested = _saying;
         List<EnemyController> hearers = nested ? new List<EnemyController>() : _hearers;
         hearers.Clear();
-        if (!noReach)
+        foreach (EnemyController listener in _enemies)
         {
-            foreach (EnemyController listener in _enemies)
+            if (listener == speaker || listener.Health.IsDead) continue;
+            // Another floor is out of range: floors are independent by design, so they simply don't hear.
+            FloorReach.Standing standing = _speech.Measure(listener, _speechRange, out _);
+            if (standing == FloorReach.Standing.OffGrid)
             {
-                if (listener == speaker || listener.Health.IsDead) continue;
-                // Another floor is out of range: floors are independent by design, so they simply don't hear.
-                FloorReach.Standing standing = _speech.Measure(listener, _speechRange, out _);
-                if (standing == FloorReach.Standing.OffGrid)
-                {
-                    if (_speech.FirstOffGrid(listener))
-                        Debug.LogWarning($"{listener.name} is on no PathGrid, so they can't hear speech.", listener);
-                    continue;
-                }
-                if (standing == FloorReach.Standing.InRange) hearers.Add(listener);
+                if (_speech.FirstOffGrid(listener))
+                    Debug.LogWarning($"{listener.name} is on no PathGrid, so they can't hear speech.", listener);
+                continue;
             }
-            _speech.End("speech", speaker);
+            if (standing == FloorReach.Standing.InRange) hearers.Add(listener);
         }
-
-        // A shout also fills the speaker's own room, past the path range, when that room holds no rooms
-        // (a floor-sized room would carry it everywhere). Same floor, living, not already counted.
-        int inRange = hearers.Count;
-        Room leaf = _roomIndex.LeafAt(speaker.transform.position);
-        if (leaf != null)
-        {
-            PathGrid floor = PathGrid.At(speaker.transform.position);
-            foreach (EnemyController listener in _enemies)
-            {
-                if (listener == speaker || listener.Health.IsDead || hearers.Contains(listener)) continue;
-                Vector3 at = listener.transform.position;
-                if (PathGrid.At(at) != floor || !leaf.Contains(at)) continue;
-                hearers.Add(listener);
-            }
-        }
+        _speech.End("speech", speaker);
 
         int heard = hearers.Count;
         int joined = 0;
@@ -342,7 +323,7 @@ public class Intel : MonoBehaviour
         {
             if (!nested) _saying = false;
         }
-        DebugLog.Info($"{speaker.name} calls out Ruby's position: {heard} heard ({heard - inRange} of them only because they share their room), {joined} joined the fight.", speaker);
+        DebugLog.Info($"{speaker.name} calls out Ruby's position: {heard} heard, {joined} joined the fight.", speaker);
     }
 
     /// <summary>

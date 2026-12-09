@@ -92,7 +92,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   officer prefab) out to View Range (12.5 m) in front of them, plus a Close Radius circle (3 m)
   all round so she can't stand right behind them; with no horizontal facing there's no cone, only
   the circle. **The close circle is for Ruby alone** (`EnemyVision.InView`): everything else they
-  notice by sight uses the cone only (`InCone`, see **Senses**). An officer's root never pitches in play (its rotation is frozen and only ever turned
+  notice by sight uses the cone only (`InCone`, see **Senses**), but for a fast body inside the small Motion Radius. An officer's root never pitches in play (its rotation is frozen and only ever turned
   about Y), so this only covers one placed pitched in the scene. Idle officers aggro on sight like
   the rest; an unarmed one also goes for a free gun in reach. **Fighting sight** (`EnemyVision.FightSees`, the user's
   ruling 2026-11-26: "remove enemies' infinite vision") is a clear line within View Range, and her in view (cone or close
@@ -718,7 +718,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   **Rooms are read once, at load:** a room that is disabled then, or enabled after `Intel` wakes, is not
   indexed, and each case warns by name. A later rectangle of a room that lies off the first rectangle's
   floor warns too, and so does a room holding no rooms that covers more than half its floor's grid: it
-  would be searched whole and carry speech across that area, so it should hold the offices inside it. Gizmos draw each outline (faint unselected) with the name and map, and an orange outline at the map's Mask Radius; `RoomEditor` gives move and edge
+  would be searched whole, so it should hold the offices inside it. Gizmos draw each outline (faint unselected) with the name and map, and an orange outline at the map's Mask Radius; `RoomEditor` gives move and edge
   handles with Undo.
 - **Idle** (`IdleState`). Where an officer starts is their **post** (`PostPosition`, `PostYaw`,
   recorded in `Start`). After a search, a fall or a shove, farther than Post Tolerance (1 m, fixed) from it,
@@ -784,11 +784,12 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   and loose guns the squad has reported (only ever added to within a level). **Speech** is the
   opposite: while an officer sees her they call her position out at once on first sight and then
   every Speak Interval, and every other living officer within Speech Range (15 m) learns it
-  immediately as Told. **It also fills the speaker's room** (`Intel.Say`): every living officer on their floor standing in
-  their `LeafRoomAt`, past Speech Range or not, hears too, but only when that room holds no rooms, so a floor-sized room carries nothing. The log says how many heard only
-  because of the room. Range is **path metres along the floor** (`FloorReach`, over
-  `PathGrid.FloodFrom`), so a shout doesn't carry through a wall or to another floor. An enemy on
-  no grid, or a scene with no `Intel`, gets one warning saying so, never a silent fallback.
+  immediately as Told. It carries exactly as a sound does (`Intel.Say` mirrors `Intel.Hear`): range is
+  **path metres along the floor** (`FloorReach`, over `PathGrid.FloodFrom`), so a shout doesn't carry
+  through a wall or to another floor, and rooms play no part. (It once also filled the speaker's whole
+  room past Speech Range; in long halls that pulled in enemies 30 m and more away, who seemed to join
+  fights at random, so it was removed on 2026-12-08.) An enemy on no grid, a speaker with no walkable
+  ground in reach, or a scene with no `Intel`, gets one warning saying so, never a silent fallback.
   **Speech is also word of mouth:** each officer who hears them is `Alert()`ed into Aggro whatever they
   were doing (not the grabbed, ragdolling or dead, which `Alert` refuses), so everyone in earshot
   joins the fight; the log says how many heard and how many joined (see **Fights**).
@@ -847,7 +848,12 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   circle) gave them eyes in the back of their head; a thing behind them is now unseen, though a body
   thrown past still makes an Impact sound when it lands. Search coverage keeps the close circle
   (`SearchCoverage`): ground right beside a searcher's path is passed by, and cone-only coverage had
-  them stop and turn to clear spots a step away. They notice **bodies in motion** in the cone that they can see clearly:
+  them stop and turn to clear spots a step away. **The one sight notice all round is the motion ring**
+  (`EnemyVision.InMotionRing`, Motion Radius on `EnemyController`, 4 m by default and 10 m on the officer prefab, the user's call 2026-12-08): a
+  body moving at Notice Speed or faster inside it, with a clear line, is noticed whichever way they face, so a crate
+  or enemy thrown right behind them isn't missed. Behind them, the slow-enemy-down exception doesn't apply: the ring
+  is for things moving at Notice Speed. It is kept small on purpose (the old 20 m sweep is why the cone rule exists);
+  the Scene view draws it as an orange circle. They notice **bodies in motion** in the cone, or the ring, that they can see clearly:
   at Notice Speed a MovingObject, at Alarm Speed a FastObject, once per Origin Lifetime for each
   body, and only a *taken* reaction counts as one. **A moving thing is judged by what it is as well as
   how fast it goes:** a flying pistol also reads as a LooseGun and a flying enemy as a Body, and the

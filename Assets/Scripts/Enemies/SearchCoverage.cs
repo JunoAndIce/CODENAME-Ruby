@@ -29,6 +29,8 @@ public class SearchCoverage
     // The point each member was last blocked on, kept for their next pick only: handed straight back to them, the
     // obstacle that blocked them is still there, and a run of instant blocks would drop it after one real one.
     private readonly Dictionary<EnemyController, Vector3> _lastBlocked = new();
+    // The marked room of each member's last claim, so they finish it before the nearest point elsewhere draws them out.
+    private readonly Dictionary<EnemyController, Room> _clearing = new();
     private float _span;
     private readonly HashSet<EnemyController> _warnedNoGrid = new();
     private int _nextToTest;
@@ -158,6 +160,7 @@ public class SearchCoverage
     /// win, and they walked round the wall to it past the easy one beside them. A point their walk doesn't reach is
     /// still a candidate, after every point it does: skipped, one nobody could reach would never be claimed, so never
     /// dropped, and the search would never end. Its own walk clears, defers or drops it, and the pick says so.
+    /// While the marked room they are clearing still has a free point, only its points are ranked.
     /// False when there is none free: the rest are claimed, or close to a claim, and they re-check
     /// (TryClaimRecheck) or wait for someone else to finish.
     /// </summary>
@@ -165,19 +168,67 @@ public class SearchCoverage
     {
         // Their last claim is finished with now. Left in place, it would keep the others away from there for good.
         _claims.Remove(who);
-        point = default;
         Vector3 from = who.transform.position;
         FlowField walk = FloodWalk(who, from, out float bound);
-        bool found = false;
-        bool nearestReached = false;
-        float nearest = float.MaxValue;
-        int fewestBlocks = int.MaxValue;
         bool avoid = _lastBlocked.TryGetValue(who, out Vector3 justBlocked);
         _lastBlocked.Remove(who);
-        bool justBlockedFree = false;
-        // Read straight off the scratch flood: nothing in here floods, so nothing can overwrite it before the pick.
+
+        // A room is finished before they leave it. Nearest alone walked them out mid-room: a point is usually
+        // cleared from afar, so they pick again from wherever they stand, and from near the door the nearest
+        // unseen point was often the corridor's, while the room's far corners waited for the walk back.
+        // The room is that of their last claim, so a walk ending in the doorway still counts as inside it,
+        // or else the one they stand in. Nothing free in it (all seen, or claimed by teammates): the nearest anywhere.
+        Room room = null;
+        if (_clearing.TryGetValue(who, out Room last) && HasFreeIn(who, last)) room = last;
+        else
+        {
+            Room here = _area.RoomOf(from);
+            if (here != null && HasFreeIn(who, here)) room = here;
+        }
+
+        bool found = Pick(who, from, walk, bound, room, avoid, justBlocked, out point, out bool nearestReached, out bool justBlockedFree);
+        if (!found && room != null)
+            found = Pick(who, from, walk, bound, null, avoid, justBlocked, out point, out nearestReached, out justBlockedFree);
+        if (!found)
+        {
+            if (!justBlockedFree) return false;
+            point = justBlocked;
+        }
+        else if (!nearestReached && walk != null)
+        {
+            DebugLog.Info($"{who.name} claims {point}, beyond their walk of {bound:0} m: their walk will clear, defer or drop it.", who);
+        }
+
+        _claims[who] = point;
+        Room claimed = _area.RoomOf(point);
+        if (claimed != null) _clearing[who] = claimed;
+        else _clearing.Remove(who);
+        return true;
+    }
+
+    // An unseen point in the room nobody else is heading near. The point they were just blocked on counts too,
+    // since staying in the room for it is still finishing the room.
+    private bool HasFreeIn(EnemyController who, Room room)
+    {
+        foreach (Vector3 candidate in _unseen)
+            if (room.Contains(candidate) && !NearAnotherClaim(who, candidate)) return true;
+        return false;
+    }
+
+    // The ranking TryClaimNearest describes, over every unseen point, or only those in `only` when it isn't null.
+    // Reads straight off the scratch flood: nothing in here floods, so nothing can overwrite it before the pick.
+    private bool Pick(EnemyController who, Vector3 from, FlowField walk, float bound, Room only, bool avoid, Vector3 justBlocked,
+        out Vector3 point, out bool nearestReached, out bool justBlockedFree)
+    {
+        point = default;
+        bool found = false;
+        nearestReached = false;
+        justBlockedFree = false;
+        float nearest = float.MaxValue;
+        int fewestBlocks = int.MaxValue;
         foreach (Vector3 candidate in _unseen)
         {
+            if (only != null && !only.Contains(candidate)) continue;
             // The point they were just blocked on waits for this pick, unless nothing else is free.
             if (avoid && candidate == justBlocked)
             {
@@ -201,18 +252,7 @@ public class SearchCoverage
             point = candidate;
             found = true;
         }
-        if (!found)
-        {
-            if (!justBlockedFree) return false;
-            point = justBlocked;
-        }
-        else if (!nearestReached && walk != null)
-        {
-            DebugLog.Info($"{who.name} claims {point}, beyond their walk of {bound:0} m: their walk will clear, defer or drop it.", who);
-        }
-
-        _claims[who] = point;
-        return true;
+        return found;
     }
 
     // One flood from them over the whole area, to rank points by their walk. Paths wind, so it runs well past the
@@ -306,5 +346,6 @@ public class SearchCoverage
     {
         _claims.Remove(who);
         _lastBlocked.Remove(who);
+        _clearing.Remove(who);
     }
 }

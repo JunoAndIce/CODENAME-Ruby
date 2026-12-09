@@ -93,7 +93,7 @@ public class EnemySenses
     /// Every Scan Interval: looks for enemies on the chain, for bodies moving (a fast one is FastObject, a
     /// slower one MovingObject), for corpses and for loose guns. Every one of them only in the cone out to View
     /// Range with a clear line (EnemyVision.InCone): what's behind them they don't see, though they may hear it
-    /// land. The map decides what each is worth. A moving body is reacted to once per Origin Lifetime, so a
+    /// land. The one exception is a body at Notice Speed or faster inside Motion Radius, seen all round. The map decides what each is worth. A moving body is reacted to once per Origin Lifetime, so a
     /// settled thrown body doesn't keep them searching.
     /// </summary>
     public void Scan()
@@ -196,12 +196,12 @@ public class EnemySenses
         float lifetime = Stimuli.Rules.OriginLifetime;
         Forget(now, lifetime);
 
-        // Out to View Range, the cone's reach: Consider keeps only what is in the cone. Walls and floors share
+        // Out to the farther of View Range (the cone's reach) and Motion Radius: Consider keeps only what is in one of them. Walls and floors share
         // the Default layer with the bodies, so no mask can leave them out and they fill the buffer too. A full
         // buffer may have dropped the one body that matters, so it grows and sweeps again; it only allocates
         // when it grows, and the size is kept for every enemy after.
         int count;
-        while ((count = Physics.OverlapSphereNonAlloc(_enemy.transform.position, _enemy.ViewRange, Nearby, ~0, QueryTriggerInteraction.Ignore)) == Nearby.Length)
+        while ((count = Physics.OverlapSphereNonAlloc(_enemy.transform.position, Mathf.Max(_enemy.ViewRange, _enemy.MotionRadius), Nearby, ~0, QueryTriggerInteraction.Ignore)) == Nearby.Length)
             Nearby = new Collider[Nearby.Length * 2];
 
         _bodies.Clear();
@@ -322,13 +322,16 @@ public class EnemySenses
         EnemyController enemy = body.GetComponentInParent<EnemyController>();
         if (enemy != null && !enemy.IsHeld && !IsTumbling(body)) return;
 
-        // Only what is in front of them: a body thrown past behind them is heard when it lands, not seen.
-        if (!_enemy.Vision.InCone(body.position)) return;
+        // What is in front of them, or close all round (Motion Radius): a body thrown past behind them, farther
+        // out, is heard when it lands, not seen.
+        bool inCone = _enemy.Vision.InCone(body.position);
+        if (!inCone && !_enemy.Vision.InMotionRing(body.position)) return;
 
         // A body too slow to catch the eye still counts when it is an enemy down in front of them: one
-        // knocked down or killed may hardly move. Held and slow is ScanHeld's, which walks them over.
+        // knocked down or killed may hardly move. Held and slow is ScanHeld's, which walks them over. Behind
+        // them, only the ring sees it, and the ring is for things moving at Notice Speed or faster.
         float speed = body.linearVelocity.magnitude;
-        if (speed < Stimuli.Rules.NoticeSpeed && (enemy == null || enemy.IsHeld)) return;
+        if (speed < Stimuli.Rules.NoticeSpeed && (!inCone || enemy == null || enemy.IsHeld)) return;
         if (!_enemy.Vision.HasClearSight(body.worldCenterOfMass, body.transform)) return;
         if (_reactedAt.TryGetValue(body, out float reactedAt) && now - reactedAt < lifetime) return;
 

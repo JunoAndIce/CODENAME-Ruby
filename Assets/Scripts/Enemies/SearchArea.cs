@@ -372,12 +372,17 @@ public class SearchArea
     /// </summary>
     public bool InRoom(Vector3 point) => _floor != null && InRoom(point, PathGrid.At(point));
 
-    private bool InRoom(Vector3 point, PathGrid floor)
+    private bool InRoom(Vector3 point, PathGrid floor) => RoomOf(point, floor) != null;
+
+    /// <summary>The marked room holding the point, on its own floor, or null (open ground in a circle, outside the area, or on no grid).</summary>
+    public Room RoomOf(Vector3 point) => _floor != null ? RoomOf(point, PathGrid.At(point)) : null;
+
+    private Room RoomOf(Vector3 point, PathGrid floor)
     {
-        if (floor == null) return false;
+        if (floor == null) return null;
         for (int i = 0; i < _rooms.Count; i++)
-            if (_rooms[i].Floor == floor && _rooms[i].Contains(point)) return true;
-        return false;
+            if (_rooms[i].Floor == floor && _rooms[i].Contains(point)) return _rooms[i];
+        return null;
     }
 
     /// <summary>A room both areas mark, or null. Rooms are per floor, so sharing one means sharing its floor. Short lists, no allocation.</summary>

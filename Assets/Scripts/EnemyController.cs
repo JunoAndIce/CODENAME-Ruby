@@ -29,12 +29,14 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0.1f)] private float _stuckTime = 1.5f;
 
     [Header("Sight")]
-    [Tooltip("How far they see in front of them, within View Angle, if in sight: Ruby, and everything else they notice by sight (corpses, loose guns, moving bodies, someone on the chain). Only the cone: nothing behind them, except Ruby inside Close Radius.")]
+    [Tooltip("How far they see in front of them, within View Angle, if in sight: Ruby, and everything else they notice by sight (corpses, loose guns, moving bodies, someone on the chain). Only the cone: nothing behind them, except Ruby inside Close Radius and fast bodies inside Motion Radius.")]
     [FormerlySerializedAs("_alertRadius")] [SerializeField, Min(0f)] private float _viewRange = 12f;
     [Tooltip("How wide the view in front of them is, in degrees, centred on their facing.")]
     [SerializeField, Range(1f, 360f)] private float _viewAngle = 100f;
     [Tooltip("Whichever way they face, they notice Ruby this close, if in sight, so she can't stand right behind them. Ruby only: a corpse or gun behind them goes unseen.")]
     [SerializeField, Min(0f)] private float _closeRadius = 2f;
+    [Tooltip("Whichever way they face, they notice a body moving at Notice Speed or faster this close, if in sight, so a crate or enemy thrown right behind them isn't missed. Kept small: a wide ring gives them eyes in the back of their head and spoils sneaking up.")]
+    [SerializeField, Min(0f)] private float _motionRadius = 4f;
     [Tooltip("Height above the enemy's centre that sight is cast from.")]
     [SerializeField] private float _eyeHeight = 0.5f;
 
@@ -255,6 +257,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public float ViewRange => _viewRange;
     internal float ViewAngle => _viewAngle;
     internal float CloseRadius => _closeRadius;
+    internal float MotionRadius => _motionRadius;
     // Start fills it after Awake builds the Vision, so the parts that read Ruby (EnemyMovement, EnemyAwareness, EnemyVision, EnemyGizmos) go through here on every call, never a copy taken in Awake.
     internal PlayerController Player => _player;
 
