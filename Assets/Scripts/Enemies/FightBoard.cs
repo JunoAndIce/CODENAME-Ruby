@@ -564,6 +564,14 @@ public class FightBoard
     private readonly List<EnemyController> _released = new();
 
     private readonly List<EnemyController> _hunters = new();
+    private readonly List<EnemyController> _planEyes = new();
+
+    // The fight's eyes for the plan's heading route: ground any of them sees is where she can't be (HuntPlan.TryPickAlongHeading).
+    private List<EnemyController> PlanEyes(Fight fight)
+    {
+        HidingPocket.CollectEyes(fight.Members, false, _planEyes);
+        return _planEyes;
+    }
     private readonly List<EnemyController> _planned = new();
     private readonly List<EnemyController> _behind = new();
     private readonly List<EnemyController> _stopped = new();
@@ -625,7 +633,7 @@ public class FightBoard
         if (fight.Plan == null || !fight.Plan.IsFrom(newest) || fight.Plan.Converge != converge)
         {
             if (fight.PlanFailedFor(newest)) return;   // tried and said; everyone hunts their own guess until news changes
-            if (!HuntPlan.TryBuild(newest, _hunters[0].GuessDistance, fight.Plan, converge, _intel, out HuntPlan plan))
+            if (!HuntPlan.TryBuild(newest, _hunters[0].GuessDistance, fight.Plan, converge, PlanEyes(fight), _intel, out HuntPlan plan))
             {
                 // Said by TryBuild. With no plan everyone hunts their own guess, as before.
                 fight.NotePlanFailed(newest);

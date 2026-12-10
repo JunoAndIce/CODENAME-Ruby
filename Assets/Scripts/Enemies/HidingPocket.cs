@@ -541,17 +541,40 @@ public class HidingPocket
     // Who can see into the pocket: members alive and in Aggro (a member rearming, grabbed or down has their eyes
     // elsewhere), not provoked and still blind to her (the rule contact uses: StillProvokedUnseen, so one who counts no
     // contact with her doesn't count her hiding place seen either), and for a refresh only those watching.
-    private static void CollectEyes(IReadOnlyList<EnemyController> members, bool watchingOnly)
+    private static void CollectEyes(IReadOnlyList<EnemyController> members, bool watchingOnly) => CollectEyes(members, watchingOnly, Eyes);
+
+    /// <summary>
+    /// The members whose sight says where Ruby can't be, into `into` (cleared first): the pocket's eyes, and the guess's
+    /// at where she went (HuntPlan.TryPickAlongHeading), so the two agree on who sees what.
+    /// </summary>
+    public static void CollectEyes(IReadOnlyList<EnemyController> members, bool watchingOnly, List<EnemyController> into)
     {
-        Eyes.Clear();
+        into.Clear();
         for (int i = 0; i < members.Count; i++)
         {
             EnemyController member = members[i];
             if (member == null || member.Health.IsDead || member.CurrentState is not AggroState) continue;
             if (member.Vision.StillProvokedUnseen()) continue;
             if (watchingOnly && !member.Cover.Watching) continue;
-            Eyes.Add(member);
+            into.Add(member);
         }
+    }
+
+    /// <summary>
+    /// Whether any of the eyes has a clear line to a floor point raised to `height` (her root's when she vanished), as
+    /// the pocket's build judges it: all round, since Aggro sight is. Null when there are no eyes, so the caller can say
+    /// it had nothing to judge by.
+    /// </summary>
+    public static System.Predicate<Vector3> SightTest(IReadOnlyList<EnemyController> eyes, float height)
+    {
+        if (eyes == null || eyes.Count == 0) return null;
+        return point =>
+        {
+            Vector3 raised = Raise(point, height);
+            for (int i = 0; i < eyes.Count; i++)
+                if (eyes[i] != null && Sees(eyes[i], raised, false)) return true;
+            return false;
+        };
     }
 
     // The first of them with a clear eye line to the point, anything solid but characters blocking it, as sight is.

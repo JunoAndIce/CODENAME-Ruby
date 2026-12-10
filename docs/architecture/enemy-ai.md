@@ -141,8 +141,16 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     once (`EnemyAwareness.CallOutVanish`, through `Intel.Say`). Call-outs otherwise come only while seeing her, so
     mates would hunt a fact up to a Speak Interval older, and a first-sight call-out has no heading.
   - **The guess** (`EnemyAwareness.TryGetGuess`): one flood from the newest fact's position out to Guess Distance
-    (8 m of path, on the enemy), through a `FloorReach`, and the reached cell furthest along her heading less half its
-    sideways stray. So it lands through the doorway she ran at, or behind the side of the crate she was making for.
+    (8 m of path, on the enemy), through a `FloorReach`, and **the first reached cell along her heading that nobody in
+    the fight can see** (`HuntPlan.TryPickAlongHeading`, with `HidingPocket.SightTest` over the fight's eyes from
+    `HidingPocket.CollectEyes`, the pocket's own rule for who sees: a clear line all round at her root's height; fighting
+    alone, their own eyes). Candidates are the cells ahead of her within the band the old score counted as ahead (along
+    less half the sideways stray above zero), tested nearest along first, so the rays stop at the first hidden one: right
+    behind the crate she ducked behind, or just through the doorway she ran at. Ground in their sight is where she can't
+    be. The old rule, the furthest cell along her heading, sent hunters past the crate to stand at the wall beyond it
+    and sweep side to side (play-test 2026-12-09: a 4 m/s walk guessed 10 m on). **Everything ahead in sight** means she
+    got past the flood's reach, so the guess is then that furthest cell, with a log line saying so; no eyes at all is
+    logged the same way. The plan's heading route is the same pick (`FightBoard.PlanEyes`), so the two can't disagree.
     Cached against the fact: collecting a flood walks the whole grid, so it runs once per new fact, never per frame.
     No heading (under 0.5 m/s, or a sound), no grid, or nothing reachable ahead guesses the fact's own spot, each
     logged. Guess Distance is a field and not her speed times the timer: she runs 15 m/s, which put the guess 60 m

@@ -96,27 +96,67 @@ public class HuntPlan
     public bool IsFrom(RubyFact fact) => fact.Time == FactTime && VelocityUtil.FlatDistance(fact.Position, From) <= 0.01f;
 
     /// <summary>
-    /// The point furthest along a heading, less half its sideways stray, among points ahead of from: the guess at
-    /// where she went (EnemyAwareness.TryGetGuess) and the plan's first route. False when nothing lies ahead.
+    /// The guess at where she went (EnemyAwareness.TryGetGuess) and the plan's first route. With a sight test, the
+    /// nearest point along her heading, within the band ahead of her, that nobody sees: where she first dropped out of
+    /// view, right behind the crate she ducked behind. Ground in their sight is where she can't be, and the furthest
+    /// point ahead (the old rule alone) sent hunters past the crate to stand at the wall beyond it. Nothing hidden
+    /// ahead means she got past the flood's reach, so the rule is then the furthest point along her heading, less half
+    /// its sideways stray, and `hidden` is false for the caller to say so. Without a sight test, that rule alone.
+    /// False when nothing lies ahead.
     /// </summary>
-    public static bool TryPickAlongHeading(List<Vector3> points, Vector3 from, Vector3 direction, out Vector3 best)
+    public static bool TryPickAlongHeading(List<Vector3> points, Vector3 from, Vector3 direction, System.Predicate<Vector3> seen, out Vector3 best, out bool hidden)
     {
         best = from;
+        hidden = false;
+        if (seen != null)
+        {
+            // Nearest along first, so the sight rays stop at the first hidden point: the ahead band is the part the
+            // furthest-point score counts as ahead (it scores above zero), not everything in front of her.
+            Ahead.Clear();
+            for (int i = 0; i < points.Count; i++)
+            {
+                Along(points[i], from, direction, out float along, out float lateral);
+                if (along > 0f && along - LateralWeight * lateral > 0f) Ahead.Add(i);
+            }
+            Ahead.Sort((a, b) => AlongOf(points[a], from, direction).CompareTo(AlongOf(points[b], from, direction)));
+            foreach (int i in Ahead)
+            {
+                if (seen(points[i])) continue;
+                best = points[i];
+                hidden = true;
+                return true;
+            }
+        }
+
         bool found = false;
         float bestScore = float.NegativeInfinity;
         for (int i = 0; i < points.Count; i++)
         {
-            Vector3 offset = points[i] - from;
-            offset.y = 0f;
-            float along = Vector3.Dot(offset, direction);
+            Along(points[i], from, direction, out float along, out float lateral);
             if (along <= 0f) continue;
-            float score = along - LateralWeight * (offset - direction * along).magnitude;
+            float score = along - LateralWeight * lateral;
             if (score <= bestScore) continue;
             bestScore = score;
             best = points[i];
             found = true;
         }
         return found;
+    }
+
+    private static readonly List<int> Ahead = new();
+
+    private static void Along(Vector3 point, Vector3 from, Vector3 direction, out float along, out float lateral)
+    {
+        Vector3 offset = point - from;
+        offset.y = 0f;
+        along = Vector3.Dot(offset, direction);
+        lateral = (offset - direction * along).magnitude;
+    }
+
+    private static float AlongOf(Vector3 point, Vector3 from, Vector3 direction)
+    {
+        Along(point, from, direction, out float along, out _);
+        return along;
     }
 
     /// <summary>
@@ -126,12 +166,16 @@ public class HuntPlan
     /// within a route's width are kept first, so a call-out that moves the vanish point a little doesn't swap which
     /// six openings are covered (and send their holders across the room).
     /// </summary>
-    public static bool TryBuild(RubyFact fact, float guessDistance, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, null, false, logContext, out plan);
+    public static bool TryBuild(RubyFact fact, float guessDistance, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, null, false, null, logContext, out plan);
 
-    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, previous, false, logContext, out plan);
+    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, previous, false, null, logContext, out plan);
 
-    /// <summary>As above; converge marks a plan made from news of where she is now (Converge). The flood and the routes are the same.</summary>
-    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, bool converge, Object logContext, out HuntPlan plan)
+    /// <summary>
+    /// As above; converge marks a plan made from news of where she is now (Converge). The flood and the routes are the
+    /// same. `eyes` are those whose sight rules ground out for the heading route (HidingPocket.CollectEyes): with none,
+    /// it is the furthest point along her heading.
+    /// </summary>
+    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, bool converge, IReadOnlyList<EnemyController> eyes, Object logContext, out HuntPlan plan)
     {
         plan = null;
         Vector3 from = fact.Position;
@@ -159,19 +203,23 @@ public class HuntPlan
         heading = heading.magnitude < EnemyAwareness.MinHeadingSpeed ? Vector3.zero : heading.normalized;
 
         plan = new HuntPlan(from, heading, fact.Time) { Converge = converge };
-        plan.FindRoutes(PathGrid.At(from), guessDistance, previous);
+        plan.FindRoutes(PathGrid.At(from), guessDistance, previous, HidingPocket.SightTest(eyes, from.y), logContext);
         plan.ThinGround();
         plan.Log(guessDistance, logContext);
         return true;
     }
 
-    private void FindRoutes(PathGrid grid, float guessDistance, HuntPlan previous)
+    private void FindRoutes(PathGrid grid, float guessDistance, HuntPlan previous, System.Predicate<Vector3> seen, Object logContext)
     {
         FindRim(grid, guessDistance);
         DeadEnd = RimOrder.Count == 0;
 
-        if (Heading != Vector3.zero && TryPickAlongHeading(ReachedPoints, From, Heading, out Vector3 ahead))
+        if (Heading != Vector3.zero && TryPickAlongHeading(ReachedPoints, From, Heading, seen, out Vector3 ahead, out bool hidden))
+        {
             _routes.Add(new HuntRoute(ahead, OutwardTo(ahead), 0));
+            if (!hidden)
+                DebugLog.Info($"Hunt plan from {From}: {(seen == null ? "nobody's sight to judge by" : "every point ahead of her is in the fight's sight")}, so the heading route is the furthest point along her heading, {ahead}.", logContext);
+        }
 
         // The last plan's ways out that are still open, in their old order: the rim point nearest each old spot,
         // within a route's width of it. The heading route is worked out afresh above.
