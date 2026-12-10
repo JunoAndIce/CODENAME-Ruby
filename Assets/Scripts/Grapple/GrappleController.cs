@@ -271,7 +271,13 @@ public class GrappleController : MonoBehaviour
         _tether.AimPoint = _user.AimPoint;
         WalkLimit limit = _tether.Solve(dt);
         _user.LimitMove(limit);
-        if (_tether.Host != null) _target.NoteHeld(_body.position, Time.fixedTime);
+        if (_tether.Host != null)
+        {
+            _target.NoteHeld(_body.position, Time.fixedTime);
+            // A held body leads back to her, and so does whatever it knocks into: the enemies' senses trace a
+            // thrown body to its Disturbance origin. Unstamped, they searched where it was seen mid-flight.
+            Disturbance.Stamp(_tether.Host, _body.position);
+        }
         Jiggle();
         _whip.Step(_chainHand.position, _target.AnchorPoint, _tether.Length, _tether.Wraps, dt);
     }
@@ -418,6 +424,7 @@ public class GrappleController : MonoBehaviour
             host = _tether.HostGone ? null : _tether.Host;
             // Once more as it leaves: where she stood at the release is where a throw came from.
             if (host != null && _target != null) _target.NoteHeld(_body.position, Time.fixedTime);
+            if (host != null) Disturbance.Stamp(host, _body.position);
             bool parked = host != null && _tether.IsParked;
             if (parked && !thrown) _tether.AimRelease(AimDirection);
             sentOff = host != null && (thrown || parked);

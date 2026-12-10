@@ -231,7 +231,9 @@ the host's owner when that starts and ends:
 
 **Where a thing was thrown from.** While the chain holds a dynamic host, `GrappleController` writes onto the hooked
 node where Ruby stands (`GrappleNode.NoteHeld`), every physics step after the tether's solve and once more in `LetGo`
-before the tether is disposed. `GrappleNode.TryGetOrigin(host)` reads the newest record among a host's nodes. The
+before the tether is disposed, and stamps the host with the same point (`Disturbance.Stamp`), which is what enemies
+read: the stamp passes on to whatever the body knocks into and makes its impact sounds. The swap to this grapple lost
+the stamp for a while (2026-12-08 to 12-09), and an enemy seen flying was searched for where it was seen mid-flight. `GrappleNode.TryGetOrigin(host)` reads the newest record among a host's nodes. The
 grapple only records; enemies decide how fresh counts (their Origin Lifetime), so a thrown crate or gun leads them back
 to where she threw it from (see [enemies.md](enemies.md), **What they see**). The record is time-stamped on the physics
 clock (`Time.fixedTime`), the same clock enemies read, even when a throw lets go in `Update`.
