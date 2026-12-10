@@ -226,7 +226,7 @@ a { color: var(--accent); }
     <tr><td>Turn Speed (how fast they turn while walking)</td><td class="where">EnemyController</td><td class="num">720°/s</td></tr>
     <tr><td>Speed Up Time / Slow Down Time (standing to full Chase Speed and back)</td><td class="where">EnemyController</td><td class="num">0.25 s / 0.2 s</td></tr>
     <tr><td>Personal Space (kept from other officers)</td><td class="where">EnemyController</td><td class="num">2 m</td></tr>
-    <tr><td>View Range / View Angle / Close Radius (the circle is for Ruby only)</td><td class="where">EnemyController</td><td class="num">15 m / 80° / 2.5 m</td></tr>
+    <tr><td>View Range / View Angle / Close Radius (the circle is for Ruby only)</td><td class="where">EnemyController</td><td class="num">20 m / 135° / 2.5 m</td></tr>
     <tr><td>Motion Radius (fast bodies seen all round)</td><td class="where">EnemyController</td><td class="num">10 m</td></tr>
     <tr><td>Eye Height</td><td class="where">EnemyController</td><td class="num">0.5 m</td></tr>
     <tr><td>Scan Interval (how often they look)</td><td class="where">EnemyController (fixed)</td><td class="num">0.2 s</td></tr>
@@ -830,10 +830,10 @@ a { color: var(--accent); }
 <h4>Sight</h4>
 <ul>
   <li>Officers see in a straight line from eye height. Walls, crates and tables block their sight; other characters don't.</li>
-  <li><strong>Everything is seen through the cone.</strong> An officer's view is an 80° cone in front of them out to 15 m. Ruby, corpses, loose guns and moving bodies are all noticed only inside it, but for the two circles below.</li>
+  <li><strong>Everything is seen through the cone.</strong> An officer's view is a 135° cone in front of them out to 20 m. Ruby, corpses, loose guns and moving bodies are all noticed only inside it, but for the two circles below.</li>
   <li><strong>A close circle, for Ruby only.</strong> Within 2.5 m all round they notice Ruby even behind them, so she can't stand at their back unnoticed.</li>
   <li><strong>A motion ring, for things flying past.</strong> Within 10 m all round they notice a body moving at Notice Speed or faster even behind them, if nothing blocks the line, so a crate or enemy thrown right at their back isn't missed.</li>
-  <li><strong>In a fight they keep their eyes on her.</strong> Once hunting her, an officer who has her in sight keeps track of her all round, even turning away to walk to a firing spot, out to their view range (15 m). Lose her (a wall between, too far, or out of their view for a quarter of a second) and they have to spot her in front of them again.</li>
+  <li><strong>In a fight they keep their eyes on her.</strong> Once hunting her, an officer who has her in sight keeps track of her all round, even turning away to walk to a firing spot, out to their view range (20 m). Lose her (a wall between, too far, or out of their view for a quarter of a second) and they have to spot her in front of them again.</li>
   <li>Windows are <span class="planned">Planned</span>.</li>
 </ul>
 

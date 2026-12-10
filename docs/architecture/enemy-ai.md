@@ -849,7 +849,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   thrown past still makes an Impact sound when it lands. Search coverage keeps the close circle
   (`SearchCoverage`): ground right beside a searcher's path is passed by, and cone-only coverage had
   them stop and turn to clear spots a step away. **The one sight notice all round is the motion ring**
-  (`EnemyVision.InMotionRing`, Motion Radius on `EnemyController`, 4 m by default and 10 m on the officer prefab, the user's call 2026-12-08): a
+  (`EnemyVision.InMotionRing`, Motion Radius on `EnemyController`, 10 m, the user's call 2026-12-08): a
   body moving at Notice Speed or faster inside it, with a clear line, is noticed whichever way they face, so a crate
   or enemy thrown right behind them isn't missed. Behind them, the slow-enemy-down exception doesn't apply: the ring
   is for things moving at Notice Speed. It is kept small on purpose (the old 20 m sweep is why the cone rule exists);

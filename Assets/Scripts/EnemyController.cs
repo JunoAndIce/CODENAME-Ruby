@@ -36,7 +36,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [Tooltip("Whichever way they face, they notice Ruby this close, if in sight, so she can't stand right behind them. Ruby only: a corpse or gun behind them goes unseen.")]
     [SerializeField, Min(0f)] private float _closeRadius = 2f;
     [Tooltip("Whichever way they face, they notice a body moving at Notice Speed or faster this close, if in sight, so a crate or enemy thrown right behind them isn't missed. Kept small: a wide ring gives them eyes in the back of their head and spoils sneaking up.")]
-    [SerializeField, Min(0f)] private float _motionRadius = 4f;
+    [SerializeField, Min(0f)] private float _motionRadius = 10f;
     [Tooltip("Height above the enemy's centre that sight is cast from.")]
     [SerializeField] private float _eyeHeight = 0.5f;
 
