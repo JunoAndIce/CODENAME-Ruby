@@ -24,6 +24,12 @@ never take the player's movement away. Grab and release are quick right clicks t
 player where they are: no recoil dash, no lunge. Treat anything that slows a verb down, or moves the
 player when they didn't ask for it, as a regression.
 
+**Animation and movement are smooth and clean, and enemies feel real.** Nothing robotic or janky: no stopping
+dead, no turning on the spot while a timer runs out, no walking back over ground already covered, no snaps, no
+group acting on one frame. Something that works as designed but looks mechanical is still a bug. Before adding a
+pause or a timer, ask what a person would do there, and carry motion across state changes rather than stopping
+and restarting.
+
 Some state classes are still deliberate stubs with `// TODO:` bodies that spell out the intended
 implementation — treat those comments as the spec, not as rot.
 

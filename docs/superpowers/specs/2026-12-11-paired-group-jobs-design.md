@@ -81,6 +81,10 @@ The user picked 1, with partners searching on their own within a radius of each 
   first frame, because members are called in one at a time. Members are matched closest-to-each-other first (greedy
   on distance, logged); with an odd count, the one left over is lone. Before that (Call, Gather, Go) members move as
   today. The pass runs once; later changes go only through the join and leave rules. *(My call.)*
+  *Note (2026-12-11, searching onward after a hunt):* a lost fight's own officers now start the search where they
+  stand, each at their own way out, instead of gathering at the source
+  (`2026-12-11-search-onward-after-hunt-design.md`). So when pairs form after a lost fight, partners can be far apart,
+  and the plan has to say how they come together without a walk back that reads as robotic.
 - **Pairs are fixed:** the same two stay partners through splits and regroups, so later pair animations always involve
   the same people. A pair only changes when one of its two leaves.
 - **Leader:** the one of the two who joined the job first. *(Builder's call how to break a tie on one frame.)*
