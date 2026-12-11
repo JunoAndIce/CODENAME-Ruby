@@ -49,6 +49,12 @@ public class SearchingState : EnemyStateBase
     private Vector3 _ownStart;
     private GroupJob _ownStartJob;
     private Vector3 _ownStartFor;
+    // A lost fight's Search starts where they stand and carries on outward (spec 2026-12-11-search-onward-after-hunt): they
+    // reached their place in the hunt, and a walk back to where she vanished read as robotic in fight #7. Only the first
+    // walk-in: a job moved or merged sends them to its new source like everyone else (Begin clears these).
+    private bool _startHere;
+    private Vector3 _onwardFrom;       // where she vanished: their first claim lies away from it (SearchCoverage.LiesOnward)
+    private bool _firstPickOnward;
 
     // Clearing, from the moment they reach a Search's source: they creep toward what nobody has looked at yet,
     // or look about if nothing is free. Reset by Begin, so an upgrade or a new place starts them over.
@@ -125,6 +131,12 @@ public class SearchingState : EnemyStateBase
         // they have just begun (a scene with no Intel is reported elsewhere).
         if (request.AfterLostFight && Enemy.Intel != null)
             Enemy.Intel.JoinFromAggro(Enemy, request.Incident.Point, request.Guess);
+        // After the join, which can Retarget and so run Begin. Incident.Point is where she vanished (AggroState.Exit).
+        if (request.AfterLostFight && Job != null && Job.Kind == JobKind.Search)
+        {
+            _startHere = true;
+            _onwardFrom = request.Incident.Point;
+        }
         StartEntryBeat(request.AfterLostFight);
     }
 
@@ -206,6 +218,8 @@ public class SearchingState : EnemyStateBase
         _stepTimer = 0f;
         _standDownStarted = false;
         _arrived = false;
+        _startHere = false;
+        _firstPickOnward = false;
         _loggedBlocked = false;
         _hasOwnStart = false;   // found from where they stood then: a new search asks again
         _ownStartJob = null;
@@ -605,7 +619,9 @@ public class SearchingState : EnemyStateBase
                     return;
                 }
                 _rechecking = false;
-                if (!coverage.TryClaimNearest(Enemy, out _roamSpot))
+                Vector3? awayFrom = _firstPickOnward ? _onwardFrom : (Vector3?)null;
+                _firstPickOnward = false;
+                if (!coverage.TryClaimNearest(Enemy, out _roamSpot, awayFrom))
                 {
                     if (!coverage.TryClaimRecheck(Enemy, out _roamSpot))
                     {
@@ -782,6 +798,19 @@ public class SearchingState : EnemyStateBase
             return false;
         }
 
+        if (_startHere)
+        {
+            _startHere = false;
+            Vector3 here = Enemy.transform.position;
+            if (job.Area.Contains(here))
+            {
+                _firstPickOnward = true;
+                Arrive($"{Enemy.name} starts searching {job} where they stand, after losing Ruby", faceSource: false);
+                return true;
+            }
+            Debug.LogWarning($"{Enemy.name} can't start searching {job} where they stand ({here}): their spot couldn't join its area; they walk to the source.", Enemy);
+        }
+
         Vector3 source;
         if (_hasOwnStart && _ownStartJob == job && _ownStartFor == job.Point)
             source = _ownStart;
@@ -834,10 +863,12 @@ public class SearchingState : EnemyStateBase
     // They are as close as they will get. They face the spot, so the sweep they join is about it and ends
     // on it, and tell the squad: a Check's first arrival moves the job from Go to its look, a Search's
     // last one to its search. In a Search they go straight on to clearing: no stop at the edge to look.
-    private void Arrive(string why)
+    // faceSource false for a search started where they stand: FaceToward is an instant turn, and it would snap them
+    // round to where she vanished, the opposite of carrying on outward.
+    private void Arrive(string why, bool faceSource = true)
     {
         _arrived = true;
-        Enemy.Movement.FaceToward(Job.Point);
+        if (faceSource) Enemy.Movement.FaceToward(Job.Point);
         _lookBaseYaw = Enemy.transform.eulerAngles.y;
         if (Job.Kind == JobKind.Search) _roamPhase = RoamPhase.Pick;
         DebugLog.Info($"{why}.", Enemy);

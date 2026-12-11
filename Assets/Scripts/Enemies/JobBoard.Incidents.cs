@@ -108,6 +108,7 @@ public partial class JobBoard
         {
             StartJob(who, new Incident(point, StimulusResponse.SearchForAttack, BehaviourMap.FromAggroPriority), JobKind.Search);
             GrowToGuess(who, guess);
+            GrowToStand(who);
             return;
         }
 
@@ -135,6 +136,19 @@ public partial class JobBoard
         DebugLog.Info($"{who.name} joins {job}.", who);
         ReconsiderOnJoin(job);
         GrowToGuess(who, guess);
+        GrowToStand(who);
+    }
+
+    // The Search they are on takes in where they stand, so they can start searching there and carry on outward (spec
+    // 2026-12-11-search-onward-after-hunt: no walk back to where she vanished). A spot the area already has is left
+    // alone; a Check has no area; GrowAt logs its own refusals, and SearchingState walks them to the source then.
+    private static void GrowToStand(EnemyController who)
+    {
+        GroupJob job = who.Job;
+        if (job == null || job.Kind != JobKind.Search) return;
+        Vector3 here = who.transform.position;
+        if (job.Area.Contains(here)) return;
+        job.GrowAt(here, $"where {who.name} stood when they lost Ruby");
     }
 
     // The job they are on now (a join can be reconsidered onto another) takes in where they saw Ruby heading.
