@@ -163,8 +163,10 @@ public class SearchCoverage
     /// While the marked room they are clearing still has a free point, only its points are ranked.
     /// False when there is none free: the rest are claimed, or close to a claim, and they re-check
     /// (TryClaimRecheck) or wait for someone else to finish.
+    /// With `awayFrom` (where Ruby vanished, for the first claim of a search started where they stand after a lost fight),
+    /// only points onward of them count first (LiesOnward); with none, the nearest anywhere, which it says.
     /// </summary>
-    public bool TryClaimNearest(EnemyController who, out Vector3 point)
+    public bool TryClaimNearest(EnemyController who, out Vector3 point, Vector3? awayFrom = null)
     {
         // Their last claim is finished with now. Left in place, it would keep the others away from there for good.
         _claims.Remove(who);
@@ -186,9 +188,22 @@ public class SearchCoverage
             if (here != null && HasFreeIn(who, here)) room = here;
         }
 
-        bool found = Pick(who, from, walk, bound, room, avoid, justBlocked, out point, out bool nearestReached, out bool justBlockedFree);
+        bool found = false;
+        bool nearestReached = false;
+        bool justBlockedFree = false;
+        point = default;
+        if (awayFrom.HasValue)
+        {
+            found = Pick(who, from, walk, bound, room, avoid, justBlocked, awayFrom, out point, out nearestReached, out justBlockedFree);
+            if (!found && room != null)
+                found = Pick(who, from, walk, bound, null, avoid, justBlocked, awayFrom, out point, out nearestReached, out justBlockedFree);
+            if (!found)
+                DebugLog.Info($"{who.name} has no unseen point onward of where they stand, away from {awayFrom.Value}: they take the nearest anywhere.", who);
+        }
+        if (!found)
+            found = Pick(who, from, walk, bound, room, avoid, justBlocked, null, out point, out nearestReached, out justBlockedFree);
         if (!found && room != null)
-            found = Pick(who, from, walk, bound, null, avoid, justBlocked, out point, out nearestReached, out justBlockedFree);
+            found = Pick(who, from, walk, bound, null, avoid, justBlocked, null, out point, out nearestReached, out justBlockedFree);
         if (!found)
         {
             if (!justBlockedFree) return false;
@@ -206,6 +221,24 @@ public class SearchCoverage
         return true;
     }
 
+    /// <summary>
+    /// The point is onward of them, away from `awayFrom`: its flat offset from them doesn't run back toward `awayFrom`.
+    /// A half-plane through them, not through `awayFrom`, so ground between them and where Ruby vanished doesn't count:
+    /// going there is the walk back the onward start exists to avoid (fight #7, play-test 2026-12-11). Beside them counts.
+    /// Standing within OnwardMinDistance of `awayFrom` gives no direction, so every point counts.
+    /// </summary>
+    public static bool LiesOnward(Vector3 point, Vector3 from, Vector3 awayFrom)
+    {
+        Vector3 outward = from - awayFrom;
+        outward.y = 0f;
+        if (outward.sqrMagnitude < OnwardMinDistance * OnwardMinDistance) return true;
+        Vector3 offset = point - from;
+        offset.y = 0f;
+        return Vector3.Dot(offset, outward) >= 0f;
+    }
+
+    private const float OnwardMinDistance = 0.1f;
+
     // An unseen point in the room nobody else is heading near. The point they were just blocked on counts too,
     // since staying in the room for it is still finishing the room.
     private bool HasFreeIn(EnemyController who, Room room)
@@ -218,7 +251,7 @@ public class SearchCoverage
     // The ranking TryClaimNearest describes, over every unseen point, or only those in `only` when it isn't null.
     // Reads straight off the scratch flood: nothing in here floods, so nothing can overwrite it before the pick.
     private bool Pick(EnemyController who, Vector3 from, FlowField walk, float bound, Room only, bool avoid, Vector3 justBlocked,
-        out Vector3 point, out bool nearestReached, out bool justBlockedFree)
+        Vector3? awayFrom, out Vector3 point, out bool nearestReached, out bool justBlockedFree)
     {
         point = default;
         bool found = false;
@@ -229,6 +262,7 @@ public class SearchCoverage
         foreach (Vector3 candidate in _unseen)
         {
             if (only != null && !only.Contains(candidate)) continue;
+            if (awayFrom.HasValue && !LiesOnward(candidate, from, awayFrom.Value)) continue;
             // The point they were just blocked on waits for this pick, unless nothing else is free.
             if (avoid && candidate == justBlocked)
             {
