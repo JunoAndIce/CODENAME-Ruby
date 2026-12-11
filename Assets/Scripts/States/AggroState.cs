@@ -42,6 +42,13 @@ public class AggroState : EnemyStateBase
 
     // Looking round where they guessed she went (HuntGuess).
     private bool _looking;
+    // They reached their place in the hunt (a way out, their guess, her spot at the end of a Converge) and nobody in the fight
+    // had her then: the hunt is over and they search on from there (spec 2026-12-11-search-onward-after-hunt). Standing out
+    // Lose Sight Time turning on the spot read as robotic (fight #7). Set only when nobody has her at the moment they arrive:
+    // arriving while a mate has her leaves it false, so once the mate loses her Lose Sight Time counts as before, and the
+    // fight gets its glimpse grace, its call-out and its pocket decision before anyone searches.
+    private bool _arrivedClear;
+    private int _decidingFrame = -10;      // the last frame FightStillDeciding found a member in the grace or with a call-out to come
     private bool _facingHer;        // this step, at their slot, they face where a mate has her (HuntGuess): FixedTick holds the gun on _herAt
     private Vector3 _herAt;
     private bool _wasFacingHer;     // the last step did: the outward look turns back to its heading before it sweeps again
@@ -88,11 +95,35 @@ public class AggroState : EnemyStateBase
             // A fight mate with her in contact keeps the whole fight going: they stay in, hunting what they
             // are told, instead of a member behind a wall giving up while another has her.
             if (MateInContact()) return false;
+            if (_arrivedClear && !FightStillDeciding()) return true;
             if (_lostTimer >= Enemy.LoseSightTime) return true;
             if (Enemy.Vision.CanTrackPlayer()) return false;
             return NothingToGoOn;
         }
     }
+
+    // Someone in their fight has only just lost her: in the glimpse grace, or with their call-out still to come, or that was so
+    // last frame, since Intel's advance decides a pocket at the start of the frame after the call-out. A member already standing
+    // at their place (a guess a step away, a way out beside them) would otherwise search before the fight could hold the crate
+    // she ducked behind; meanwhile the arrival waits, and Lose Sight Time counts on as before. Safe to read more than once a
+    // frame: the write is the same each time.
+    private bool FightStillDeciding()
+    {
+        if (Enemy.Fight == null) return false;
+        foreach (EnemyController member in Enemy.Fight.Members)
+        {
+            if (member == null || member.Health.IsDead) continue;
+            if (member.Awareness.VanishPending || member.Awareness.InGlimpseGrace)
+            {
+                _decidingFrame = Time.frameCount;
+                return true;
+            }
+        }
+        return Time.frameCount - _decidingFrame <= 1;
+    }
+
+    // Neither they nor a fight mate has her: reaching their place in the hunt now ends it (_arrivedClear).
+    private bool NobodyHasHer() => !Enemy.Vision.InContactWithPlayer() && !MateInContact();
 
     // A fight mate with her in contact: the fight goes on for them too.
     private bool MateInContact() => Enemy.Fight != null && Enemy.Intel.AnyInContact(Enemy.Fight, Enemy);
@@ -142,6 +173,7 @@ public class AggroState : EnemyStateBase
         _spot.Clear();
         _picks.Reset(ask: false);
         _looking = false;
+        _arrivedClear = false;
         _facingHer = false;
         _wasFacingHer = false;
         _turningOut = false;
@@ -203,6 +235,8 @@ public class AggroState : EnemyStateBase
             // starts from the pocket.
             DebugLog.Info(foundEmpty
                 ? $"{Enemy.name} has lost Ruby: the pocket where she went down, {heldPocket.Fact.Position}, was found empty: they search."
+                : _arrivedClear
+                ? $"{Enemy.name} has lost Ruby: they reached their place in the hunt and nobody has her: they search on from here."
                 : _lostTimer >= Enemy.LoseSightTime
                 ? $"{Enemy.name} has lost Ruby: nobody in their fight has seen her for {Enemy.LoseSightTime:0.#}s (Lose Sight Time)."
                 : $"{Enemy.name} has lost Ruby: they know nothing of where she is.", Enemy);
@@ -262,6 +296,7 @@ public class AggroState : EnemyStateBase
             _lostTimer = 0f;
             _huntWalk = 0f;
             _loggedRunLimit = false;
+            _arrivedClear = false;
         }
         else if (!Enemy.Cover.Holding && !OnHuntWalk()) _lostTimer += Time.deltaTime;
     }
@@ -331,6 +366,7 @@ public class AggroState : EnemyStateBase
         {
             ReleaseSpot();
             _looking = false;
+            _arrivedClear = false;
             Enemy.Cover.FixedTick(inSight);
             HoldShoot(inSight);
             return;
@@ -339,7 +375,11 @@ public class AggroState : EnemyStateBase
         bool armed = Enemy.IsArmed;
         float minDistance = armed ? Enemy.Arms.HeldGun.MinDistance : 0f;
         bool grace = !inSight && Enemy.Awareness.InGlimpseGrace;
-        if (inSight) _looking = false;
+        if (inSight)
+        {
+            _looking = false;
+            _arrivedClear = false;
+        }
         // Spots are for an armed fighter who knows where she is: in sight, or in the grace, which holds what they had.
         bool knowsHer = inSight || grace;
         if (!armed || !knowsHer || Enemy.Fight == null) ReleaseSpot();
@@ -455,7 +495,11 @@ public class AggroState : EnemyStateBase
             }
             LogNoSlot();
         }
-        if (_looking && VelocityUtil.FlatDistance(target, _lookAt) > GuessMove) _looking = false;
+        if (_looking && VelocityUtil.FlatDistance(target, _lookAt) > GuessMove)
+        {
+            _looking = false;
+            _arrivedClear = false;
+        }
         if (!_looking)
         {
             // Hunt Speed: the full rush is for when they see her, so an unseen Ruby has time to slip away. A provoked
@@ -474,6 +518,7 @@ public class AggroState : EnemyStateBase
                 DebugLog.Info(result == NavResult.Arrived
                     ? $"{Enemy.name} reached {where} and look{(slotted ? " outward" : "")} round."
                     : $"{Enemy.name} can't get to {where} ({result}: {Enemy.Navigator.FailureReason}): they look round where they stand.", Enemy);
+            _arrivedClear = result == NavResult.Arrived && NobodyHasHer();
             _looking = true;
             _lookAt = target;
             // Covering a way out they look down it, away from where she vanished, not back at the middle.
@@ -529,6 +574,7 @@ public class AggroState : EnemyStateBase
             _convergeIn = VelocityUtil.FlatDistance(position, her) <= VelocityUtil.FlatDistance(slot.Spot, her);
             _convergeArrived = false;
             _looking = false;
+            _arrivedClear = false;
             DebugLog.Info(_convergeIn
                 ? $"{Enemy.name} knows Ruby is at {her} and is nearer her than any way in: they go straight for her."
                 : $"{Enemy.name} knows Ruby is at {her}: they come in by {slot}, then go for her.", Enemy);
@@ -539,6 +585,7 @@ public class AggroState : EnemyStateBase
         {
             _convergeArrived = false;
             _convergeIn = true;
+            _arrivedClear = false;
         }
         if (_convergeArrived)
         {
@@ -564,6 +611,7 @@ public class AggroState : EnemyStateBase
         }
         _convergeArrived = true;
         _convergeArrivedAt = her;
+        _arrivedClear = result == NavResult.Arrived && NobodyHasHer();
         _lookBaseYaw = Enemy.transform.eulerAngles.y;
         _lookElapsed = 0f;
         DebugLog.Info(result == NavResult.Arrived
@@ -574,7 +622,11 @@ public class AggroState : EnemyStateBase
     // Not converging any more: the next converge starts over. A look round her spot isn't carried into the hunt.
     private void EndConverge()
     {
-        if (_converging) _looking = false;
+        if (_converging)
+        {
+            _looking = false;
+            _arrivedClear = false;
+        }
         _converging = false;
         _convergeIn = false;
         _convergeArrived = false;

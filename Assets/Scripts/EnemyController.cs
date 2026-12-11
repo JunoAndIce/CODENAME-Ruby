@@ -45,7 +45,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0f)] private float _draggedDistance = 0.5f;
 
     [Header("Fighting")]
-    [Tooltip("Seconds without seeing Ruby, theirs or a fight mate's, before the hunt turns to a search. Out of sight they hunt where she was heading meanwhile, and look round there. Any glimpse starts it over.")]
+    [Tooltip("Seconds without seeing Ruby, theirs or a fight mate's, before the hunt turns to a search, counted only while they stand still: a mate had her when they reached their place in the hunt, they can't get to it, or Search Travel Limit ran out. Reaching their place with nobody having her ends the hunt at once, and they search on from there. Any glimpse starts it over.")]
     [SerializeField, Min(0.5f)] private float _loseSightTime = 4f;
     [Tooltip("Seconds they turn and draw on first seeing Ruby, coming in from calm, before they may fire: her window to act first. The Draw slot's clip is stretched to fit. 0 = they fire as soon as the gun allows.")]
     [SerializeField, Min(0f)] private float _drawTime = 0.5f;
