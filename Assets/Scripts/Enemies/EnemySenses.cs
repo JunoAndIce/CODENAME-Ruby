@@ -230,6 +230,10 @@ public class EnemySenses
             EnemyController enemy = enemies[i];
             if (enemy == null || enemy == _enemy || !enemy.Health.IsDead) continue;
             if (_enemy.Memory.KnowsBody(enemy)) continue;
+            // Found only where it lies. Booked while still flying, the squad's search went to the throw's origin, 23 m from
+            // where it came down, and everyone who later found it there only glanced, taking it as searched (play-test
+            // 2026-12-11). A tumbling corpse is a moving body in Consider meanwhile; a held one is ScanHeld's.
+            if (!enemy.Dead.AtRest) continue;
 
             Vector3 at = enemy.transform.position;
             if (!_enemy.Vision.InCone(at) || !_enemy.Vision.HasClearSight(at, enemy.transform)) continue;

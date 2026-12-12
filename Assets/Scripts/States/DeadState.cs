@@ -12,6 +12,9 @@ public class DeadState : EnemyStateBase
 
     public DeadState(EnemyController enemy) : base(enemy) { }
 
+    /// <summary>It has settled where it lies: not held, not tumbling. Where a corpse is found.</summary>
+    public bool AtRest => _body == Body.AtRest;
+
     public override bool IsOverride => true;
 
     public override void Enter()
