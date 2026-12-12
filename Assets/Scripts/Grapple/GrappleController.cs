@@ -262,7 +262,8 @@ public class GrappleController : MonoBehaviour
                 _tether = new Tether(_body, _target, _launchLength, _minChainLength, _maxChainLength, spin);
                 _throwId = Disturbance.NewThrow();
                 _phase = Phase.Attached;
-                Stimuli.WhipLanding(_target.AnchorPoint, _body.transform);
+                // The landing starts the hold, so it is the same throw: heard, then thrown, it counts once (final review, 2026-12-11).
+                Stimuli.WhipLanding(_target.AnchorPoint, _body.transform, _throwId);
                 ReadPull(true);
                 if (_tether.Host != null && _grab.IsPressed()) StartCharge(buffered: true);
             }

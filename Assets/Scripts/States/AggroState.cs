@@ -118,6 +118,9 @@ public class AggroState : EnemyStateBase
         if (Enemy.Cover.HoldPending) return true;
         Fight fight = Enemy.Fight;
         if (fight == null) return false;
+        // A fight on no floor decides no hold at all (FightBoard skips HoldPocket), so nothing below would ever be decided
+        // and every arrival would stand out Lose Sight Time (final review, 2026-12-11).
+        if (fight.Floor == null) return false;
         foreach (EnemyController member in fight.Members)
         {
             if (member == null || member.Health.IsDead) continue;
@@ -128,7 +131,10 @@ public class AggroState : EnemyStateBase
         }
         if (Enemy.Intel == null) return false;
         IntelSnapshot pool = Enemy.Intel.Published;
-        return pool.RedReported && !fight.PocketDecidedFor(pool.Red);
+        // The pool is level-wide: Ruby seen and seen again on another floor keeps its report inside the glimpse grace, so
+        // DecidePocket never settles it, and the arrival would wait for good. Floors are fought apart: it isn't this fight's.
+        if (!pool.RedReported || PathGrid.At(pool.Red.Position) != fight.Floor) return false;
+        return !fight.PocketDecidedFor(pool.Red);
     }
 
     // Their arrival is still for where the fight sends them now. A plan re-dealt at the start of this frame (a new way out, or
@@ -428,6 +434,9 @@ public class AggroState : EnemyStateBase
         {
             _looking = false;
             _arrivedClear = false;
+            // The way they hunted before they saw her again isn't the way on once they lose her: kept, a chase back the
+            // other way ended in a search that walked them back over it (final review, 2026-12-11).
+            _heading = Vector3.zero;
         }
         // Spots are for an armed fighter who knows where she is: in sight, or in the grace, which holds what they had.
         bool knowsHer = inSight || grace;
