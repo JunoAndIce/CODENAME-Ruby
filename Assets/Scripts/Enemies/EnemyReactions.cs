@@ -72,11 +72,11 @@ public class EnemyReactions
             bool onRunningJob = own != null && own.Step != JobStep.Done;
             if (walkThere && _enemy.Intel != null && (incident.Mobilises || (onRunningJob && _enemy.Intel.Serious(incident))))
             {
-                bool fresh = CountDistraction(incident, out int count, out bool hadEnough);
+                bool fresh = CountDistraction(incident, out bool hadEnough, out string tally);
                 if (hadEnough && _enemy.CurrentState is not SearchingState) return true;
                 if (_enemy.Intel.Mobilise(_enemy, incident)) return true;
                 _enemy.Searching.Distract(incident.Point, fresh);
-                DebugLog.Info($"{_enemy.name} {(fresh ? "is distracted by" : "glances again at")} {incident} (serious, but {(_enemy.Job != null ? _enemy.Job.ToString() : "the squad")} doesn't go there now): {(incident.SaysNothingOfRed ? "not counted, it isn't Ruby doing anything" : $"{count} of {_enemy.DistractionThreshold}")}.", _enemy);
+                DebugLog.Info($"{_enemy.name} {(fresh ? "is distracted by" : "glances again at")} {incident} (serious, but {(_enemy.Job != null ? _enemy.Job.ToString() : "the squad")} doesn't go there now): {tally}.", _enemy);
                 return true;
             }
 
@@ -183,28 +183,32 @@ public class EnemyReactions
     // Intel) they only turn, as before (spec: "Off a job").
     private bool Distract(Incident incident, bool othersHaveIt = false)
     {
-        bool fresh = CountDistraction(incident, out int count, out bool hadEnough);
+        bool fresh = CountDistraction(incident, out bool hadEnough, out string tally);
         if (hadEnough) return true;
-
-        bool counts = !incident.SaysNothingOfRed;
 
         // Only a fresh one: the same tumbling body thudding again within Distraction Gap is one thing, so it
         // can't send them twice or grow the search per thud.
         bool sent = fresh && !othersHaveIt && _enemy.Job != null && _enemy.Intel != null && _enemy.Intel.Noticed(_enemy, incident);
         // The one who goes sets off at once: a pause first would have them stand facing it for Distraction Time.
         if (!sent) _enemy.Searching.Distract(incident.Point, fresh);
-        string tally = counts ? $"{count} of {_enemy.DistractionThreshold}" : "not counted, it isn't Ruby doing anything";
         DebugLog.Info($"{_enemy.name} {(fresh ? "is distracted by" : "glances again at")} {incident} (priority {incident.Priority}, their search is {_enemy.Searching.Priority}){(sent ? " and goes to check it" : "")}: {tally}.", _enemy);
         return true;
     }
 
     // Their own count of a distraction, split out of Distract so a serious thing is counted by everyone who notices
     // it, before the job handles it. Returns whether it is fresh (the pause, the job and the log read that:
-    // either clock). `hadEnough` is the threshold: the count has cleared and GoAfterRed has run.
-    private bool CountDistraction(Incident incident, out int count, out bool hadEnough)
+    // either clock). `hadEnough` is the threshold: the count has cleared and GoAfterRed has run. `tally` is the log's word on
+    // the count. A throw they have already counted doesn't count again, whether they hear or see it (spec
+    // 2026-12-11-count-a-throw-once): one throw provoked Enemy (3) on its own, by two thuds and its corpse (play-test 2026-12-11).
+    private bool CountDistraction(Incident incident, out bool hadEnough, out string tally)
     {
-        bool counts = !incident.SaysNothingOfRed;
-        count = _enemy.Memory.NoteDistraction(Time.time, _enemy.DistractionMemory, _enemy.DistractionGap, counts, out bool isNew, out bool counted);
+        bool sameThrow = !incident.SaysNothingOfRed && _enemy.Memory.HasCountedThrow(incident.ThrowId, Time.time, _enemy.DistractionMemory);
+        bool counts = !incident.SaysNothingOfRed && !sameThrow;
+        int count = _enemy.Memory.NoteDistraction(Time.time, _enemy.DistractionMemory, _enemy.DistractionGap, counts, out bool isNew, out bool counted);
+        if (counted) _enemy.Memory.NoteThrowCounted(incident.ThrowId, Time.time);
+        tally = incident.SaysNothingOfRed ? "not counted, it isn't Ruby doing anything"
+            : sameThrow ? "not counted, the same throw as one they already counted"
+            : $"{count} of {_enemy.DistractionThreshold}";
         // The threshold reads the counted clock; the pause, the job and the log read either, so a thud that
         // only counted still turns them and goes to the job.
         hadEnough = counted && count >= _enemy.DistractionThreshold;

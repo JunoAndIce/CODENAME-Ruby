@@ -10,8 +10,9 @@ using UnityEngine;
 /// </summary>
 public readonly struct Incident
 {
-    public Incident(Vector3 point, StimulusResponse reason, int priority, bool makesSearch = false, bool saysNothingOfRuby = false, bool mobilises = false, StimulusKind? kind = null, Object source = null)
+    public Incident(Vector3 point, StimulusResponse reason, int priority, bool makesSearch = false, bool saysNothingOfRuby = false, bool mobilises = false, StimulusKind? kind = null, Object source = null, int throwId = 0)
     {
+        ThrowId = throwId;
         Kind = kind;
         Source = source;
         Mobilises = mobilises;
@@ -59,8 +60,13 @@ public readonly struct Incident
     /// with the kind it is what makes two members' noticing "the same thing" (JobBoard.Noticed).
     /// </summary>
     public Object Source { get; }
+    /// <summary>
+    /// The throw of Ruby's it came from (Disturbance.NewThrow), or 0: a thrown body's thud, the sight of it, or of a
+    /// killing it did. Each enemy counts one throw once toward their distraction limit (EnemyMemory.HasCountedThrow).
+    /// </summary>
+    public int ThrowId { get; }
 
-    public Incident WithReason(StimulusResponse reason) => new Incident(Point, reason, Priority, MakesSearch, SaysNothingOfRed, Mobilises, Kind, Source);
+    public Incident WithReason(StimulusResponse reason) => new Incident(Point, reason, Priority, MakesSearch, SaysNothingOfRed, Mobilises, Kind, Source, ThrowId);
 
     // The "reason at point" the logs print, so it reads the same wherever it is written.
     public override string ToString() => $"{Reason} at {Point}";

@@ -16,13 +16,26 @@ public class Disturbance : MonoBehaviour
     private Disturbance _root;   // the carrier that holds the record; this one, for the root itself
     private Vector3 _origin;
     private float _stamped;      // Time.time of the stamp
+    private int _throwId;        // which throw of Ruby's set it moving (NewThrow): knock-ons share it
+    private static int _lastThrowId;
     private float _nextImpact;   // root only: the earliest the next impact sound may be made
     private bool _dying;         // cleared this frame; Destroy lands at its end
 
-    /// <summary>Marks a body as set moving from an origin, now. Allocates only the first time.</summary>
-    public static void Stamp(Rigidbody body, Vector3 origin) => Stamp(body, origin, Time.time);
+    /// <summary>
+    /// A new throw: one hold on the chain (the grab to the release), or anything else that sets a body moving of its
+    /// own. Everything it sets moving shares the id, so an enemy counts it once toward their distraction limit however
+    /// often it thuds or is seen (spec 2026-12-11-count-a-throw-once). Never 0, which stands for no throw.
+    /// </summary>
+    public static int NewThrow() => ++_lastThrowId;
 
-    private static void Stamp(Rigidbody body, Vector3 origin, float time)
+    /// <summary>
+    /// Marks a body as set moving from an origin, now, by throw `throwId` (NewThrow). The chain restamps its host every
+    /// step it holds it with the one id of that hold: a new id per stamp would make every step a new throw. Allocates only
+    /// the first time.
+    /// </summary>
+    public static void Stamp(Rigidbody body, Vector3 origin, int throwId) => Stamp(body, origin, Time.time, throwId);
+
+    private static void Stamp(Rigidbody body, Vector3 origin, float time, int throwId)
     {
         if (body == null) return;
         if (!body.TryGetComponent(out Disturbance root))
@@ -40,17 +53,23 @@ public class Disturbance : MonoBehaviour
         if (root._root != null) root = root._root;
         root._origin = origin;
         root._stamped = time;
+        root._throwId = throwId;
     }
 
     /// <summary>False when the body was never stamped, or its record has outlived Origin Lifetime.</summary>
-    public static bool TryGetOrigin(Rigidbody body, out Vector3 origin)
+    public static bool TryGetOrigin(Rigidbody body, out Vector3 origin) => TryGetOrigin(body, out origin, out _);
+
+    /// <summary>As TryGetOrigin, with the throw that set it moving (0 when there is no live record).</summary>
+    public static bool TryGetOrigin(Rigidbody body, out Vector3 origin, out int throwId)
     {
         origin = default;
+        throwId = 0;
         if (body == null || !body.TryGetComponent(out Disturbance carrier)) return false;
         Disturbance root = carrier._root;
         if (root == null || root._dying || !HasRules()) return false;
         if (root.Expired(Stimuli.Rules)) return false;
         origin = root._origin;
+        throwId = root._throwId;
         return true;
     }
 
@@ -129,12 +148,12 @@ public class Disturbance : MonoBehaviour
         Rigidbody target = KnockOnTarget(other);
         if (target != null
             && !(target.TryGetComponent(out Disturbance carried) && carried._root != null && carried._root._stamped >= _root._stamped))
-            Stamp(target, _root._origin, _root._stamped);
+            Stamp(target, _root._origin, _root._stamped, _root._throwId);
 
         if (Time.time < _root._nextImpact) return;
         _root._nextImpact = Time.time + rules.ImpactCooldown;
         Vector3 at = collision.contactCount > 0 ? OffTheSurface(collision.GetContact(0)) : transform.position;
-        Stimuli.Emit(new Stimulus(StimulusKind.Impact, at, _root._origin, rules.ImpactLoudness(speed), _root.transform));
+        Stimuli.Emit(new Stimulus(StimulusKind.Impact, at, _root._origin, rules.ImpactLoudness(speed), _root.transform, _root._throwId));
     }
 
     // How far an impact's point is moved off the surface it hit, toward the carrier's side. Half a metre clears

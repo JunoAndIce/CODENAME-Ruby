@@ -59,7 +59,7 @@ public class EnemySenses
             _enemy.Memory.Learn(new RubyFact(ruby.transform.position, stimulus.Time, Knowledge.Heard));
 
         DebugLog.Info($"{_enemy.name} hears {stimulus.Kind} from {stimulus.Position}: {row.Response} at priority {row.Priority}.", _enemy);
-        _enemy.Reactions.Investigate(new Incident(stimulus.Position, row.Response, row.Priority, mobilises: stimulus.Kind == StimulusKind.Gunshot, kind: stimulus.Kind, source: stimulus.Source));
+        _enemy.Reactions.Investigate(new Incident(stimulus.Position, row.Response, row.Priority, mobilises: stimulus.Kind == StimulusKind.Gunshot, kind: stimulus.Kind, source: stimulus.Source, throwId: stimulus.ThrowId));
     }
 
     // Her own noise (spec 2026-11-25-crate-fight): her gunshot or whip, or a thing landing hard that is no bullet (the
@@ -135,12 +135,12 @@ public class EnemySenses
             if (!_enemy.Vision.InCone(where) || !_enemy.Vision.HasClearSight(where, other.transform)) continue;
 
             _sawDie.Add(other);
-            bool hasOrigin = Disturbance.TryGetOrigin(other.Body, out Vector3 source);
+            bool hasOrigin = Disturbance.TryGetOrigin(other.Body, out Vector3 source, out int throwId);
             Vector3 point = hasOrigin ? source : where;
             if (!_enemy.Intel.TryGetRow(point, StimulusKind.Body, false, out BehaviourMap.Row row)) continue;
 
             DebugLog.Info($"{_enemy.name} sees {other.name} killed: they go to check {(hasOrigin ? "where it came from" : "where they died, since nothing shows where it came from")}, {point}.", _enemy);
-            _enemy.Reactions.Investigate(new Incident(point, row.Response, row.Priority, makesSearch: true, saysNothingOfRuby: !hasOrigin, mobilises: true, kind: StimulusKind.Body, source: other.transform));
+            _enemy.Reactions.Investigate(new Incident(point, row.Response, row.Priority, makesSearch: true, saysNothingOfRuby: !hasOrigin, mobilises: true, kind: StimulusKind.Body, source: other.transform, throwId: throwId));
         }
     }
 
@@ -336,7 +336,7 @@ public class EnemySenses
         if (_reactedAt.TryGetValue(body, out float reactedAt) && now - reactedAt < lifetime) return;
 
         var kind = speed >= Stimuli.Rules.AlarmSpeed ? StimulusKind.FastObject : StimulusKind.MovingObject;
-        bool hasOrigin = Disturbance.TryGetOrigin(body, out Vector3 thrownFrom);
+        bool hasOrigin = Disturbance.TryGetOrigin(body, out Vector3 thrownFrom, out int throwId);
         Vector3 origin = hasOrigin ? thrownFrom : body.position;
 
         // The map is that of where they see it, so the rows are read at the body's own position: judged at
@@ -369,7 +369,11 @@ public class EnemySenses
             // needs more than one enemy's short look, so it makes a Search there. So does anything at
             // Alarm Speed. A slower flying gun stays a Check: one knocked out of a hand is far less alarming.
             // With no origin the point is only where it is, which says nothing about her.
-            if (_enemy.Reactions.Investigate(new Incident(origin, response, priority, makesSearch: isEnemy || kind == StimulusKind.FastObject, saysNothingOfRuby: !hasOrigin, kind: kind, source: body.transform))) _reactedAt[body] = now;
+            // A body that has come to rest is lying there, not Ruby doing anything: they look, and it doesn't count, origin
+            // or not. The corpse of a throw, still carrying its origin, counted as Enemy (3)'s third distraction at 0.0 m/s
+            // (play-test 2026-12-11). It is still taken as what it is (the slow exception above lets them see it).
+            bool atRest = speed < Stimuli.Rules.NoticeSpeed;
+            if (_enemy.Reactions.Investigate(new Incident(origin, response, priority, makesSearch: isEnemy || kind == StimulusKind.FastObject, saysNothingOfRuby: !hasOrigin || atRest, kind: kind, source: body.transform, throwId: throwId))) _reactedAt[body] = now;
             return;
         }
 
@@ -379,7 +383,7 @@ public class EnemySenses
         // Something this fast could kill, and no ordinary person throws it, so it is worth more than one
         // enemy's short look: a Search, wherever it started. Slower, it's a Check.
         // Recorded only when they took it: one they ignored (mid-fight, say) may still send them later.
-        if (_enemy.Reactions.Investigate(new Incident(origin, row.Response, row.Priority, makesSearch: kind == StimulusKind.FastObject, kind: kind, source: body.transform))) _reactedAt[body] = now;
+        if (_enemy.Reactions.Investigate(new Incident(origin, row.Response, row.Priority, makesSearch: kind == StimulusKind.FastObject, kind: kind, source: body.transform, throwId: throwId))) _reactedAt[body] = now;
     }
 
     // The stronger of two rows: response by severity, priority by number, each taken on its own. An

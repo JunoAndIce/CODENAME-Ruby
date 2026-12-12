@@ -116,6 +116,7 @@ public class GrappleController : MonoBehaviour
     private GrappleNode _target;
     private WhipChain _whip;
     private Tether _tether;
+    private int _throwId;   // this hold's throw (Disturbance.NewThrow): every stamp of the host while held carries it
     // Set when the whip is thrown, so the rope starts as long as the throw was, not as far as she has walked since.
     private float _launchLength;
     // When the last crack's wave reaches the tail: a pull acts no sooner.
@@ -259,6 +260,7 @@ public class GrappleController : MonoBehaviour
             {
                 var spin = new SpinTuning(_spinSpeed, _spinSpeedFar, _spinSpeedHeld, _spinUpTime, _spinDelay, _releaseGrip, _spinBounce);
                 _tether = new Tether(_body, _target, _launchLength, _minChainLength, _maxChainLength, spin);
+                _throwId = Disturbance.NewThrow();
                 _phase = Phase.Attached;
                 Stimuli.WhipLanding(_target.AnchorPoint, _body.transform);
                 ReadPull(true);
@@ -276,7 +278,7 @@ public class GrappleController : MonoBehaviour
             _target.NoteHeld(_body.position, Time.fixedTime);
             // A held body leads back to her, and so does whatever it knocks into: the enemies' senses trace a
             // thrown body to its Disturbance origin. Unstamped, they searched where it was seen mid-flight.
-            Disturbance.Stamp(_tether.Host, _body.position);
+            Disturbance.Stamp(_tether.Host, _body.position, _throwId);
         }
         Jiggle();
         _whip.Step(_chainHand.position, _target.AnchorPoint, _tether.Length, _tether.Wraps, dt);
@@ -424,7 +426,7 @@ public class GrappleController : MonoBehaviour
             host = _tether.HostGone ? null : _tether.Host;
             // Once more as it leaves: where she stood at the release is where a throw came from.
             if (host != null && _target != null) _target.NoteHeld(_body.position, Time.fixedTime);
-            if (host != null) Disturbance.Stamp(host, _body.position);
+            if (host != null) Disturbance.Stamp(host, _body.position, _throwId);
             bool parked = host != null && _tether.IsParked;
             if (parked && !thrown) _tether.AimRelease(AimDirection);
             sentOff = host != null && (thrown || parked);
