@@ -48,7 +48,10 @@ public class AggroState : EnemyStateBase
     // arriving while a mate has her leaves it false, so once the mate loses her Lose Sight Time counts as before, and the
     // fight gets its glimpse grace, its call-out and its pocket decision before anyone searches.
     private bool _arrivedClear;
-    private int _decidingFrame = -10;      // the last frame FightStillDeciding found a member in the grace or with a call-out to come
+    private Vector3 _arrivedFor;           // the place the arrival was for: a re-dealt one isn't reached (ArrivalStillCurrent)
+    private bool _arrivedConverging;       // ...and whether it was the end of a Converge (her spot) or a hunt's way out or guess
+    private Vector3 _arrivedOutward;       // a way out's outward heading, or zero: the way the search goes on (OnwardHeading)
+    private Vector3 _heading;              // the flat way they last walked in the hunt, or zero: the way on from a guess or her spot
     private bool _facingHer;        // this step, at their slot, they face where a mate has her (HuntGuess): FixedTick holds the gun on _herAt
     private Vector3 _herAt;
     private bool _wasFacingHer;     // the last step did: the outward look turns back to its heading before it sweeps again
@@ -95,32 +98,76 @@ public class AggroState : EnemyStateBase
             // A fight mate with her in contact keeps the whole fight going: they stay in, hunting what they
             // are told, instead of a member behind a wall giving up while another has her.
             if (MateInContact()) return false;
-            if (_arrivedClear && !FightStillDeciding()) return true;
+            if (_arrivedClear && ArrivalStillCurrent() && !FightStillDeciding()) return true;
             if (_lostTimer >= Enemy.LoseSightTime) return true;
             if (Enemy.Vision.CanTrackPlayer()) return false;
             return NothingToGoOn;
         }
     }
 
-    // Someone in their fight has only just lost her: in the glimpse grace, or with their call-out still to come, or that was so
-    // last frame, since Intel's advance decides a pocket at the start of the frame after the call-out. A member already standing
-    // at their place (a guess a step away, a way out beside them) would otherwise search before the fight could hold the crate
-    // she ducked behind; meanwhile the arrival waits, and Lose Sight Time counts on as before. Safe to read more than once a
-    // frame: the write is the same each time.
+    // The fight hasn't settled what comes next for them: someone in it has only just lost her (in the glimpse grace, or with
+    // their call-out still to come), the fight hasn't yet decided whether to hold the newest sighting a member in Aggro knows
+    // of (FightBoard.DecidePocket, in Intel's advance at the start of a later frame), or they have a hold still to take up
+    // after their own reaction pause (EnemyCover.HoldPending). A member already standing at their place (a guess a step away,
+    // a way out beside them) would otherwise search before the fight could hold the crate she ducked behind; meanwhile the
+    // arrival waits, and Lose Sight Time counts on as before. Read from the fight's own state, never a frame count: one
+    // frame's hold-over depended on which officer updated first, and ran out inside the reaction pause (review, 2026-12-11).
+    // The sightings are those DecidePocket weighs, so every one of them ends up decided and nobody waits for good.
     private bool FightStillDeciding()
     {
-        if (Enemy.Fight == null) return false;
-        foreach (EnemyController member in Enemy.Fight.Members)
+        if (Enemy.Cover.HoldPending) return true;
+        Fight fight = Enemy.Fight;
+        if (fight == null) return false;
+        foreach (EnemyController member in fight.Members)
         {
             if (member == null || member.Health.IsDead) continue;
-            if (member.Awareness.VanishPending || member.Awareness.InGlimpseGrace)
-            {
-                _decidingFrame = Time.frameCount;
+            if (member.Awareness.VanishPending || member.Awareness.InGlimpseGrace) return true;
+            if (member.CurrentState is not AggroState) continue;
+            if (member.Awareness.TryGetNewestRedFact(out RubyFact fact) && fact.Source != Knowledge.Heard && !fight.PocketDecidedFor(fact))
                 return true;
-            }
         }
-        return Time.frameCount - _decidingFrame <= 1;
+        if (Enemy.Intel == null) return false;
+        IntelSnapshot pool = Enemy.Intel.Published;
+        return pool.RedReported && !fight.PocketDecidedFor(pool.Red);
     }
+
+    // Their arrival is still for where the fight sends them now. A plan re-dealt at the start of this frame (a new way out, or
+    // a Converge on newer news) would otherwise read as reached until their next physics step's HuntGuess cleared the flag,
+    // and above the physics rate the table reads LostPlayer on frames with no physics step (review, 2026-12-11).
+    private bool ArrivalStillCurrent()
+    {
+        HuntSlot slot = default;
+        bool slotted = Enemy.Fight != null && Enemy.Fight.TryGetSlot(Enemy, out slot);
+        bool converging = slotted && Enemy.Fight.Plan != null && Enemy.Fight.Plan.Converge;
+        if (converging != _arrivedConverging) return false;
+        if (converging) return VelocityUtil.FlatDistance(Enemy.Fight.Plan.From, _arrivedFor) <= ConvergeMove;
+        Vector3 target;
+        if (slotted) target = slot.Spot;
+        else if (!Enemy.Awareness.TryGetGuess(out target)) return true;   // nothing newer to go to: where they reached stands
+        return VelocityUtil.FlatDistance(target, _arrivedFor) <= GuessMove;
+    }
+
+    // Which way the search goes on from where they stand (SearchingState's first claim, SearchCoverage.LiesOnward). Down the way
+    // out they reached; else the way they were last walking, on past a guess or her spot. "Away from where she vanished" pointed
+    // back the way they came whenever they stopped Search Reach short of it (a Converge, a guess with no heading), so it is only
+    // the last choice, and only from farther off than Search Reach. Null when there is nothing to go by.
+    private Vector3? OnwardHeading(Vector3 known)
+    {
+        if (_arrivedClear && !_arrivedConverging && _arrivedOutward.sqrMagnitude > 0f) return _arrivedOutward;
+        if (_heading.sqrMagnitude > 0f) return _heading;
+        Vector3 away = Enemy.transform.position - known;
+        away.y = 0f;
+        return away.sqrMagnitude > Enemy.SearchReach * Enemy.SearchReach ? away.normalized : (Vector3?)null;
+    }
+
+    // Kept while they walk the hunt, so the search knows which way they were going once they stop.
+    private void NoteHeading()
+    {
+        Vector3 velocity = Enemy.Body.linearVelocity;
+        velocity.y = 0f;
+        if (velocity.sqrMagnitude >= HeadingMinSpeed * HeadingMinSpeed) _heading = velocity.normalized;
+    }
+    private const float HeadingMinSpeed = 0.5f;   // slower is the slide to a stop, or a shove: no way to read off it
 
     // Neither they nor a fight mate has her: reaching their place in the hunt now ends it (_arrivedClear).
     private bool NobodyHasHer() => !Enemy.Vision.InContactWithPlayer() && !MateInContact();
@@ -174,6 +221,7 @@ public class AggroState : EnemyStateBase
         _picks.Reset(ask: false);
         _looking = false;
         _arrivedClear = false;
+        _heading = Vector3.zero;
         _facingHer = false;
         _wasFacingHer = false;
         _turningOut = false;
@@ -254,7 +302,7 @@ public class AggroState : EnemyStateBase
                 DebugLog.Info($"{Enemy.name} can't reach {known}, where they lost Ruby: the search starts from {reachable}, the nearest they can get.", Enemy);
                 known = reachable;
             }
-            Enemy.RequestSearch(new SearchRequest(new Incident(known, StimulusResponse.SearchForAttack, BehaviourMap.FromAggroPriority), afterLostFight: true, guess: guess));
+            Enemy.RequestSearch(new SearchRequest(new Incident(known, StimulusResponse.SearchForAttack, BehaviourMap.FromAggroPriority), afterLostFight: true, guess: guess, onward: OnwardHeading(known)));
         }
         if (Enemy.IsArmed) Enemy.Arms.Lower();
     }
@@ -367,6 +415,7 @@ public class AggroState : EnemyStateBase
             ReleaseSpot();
             _looking = false;
             _arrivedClear = false;
+            _heading = Vector3.zero;   // the way they walked before the hold isn't the way on from the pocket
             Enemy.Cover.FixedTick(inSight);
             HoldShoot(inSight);
             return;
@@ -509,6 +558,7 @@ public class AggroState : EnemyStateBase
             if (result == NavResult.Moving)
             {
                 _chaseMoving = true;
+                NoteHeading();
                 return;
             }
             string where = slotted ? $"{slot} in the hunt" : $"where they guessed Ruby went ({target})";
@@ -519,6 +569,9 @@ public class AggroState : EnemyStateBase
                     ? $"{Enemy.name} reached {where} and look{(slotted ? " outward" : "")} round."
                     : $"{Enemy.name} can't get to {where} ({result}: {Enemy.Navigator.FailureReason}): they look round where they stand.", Enemy);
             _arrivedClear = result == NavResult.Arrived && NobodyHasHer();
+            _arrivedFor = target;
+            _arrivedConverging = false;
+            _arrivedOutward = slotted ? slot.Outward : Vector3.zero;
             _looking = true;
             _lookAt = target;
             // Covering a way out they look down it, away from where she vanished, not back at the middle.
@@ -599,6 +652,7 @@ public class AggroState : EnemyStateBase
         if (result == NavResult.Moving)
         {
             _chaseMoving = true;
+            NoteHeading();
             return;
         }
         if (!_convergeIn)
@@ -612,6 +666,9 @@ public class AggroState : EnemyStateBase
         _convergeArrived = true;
         _convergeArrivedAt = her;
         _arrivedClear = result == NavResult.Arrived && NobodyHasHer();
+        _arrivedFor = her;
+        _arrivedConverging = true;
+        _arrivedOutward = Vector3.zero;
         _lookBaseYaw = Enemy.transform.eulerAngles.y;
         _lookElapsed = 0f;
         DebugLog.Info(result == NavResult.Arrived

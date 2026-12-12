@@ -148,6 +148,13 @@ public class EnemyCover
     /// </summary>
     public bool HoldsPocket => _acted == Order.Hold;
 
+    /// <summary>
+    /// The fight holds a pocket they know of and they haven't taken it up yet: their reaction pause before a hold is still
+    /// running (CatchUp). Holding stays false meanwhile, so AggroState reads this not to leave for a search the moment
+    /// they reach their place while their mates settle into the hold.
+    /// </summary>
+    public bool HoldPending => _pending && _pendingOrder == Order.Hold;
+
     /// <summary>They have a cover spot claimed (CoverSpots), walking to it or standing at it.</summary>
     public bool HasCover => _hasCover;
 

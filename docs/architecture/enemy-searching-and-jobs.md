@@ -108,7 +108,12 @@ Split out of `CLAUDE.md` to keep the per-prompt context small. Read it before ch
     has reacted, so a recruit doesn't turn the moment the sound is heard (an enemy who hears it
     themselves joins at once, since they are reacting to the sound and not to a call). Each is checked again as they've
     called (they may have gone to Aggro, been grabbed or taken by another job in the second since),
-    and a stale name isn't added. **Gather:** the team faces the spot for Gather Time (0.75 s).
+    and a stale name isn't added. **The officers who lost a fight don't stop for Call** (`SearchingState._throughCall`,
+    review 2026-12-11): a lead who lost Ruby makes the calls on the move, and a fight mate who joins during them
+    carries on, both starting where they stand as below; the stop and the instant turn to face the vanish point were
+    the stop dead and the turn on the spot the movement rule forbids. Only the one being called stops, to face the
+    lead. One who reaches the source or starts during Call is counted as arrived the moment the job sets off
+    (`_arrivedInCall`), since Go starts its list of arrivals over. **Gather:** the team faces the spot for Gather Time (0.75 s).
     **Go:** a Check waits for the checker to arrive, a Search for every member (see below).
   - **One clock, one outcome.** The job, not its members, decides when a step ends, so a Check's team looks,
     gestures and finishes on the same frame (a Search ends differently, below): members each timing their own look is how one said all
@@ -188,9 +193,14 @@ Split out of `CLAUDE.md` to keep the per-prompt context small. Read it before ch
     **Then it grows to where they stand, and they start there** (`JobBoard.GrowToStand`; spec
     `docs/superpowers/specs/2026-12-11-search-onward-after-hunt-design.md`, the user, 2026-12-11). On a Search, their
     first walk-in is skipped: they arrive where they stand (`SearchingState._startHere`), without the instant turn to
-    face the source, and their first claim is the nearest unseen point **onward** of them, away from where she
-    vanished (`SearchCoverage.LiesOnward`: a half-plane through them, so the ground back toward the vanish point
-    doesn't count; with none, the nearest anywhere, logged). After a hunt they had just run to a way out, and turning
+    face the source, and their first claim is the nearest unseen point **onward** of them, the way they were going
+    (`SearchRequest.Onward`, from `AggroState.OnwardHeading`: down the way out they reached, else the way they last
+    walked in the hunt, else away from where she vanished when farther off than Search Reach; `SearchCoverage.LiesOnward`
+    is a half-plane through them, so the ground they came over doesn't count; with none, the nearest anywhere, logged;
+    with no heading at all, the nearest, logged). "Away from where she vanished" alone pointed back the way they came
+    whenever they stopped Search Reach short of her spot, as every converge does (review, 2026-12-11). A job whose source
+    a serious thing has just moved (`AwaitingSource`) isn't started where they stand: that would count as reaching the
+    new source with nobody at it, so they walk there, logged. After a hunt they had just run to a way out, and turning
     round to walk back to the vanish point read as robotic (fight #7). This is the one exception to "walk to the
     source, then search", and only for the officers who lost the fight: anyone called in still walks to the source.
     `Begin` clears it, so a job moved or merged before they start sends them to its new source like everyone; a

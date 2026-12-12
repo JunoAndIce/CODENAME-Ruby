@@ -74,12 +74,13 @@ public readonly struct Incident
 /// </summary>
 public readonly struct SearchRequest
 {
-    public SearchRequest(Incident incident, bool walkThere = true, bool afterLostFight = false, Vector3? guess = null)
+    public SearchRequest(Incident incident, bool walkThere = true, bool afterLostFight = false, Vector3? guess = null, Vector3? onward = null)
     {
         Incident = incident;
         WalkThere = walkThere;
         AfterLostFight = afterLostFight;
         Guess = guess;
+        Onward = onward;
     }
 
     public Incident Incident { get; }
@@ -95,4 +96,10 @@ public readonly struct SearchRequest
     /// vanish point itself: the job they join grows to take it in, so the search covers where she went too.
     /// </summary>
     public Vector3? Guess { get; }
+    /// <summary>
+    /// After a lost fight, the flat way on from where they stand (AggroState.OnwardHeading): down the way out they reached,
+    /// or the way they were walking. A search they start where they stand makes its first claim that way. Null when
+    /// nothing says which way.
+    /// </summary>
+    public Vector3? Onward { get; }
 }
