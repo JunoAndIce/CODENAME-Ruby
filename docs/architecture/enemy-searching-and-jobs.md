@@ -176,14 +176,20 @@ Split out of `CLAUDE.md` to keep the per-prompt context small. Read it before ch
     Job Match Radius plus the gap, within the factor times it; three tries, never a spot another
     open job covers, nor one whose own search area shares a room with an open job's, so it can't merge
     straight back; the area built to test that is the one the new job keeps, so it floods once), else is
-    dismissed with a log line.
+    dismissed with a log line. A member of the younger who came from a lost fight takes the place of an older
+    member who didn't (as in **Joining from Aggro**); the one bumped becomes an extra.
   - **Joining from Aggro** (`JobBoard.JoinFromAggro`, from `SearchingState.Enter` on a request marked
     `AfterLostFight`). One who starts a search from Aggro, after a lost fight or on getting up from a
     grab, joins or starts a job at the spot they knew. Where a job covers that spot (`Covers`) they
     make a Check, or a job not yet an attack, a Search for an attack for everyone, **once per area**
     (`EnemyMemory.NoteRaisedAt`: again only when their search is that far from where they last raised one,
     so the flip from Aggro to Searching and back can't raise it each time), and join it if it has room;
-    a full or past-recruiting job dismisses them to Patrol Aggressive, since they are wary by then. With no
+    **a full job makes room for them** (`GroupJob.Bumpable`, `JobBoard.MakeRoomForFighter`): its newest member
+    who didn't come from a lost fight, never the lead, is dismissed to patrol and they take the place (user,
+    2026-12-14: the officers who saw her go were being sent to patrol while the job kept ones who came over a
+    noise). The job remembers who came from a fight (`GroupJob.CameFromFight`), and a merge carries the mark.
+    Only a job past recruiting, or full with nobody but the lead and other fighters on it, dismisses them to
+    Patrol Aggressive, since they are wary by then. With no
     job there they lead a Search for an attack and call in the free officers. A lost-fight team past
     the cap goes to Patrol Aggressive and starts no job of its own. **The job then grows to where they saw
     her heading** (`SearchRequest.Guess`, the guess `AggroState.Exit` read from `EnemyAwareness.TryGetGuess`;

@@ -107,6 +107,7 @@ public partial class JobBoard
         if (job == null)
         {
             StartJob(who, new Incident(point, StimulusResponse.SearchForAttack, BehaviourMap.FromAggroPriority), JobKind.Search);
+            who.Job?.MarkFromFight(who);
             GrowToGuess(who, guess);
             GrowToStand(who);
             return;
@@ -125,18 +126,35 @@ public partial class JobBoard
             ChooseAfterRestart(job, restarted);
         }
 
+        // A full job takes them anyway, in the place of a member who came over a noise: they saw her go and that
+        // member didn't (MakeRoomForFighter). Only when everyone but the lead came from a fight too are they turned away.
+        if (job.IsFull && job.AtRecruitingStep) MakeRoomForFighter(job, who);
         if (!job.Recruiting)
         {
             string why = WhyNotRecruiting(job);
-            who.Searching.Dismiss($"{job} can't take them ({why}), so they go back to patrol, aggressively");
+            who.Searching.Dismiss($"{job} can't take them ({why}{(job.IsFull ? ", and everyone on it but the lead came from the fight too" : "")}), so they go back to patrol, aggressively");
             return;
         }
         // Refused (JoinMember has said why): nothing more to do. They are on no job, and keep their own search.
         if (!JoinMember(job, who)) return;
+        job.MarkFromFight(who);
         DebugLog.Info($"{who.name} joins {job}.", who);
         ReconsiderOnJoin(job);
         GrowToGuess(who, guess);
         GrowToStand(who);
+    }
+
+    // Drops the newest member of a full job who didn't come from a lost fight, so `fighter` can take the place. The
+    // dropped one is dismissed to patrol: they only came over a noise, and the one who saw Ruby go knows more. Returns
+    // the one dropped, or null when there was none to drop (everyone but the lead came from a fight).
+    private EnemyController MakeRoomForFighter(GroupJob job, EnemyController fighter)
+    {
+        EnemyController bumped = job.Bumpable();
+        if (bumped == null) return null;
+        DebugLog.Info($"{job} is full, but {fighter.name} has just lost Ruby and {bumped.name} only came over a noise: {bumped.name} makes room.", fighter);
+        Leave(bumped);
+        bumped.Searching.Dismiss($"{fighter.name}, who has just lost Ruby, takes their place on {job}");
+        return bumped;
     }
 
     // The Search they are on takes in where they stand, so they can start searching there and carry on outward (spec

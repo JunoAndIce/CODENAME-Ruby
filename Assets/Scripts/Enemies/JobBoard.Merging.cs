@@ -92,8 +92,26 @@ public partial class JobBoard
         for (int i = 0; i < _moving.Count; i++)
         {
             EnemyController who = _moving[i];
+            // Read before Leave, which clears it.
+            bool fighter = younger.CameFromFight(who);
             Leave(who);
-            if (!older.IsFull && JoinMember(older, who)) DebugLog.Info($"{who.name} joins {older} in the merge.", who);
+            // A fighter takes the place of an older member who came over a noise (MakeRoomForFighter); the one
+            // dropped is an extra like any other, so on an attack job they search somewhere near instead.
+            if (fighter && older.IsFull)
+            {
+                EnemyController bumped = older.Bumpable();
+                if (bumped != null)
+                {
+                    DebugLog.Info($"{older} is full, but {who.name} has just lost Ruby and {bumped.name} only came over a noise: {bumped.name} makes room.", who);
+                    Leave(bumped);
+                    _extras.Add(bumped);
+                }
+            }
+            if (!older.IsFull && JoinMember(older, who))
+            {
+                if (fighter) older.MarkFromFight(who);
+                DebugLog.Info($"{who.name} joins {older} in the merge.", who);
+            }
             else _extras.Add(who);
         }
         _moving.Clear();
