@@ -203,11 +203,12 @@ public class EnemyReactions
     private bool CountDistraction(Incident incident, out bool hadEnough, out string tally)
     {
         bool sameThrow = !incident.SaysNothingOfRed && _enemy.Memory.HasCountedThrow(incident.ThrowId, Time.time, _enemy.DistractionMemory);
-        bool counts = !incident.SaysNothingOfRed && !sameThrow;
+        bool counts = !incident.SaysNothingOfRed && !sameThrow && !incident.ByMate;
         int count = _enemy.Memory.NoteDistraction(Time.time, _enemy.DistractionMemory, _enemy.DistractionGap, counts, out bool isNew, out bool counted);
         if (counted) _enemy.Memory.NoteThrowCounted(incident.ThrowId, Time.time);
         tally = incident.SaysNothingOfRed ? "not counted, it isn't Ruby doing anything"
             : sameThrow ? "not counted, the same throw as one they already counted"
+            : incident.ByMate ? "not counted, a squadmate's shot"
             : $"{count} of {_enemy.DistractionThreshold}";
         // The threshold reads the counted clock; the pause, the job and the log read either, so a thud that
         // only counted still turns them and goes to the job.

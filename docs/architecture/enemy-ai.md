@@ -831,7 +831,11 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   from), a loudness in metres and the object that made it. `Intel` floods the sound's grid **once**,
   unpenalised, out to its loudness and lets every officer inside it hear (`EnemySenses.Hear`), so a
   sound never crosses floors or goes through a wall, and nobody hears their own shot or, once dead,
-  anything at all. **One scratch flood at a time.** `FloodFrom` returns the grid's one scratch field,
+  anything at all. **A squadmate's gunshot** (the user's pick, 2026-12-14; `EnemySenses.JoinSeenMate`): seen
+  firing (in their view, a clear line) while fighting and knowing something of Ruby, the shooter is joined as a
+  call-out would be, their newest fact learned as Told; unseen, it is searched as any gunshot but never counts toward
+  being provoked (`Incident.ByMate`). Counted, two officers firing at a crate provoked a searcher who could see them,
+  and they ran off blind after Ruby's true position, away from the fight. **One scratch flood at a time.** `FloodFrom` returns the grid's one scratch field,
   and the next flood overwrites it. Speech, sound and calling people in all read it through
   **`FloorReach`**: `Begin` floods, `Measure` reads one enemy off the field, `End` checks that
   nothing flooded in between (`FlowField.Generation`, bumped by every flood) and logs an **error**

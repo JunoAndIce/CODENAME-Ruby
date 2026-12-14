@@ -10,8 +10,9 @@ using UnityEngine;
 /// </summary>
 public readonly struct Incident
 {
-    public Incident(Vector3 point, StimulusResponse reason, int priority, bool makesSearch = false, bool saysNothingOfRuby = false, bool mobilises = false, StimulusKind? kind = null, Object source = null, int throwId = 0)
+    public Incident(Vector3 point, StimulusResponse reason, int priority, bool makesSearch = false, bool saysNothingOfRuby = false, bool mobilises = false, StimulusKind? kind = null, Object source = null, int throwId = 0, bool byMate = false)
     {
+        ByMate = byMate;
         ThrowId = throwId;
         Kind = kind;
         Source = source;
@@ -66,7 +67,14 @@ public readonly struct Incident
     /// </summary>
     public int ThrowId { get; }
 
-    public Incident WithReason(StimulusResponse reason) => new Incident(Point, reason, Priority, MakesSearch, SaysNothingOfRed, Mobilises, Kind, Source, ThrowId);
+    /// <summary>
+    /// A squadmate's gunshot whose shooter they didn't see (EnemySenses.Hear): still an attack to search, but it never
+    /// counts toward being provoked. Counted, the shots of two officers holding a crate provoked a searcher in a second,
+    /// who ran off blind after where Ruby was, away from the fight (play-test 2026-12-14; the user's pick).
+    /// </summary>
+    public bool ByMate { get; }
+
+    public Incident WithReason(StimulusResponse reason) => new Incident(Point, reason, Priority, MakesSearch, SaysNothingOfRed, Mobilises, Kind, Source, ThrowId, ByMate);
 
     // The "reason at point" the logs print, so it reads the same wherever it is written.
     public override string ToString() => $"{Reason} at {Point}";

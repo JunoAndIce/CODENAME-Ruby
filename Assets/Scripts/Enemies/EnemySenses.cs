@@ -40,6 +40,15 @@ public class EnemySenses
     {
         PlayerController ruby = stimulus.Source != null ? stimulus.Source.GetComponentInParent<PlayerController>() : null;
 
+        // A squadmate's shot (the user's pick, 2026-12-14). Seen firing in a fight, they're fighting Ruby: join them as
+        // if told where she is, from the shooter's newest news. Unseen, it's searched as any gunshot, but never counts
+        // toward being provoked (Incident.ByMate): two officers firing at a crate provoked a searcher who could see them,
+        // who then ran off blind after Ruby's true position, away from the fight.
+        EnemyController mate = ruby == null && stimulus.Kind == StimulusKind.Gunshot && stimulus.Source != null
+            ? stimulus.Source.GetComponentInParent<EnemyController>() : null;
+        if (mate == _enemy) mate = null;
+        if (mate != null && JoinSeenMate(mate)) return;
+
         // Before the row, and whatever the map says of it: an officer holding the pocket turns to her noise even where
         // the map ignores it (a masked range), because what snaps their eyes back is the sound, not its worth. Only while
         // the watch is on (HoldsPocket): one about to leave to search has no pocket to look away from.
@@ -59,7 +68,22 @@ public class EnemySenses
             _enemy.Memory.Learn(new RubyFact(ruby.transform.position, stimulus.Time, Knowledge.Heard));
 
         DebugLog.Stimulus($"{_enemy.name} hears {stimulus.Kind} from {stimulus.Position}: {row.Response} at priority {row.Priority}.", _enemy);
-        _enemy.Reactions.Investigate(new Incident(stimulus.Position, row.Response, row.Priority, mobilises: stimulus.Kind == StimulusKind.Gunshot, kind: stimulus.Kind, source: stimulus.Source, throwId: stimulus.ThrowId));
+        _enemy.Reactions.Investigate(new Incident(stimulus.Position, row.Response, row.Priority, mobilises: stimulus.Kind == StimulusKind.Gunshot, kind: stimulus.Kind, source: stimulus.Source, throwId: stimulus.ThrowId, byMate: mate != null));
+    }
+
+    // They see the mate who fired, the mate is fighting (Aggro) and knows something of Ruby: learned as Told and alerted,
+    // as a call-out does. True when that took it (alerted, or already fighting or down, so nothing more to do with the
+    // shot); false leaves it to be heard as a gunshot.
+    private bool JoinSeenMate(EnemyController mate)
+    {
+        if (mate.Health.IsDead || mate.CurrentState is not AggroState) return false;
+        if (!_enemy.Vision.InView(mate.transform.position) || !_enemy.Vision.HasClearSight(mate.EyePosition, mate.transform)) return false;
+        if (!mate.Awareness.TryGetNewestRedFact(out RubyFact fact)) return false;
+        if (_enemy.IsOverridden || _enemy.CurrentState is AggroState) return true;
+        _enemy.Memory.Learn(fact.WithSource(Knowledge.Told));
+        if (_enemy.Alert($"saw {mate.name} fire at Ruby"))
+            DebugLog.Info($"{_enemy.name} sees {mate.name} fire: they join the fight, knowing Ruby at {fact.Position} ({fact.Source} fact of {mate.name}'s).", _enemy);
+        return true;
     }
 
     // Her own noise (spec 2026-11-25-crate-fight): her gunshot or whip, or a thing landing hard that is no bullet (the
