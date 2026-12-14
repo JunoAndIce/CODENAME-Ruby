@@ -273,6 +273,13 @@ public class HidingPocket
         }
 
         CollectEyes(fight.Members, false);
+        // With nobody to see, every cell counts as hidden and the pocket means nothing: a hold of it froze a provoked
+        // officer, the fight's only member, for the whole Hold Time. FightBoard leaves such fights out before asking.
+        if (Eyes.Count == 0)
+        {
+            Debug.LogWarning($"{fight} can't hold where Ruby went down, {v}: nobody in it can see (none in Aggro who isn't provoked and still blind to her), so nothing is hidden from anyone. They cover the ways out instead.", intel);
+            return false;
+        }
 
         // Her cell can be blocked on the grid (her body against a wall, where no officer fits): flooding from it would
         // snap somewhere arbitrary or reach nothing. As AggroState.Exit does for a search, the nearest ground a member

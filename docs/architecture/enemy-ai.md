@@ -372,12 +372,16 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     nothing said so, and Lose Sight Time sent them to search round the crate she was still behind. That rule is the
     user's "officers don't lose Ruby to cover within their sight range"; View Range is the cone's reach used as a
     distance only, and Aggro sight itself stays unlimited. Beyond it there is no pocket, logged once per sighting
-    ("too far to hold"), and they cover the ways out, then search, as before. **A member who has been down since**
-    (`EnemyController.BackUpAt`, set when they leave Grabbed or Ragdoll, later than the sighting) is never the one
-    who knows: they didn't watch her go, they only know where she was. With only such members there is no hold,
-    logged, and they cover the ways out (play-test 2026-12-14: one who got up alone held the pool's sighting from
-    before Ruby grabbed them for the whole Hold Time, long after she had gone). Every wait and skip says why once per
-    sighting: nobody in Aggro knows of a sighting, the grace, the call-out still to come, another floor, too old.
+    ("too far to hold"), and they cover the ways out, then search, as before. **A provoked member still blind to her
+    (`StillProvokedUnseen`) is never the one who knows:** they never had her, so never lost her to cover, and run at what
+    they were told. With only such members in Aggro there is no hold, logged (2026-12-11, fight #10: the fight's only
+    member, provoked, held a pocket nobody could see for the whole Hold Time, gun down, out of range of it). **Nor is a
+    member who has been down since** (`EnemyController.BackUpAt`, set when they leave Grabbed or Ragdoll, later than the
+    sighting): they didn't watch her go, they only know where she was. With only such members there is no hold, logged,
+    and they cover the ways out (play-test 2026-12-14: one who got up alone held the pool's sighting from before Ruby
+    grabbed them for the whole Hold Time, long after she had gone). Every wait
+    and skip says why once per sighting: nobody in Aggro knows of a sighting, nobody has seen her, the grace, the call-out
+    still to come, another floor, too old.
   - **Hid, or ran on** (`HidingPocket.RanOn`; the user's pick after step 2's play-test). Holding every vanish in View
     Range froze officers whenever she sprinted round a wall corner: they held a corner she had run past. So the fight
     holds only where she hid. She **ran on** when she was moving at V (at least `EnemyAwareness.MinHeadingSpeed`,
@@ -403,8 +407,9 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     on seen ground or inside the crate, and every patch that flipped as officers moved jumped every holder's aim. The
     "ran on" test reads the same joined ground as it was at the build: other hidden ground in reach isn't where her
     heading took her. Each case without an answer warns and holds nothing: V on no grid, V on
-    another floor than the fight's (floors are fought apart), no ground in reach, or nothing hidden in reach (nowhere
-    near for her to be). A V that is blocked on the grid (her body against a wall) floods from the nearest ground the
+    another floor than the fight's (floors are fought apart), no eyes (nobody in Aggro who isn't provoked and blind to
+    her: with nobody to see, every cell counts as hidden and the pocket means nothing), no ground in reach, or nothing
+    hidden in reach (nowhere near for her to be). A V that is blocked on the grid (her body against a wall) floods from the nearest ground the
     member nearest it can reach (`GridNavigator.TryGetNearestReachable`, as `AggroState.Exit` does), and says so.
   - **Each officer in their own time** (`EnemyCover.CatchUp`; the user's pick 1A after step 2's second play-test:
     "enemies all behave quite robotically. They all stop at the same time, all start moving at the same time"). The

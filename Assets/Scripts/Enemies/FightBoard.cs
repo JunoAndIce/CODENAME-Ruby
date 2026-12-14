@@ -450,7 +450,9 @@ public class FightBoard
         // The user's rule, "officers don't lose Ruby to cover within their sight range": a member in Aggro who knows of
         // this sighting (their newest fact is it: they saw it, or were told by a call-out or the pool; or it is the
         // pool's report, which every member reads) stands within their View Range of it, as a straight line. View Range
-        // is the cone's reach used as a distance only: Aggro sight itself stays unlimited.
+        // is the cone's reach used as a distance only: Aggro sight itself stays unlimited. A provoked member still blind
+        // to her never had her, so never lost her to cover: they run at what they were told. Counted, one held a pocket
+        // nobody could see for the whole Hold Time, gun down (fight #10, play-test 2026-12-11).
         bool poolHasIt = pool.RedReported && SameSighting(pool.Red, newest);
         EnemyController witness = null;
         EnemyController nearestWitness = null;
@@ -458,7 +460,7 @@ public class FightBoard
         float nearest = float.PositiveInfinity;
         foreach (EnemyController member in fight.MemberList)
         {
-            if (!InAggro(member)) continue;
+            if (!InAggro(member) || member.Vision.StillProvokedUnseen()) continue;
             bool knows = (poolHasIt && member.Intel == _intel)
                 || (member.Awareness.TryGetNewestRedFact(out RubyFact known) && SameSighting(known, newest));
             if (!knows) continue;
@@ -477,6 +479,12 @@ public class FightBoard
                 nearestWitness = member;
             }
             if (distance <= member.ViewRange && witness == null) witness = member;
+        }
+        if (nearestWitness == null && AllProvokedUnseen(fight))
+        {
+            DebugLog.Info($"{fight}: everyone in Aggro is provoked and hasn't seen Ruby yet, so nobody lost her at {newest.Position} ({newest.Source} fact): no hold; they go after what they were told.", _intel);
+            DropOldPocket(fight, "nobody in it has seen her");
+            return;
         }
         if (nearestWitness == null && wasDown != null)
         {
@@ -597,6 +605,19 @@ public class FightBoard
     }
 
     private static bool InAggro(EnemyController who) => who != null && !who.Health.IsDead && who.CurrentState is AggroState;
+
+    // Someone is in Aggro, and every one of them is provoked and still blind to her.
+    private static bool AllProvokedUnseen(Fight fight)
+    {
+        bool any = false;
+        foreach (EnemyController member in fight.MemberList)
+        {
+            if (!InAggro(member)) continue;
+            if (!member.Vision.StillProvokedUnseen()) return false;
+            any = true;
+        }
+        return any;
+    }
 
     // Holders who let go of a pocket this frame (CatchUpCover), whose next step is a hunt: PlanHunt counts them as hunters now.
     private readonly List<EnemyController> _released = new();
