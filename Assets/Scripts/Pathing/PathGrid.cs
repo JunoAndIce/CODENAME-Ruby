@@ -1165,6 +1165,9 @@ public class PathGrid : MonoBehaviour
         // per cell lagged the Editor badly whenever the grid was selected.
         _overlay ??= new GridOverlay();
         PropLayer layer = Layer(_gizmoRule);
+        // A domain reload in edit mode (a script saved with the scene open) keeps the grid but not its prop layers, so
+        // this threw every repaint until the next bake. Nothing to draw until then.
+        if (layer == null) return;
         long key = ((long)layer.Version << 8) | ((long)_gizmoRule << 1) | (showOpen ? 1L : 0L);
         if (_overlay.NeedsRebuild(key, _width, _depth)) FillOverlay(layer, showOpen);
         _overlay.Draw(_origin, new Vector2(_width * _layout.CellSize, _depth * _layout.CellSize));
