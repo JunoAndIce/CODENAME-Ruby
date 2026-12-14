@@ -229,9 +229,28 @@ public class FightBoard
         // or a noise of hers a holder heard (the pocket's own sighting, if the board's record is older), so only a sign of her
         // starts it over, a pop-out within reach included; a re-flood comes from a sighting, so it starts over with one and
         // never on its own.
-        if (!contact && fight.Unseen(pocket) >= _intel.HoldTime)
+        // A sign of her calls a check off: the hold goes on, and the next time Hold Time runs out checks afresh.
+        if (contact && fight.Checker != null)
         {
-            DebugLog.Info($"{fight}: nobody has had a sign of Ruby (seen her, or heard a noise of hers) for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}: they give up holding it and hunt the ways out.", _intel);
+            DebugLog.Info($"{fight}: a sign of Ruby while {(fight.Checker != null ? fight.Checker.name : "nobody")} checked the pocket at {pocket.Fact.Position}: the check is called off and the hold goes on.", _intel);
+            fight.EndCheck(again: true);
+        }
+
+        // Before giving up, someone looks (the user's pick, 2026-12-14): Hold Time ran out with ground still hidden, so the holder
+        // with the shortest walk goes to the pocket's corner, slowly, and looks round it (EnemyCover, the walk a charge takes).
+        // Their eyes then see it empty (they search), find her (firing spots), or the corner shows nothing more and the hold gives
+        // up as before. Without it a lone Watcher held a crate for the whole Hold Time without seeing one cell of it and hunted
+        // the ways out, so she was never confirmed gone (play-test 2026-12-14). Once per hold, and bounded by CheckLimit.
+        if (!contact && fight.Unseen(pocket) >= _intel.HoldTime && !fight.PocketFoundEmpty && fight.Checker == null
+            && fight.CheckedHold != pocket.HoldId && TryPickChecker(fight, pocket, out EnemyController checker))
+        {
+            fight.BeginCheck(checker, pocket.HoldId);
+            DebugLog.Info($"{fight}: nobody has had a sign of Ruby for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}, but ground there is still hidden: {checker.name}, the holder with the shortest walk to it, goes to look round its corner before they give up.", _intel);
+        }
+
+        if (!contact && fight.Unseen(pocket) >= _intel.HoldTime && !CheckRunning(fight))
+        {
+            DebugLog.Info($"{fight}: nobody has had a sign of Ruby (seen her, or heard a noise of hers) for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}{(fight.CheckedHold == pocket.HoldId ? ", and the look round its corner found nothing" : "")}: they give up holding it and hunt the ways out.", _intel);
             // Why it was never found empty, for the play-test of holds that outlast every cover spot taken: what ground was
             // still hidden, and what hid it. Compiles away with the line.
             DebugLog.Info($"{fight}'s pocket at {pocket.Fact.Position} when the hold ran out: {pocket.DescribeHidden(fight.Members)}.", _intel);
@@ -562,6 +581,52 @@ public class FightBoard
 
     // The fight lets go of the pocket. Its holders let go in their own time (CatchUpCover), holding it until then.
     private static void ReleasePocket(Fight fight) => fight.ClearPocket();
+
+    // How long a check before giving up may take, walk and look together: no hold lasts for ever, a check included.
+    private const float CheckLimit = 12f;
+
+    // The holder with the shortest walk to the pocket, by its own reach (as the roles are dealt); no reach, the nearest.
+    private static bool TryPickChecker(Fight fight, HidingPocket pocket, out EnemyController checker)
+    {
+        checker = null;
+        FlowField reach = fight.PocketReach(pocket);
+        float best = float.PositiveInfinity;
+        foreach (EnemyController member in fight.MemberList)
+        {
+            if (!InAggro(member) || !member.Cover.HoldsPocket) continue;
+            float walk = reach != null && reach.TryGetDistance(member.transform.position, out float metres)
+                ? metres
+                : VelocityUtil.FlatDistance(member.transform.position, pocket.Centre) + 1000f;
+            if (checker != null && walk >= best) continue;
+            best = walk;
+            checker = member;
+        }
+        return checker != null;
+    }
+
+    // A check is running until the checker has stood at the corner (or given the walk up) for their Peek Delay, as the Coverer's
+    // peek waits on the Charger's, or it outruns CheckLimit, or the checker is gone from the hold. Said once when it ends.
+    private static bool CheckRunning(Fight fight)
+    {
+        EnemyController checker = fight.Checker;
+        if (checker == null) return false;
+        string over = null;
+        if (!fight.MemberList.Contains(checker) || !InAggro(checker) || !checker.Cover.HoldsPocket) over = "they are out of the hold";
+        else if (Time.time - fight.CheckSince > CheckLimit) over = $"it took longer than {CheckLimit:0} s";
+        else if (checker.Cover.ChargeOver)
+        {
+            if (float.IsNaN(fight.CheckedAt))
+            {
+                fight.CheckedAt = Time.time;
+                DebugLog.Info($"{checker.name} {(checker.Cover.AtCorner ? "is at the pocket's corner and looks round it" : "gave the walk to the corner up and looks from where they stand")} for {checker.PeekDelay:0.#} s (Peek Delay).", checker);
+            }
+            if (Time.time - fight.CheckedAt >= checker.PeekDelay) over = "they have looked";
+        }
+        if (over == null) return true;
+        DebugLog.Info($"{fight}: {checker.name}'s check of the pocket is over ({over}).", checker);
+        fight.EndCheck();
+        return false;
+    }
 
     // Each member acts on the fight's hold after a pause of their own (the user's pick 1A: EnemyCover.CatchUp), after
     // HoldPocket has decided it this frame and before the hunt plan and the enemies read it. Holders who let go of a

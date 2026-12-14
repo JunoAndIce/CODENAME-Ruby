@@ -49,8 +49,11 @@ internal sealed class StateMark
         _root.SetActive(false);
     }
 
-    /// <summary>Shows `mark` above the body, or hides the mark for null.</summary>
-    public void Show(string mark, Vector3 at)
+    /// <summary>
+    /// Shows `mark` above the body, or hides the mark for null. `colour` overrides the mark's own (red "!", yellow "?"), for
+    /// what the state alone can't tell: an enemy in Aggro holding a pocket, or flanking it.
+    /// </summary>
+    public void Show(string mark, Vector3 at, Color? colour = null)
     {
         if (_root == null) return;
         if (mark == null)
@@ -59,15 +62,13 @@ internal sealed class StateMark
             return;
         }
 
-        if (_text.text != mark)
-        {
-            _text.text = mark;
-            _text.color = mark == "!"
-                ? new Color(1f, 0.25f, 0.2f)
-                : mark == "?"
-                    ? new Color(1f, 0.85f, 0.2f)
-                    : Color.white;
-        }
+        if (_text.text != mark) _text.text = mark;
+        Color want = colour ?? (mark == "!"
+            ? new Color(1f, 0.25f, 0.2f)
+            : mark == "?"
+                ? new Color(1f, 0.85f, 0.2f)
+                : Color.white);
+        if (_text.color != want) _text.color = want;
 
         _root.transform.position = at + Vector3.up * DrawHeight + Vector3.forward * Ahead;
         _root.SetActive(true);

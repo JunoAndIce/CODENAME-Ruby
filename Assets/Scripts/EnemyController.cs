@@ -399,6 +399,19 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         Intel.Unregister(this);
     }
 
+    // The "!" tells her what a hold means for her (the user, 2026-12-14): green over everyone holding a pocket, blue over the
+    // pair who will come for it: the pinch's Flankers, and the double peek's Charger and Coverer. Null keeps the state's own colour. HoldsPocket, not Holding: one whose
+    // pocket was found empty is about to search and holds nothing.
+    private static readonly Color HoldMarkColour = new(0.25f, 0.95f, 0.35f);
+    private static readonly Color FlankMarkColour = new(0.3f, 0.55f, 1f);
+
+    private Color? MarkColour()
+    {
+        if (Cover == null || !Cover.HoldsPocket) return null;
+        CoverRole role = Fight != null ? Fight.RoleOf(this) : CoverRole.None;
+        return role is CoverRole.Flanker or CoverRole.Charger or CoverRole.Coverer ? FlankMarkColour : HoldMarkColour;
+    }
+
     private void OnEnable() => Health.OnDamaged += HandleDamaged;
 
     private void OnDisable()
@@ -410,7 +423,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     private void Update()
     {
         _state.Tick();
-        _stateMark.Show((_state.Current as EnemyStateBase)?.Mark, transform.position);
+        _stateMark.Show((_state.Current as EnemyStateBase)?.Mark, transform.position, MarkColour());
         Awareness.Update();
         DebugDrawPath();
     }
@@ -594,6 +607,13 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     {
         spot = default;
         return Fight != null && Fight.TryGetClaim(this, out spot);
+    }
+
+    /// <summary>What their firing spot was picked round (Ruby, her last seen place or a pocket), for the gizmo. False with none.</summary>
+    public bool TryGetFiringCentre(out Vector3 centre)
+    {
+        centre = default;
+        return Fight != null && Fight.TryGetClaimCentre(this, out centre);
     }
 
     void IGrabbable.Grabbed()

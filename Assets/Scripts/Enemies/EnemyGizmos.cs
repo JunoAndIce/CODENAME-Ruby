@@ -180,6 +180,26 @@ internal static class EnemyGizmos
             Gizmos.color = Color.yellow;
             Gizmos.DrawWireSphere(firingSpot, 0.4f);
             Gizmos.DrawLine(enemy.transform.position, firingSpot);
+
+            // The band the spot was picked in, round what it was picked round (Ruby, where they last saw her, or the pocket),
+            // not round them: solid rings at its near side (the gun's Min Distance) and far side (Range less the margin), a
+            // faint ring at the keep slack past it (a spot out there is still kept; farther, they re-pick), and the
+            // centre's cross. The orange and magenta spheres above are the gun's own reach round the officer.
+            if (enemy.TryGetFiringCentre(out Vector3 bandCentre) && FiringSpots.TryGetBand(enemy, out float bandNear, out float bandFar))
+            {
+                Vector3 c = bandCentre + Vector3.up * 0.08f;
+                Gizmos.color = new Color(1f, 0.85f, 0.1f, 0.9f);
+                DrawFlatCircle(c, bandNear);
+                DrawFlatCircle(c, bandFar);
+                Gizmos.color = new Color(1f, 0.85f, 0.1f, 0.3f);
+                DrawFlatCircle(c, bandFar + enemy.SpotSpacing * 0.5f);
+                Gizmos.color = new Color(1f, 0.85f, 0.1f, 0.9f);
+                Gizmos.DrawLine(c + new Vector3(-0.3f, 0f, 0f), c + new Vector3(0.3f, 0f, 0f));
+                Gizmos.DrawLine(c + new Vector3(0f, 0f, -0.3f), c + new Vector3(0f, 0f, 0.3f));
+#if UNITY_EDITOR
+                UnityEditor.Handles.Label(c + Vector3.right * bandFar, $"band {bandNear:0.#}-{bandFar:0.#} m");
+#endif
+            }
         }
 
         // Sight line in play: green when the player is in view, red when something static is in the way.

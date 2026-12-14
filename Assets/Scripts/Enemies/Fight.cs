@@ -21,6 +21,9 @@ public class Fight
     // The firing spot each armed member has claimed. Cleared by the board when a member leaves, so a claim
     // can't outlive its owner.
     private readonly Dictionary<EnemyController, Vector3> _claims = new();
+    // What each firing spot was picked round (Ruby, where they last saw her, or a pocket's centre), kept with the claim and
+    // read only by the overlay, which draws the band there: the band is round the target, not round the officer.
+    private readonly Dictionary<EnemyController, Vector3> _claimCentres = new();
     // The way out each member hunting out of sight was handed (HuntAssigner), from the plan below. Cleared by the
     // board when a member leaves or stops hunting, so a slot can't outlive its holder.
     private readonly Dictionary<EnemyController, HuntSlot> _slots = new();
@@ -87,12 +90,23 @@ public class Fight
     }
 
     /// <summary>They take a spot as their. Replaces the one they held.</summary>
-    public void Claim(EnemyController who, Vector3 spot) => _claims[who] = spot;
+    public void Claim(EnemyController who, Vector3 spot, Vector3 centre)
+    {
+        _claims[who] = spot;
+        _claimCentres[who] = centre;
+    }
 
     /// <summary>They give up their spot, if they held one. Safe on a destroyed member.</summary>
-    public void Release(EnemyController who) => _claims.Remove(who);
+    public void Release(EnemyController who)
+    {
+        _claims.Remove(who);
+        _claimCentres.Remove(who);
+    }
 
     public bool TryGetClaim(EnemyController who, out Vector3 spot) => _claims.TryGetValue(who, out spot);
+
+    /// <summary>What their firing spot was picked round, for the overlay's band. False with no spot.</summary>
+    public bool TryGetClaimCentre(EnemyController who, out Vector3 centre) => _claimCentres.TryGetValue(who, out centre);
 
     /// <summary>They take a cover spot as theirs (CoverSpots.TryPick). Replaces the one they held.</summary>
     public void ClaimCover(EnemyController who, CoverSpot spot) => _cover[who] = spot;
@@ -406,6 +420,7 @@ public class Fight
         DealtCount = -1;
         DealtHold = 0;
         SetPeek(PeekPhase.Settling, null, float.NaN);
+        EndCheck();
         // Cover is round the pocket: with it gone every claim is. Each holder drops their own side of it when they act on
         // the change (EnemyCover.CatchUp), after their pause.
         _cover.Clear();
@@ -435,6 +450,39 @@ public class Fight
     /// time: she is on it after all, so it isn't empty, and those who haven't gone to search yet keep holding it.
     /// </summary>
     public void WithdrawPocketEmpty() => PocketFoundEmpty = false;
+
+    /// <summary>
+    /// The holder sent to look round the pocket's corner before the hold gives up (the user's pick, 2026-12-14): Hold Time ran
+    /// out with ground still hidden, and nobody hunts on until someone has looked. Null with no check under way. Only the
+    /// board sets it; the checker's EnemyCover reads it and walks.
+    /// </summary>
+    public EnemyController Checker { get; private set; }
+
+    /// <summary>When the check began, for its time limit.</summary>
+    public float CheckSince { get; private set; } = float.NaN;
+
+    /// <summary>When the checker was first seen done (at the corner, or gave the walk up): NaN until then.</summary>
+    public float CheckedAt { get; internal set; } = float.NaN;
+
+    /// <summary>The check ran for this hold already: a hold checks once, and Hold Time running out again lets go of it.</summary>
+    public int CheckedHold { get; private set; } = -1;
+
+    internal void BeginCheck(EnemyController who, int holdId)
+    {
+        Checker = who;
+        CheckSince = Time.time;
+        CheckedAt = float.NaN;
+        CheckedHold = holdId;
+    }
+
+    /// <summary>Ends the check. again: it was called off by a sign of her, so the next time Hold Time runs out checks afresh.</summary>
+    internal void EndCheck(bool again = false)
+    {
+        if (again) CheckedHold = -1;
+        Checker = null;
+        CheckSince = float.NaN;
+        CheckedAt = float.NaN;
+    }
 
     /// <summary>
     /// When anyone in the fight last had a sign of Ruby, as the board saw it in its advance: her in contact, or a noise of

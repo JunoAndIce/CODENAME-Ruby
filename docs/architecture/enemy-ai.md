@@ -55,6 +55,9 @@ plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
 
 `EnemyController` reads `EnemyStateBase.Mark` from the current state each frame and shows it above the enemy with
 `StateMark`. Aggro and Rearm show a red `!`; Searching shows a yellow `?`; Idle, Patrol and overrides show none.
+In a hold the `!` changes colour so she can read their intent (the user, 2026-12-14; `EnemyController.MarkColour`):
+green over everyone holding the pocket (`EnemyCover.HoldsPocket`), blue over the pair who will come for it (the
+pinch's Flankers, the double peek's Charger and Coverer).
 The mark is a collider-free code-built `TextMesh`, independent of the body rotation, so it remains readable from above
 and cannot interfere with sight or bullets. Its font or shader setup reports one error if unavailable.
 
@@ -358,7 +361,9 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   before, and cornered they stand and fight. With no spot they keep the band behaviour, with a log line
   once per fight. Claims go when they leave Aggro (`AggroState.Exit`), loses their gun or knows nothing of
   her, and the board's prune is the guarantee that a claim never outlives its member. Selected, they draw
-  their spot and a line to it. With `Intel` selected in Play, each fight rings its members in red with a
+  their spot and a line to it, and the band it was picked in round what it was picked round (Ruby, where they last
+  saw her, or the pocket; the claim keeps that centre for the overlay): yellow rings at Min Distance and at Range less
+  the margin, labelled, and a faint one half a spacing past, where a held spot stops being kept. With `Intel` selected in Play, each fight rings its members in red with a
   line joining them. **There are no fire lanes:** nothing stops them firing through a fight mate, though
   bullets don't hit enemies on their feet and spot scoring keeps them off each other's lines to her.
   Fire lanes (holding fire and stepping aside for a mate in the way) were built and taken out too: they
@@ -623,7 +628,16 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     `EnemyCover.OnNoise`, which only records it, and `FightBoard.HoldPocket` takes it (`EnemyCover.TakeNoise`) and
     folds it into the clock in the advance, because `LostPlayer` must read nothing a Tick or FixedTick wrote and the
     clock is read in the advance. A re-flood comes from a sighting, so it never restarts the clock on its own.
-    A lone Watcher thus looks again at Cover Patience (8 s) and the hold gives up 6 s after that with nothing. Holders who let go of a pocket for
+    A lone Watcher thus looks again at Cover Patience (8 s) and the hold gives up 6 s after that with nothing.
+    **Someone looks before it gives up** (the user's pick, 2026-12-14). When Hold Time runs out with ground still hidden and
+    the pocket not found empty, the holder with the shortest walk to it (its reach; `FightBoard.TryPickChecker`) becomes the
+    fight's **checker** (`Fight.Checker`, once per hold: `CheckedHold`). They walk to the pocket's corner the way a Charger
+    does (`EnemyCover.PickCorner`, `Charge`), but at Cover Move Speed, so she has time to see them coming; they don't
+    suppress or look away meanwhile. Their eyes then see it empty (they search), find her (firing spots), or, once they
+    have stood at the corner (or given the walk up) for their Peek Delay, the hold gives up as before
+    (`FightBoard.CheckRunning`). The check is bounded at 12 s, ends if the checker leaves the hold, and a sign of her calls
+    it off (the hold goes on, and the next run-out checks afresh). Without it a lone Watcher with no cover hunted the ways
+    out with every cell still unseen (play-test 2026-12-14). Holders who let go of a pocket for
     any reason, at once, and whose next step is a hunt are handed to the same frame's hunt plan
     (`FightBoard.CatchUpCover`): planned by their last step, a hold, they hunted their own guess for a step first. The sighting stays decided, so the
     same pocket isn't rebuilt from it. This is the backstop for every headcount, until officers move to see into it.
@@ -653,8 +667,12 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
       there the next picks judge it by the look's own rule and keep it outright while it passes, since the ordinary
       rule (the hold's cells) could fail it and a ring spot like the one they left would turn the slow walk round;
       arriving (they see those cells, so they are hidden no more) or a sign of her ends the flag
-      (`EnemyCover.EndLook`). With no cover a Watcher has nothing to move from: the look is skipped, logged once per
-      hold and labelled in the overlay (`EnemyCover.NoLook`). It is a careful look from range, not a charge; it
+      (`EnemyCover.EndLook`). With no cover the look is a walk, slowly, to a **firing spot** that has the pocket in a clear
+      line and sees some of the ground nobody sees now (`EnemyCover.LookFromFiringSpot`: `FiringSpots.TryPick` with a `must`
+      test, `CoverSpots.SeesPocket` with `hiddenNow`, up to 12 rays; the user's pick, 2026-12-14). The ordinary pick keeps
+      that spot while they walk (`_firingLook`), until they arrive or a sign of her comes. Skipped, as it used to be, a lone
+      Watcher with no cover held a crate for the whole Hold Time without seeing one cell of it. With no such spot they keep
+      their place, logged once per hold and labelled in the overlay (`EnemyCover.NoLook`). It is a careful look from range, not a charge; it
       repeats at most once per Cover Patience. Cover Patience has to stay shorter than Hold Time: `CoverRoles.Deal`
       warns once per fight when it doesn't.
     - **Two: the pinch, or the double peek.** The two with the shortest walks to the pocket (its reach,
@@ -669,7 +687,10 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
       time. Of the pairs of open sides it takes the least walking round, each officer the side nearer them (they never
       cross over).
       - **Pinch:** both are **Flankers**, dealt those bearings. Each pick asks a side at most 60° round from the one they
-        stand on toward theirs (`EnemyCover.Pick`, `FlankPlan.FlankStep`), so they work round cover to cover at Cover Move Speed;
+        stand on toward theirs (`EnemyCover.Pick`, `FlankPlan.FlankStep`), so they work round cover to cover. The walk in
+        to their first place is at Cover Move Speed, which gives her time to see them coming; once they have stood in place
+        (`EnemyCover._flankRushes`, logged), every hop round is at Chase Speed (the user's ruling, 2026-12-14: at cover
+        pace a pinch with no cover crept round and put no pressure on her);
         whoever stands still where they hold suppresses, so while one moves the other holds her down. The hop is a
         **hard arc**, not only a pull: a stand is judged at all only between the side they stand on and the hop's, give or
         take 20° (`FlankPlan.FlankSlack`, so a 22.5° ring step always fits), through `CoverAsk.Side` / `SpotSide` into

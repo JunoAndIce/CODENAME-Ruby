@@ -16,6 +16,9 @@ public static class FiringSpots
     // score pushed below zero by a mate's line still gets the bonus.
     private const float KeepMargin = 0.4f;
     private const int ShotBudget = 4;             // clear-shot rays per pick: the best few, never every candidate
+    // With a must (a no-cover look: the spot has to see ground nobody sees), far more of the best fail, so more are tried.
+    // Still bounded: a look is asked once per Cover Patience, not every second.
+    private const int MustBudget = 12;
 
     private struct Candidate
     {
@@ -60,9 +63,11 @@ public static class FiringSpots
     /// Fight.PocketReach round a pocket): nothing here reads her true position. The pick is claimed in the fight, so nobody
     /// else takes it. False when no candidate is walkable, reachable, untaken and in a clear shot, or reach is null; their
     /// claim is then released and the caller says what applies. avoid is a spot they just failed to reach; side, when given, is
-    /// the arc round target they must stand in (a Flanker keeping to theirs).
+    /// the arc round target they must stand in (a Flanker keeping to theirs). must, when given, is one more test a spot has to
+    /// pass beside the clear shot (a no-cover Watcher's look: it sees ground nobody sees now); their current spot is no
+    /// candidate then, since the ask is for somewhere new.
     /// </summary>
-    public static bool TryPick(EnemyController who, Fight fight, Vector3 target, FlowField reach, out Vector3 spot, Vector3? avoid = null, SpotSide? side = null)
+    public static bool TryPick(EnemyController who, Fight fight, Vector3 target, FlowField reach, out Vector3 spot, Vector3? avoid = null, SpotSide? side = null, System.Predicate<Vector3> must = null)
     {
         spot = default;
         PathGrid grid = PathGrid.At(who.transform.position);
@@ -85,7 +90,7 @@ public static class FiringSpots
         Candidates.Clear();
 
         bool hasCurrent = fight.TryGetClaim(who, out Vector3 current);
-        if (hasCurrent)
+        if (hasCurrent && must == null)
         {
             // Their own spot is a candidate with a bonus, unless it has gone bad: past the band's far side by more
             // than half a spacing (the target has moved), inside the gun's Min Distance (no slack there: they
@@ -109,7 +114,8 @@ public static class FiringSpots
         }
 
         // The best few get the ray, in order: a wall between a spot and the target rejects it and the next is tried.
-        for (int attempt = 0; attempt < ShotBudget; attempt++)
+        int budget = must != null ? MustBudget : ShotBudget;
+        for (int attempt = 0; attempt < budget; attempt++)
         {
             int best = -1;
             for (int i = 0; i < Candidates.Count; i++)
@@ -117,10 +123,10 @@ public static class FiringSpots
             if (best < 0) break;
 
             Candidate pick = Candidates[best];
-            if (HasClearShot(who, pick.Spot, target))
+            if (HasClearShot(who, pick.Spot, target) && (must == null || must(pick.Spot)))
             {
                 spot = pick.Spot;
-                fight.Claim(who, spot);
+                fight.Claim(who, spot, target);
                 return true;
             }
             pick.Score = float.NegativeInfinity;
