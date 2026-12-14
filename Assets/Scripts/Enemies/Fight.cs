@@ -36,6 +36,14 @@ public class Fight
     private bool _loggedNoMuzzle;
     private HidingPocket _checkedPocket;
     private int _unjudgedHold = -1;   // HoldId the found-or-popped-out warning was given for
+    // The pop-out being watched for the leaving test (TrackPopOut): the hold it is in (-1 when none), the point she is
+    // measured from, her distance from it at the last advance and when, and since when she has kept moving away (NaN
+    // while she isn't).
+    private int _popOutHold = -1;
+    private Vector3 _popOutFrom;
+    private float _popOutDistance;
+    private float _popOutAt;
+    private float _popOutAwaySince = float.NaN;
     private bool _hasPocketDecision;
     private float _pocketDecisionTime;
     private bool _hasHoldSkip;
@@ -272,6 +280,46 @@ public class Fight
         _unjudgedHold = pocket.HoldId;
         return true;
     }
+
+    /// <summary>
+    /// Follows Ruby through a pop-out, one call per advance while she is seen on ground of the pocket a watcher already saw:
+    /// whether she keeps moving away from the hidden ground she went into (its centre when the pop-out began, fixed so a
+    /// refresh that shrinks the hidden ground under her doesn't read as her moving), at least MinHeadingSpeed between two
+    /// advances. away is how long she has kept that up, 0 while she isn't: a peek stops or turns back, a run-past keeps
+    /// going. True on the call that starts a pop-out, for the board's log. Only positions she is seen at, never her velocity.
+    /// </summary>
+    public bool TrackPopOut(HidingPocket pocket, Vector3 her, float now, out float away)
+    {
+        away = 0f;
+        if (_popOutHold != pocket.HoldId)
+        {
+            _popOutHold = pocket.HoldId;
+            _popOutFrom = pocket.Centre;
+            _popOutDistance = VelocityUtil.FlatDistance(her, _popOutFrom);
+            _popOutAt = now;
+            _popOutAwaySince = float.NaN;
+            return true;
+        }
+        float distance = VelocityUtil.FlatDistance(her, _popOutFrom);
+        float dt = now - _popOutAt;
+        if (dt > 0f)
+        {
+            bool movingAway = (distance - _popOutDistance) / dt >= EnemyAwareness.MinHeadingSpeed;
+            if (!movingAway) _popOutAwaySince = float.NaN;
+            else if (float.IsNaN(_popOutAwaySince)) _popOutAwaySince = _popOutAt;
+            _popOutDistance = distance;
+            _popOutAt = now;
+        }
+        if (!float.IsNaN(_popOutAwaySince)) away = now - _popOutAwaySince;
+        return false;
+    }
+
+    /// <summary>The point TrackPopOut measures her from, and her distance from it at the last call: for the board's log.</summary>
+    public Vector3 PopOutFrom => _popOutFrom;
+    public float PopOutDistance => _popOutDistance;
+
+    /// <summary>She is out of sight, back on hidden ground, or the hold is over: the next pop-out starts afresh.</summary>
+    public void EndPopOut() => _popOutHold = -1;
 
     /// <summary>The ways out of where Ruby was last known to vanish, made from the newest fact a hunter holds. Null when there is none.</summary>
     public HuntPlan Plan { get; private set; }

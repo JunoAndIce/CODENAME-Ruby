@@ -164,12 +164,14 @@ public class FightBoard
         // is still in it, and everyone keeps their place. Without this a Charger who found her held the hold for good, shooting
         // from where they stood while the rest fired at the crate. Read before this advance's refresh, which would count the
         // finder's view of her and make it look like a pop-out.
+        bool poppedOut = false;
         if (fight.Pocket != null && contact)
         {
             HidingPocket hold = fight.Pocket;
             Vector3 her = spotter.PlayerTransform.position;
             if (!hold.WasHiddenAt(her, out bool found))
             {
+                poppedOut = true;
                 if (fight.FirstUnjudgedSighting(hold))
                     Debug.LogWarning($"{spotter.name} sees Ruby at {her}, within {reach:0.#} m of where she went down, {hold.Fact.Position}, but no ground of the pocket lies within a metre and a half of her (off the grid, or up on something): nobody can tell whether she was found or popped out, so {fight} keeps holding it as a pop-out (said once per hold).", _intel);
             }
@@ -178,7 +180,28 @@ public class FightBoard
                 DebugLog.Info($"{spotter.name} sees Ruby at {her}, on ground round where she went down, {hold.Fact.Position}, that nobody watching could see at the last look: her hiding place is found, and {fight} stops holding it.", _intel);
                 ReleasePocket(fight);
             }
+            else poppedOut = true;
         }
+
+        // A pop-out, or leaving (the user's pick, 2026-12-13): a peek to shoot stops or turns back within the glimpse grace,
+        // so holders keep their place; she keeps moving away from the hidden ground for all of it, she is leaving, and the
+        // hold ends as when she's seen in the open. Without this a Ruby who sprinted past a crate was a pop-out for as long as
+        // she stayed within reach, and she whipped the one officer who saw her and walked off while the rest watched the
+        // crate (fight #2, play-test 2026-12-13).
+        if (poppedOut)
+        {
+            HidingPocket hold = fight.Pocket;
+            Vector3 her = spotter.PlayerTransform.position;
+            if (fight.TrackPopOut(hold, her, Time.time, out float away))
+                DebugLog.Info($"{spotter.name} sees Ruby at {her}, within {reach:0.#} m of where she went down, {hold.Fact.Position}, on ground they were already watching: she popped out, and {fight} keeps holding it unless she keeps moving away from the hidden ground round {fight.PopOutFrom} for {EnemyAwareness.GlimpseGrace:0.##} s (said once per pop-out).", _intel);
+            else if (away >= EnemyAwareness.GlimpseGrace)
+            {
+                DebugLog.Info($"{spotter.name} sees Ruby keep moving away from the hidden ground round {fight.PopOutFrom} for {away:0.##} s, now {fight.PopOutDistance:0.#} m from it at {her}: she is leaving, not peeking, and {fight} stops holding it.", _intel);
+                ReleasePocket(fight);
+                fight.EndPopOut();
+            }
+        }
+        else fight.EndPopOut();
 
         // Seen within reach of a pocket found empty while its holders were still taking that in, each in their own time:
         // she's on it after all, so it isn't empty, and nobody who hasn't gone to search yet goes. Without this they left,

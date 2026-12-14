@@ -547,7 +547,14 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     holding.
   - **Popping out and ducking back.** Seen within Pocket Reach of where she went down (or an earlier place of the hold) **on
     ground a watcher already saw**, she popped out and is still in it: holders keep their place and fire at her from where
-    they are. **Found** (the user's pick A, 2026-11-26): seen within reach standing on ground that was hidden from every
+    they are (logged once per pop-out). **Leaving** (the user's pick, 2026-12-13): a pop-out in which she keeps moving away
+    from the hidden ground she went into (its centre when the pop-out began, fixed, so a refresh shrinking the hidden
+    ground under her doesn't count) at `EnemyAwareness.MinHeadingSpeed` or more, advance to advance, for the whole
+    **glimpse grace** (`EnemyAwareness.GlimpseGrace`, 0.25 s) is a run-past, not a peek: the hold ends (logged) and firing
+    spots take over (`Fight.TrackPopOut`, read from the positions she is seen at, never her velocity). A peek stops or
+    turns back inside that window and stays a pop-out. Without it a Ruby who sprinted past a crate stayed a pop-out for as
+    long as she was within reach: she whipped the one officer who saw her and walked off while the rest watched the crate
+    (fight #2, play-test 2026-12-13). The off-grid case below counts as a pop-out for this too. **Found** (the user's pick A, 2026-11-26): seen within reach standing on ground that was hidden from every
     watcher at the last look (`HidingPocket.WasHiddenAt`, the pocket's ground cell nearest her within 3 cells, since pressed
     against a crate she stands closer to it than an officer's clearance), she didn't move out: an officer's new angle found
     her (the Charger round the corner, a Flanker getting round, a member who wasn't watching). The hold ends
