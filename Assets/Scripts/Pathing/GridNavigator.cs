@@ -263,9 +263,9 @@ public class GridNavigator
                    || (grid.HasLineOfSight(position, _route[_routeIndex + 1], _routeClearance[_routeIndex + 1], _rule)
                        && grid.HasClearShape(position, _route[_routeIndex + 1], _rule))))
             _routeIndex++;
-        Steer(Followed.Route, _route[_routeIndex], speed, mustReach: true);
-
         float remaining = RemainingRoute(position);
+        Steer(Followed.Route, _route[_routeIndex], speed, mustReach: true, stopIn: remaining);
+
         if (!MadeNoProgress(remaining)) return NavResult.Moving;
 
         if (area.Contains(position))
@@ -409,7 +409,7 @@ public class GridNavigator
         if (grid.HasClearLine(position, goal, _rule) && ClearShape(grid, position, goal))
         {
             _lineEnd = goal;
-            Steer(Followed.Line, goal, speed, mustReach: true);
+            Steer(Followed.Line, goal, speed, mustReach: true, stopIn: FlatDistance(position, goal));
             return NavResult.Moving;
         }
 
@@ -424,7 +424,8 @@ public class GridNavigator
         _field = field;
         // A step rolls ahead and can't be orbited, except the last, the goal cell: the descent
         // ends there, so the point holds still and a fast body could circle it for good.
-        Steer(Followed.Field, steer, speed, mustReach: atGoal);
+        // Only the goal cell's step knows its distance: short of it the path bends round what the flat distance doesn't see.
+        Steer(Followed.Field, steer, speed, mustReach: atGoal, stopIn: atGoal ? FlatDistance(position, goal) : float.PositiveInfinity);
         return NavResult.Moving;
     }
 
@@ -527,11 +528,11 @@ public class GridNavigator
     }
 
     // A successful move ends any failure episode, so the next failure warns again.
-    private void Steer(Followed followed, Vector3 target, float speed, bool mustReach)
+    private void Steer(Followed followed, Vector3 target, float speed, bool mustReach, float stopIn)
     {
         _followed = followed;
         _lastWarning = null;
-        _agent.MoveToward(target, speed, mustReach);
+        _agent.MoveToward(target, speed, mustReach, stopIn);
     }
 
     private bool TryGetGrid(out PathGrid grid)

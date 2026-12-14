@@ -28,9 +28,26 @@ public class EnemyMovement
     private Vector3 _sweepWay;
     private float _lastSweepStep = float.NegativeInfinity;
 
+    // The facing walk: they walk along _faceWay while their body turns to keep a point in front of it, a cover walk with
+    // the gun on the pocket. As with the sweep, the way is held apart from their facing, which every other walk reads it from.
+    private bool _faceNextMove;
+    private Vector3 _faceAt;
+    private Vector3 _faceWay;
+    private float _lastFaceStep = float.NegativeInfinity;
+
     // The last physics step a walk went through MoveToward. A walk that didn't run the step before, or that
     // stopped or backed away since, is setting off, not bending (see MoveToward).
     private float _lastWalkStep = float.NegativeInfinity;
+
+    // The speed up and slow down (the user, 2026-11-26: "enemies should have start up and slow down time"), as Ruby's
+    // (PlayerController.RampMove): the velocity their legs are driving at moves toward the one asked for at Acceleration,
+    // or Deceleration when that is slower, and is delivered through PushLimit as before. It shapes the intent, never what
+    // was delivered: ramping off a speed a pushed crate or a mate cut down would collapse a shove to a crawl, each step
+    // starting from the last step's cut speed. Along the heading only: the heading already turns at Turn Speed, and a
+    // velocity lagging it would carry them wide of the corners the path was planned round. A new way off the old one
+    // keeps only the speed that lies along it, so turning back on themselves starts from standing.
+    private Vector3 _moveVelocity;
+    private float _lastRampStep = float.NegativeInfinity;
 
     public EnemyMovement(EnemyController enemy, CapsuleCollider capsule)
     {
@@ -62,6 +79,30 @@ public class EnemyMovement
     /// <summary>The speed of the last move it was told to make, 0 once stopped: how fast it's trying to go.</summary>
     public float IntendedSpeed { get; private set; }
 
+    /// <summary>The speed their legs are driving at, ramped (Acceleration, Deceleration): above 0 through a slide to a stop.</summary>
+    public float Speed => _moveVelocity.magnitude;
+
+    // One step's worth of ramp, once a physics step: a Stop in a state's Tick and a walk in its FixedTick, or two stops,
+    // in one step mustn't speed up or brake twice.
+    private float RampStep()
+    {
+        if (Time.fixedTime == _lastRampStep) return 0f;
+        _lastRampStep = Time.fixedTime;
+        return Time.fixedDeltaTime;
+    }
+
+    private static float Change(float rate, float step) => step > 0f ? rate * step : 0f;   // infinite rate × no step is no change, not NaN
+
+    // Drives one step along a unit heading toward a speed, through the ramp.
+    private void Drive(Vector3 heading, float speed)
+    {
+        float step = RampStep();
+        float carried = Mathf.Max(0f, Vector3.Dot(_moveVelocity, heading));
+        float rate = speed >= carried ? _enemy.Acceleration : _enemy.Deceleration;
+        _moveVelocity = heading * Mathf.MoveTowards(carried, speed, Change(rate, step));
+        VelocityUtil.SetFlatVelocity(_enemy.Body, PushLimit.Limit(_capsule, _moveVelocity, _propStopsThem));
+    }
+
     /// <summary>
     /// Curved Movement for realism.
     /// They turn their walking heading at Turn Speed, and slows to fit the turn only for a point they must reach.
@@ -70,8 +111,11 @@ public class EnemyMovement
     /// an enemy at the gun's Min Distance into her on their way to a spot behind them, got them backed away,
     /// and they dropped the spot and picked another, over and over with her standing still.
     /// Every path the navigator follows comes through here, so all of them keep Personal Space (MakeRoom).
+    /// Braking to stop where the walk ends, stopIn along the path: no faster than they can lose over what is left,
+    /// so they come to rest on the spot instead of sliding Slow Down Time past it. Braked only for the walk's end, not each
+    /// corner the path turns at: those it bends round, at the speed Turn Speed fits.
     /// </summary>
-    public void MoveToward(Vector3 target, float speed, bool mustReach)
+    public void MoveToward(Vector3 target, float speed, bool mustReach, float stopIn)
     {
         Transform transform = _enemy.transform;
         Vector3 direction = target - transform.position;
@@ -85,7 +129,12 @@ public class EnemyMovement
         _sweepNextMove = false;
         if (sweeping && Time.fixedTime - _lastSweepStep > Time.fixedDeltaTime * 1.5f) _sweepWay = transform.forward;
 
-        Vector3 heading = sweeping ? _sweepWay : transform.forward;
+        // Likewise picked up when a facing walk begins.
+        bool facing = _faceNextMove;
+        _faceNextMove = false;
+        if (facing && Time.fixedTime - _lastFaceStep > Time.fixedDeltaTime * 1.5f) _faceWay = transform.forward;
+
+        Vector3 heading = sweeping ? _sweepWay : facing ? _faceWay : transform.forward;
         heading.y = 0f;
         float fitted = speed;
         // Closer than 10 cm there is no direction worth turning to: keep the heading and speed.
@@ -100,11 +149,21 @@ public class EnemyMovement
             // bends; its last step, the goal cell, stops rolling and is a point they must reach.
             if (mustReach)
                 fitted = Steering.SpeedToFit(speed, _enemy.TurnSpeed, distance, Vector3.Angle(heading, direction));
+            if (!float.IsInfinity(stopIn) && !float.IsInfinity(_enemy.Deceleration))
+                fitted = Mathf.Min(fitted, Mathf.Sqrt(2f * _enemy.Deceleration * stopIn));
             heading = Steering.TurnToward(heading, direction, _enemy.TurnSpeed * Time.fixedDeltaTime);
-            transform.rotation = Quaternion.LookRotation(heading, Vector3.up);
+            // A facing walk turns the body to its point below instead: the legs and the view don't follow the way.
+            if (!facing) transform.rotation = Quaternion.LookRotation(heading, Vector3.up);
         }
         else if (heading.sqrMagnitude > 0.0001f)
             heading.Normalize();
+
+        if (facing)
+        {
+            _faceWay = heading;
+            _lastFaceStep = Time.fixedTime;
+            TurnToward(_faceAt);
+        }
 
         if (sweeping)
         {
@@ -116,7 +175,7 @@ public class EnemyMovement
 
         // The fitted speed, so the animation sees them slow in a tight turn.
         IntendedSpeed = fitted;
-        VelocityUtil.SetFlatVelocity(_enemy.Body, PushLimit.Limit(_capsule, heading * fitted, _propStopsThem));
+        Drive(heading, fitted);
     }
 
     // Bends a walk away from any enemy inside Personal Space, harder the closer they are, so they curve round
@@ -205,10 +264,39 @@ public class EnemyMovement
         return true;
     }
 
+    /// <summary>
+    /// Held on the chain: their flat slide slows by `deceleration` m/s² for this physics step, as
+    /// feet dragging on the floor would, and never reverses. The chain still moves them: the rope
+    /// re-closes any gap each step, so this only stops the coasting a yank, a stopped reel or a
+    /// bump leaves behind, which their frictionless capsule otherwise kept forever.
+    /// </summary>
+    public void DragFeet(float deceleration)
+    {
+        Vector3 flat = VelocityUtil.Flatten(_enemy.Body.linearVelocity);
+        float speed = flat.magnitude;
+        if (speed < 0.0001f) return;
+        float slower = Mathf.Max(0f, speed - deceleration * Time.fixedDeltaTime);
+        VelocityUtil.SetFlatVelocity(_enemy.Body, flat * (slower / speed));
+    }
+
+    /// <summary>Stops walking: their legs brake at Deceleration, so they slide to a stop over Slow Down Time at most.</summary>
     public void Stop()
     {
         _lastWalkStep = float.NegativeInfinity;
         IntendedSpeed = 0f;
+        _moveVelocity = Vector3.MoveTowards(_moveVelocity, Vector3.zero, Change(_enemy.Deceleration, RampStep()));
+        VelocityUtil.SetFlatVelocity(_enemy.Body, PushLimit.Limit(_capsule, _moveVelocity, _propStopsThem));
+    }
+
+    /// <summary>
+    /// Stops dead, legs and all, with no slide: for when something else takes the body (the chain's grab) or it is
+    /// stood up from a ragdoll, where speed kept from before would carry into what comes after.
+    /// </summary>
+    public void Halt()
+    {
+        _lastWalkStep = float.NegativeInfinity;
+        IntendedSpeed = 0f;
+        _moveVelocity = Vector3.zero;
         VelocityUtil.SetFlatVelocity(_enemy.Body, Vector3.zero);
     }
 
@@ -229,7 +317,7 @@ public class EnemyMovement
             Stop();
             return;
         }
-        VelocityUtil.SetFlatVelocity(_enemy.Body, PushLimit.Limit(_capsule, MakeRoom(direction).normalized * speed, _propStopsThem));
+        Drive(MakeRoom(direction).normalized, speed);
     }
 
     /// <summary>
@@ -270,6 +358,8 @@ public class EnemyMovement
     {
         _lastWalkStep = float.NegativeInfinity;
         IntendedSpeed = flatVelocity.magnitude;
+        _moveVelocity = flatVelocity;
+        RampStep();
         VelocityUtil.SetFlatVelocity(_enemy.Body, flatVelocity);
     }
 
@@ -343,6 +433,33 @@ public class EnemyMovement
         NavResult result = WanderTo(spot, speed);
         _sweepNextMove = false;
         return result;
+    }
+
+    /// <summary>
+    /// The same walk with their body turned to a point instead of their way, at Turn Speed: a cover walk keeps the gun on
+    /// the pocket. Only the next move faces, so it can't outlive the walk that asked for it.
+    /// </summary>
+    public NavResult WalkFacing(Vector3 spot, float reach, float speed, Vector3 faceAt)
+    {
+        _faceNextMove = true;
+        _faceAt = faceAt;
+        NavResult result = WalkTo(spot, reach, speed);
+        _faceNextMove = false;
+        return result;
+    }
+
+    /// <summary>
+    /// One straight step toward a point, body turned to another, never along a route: the last few steps of a cover walk,
+    /// from where the route left them to the exact spot, or to the peek beside it. The caller checked the way is open.
+    /// </summary>
+    public void StepFacing(Vector3 spot, float speed, Vector3 faceAt)
+    {
+        _faceNextMove = true;
+        _faceAt = faceAt;
+        Vector3 left = spot - _enemy.transform.position;
+        left.y = 0f;
+        MoveToward(spot, speed, true, left.magnitude);
+        _faceNextMove = false;
     }
 
     /// <summary>Walk until within reach of a point, along an A* route.</summary>

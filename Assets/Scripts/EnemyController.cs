@@ -7,7 +7,10 @@ using UnityEngine.Serialization;
 public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown, IBulletTarget, IAnimatedCharacter
 {
     [Header("Moving")]
+    [Tooltip("Their speed in a fight while they see Ruby, or have only just lost her (the glimpse grace): the rush at her, to a firing spot, and backing away.")]
     [SerializeField] private float _chaseSpeed = 2f;
+    [Tooltip("Their speed hunting Ruby out of sight, past the glimpse grace, as a multiple of Chase Speed: walking to where they guess she went, or to the way out they cover. Below 1, so the full rush is for when they can see her and an unseen Ruby has time to slip away.")]
+    [SerializeField, Range(0.1f, 1f)] private float _huntSpeedFactor = 0.6f;
     [SerializeField] private float _patrolSpeed = 1f;
     [Tooltip("Patrol speed once they're aggressive, as a multiple of Patrol Speed: above 1 hurries them, below 1 slows them to a wary creep (0.5 is half speed). Applies to whichever route they walk, and to an idle enemy walking back to their post.")]
     [SerializeField, Range(0.1f, 3f)] private float _aggressiveSpeedFactor = 1.25f;
@@ -16,6 +19,10 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [FormerlySerializedAs("_clearingSpeedFactor")] [SerializeField, Range(0.1f, 1f)] private float _searchCreepFactor = 0.75f;
     [Tooltip("How fast the body turns while walking a path, in degrees a second: lower makes wider arcs round bends. The legs' own turn on the model (CharacterAnimator's Turn Speed) is separate.")]
     [SerializeField, Min(1f)] private float _turnSpeed = 720f;
+    [Tooltip("Seconds from standing to full Chase Speed: their acceleration, the same at every speed, so a walk gets going sooner than a rush. Heavier than Ruby's, so a charge can be seen building. 0 is instant.")]
+    [SerializeField, Min(0f)] private float _speedUpTime = 0.25f;
+    [Tooltip("Seconds from full Chase Speed to standing: their braking, the same at every speed. Walking to a point they brake into it and stop on it; stopping anywhere else (to fire, a beat, a call) they slide this long. 0 is instant.")]
+    [SerializeField, Min(0f)] private float _slowDownTime = 0.2f;
     [Tooltip("The room they keep round other enemies, in metres from centre to centre. Walking any path they curve away from anyone inside this, harder the closer they are, and they don't choose a roaming or wandering spot inside it. Capsules touch at about 0.7 m, so below that it does nothing. 0 turns it off.")]
     [SerializeField, Min(0f)] private float _personalSpace = 1.5f;
     [Tooltip("Seconds without getting closer before a patrol move counts as blocked (another enemy on the spot, a prop, a jammed doorway).")]
@@ -40,6 +47,12 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0.5f)] private float _loseSightTime = 4f;
     [Tooltip("Seconds they turn and draw on first seeing Ruby, coming in from calm, before they may fire: her window to act first. The Draw slot's clip is stretched to fit. 0 = they fire as soon as the gun allows.")]
     [SerializeField, Min(0f)] private float _drawTime = 0.5f;
+    [Tooltip("Seconds they must stand still before each shot: a shot that comes due while they move stops them, gun up on her, until it has passed. Their fire then always comes from a planted enemy, a tell the player can read and step away from. One who has already stood that long (holding their band, on their spot, at cover) fires at once. 0 = they fire on the move.")]
+    [SerializeField, Min(0f)] private float _plantTime = 0.25f;
+    [Tooltip("The least pause, in seconds, before they act on a change in their fight's hold on where Ruby hid: it begins, it ends, or it's found empty and they search. Each officer rolls their own pause between Min and Max for every change, so a fight doesn't stop and start in lockstep. Firing at her when they see her is never delayed.")]
+    [SerializeField, Min(0f)] private float _reactionTimeMin = 0.2f;
+    [Tooltip("The longest pause, in seconds, before they act on a change in their fight's hold (see Reaction Time Min). Until it runs out they carry on as they were, still hunting or still holding.")]
+    [SerializeField, Min(0f)] private float _reactionTimeMax = 0.8f;
     [Tooltip("While they see Ruby, they call out her position this often, in seconds (and at once on first sight). Speech reaches others immediately; the shared pool takes longer.")]
     [SerializeField, Min(0.1f)] private float _speakInterval = 1f;
     [Tooltip("How far ahead of where they lost Ruby they guess she has gone, in path metres along her heading: through the doorway she ran at, behind the side of the crate she was making for. Kept short on purpose: Ruby runs fast, and a guess derived from her speed landed rooms away.")]
@@ -47,6 +60,20 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     [Tooltip("The least distance between two fighters' firing spots, in metres, measured flat. Each armed enemy in a fight claims a spot of their own round Ruby and nobody else takes one this close to it. Also how far past their band Ruby moves before they pick again (half of it).")]
     [FormerlySerializedAs("_squadSpacing")] [SerializeField, Min(0.5f)] private float _spotSpacing = 2f;
+    [Tooltip("How fast they walk between cover spots, and to a firing spot when they have no cover, as a share of Patrol Speed: slow, gun up on where Ruby went down. 1 is Patrol Speed itself.")]
+    [SerializeField, Range(0.1f, 1f)] private float _coverMoveFactor = 0.6f;
+    [Tooltip("How far, in metres, they step to one side of tall cover to see round it (and back to reload). Low cover, which they see over, needs no step.")]
+    [SerializeField, Min(0.25f)] private float _peekStep = 1f;
+    [Tooltip("Set per character model. How steadily they watch a hidden Ruby: 1 never looks away.")]
+    [SerializeField, Range(0f, 1f)] private float _discipline = 0.5f;
+    [Tooltip("A stand-in until Discipline is set per character model: on, each enemy draws their Discipline at random (0 to 1) when the level starts, replacing the value above, logged and shown here in Play. Off, the value above holds.")]
+    [SerializeField] private bool _randomDiscipline = true;
+    [Tooltip("The lone Watcher's patience, in seconds: with no sign of Ruby (a sighting, or a noise of hers: her shot, her whip landing, an impact she causes; never the officers' own fire) for this long, they walk cover to cover, slowly, to a spot that sees the ground nobody has seen, still in the far half of their gun's band. A careful look from range, never a charge. Keep it shorter than Hold Time (on Intel), or the hold gives up before they look.")]
+    [SerializeField, Min(1f)] private float _coverPatience = 8f;
+    [Tooltip("The double peek, for a pair who can't pinch the pocket: seconds both must have stood in cover, holding her down, before the Charger rushes the corner. Read from the Charger.")]
+    [SerializeField, Min(0f)] private float _pinTime = 2f;
+    [Tooltip("The double peek: seconds after the Charger reaches the corner before the Coverer steps out to their own peek, so Ruby turning on the Charger shows herself to the Coverer. Read from the Coverer.")]
+    [SerializeField, Min(0f)] private float _peekDelay = 0.5f;
 
     [Header("Suspicion")]
     [Tooltip("A disturbance within this distance of where Ruby was last reported is searched for as an attack, not a problem, while that report is recent (Attack Near Time). Measured flat, in metres.")]
@@ -117,6 +144,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0f)] private float _getUpTime = 1f;
     [Tooltip("How bright a corpse's colours are, as a share of the living enemy's, so the dead read at a glance.")]
     [SerializeField, Range(0f, 1f)] private float _corpseBrightness = 0.35f;
+    [Tooltip("Held on the chain, alive or dead, an enemy's feet still drag on the floor: their slide slows by this much, in m/s every second, so a yank or a drag doesn't send them gliding on. Their capsule has no friction (so they don't drag crates along by rubbing them), and nothing else slows them while held.")]
+    [SerializeField, Min(0f)] private float _heldFriction = 10f;
 
     [Header("Gun")]
     [Tooltip("Unarmed, an enemy goes for a free dropped gun within this radius. 0 = never re-arms.")]
@@ -144,6 +173,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     internal float CorpseBrightness => _corpseBrightness;
 
     public float ChaseSpeed => _chaseSpeed;
+    public float HuntSpeed => _chaseSpeed * _huntSpeedFactor;
     public float PatrolSpeed => _patrolSpeed;
     public float SearchSpeed => _searchSpeed;
     public float SearchCreepSpeed => _searchSpeed * _searchCreepFactor;
@@ -154,6 +184,9 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public float SearchReach => _searchReach;
     public float LookTime => _lookTime;
     public float DrawTime => _drawTime;
+    public float PlantTime => _plantTime;
+    internal float ReactionTimeMin => _reactionTimeMin;
+    internal float ReactionTimeMax => _reactionTimeMax;
     public float NoticeTime => _noticeTime;
     public float LoseTime => _loseTime;
     public float StandDownTime => _standDownTime;
@@ -213,6 +246,9 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public Transform PlayerTransform => _player == null ? null : _player.transform;
 
     internal float TurnSpeed => _turnSpeed;
+    // In m/s²: from the times at Chase Speed, so the rate is one for every speed. A time of 0 is instant.
+    internal float Acceleration => _speedUpTime > 0f ? _chaseSpeed / _speedUpTime : float.PositiveInfinity;
+    internal float Deceleration => _slowDownTime > 0f ? _chaseSpeed / _slowDownTime : float.PositiveInfinity;
     internal float LookSweepAngle => _lookSweepAngle;
     internal float LookSweepPeriod => _lookSweepPeriod;
 
@@ -240,6 +276,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public EnemyBodyState BodyState { get; private set; }
     /// <summary>The beat they roll through between states (EnemyBeat): cancelled on every change of state.</summary>
     public EnemyBeat Beat { get; private set; }
+    /// <summary>Their part in holding the place Ruby went down behind cover, while their fight holds one (EnemyCover).</summary>
+    internal EnemyCover Cover { get; private set; }
 
     /// <summary>The state they were in before the last change: whether Aggro and Searching start a beat depends on it.</summary>
     internal IState PreviousState { get; private set; }
@@ -253,6 +291,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public Intel Intel { get; private set; }
     public Health Health { get; private set; }
     public IRagdollBody RagdollBody { get; private set; }
+    /// <summary>The model's animator, which matches a fallen body to a get-up; null on a model without one (warned in Awake).</summary>
+    public CharacterAnimator Pose { get; private set; }
     public GridNavigator Navigator { get; private set; }
     public PatrolState Patrol { get; private set; }
     public SearchingState Searching { get; private set; }
@@ -283,10 +323,20 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         Awareness = new EnemyAwareness(this);
         BodyState = new EnemyBodyState(this);
         Beat = new EnemyBeat(this);
+        Cover = new EnemyCover(this);
+        // Written to the serialized field, so the Inspector shows the drawn value in Play rather than the one it replaced.
+        if (_randomDiscipline)
+        {
+            _discipline = Random.value;
+            DebugLog.Info($"{name} draws Discipline {_discipline:0.00} at random (Random Discipline is on).", this);
+        }
 
         if (!TryGetComponent(out IRagdollBody ragdoll))
             Debug.LogError($"{name} has no IRagdollBody — it cannot be thrown.", this);
         RagdollBody = ragdoll;
+        Pose = GetComponentInChildren<CharacterAnimator>(true);
+        if (Pose == null)
+            Debug.LogWarning($"{name} has no CharacterAnimator on their model: they aren't animated, and get up stood where they fell without a matched get-up.", this);
         Navigator = new GridNavigator(this);
         Arms = GetComponent<GunHolder>();
 
@@ -358,6 +408,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     private void FixedUpdate()
     {
         _state.FixedTick();
+        // After the chain has solved this step (the grapple runs first), as the floor would.
+        if (IsHeld) Movement.DragFeet(_heldFriction);
         if (!Health.IsDead && !IsOverridden)
         {
             // After the state, which waits while a beat runs, so the beat has the last word on the feet and facing.
@@ -369,6 +421,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     private void OnValidate()
     {
         _pauseRoamMax = Mathf.Max(_pauseRoamMax, _pauseRoamMin);
+        _reactionTimeMax = Mathf.Max(_reactionTimeMax, _reactionTimeMin);
         if (_postSpot != null && _safeRoute != null && _safeRoute.Count > 0)
             Debug.LogWarning($"{name}: has a Post Spot and a Safe route with points. They walk the route (ActiveRoute falls back to the Safe route), so they idle at the spot, and practises, only when they have no Safe route.", this);
     }
@@ -442,18 +495,24 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     /// it with, then gets up into Aggro. Held on the chain or already down, the hit only hurts, so
     /// a swung enemy keeps swinging.
     /// </summary>
-    public void KnockDown()
+    public void KnockDown() => KnockDown(VelocityUtil.Flatten(Body.linearVelocity));
+
+    /// <summary>
+    /// Knocked down as KnockDown(), but sent tumbling at `launchVelocity` (the chain's clothesline,
+    /// along its sweep). The same guards: held, dead or down, nothing happens.
+    /// </summary>
+    public void KnockDown(Vector3 launchVelocity)
     {
         if (Health.IsDead || _state.Current is GrabbedState or DeadState) return;
         if (_state.Current == Ragdoll)
         {
             // Getting up, it's on its feet, so a hard enough hit floors it again, as it would anyone
             // standing. SetState can't re-enter Ragdoll, so the state is relaunched instead.
-            if (Ragdoll.Standing) Ragdoll.Relaunch(VelocityUtil.Flatten(Body.linearVelocity));
+            if (Ragdoll.Standing) Ragdoll.Relaunch(launchVelocity);
             return;
         }
         BodyState.DropGun();
-        Ragdoll.Launch(VelocityUtil.Flatten(Body.linearVelocity));
+        Ragdoll.Launch(launchVelocity);
         _state.SetState(Ragdoll);
     }
 
@@ -508,6 +567,12 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public Fight Fight { get; internal set; }
 
     public float SpotSpacing => _spotSpacing;
+    public float CoverMoveFactor => _coverMoveFactor;
+    public float PeekStep => _peekStep;
+    public float Discipline => _discipline;
+    public float CoverPatience => _coverPatience;
+    public float PinTime => _pinTime;
+    public float PeekDelay => _peekDelay;
 
     /// <summary>
     /// Provoked to their limit and sent after Ruby (EnemyReactions.GoAfterRed), they have not yet had her in
@@ -573,16 +638,20 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     }
 
     /// <summary>Forwards to EnemyMovement.MoveToward; IPathAgent needs it here.</summary>
-    public void MoveToward(Vector3 target, float speed, bool mustReach) => Movement.MoveToward(target, speed, mustReach);
+    public void MoveToward(Vector3 target, float speed, bool mustReach, float stopIn) => Movement.MoveToward(target, speed, mustReach, stopIn);
 
     /// <summary>Forwards to EnemyMovement.Stop; states keep calling Enemy.Stop().</summary>
     public void Stop() => Movement.Stop();
 
     /// <summary>A clear line at their eye height to a place on the floor. Raised to their eyes because a spot can lie at or under floor level, where the floor itself would block it.</summary>
-    internal bool CanSeeSpot(Vector3 point)
+    internal bool CanSeeSpot(Vector3 point) => CanSeeSpotFrom(transform.position, point);
+
+    /// <summary>CanSeeSpot as if they stood at `stand`: whether ground they could walk to has the spot in sight.</summary>
+    internal bool CanSeeSpotFrom(Vector3 stand, Vector3 point)
     {
-        point.y = EyePosition.y;
-        return Vision.HasClearSight(point, null);
+        Vector3 eye = stand + Vector3.up * _eyeHeight;
+        point.y = eye.y;
+        return Vision.HasClearSightFrom(eye, point, null);
     }
 
     // The one way into Searching: whoever sends them there asks first (RequestSearch) and Enter takes
@@ -643,6 +712,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public WeaponHold Weapon => IsArmed ? WeaponHold.Pistol : WeaponHold.None;
     AnimBeat IAnimatedCharacter.Beat => Beat.Kind;
     public float BeatProgress => Beat.Progress;
+    float IAnimatedCharacter.GetUpProgress => Ragdoll.GetUpProgress;
 
     /// <summary>What its body is doing, for its animation. Firing, it aims; moving otherwise, it runs.</summary>
     public AnimStance Stance => _state.Current switch

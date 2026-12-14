@@ -316,6 +316,17 @@ public class SearchArea
     /// <summary>The floor every patch is on, or null when the first place is on no grid.</summary>
     public PathGrid Floor => _floor;
 
+    /// <summary>
+    /// Whether a point is on the area's floor, with the floor it is on (null for none) for the caller's message. False
+    /// when either is on no grid: floors are independent, so a job never reaches another, and nothing off a grid can be
+    /// walked to.
+    /// </summary>
+    public bool IsOnFloor(Vector3 point, out PathGrid floor)
+    {
+        floor = PathGrid.At(point);
+        return floor != null && floor == _floor;
+    }
+
     /// <summary>Every patch's place, the first the constructor's and then each one absorbed, in order. Place is one of them.</summary>
     public IReadOnlyList<Vector3> Places => _places;
     /// <summary>The circle radius of the patch at the same index in Places.</summary>

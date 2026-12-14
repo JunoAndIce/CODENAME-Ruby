@@ -45,6 +45,16 @@ public class Intel : MonoBehaviour
     [Tooltip("The least time a search lasts, in seconds, from when the first member reached its place. It ends once everything is cleared and this has passed; until then a member with nothing left to clear walks to spots across the area and sweeps them again. No time cap cuts a search short. A gunshot in the area starts it over.")]
     [SerializeField, Min(0f)] private float _searchMinimumTime = 5f;
 
+    [Header("Fights")]
+    [Tooltip("How far round the place Ruby ducks behind cover a fight holds as her hiding place (the pocket), in path metres from where she vanished: the ground within it that no member can see, joined to that place. Also the pop-out test, as a flat distance to where she went down (or an earlier place of the same hold, after a duck back): seen again within it, she popped out and is still in the pocket; farther, she's in the open and the hold ends.")]
+    [SerializeField, Min(0.5f)] private float _pocketReach = 3f;
+    [Tooltip("A fight holds only where Ruby hid, not where she ran on: moving when she vanished, with her heading within this many degrees of hidden ground that runs on past Pocket Reach, she ran on, and they cover the ways out instead of holding a corner she ran past. Behind a crate against a wall the hidden ground ahead of her ends, so she hid.")]
+    [SerializeField, Range(0f, 90f)] private float _runOnAngle = 45f;
+    [Tooltip("The backstop on every hold, in seconds: once nobody in the fight has had a sign of Ruby for this long, they give up the pocket and hunt the ways out, and Lose Sight Time takes over. Without it officers who can't see into the pocket hold an empty crate for good. A sign is seeing her (popping out within reach included) or a noise of hers a holder hears (her shot, her whip landing, an impact she causes; never the officers' own fire), and it starts the count over. Keep it longer than Cover Patience (on the officer): a lone Watcher looks again at Cover Patience, and the hold gives up Hold Time minus that after.")]
+    [SerializeField, Min(0.5f)] private float _holdTime = 14f;
+    [Tooltip("A pair pinches the pocket (each works round to a side, cover to cover) only if each can reach a spot that sees into it from sides at least this many degrees apart round its middle, without walking inside their gun's Min Distance of it. Otherwise they double-peek: one rushes the corner while the other covers.")]
+    [SerializeField, Range(30f, 180f)] private float _pinchAngle = 100f;
+
     [Header("Debug")]
     [Tooltip("Draw how far each sound carried: the cells it reached, shaded by distance, against the plain circle its loudness would cover with no walls. Gizmos must be on.")]
     [SerializeField] private bool _showSoundRange;
@@ -98,6 +108,10 @@ public class Intel : MonoBehaviour
     public float SearchAreaRadius => _searchAreaRadius;
     public float SearchStartRadius => _searchStartRadius;
     public float SearchMinimumTime => _searchMinimumTime;
+    public float PocketReach => _pocketReach;
+    public float RunOnAngle => _runOnAngle;
+    public float HoldTime => _holdTime;
+    public float PinchAngle => _pinchAngle;
 
     /// <summary>
     /// The row for a kind at a point. False when no map has one (the default map warns once about a
@@ -217,13 +231,10 @@ public class Intel : MonoBehaviour
         _pool.Tick(_intelInterval, this);
     }
 
-    /// <summary>How long a job stays in its current step, in seconds, as fixed when the step began. Zero for a step that waits on someone, not the clock.</summary>
-    public float StepDuration(GroupJob job) => _board.StepDuration(job);
-
-    /// <summary>A member has reached the spot or a Search's area, or stopped short of it. A Check moves on at the first; a Search when every member has (see JobBoard.NoteArrived).</summary>
+    /// <summary>Forwards to JobBoard.NoteArrived, where the rule is written.</summary>
     public void NoteArrived(GroupJob job, EnemyController who) => _board.NoteArrived(job, who);
 
-    /// <summary>The member who goes to the spot while the rest follow, or null for a Search (see JobBoard).</summary>
+    /// <summary>Forwards to JobBoard.CheckerOf, where the rule is written.</summary>
     public EnemyController CheckerOf(GroupJob job) => _board.CheckerOf(job);
 
     public void Register(EnemyController enemy)
@@ -396,10 +407,10 @@ public class Intel : MonoBehaviour
         }
     }
 
-    /// <summary>The one decision for an enemy who senses something worth investigating: see JobBoard.Handle.</summary>
+    /// <summary>Forwards to JobBoard.Handle, where the rule is written.</summary>
     public GroupJob Handle(EnemyController who, Incident incident) => _board.Handle(who, incident);
 
-    /// <summary>Takes an enemy off their job (see JobBoard.Leave).</summary>
+    /// <summary>Forwards to JobBoard.Leave, where the rule is written.</summary>
     public void Leave(EnemyController who) => _board.Leave(who);
 
     /// <summary>They have gone to Aggro: they join the fight on their floor or start one (see FightBoard.Join).</summary>
@@ -409,43 +420,40 @@ public class Intel : MonoBehaviour
     /// <summary>Whether anyone in the fight but them has Ruby in contact (see FightBoard.AnyInContact).</summary>
     public bool AnyInContact(Fight fight, EnemyController except) => _fights.AnyInContact(fight, except);
 
-    /// <summary>An enemy who has just lost a fight joins or starts a job at the spot they search (see JobBoard.JoinFromAggro).</summary>
+    /// <summary>Forwards to JobBoard.JoinFromAggro, where the rule is written.</summary>
     public void JoinFromAggro(EnemyController who, Vector3 point, Vector3? guess) => _board.JoinFromAggro(who, point, guess);
 
-    /// <summary>Takes a member off a search they can't reach and sends them back to their patrol (see JobBoard.DropFromSearch).</summary>
+    /// <summary>Forwards to JobBoard.DropFromSearch, where the rule is written.</summary>
     public void DropFromSearch(EnemyController who, string why) => _board.DropFromSearch(who, why);
 
-    /// <summary>Whether a point is at a job's place (see JobBoard.Covers).</summary>
+    /// <summary>Forwards to JobBoard.Covers, where the rule is written.</summary>
     public bool Covers(GroupJob job, Vector3 point) => _board.Covers(job, point);
 
-    /// <summary>Where a Search's members walk to before they spread out: its place, or the ground nearest it they can reach (see JobBoard.TryGetSearchStart).</summary>
+    /// <summary>Forwards to JobBoard.TryGetSearchStart, where the rule is written.</summary>
     public bool TryGetSearchStart(GroupJob job, EnemyController who, out Vector3 start, out bool forTeam, out string why) => _board.TryGetSearchStart(job, who, out start, out forTeam, out why);
 
-    /// <summary>Whether a point is in a job's search area: the circle round its place, or a room it marks (see JobBoard.InSearchArea).</summary>
-    public bool InSearchArea(GroupJob job, Vector3 point) => _board.InSearchArea(job, point);
-
-    /// <summary>Whether a thing is serious: a gunshot, a killing, a body nobody had booked, or an enemy seen flying (see JobBoard.Serious).</summary>
+    /// <summary>Forwards to JobBoard.Serious, where the rule is written.</summary>
     public bool Serious(Incident thing) => _board.Serious(thing);
 
-    /// <summary>A searcher notices a serious thing: the whole job goes there, after a beat. True when taken (see JobBoard.Mobilise).</summary>
+    /// <summary>Forwards to JobBoard.Mobilise, where the rule is written.</summary>
     public bool Mobilise(EnemyController who, Incident thing) => _board.Mobilise(who, thing);
 
-    /// <summary>A job member's ordinary distraction: it grows the search and sends one to check it. True when they go (see JobBoard.Noticed).</summary>
+    /// <summary>Forwards to JobBoard.Noticed, where the rule is written.</summary>
     public bool Noticed(EnemyController who, Incident thing) => _board.Noticed(who, thing);
 
-    /// <summary>Whether an open job other than `own` has a point, by its place or its search area (see JobBoard.AnotherJobHas).</summary>
+    /// <summary>Forwards to JobBoard.AnotherJobHas, where the rule is written.</summary>
     public bool AnotherJobHas(GroupJob own, Vector3 point) => _board.AnotherJobHas(own, point);
 
-    /// <summary>What a job's team hasn't looked at yet (see JobBoard.CoverageOf).</summary>
+    /// <summary>Forwards to JobBoard.CoverageOf, where the rule is written.</summary>
     public SearchCoverage CoverageOf(GroupJob job) => _board.CoverageOf(job);
 
-    /// <summary>A member has finished checking what they were sent to (see JobBoard.CheckDone).</summary>
+    /// <summary>Forwards to JobBoard.CheckDone, where the rule is written.</summary>
     public void CheckDone(GroupJob job, EnemyController who) => _board.CheckDone(job, who);
 
-    /// <summary>A member's stimulus at their own job's place (see JobBoard.HandleAtOwnJob).</summary>
+    /// <summary>Forwards to JobBoard.HandleAtOwnJob, where the rule is written.</summary>
     public bool HandleAtOwnJob(EnemyController who, SearchRequest request) => _board.HandleAtOwnJob(who, request);
 
-    /// <summary>A member has learned something that makes the whole job an attack (see JobBoard.RaiseJobAt).</summary>
+    /// <summary>Forwards to JobBoard.RaiseJobAt, where the rule is written.</summary>
     public bool RaiseJobAt(EnemyController who, Vector3 point, string why) => _board.RaiseJobAt(who, point, why);
 
     private void RecordSound(Stimulus stimulus, FlowField reach)
@@ -615,7 +623,55 @@ public class Intel : MonoBehaviour
                 UnityEditor.Handles.Label(members[0].transform.position + Vector3.up * 2.2f, $"{fight}: {members.Count} in it");
 #endif
             DrawHuntPlan(fight);
+            DrawPocket(fight, _holdTime);
         }
+    }
+
+    // The place the fight holds where Ruby went down: each cell hidden now a small square (they follow the watch as
+    // officers move; grey once it's found empty), each exit
+    // green while a watching member sees it and grey while nobody does, ringed where the hidden ground runs on past
+    // Pocket Reach, and a cross at its centre, where holders aim. So you can see which ways out she could slip by. The
+    // label counts how long nobody has had a sign of her against Hold Time, so a hold about to give up shows.
+    private static void DrawPocket(Fight fight, float holdTime)
+    {
+        HidingPocket pocket = fight.Pocket;
+        if (pocket == null) return;
+        var square = new Vector3(0.12f, 0.02f, 0.12f);
+        Gizmos.color = fight.PocketFoundEmpty ? new Color(0.6f, 0.6f, 0.6f, 0.5f) : new Color(1f, 0.3f, 0.8f, 0.55f);
+        foreach (Vector3 cell in pocket.Cells) Gizmos.DrawCube(cell + Vector3.up * 0.05f, square);
+
+        // Who watches a way out past reach costs rays, and only this overlay asks, so it is worked out here.
+        pocket.WatchExits();
+        int watched = 0;
+        foreach (PocketExit exit in pocket.Exits)
+        {
+            if (exit.Watched) watched++;
+            Gizmos.color = exit.Watched ? Color.green : Color.grey;
+            Gizmos.DrawCube(exit.Cell + Vector3.up * 0.07f, square * 1.4f);
+            if (exit.PastReach) DrawCircle(exit.Cell, 0.18f);
+        }
+
+        Gizmos.color = new Color(1f, 0.3f, 0.8f);
+        Vector3 c = pocket.Centre;
+        Gizmos.DrawLine(c - Vector3.right * 0.3f, c + Vector3.right * 0.3f);
+        Gizmos.DrawLine(c - Vector3.forward * 0.3f, c + Vector3.forward * 0.3f);
+
+        // The pinch: each Flanker's dealt side, a ray from the centre out to their ring, so the two sides and the angle between show.
+        Gizmos.color = new Color(1f, 0.8f, 0.2f);
+        foreach (KeyValuePair<EnemyController, CoverRole> held in fight.Roles)
+        {
+            if (held.Key == null || held.Value != CoverRole.Flanker || !fight.TryGetBearing(held.Key, out float side)) continue;
+            float radians = side * Mathf.Deg2Rad;
+            float length = Mathf.Max(2f, PathGrid.FlatDistance(c, held.Key.transform.position));
+            Gizmos.DrawLine(c, c + new Vector3(Mathf.Cos(radians), 0f, Mathf.Sin(radians)) * length);
+        }
+#if UNITY_EDITOR
+        float unseen = fight.Unseen(pocket);
+        bool pinch = false;
+        foreach (KeyValuePair<EnemyController, CoverRole> held in fight.Roles) pinch |= held.Value == CoverRole.Flanker;
+        string tactic = fight.PeekCharger != null ? $", double peek: {fight.Peek}" : pinch ? ", pinch" : "";
+        UnityEditor.Handles.Label(c + Vector3.up * 0.8f, $"{fight} holds: {pocket.Cells.Count} cells, {watched}/{pocket.Exits.Count} exits watched, no sign {unseen:0.0}/{holdTime:0.#} s, roles dealt to {(fight.DealtCount < 0 ? "none yet" : fight.DealtCount.ToString())}{tactic}{(fight.PocketFoundEmpty ? ", found empty" : "")}");
+#endif
     }
 
     // The fight's hunt plan: a cross where she vanished, each way out ranked, and a line from each hunter to the

@@ -7,6 +7,16 @@ using UnityEngine;
 /// </summary>
 public static class VelocityUtil
 {
+    /// <summary>
+    /// Distance on the floor, height ignored: ranges and reaches are measured flat, so a gun held at chest height reaches as
+    /// far as one at the hip. PathGrid keeps its own copy, as Pathing can't reference Core.
+    /// </summary>
+    public static float FlatDistance(Vector3 a, Vector3 b)
+    {
+        float dx = a.x - b.x, dz = a.z - b.z;
+        return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
     /// <summary>Lays a velocity flat on the floor, keeping its speed.</summary>
     public static Vector3 Flatten(Vector3 velocity)
     {

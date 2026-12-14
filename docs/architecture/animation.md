@@ -19,13 +19,18 @@ Ruby in its own `Update`, and placing the model first let that turn carry it off
   maps its state; `PlayerController` reports Aim or Frozen.
 - **Slots, not clips:** a **`CharacterAnimationSet`** asset per character holds a clip per moment:
   nine-direction sets for Rest, Run and Aim (unarmed and pistol), turn-in-place left and right,
-  Restrained, Get Up, and a grip pose with its hand mask. **Build Controller**
+  Restrained, a list of Get Ups, and a grip pose with its hand mask. **Build Controller**
   (`CharacterControllerBuilder`) generates the Animator Controller from it: the parameters (named in
   `CharacterAnimator`'s constants, so they can't drift), a free-form directional blend tree per
   filled slot, the Aim idle cell as a turn blend, Any State transitions on stance and weapon, the IK
   pass, and a Grip layer masked to the gun hand. Rebuilding refills the same asset (same GUID) and
   destroys its old sub-assets. Most slots hold stand-ins from Kevin Iglesias's pack until real
-  animations exist; swapping one is an edit to the set and a rebuild, never code.
+  animations exist; swapping one is an edit to the set and a rebuild, never code. The officers' set
+  takes the pack's pistol and military clips where a slot exists: Aim idle `Gun_Aim01`, armed Rest idle
+  `MilitaryIdle01`, Draw `UnsheatheHips01_R`, Notice `Idle01-MilitaryIdle01`, Lose `Gun_AimPrecise01`,
+  Stand Down `MilitaryIdle01-Idle01`, and Get Ups `Knockdown01 - StandUp` and `SleepGround01 - Up` (from the
+  back), `Prone01-End` (from the front) and `SitGround01 - Stop` (from sitting). Ruby's pistol is in her left hand and the pack's gun clips are right-handed, so her
+  set keeps its plain idle.
 - **Beats** (`AnimBeat`; the game side is `EnemyBeat`, see `enemy-ai.md`). Four slots, Draw, Notice, Lose and
   Stand Down, and an Upper Body Mask. Build Controller puts Notice, Lose and Stand Down on a full-body
   **Beat** layer (they plant the feet) and the Draw on a **Beat Upper** layer under the mask, so the legs
@@ -39,6 +44,30 @@ Ruby in its own `Update`, and placing the model first let that turn carry it off
   nothing. **An empty slot is a rule, not a fault:** the stance holds while the officer turns; the set's
   Inspector lists its empty slots and the officer's lists the beats their built controller lacks
   (`BeatSlots`), and with `RUBY_DEBUG_LOGS` a beat with no clip says so once.
+- **Get-ups fit how the body lies** (spec `docs/specs/2026-11-25-matched-get-ups.md`). Build Controller reads
+  each Get Ups clip's first frame (the humanoid body's `RootQ` and `RootT` curves) and bakes it into the set as a
+  `GetUpStart`, plus a mirrored copy of each while **Mirror Get Ups** is on. It makes a state per start (`Get Up 1`,
+  `Get Up 1 Mirrored`, ...), each entered instantly on the GettingUp stance with its own `GetUpVariant`, and stores
+  the count as the default of `GetUpVariants`. When an officer's body settles, `RagdollState` asks the model's
+  `CharacterAnimator.TryPlaceGetUp` before standing it up. It reads the ragdoll's body rotation (`HumanPoseHandler`,
+  the same measure as `RootQ`). For each start it finds the turn about world up that best lines the start up with
+  the body (the twist of the rotation between them), and how far off what's left is. The best fit wins, and any
+  within **Match Slack** (15°) of it are picked between at random, so officers who land alike don't rise in one
+  motion. The officer is stood up through `IRagdollBody.Recover(position, facing)`: turned to that yaw, and placed
+  so the clip's start offset puts its body on the fallen one. It captures every bone's world pose there, and after
+  the Animator runs, the bones ease from it into the clip over the set's **Get Up Blend** (0.3 s), parents first,
+  so the body doesn't snap from how it lay. Any other stance ends the blend at once: knocked down again mid-rise,
+  the bones are the ragdoll's. Like a beat, the state is **scrubbed** by `GetUpTime`, the game's
+  `IAnimatedCharacter.GetUpProgress` (the officer's `RagdollState`, from the clock rather than its physics-step
+  countdown, which stepped the clip), so clips of different lengths all end as Get Up Time does. **No match is
+  said, not hidden:** no Animation Set on the `CharacterAnimator`, a set whose Get Ups changed since its controller
+  was built (its Inspector says so too), or a model that isn't Humanoid warns once. Those rises are a random clip,
+  stood up where the body lies. An empty entry in the list, or a clip with no humanoid body curves, is left out
+  with a warning. With `RUBY_DEBUG_LOGS`, each rise logs its pick, how far off it was and the runner-up; a selected
+  officer draws the landed spine (yellow) and the placement (cyan) for 2 s. The officers' clips start from the back
+  (`Knockdown01 - StandUp`, `SleepGround01 - Up`), the front (`Prone01-End`) and sitting (`SitGround01 - Stop`). The
+  pack has no get-up from a side, so a body on its side takes the nearer of back or front, and the blend covers the
+  rest.
 - **The legs follow the body.** The body turns at once, as the game wants; the model keeps its own
   facing while upright. Standing, the head and chest twist toward the aim (Humanoid look-at, chest
   weight 0.8, eased over 0.1 s) up to Twist Limit. Past it the chest drags the legs along rather

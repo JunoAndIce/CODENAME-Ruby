@@ -115,7 +115,19 @@ public class GunHolder : MonoBehaviour
         if (IsArmed) HeldGun.transform.localRotation = _gripRotation;
     }
 
-    public bool InRange(Vector3 point) => IsArmed && FlatDistance(transform.position, point) <= HeldGun.Range;
+    public bool InRange(Vector3 point) => IsArmed && VelocityUtil.FlatDistance(transform.position, point) <= HeldGun.Range;
+
+    /// <summary>Whether the held gun is mid-reload. Unarmed is never reloading: there's nothing to wait for.</summary>
+    public bool IsReloading => IsArmed && HeldGun.IsReloading;
+
+    /// <summary>Whether the held gun would shoot now (Gun.Ready). Unarmed is never ready.</summary>
+    public bool Ready => IsArmed && HeldGun.Ready;
+
+    /// <summary>Starts a reload on the held gun, if there is one.</summary>
+    public void Reload()
+    {
+        if (IsArmed) HeldGun.Reload();
+    }
 
     /// <summary>
     /// In range, fires at the point if its cooldown allows. The shot runs from the muzzle to the
@@ -132,17 +144,11 @@ public class GunHolder : MonoBehaviour
         foreach (Gun gun in Gun.Loose)
         {
             if (!gun.IsResting || !isFree(gun)) continue;
-            float distance = FlatDistance(transform.position, gun.transform.position);
+            float distance = VelocityUtil.FlatDistance(transform.position, gun.transform.position);
             if (distance > bestDistance) continue;
             bestDistance = distance;
             best = gun;
         }
         return best;
-    }
-
-    private static float FlatDistance(Vector3 a, Vector3 b)
-    {
-        float dx = a.x - b.x, dz = a.z - b.z;
-        return Mathf.Sqrt(dx * dx + dz * dz);
     }
 }

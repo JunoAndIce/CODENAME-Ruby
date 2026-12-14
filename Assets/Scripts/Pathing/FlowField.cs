@@ -17,9 +17,9 @@ using UnityEngine;
 /// </summary>
 public class FlowField
 {
-    private const int StraightCost = 10;
-    private const int DiagonalCost = 14;       // √2 × 10: integer costs keep the heap cheap
-    private const int SnapRadius = 2;          // anything hugging a wall stands in a clearance-blocked cell
+    private const int StraightCost = PathGrid.StraightCost;
+    private const int DiagonalCost = PathGrid.DiagonalCost;
+    private const int SnapRadius = PathGrid.SnapRadius;
     private const int LookAhead = 8;           // cells checked ahead for a straight-line shortcut
     private const int TraceLimit = 1024;
     private const float RefreshInterval = 0.2f;

@@ -221,6 +221,8 @@ public class GroupJob
     public IReadOnlyList<EnemyController> Members => _members;
     public int Count => _members.Count;
     public bool IsFull => _members.Count >= Cap;
+    /// <summary>Still being worked or waited on: not Done, and not emptied mid-walk and waiting for the board to remove it.</summary>
+    public bool IsOpen => Step != JobStep.Done && _members.Count > 0;
     public bool Has(EnemyController who) => _members.Contains(who);
 
     /// <summary>The enemy who started it, or the next member if they have left. Null for a job with nobody in it.</summary>
