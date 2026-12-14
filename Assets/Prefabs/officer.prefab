@@ -162,7 +162,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c831a698db3d6ff49af932a190f63372, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyController
-  _chaseSpeed: 12.5
+  _chaseSpeed: 15
   _huntSpeedFactor: 0.6
   _patrolSpeed: 4
   _aggressiveSpeedFactor: 0.62
@@ -179,7 +179,7 @@ MonoBehaviour:
   _motionRadius: 10
   _eyeHeight: 0.68
   _draggedDistance: 1
-  _loseSightTime: 2.5
+  _loseSightTime: 1.5
   _drawTime: 0.5
   _plantTime: 0
   _reactionTimeMin: 0.2
@@ -189,16 +189,16 @@ MonoBehaviour:
   _spotSpacing: 2
   _coverMoveFactor: 0.6
   _peekStep: 1
-  _discipline: 0.5
-  _randomDiscipline: 1
+  _discipline: 1
+  _randomDiscipline: 0
   _coverPatience: 8
-  _pinTime: 2
+  _pinTime: 5
   _peekDelay: 0.5
   _attackNearRadius: 20
   _attackNearTime: 15
   _sentToLookThreshold: 3
   _searchDuration: 15
-  _searchReach: 1.5
+  _searchReach: 3
   _searchTravelLimit: 30
   _walkSweepAngle: 45
   _followDistance: 5
