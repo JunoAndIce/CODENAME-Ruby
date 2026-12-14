@@ -106,6 +106,11 @@ public class EnemyCover
     private int _seenHold = -1;
     private readonly PickCadence _picks = new();   // one cadence for cover and the firing spot: a pick tries cover first
     private Vector3 _aimTarget;                // the exit nearest them, where the gun is kept: refreshed with each pick
+    // With neither cover nor a firing spot, closing in until they have the pocket in a clear line and in range: the HoldId each
+    // once-only line was said for, and the hold whose walk in failed, so a blocked walk isn't asked again every step.
+    private int _closeInHold = -1;
+    private int _closeInSeenHold = -1;
+    private int _closeInFailedHold = -1;
     private bool _hasAimTarget;
 
     // The Charger's rush (the double peek): the corner they run to, picked once a charge, and whether they got there or gave it up.
@@ -421,11 +426,7 @@ public class EnemyCover
             Approach(_cover.Low || reloading || waitingToPeek ? _cover.Stand : _cover.Peek, true, faceAt, inSight);
         }
         else if (_firing.Has) Approach(_firing.Spot, false, faceAt, inSight);
-        else
-        {
-            _settled = true;
-            Hold(inSight, faceAt);
-        }
+        else HoldOrCloseIn(inSight, faceAt);
 
         Aims = !LookingAway;
         // Holding her down needs the gun up on the pocket and eyes on it: not while they look away or face a noise of hers.
@@ -896,11 +897,52 @@ public class EnemyCover
         _firing.Clear();
         if (_noSpotHold == _pocket.HoldId) return;
         _noSpotHold = _pocket.HoldId;
-        bool inRange = _enemy.IsArmed && _enemy.Arms.InRange(centre);
-        if (inRange)
-            DebugLog.Info($"{_enemy.name} has no cover and no firing spot {(hop.HasValue ? "on their side of " : "round ")}the pocket either (none walkable, reachable, unclaimed and in a clear line, or they are cut off): they hold where they stand, in range, gun on it.", _enemy);
+        DebugLog.Info($"{_enemy.name} has no cover and no firing spot {(hop.HasValue ? "on their side of " : "round ")}the pocket at {centre} either (none walkable, reachable, unclaimed and in a clear line, or they are cut off): they hold from where they stand if they have it in a clear line and in range, and close in on it until they do otherwise (said once per officer per pocket).", _enemy);
+    }
+
+    // Neither cover nor a firing spot: where they stand, but only with the pocket's exit in a clear line and the pocket in range.
+    // Standing anywhere else held a wall: an officer past a wall from the pocket stood 14 s firing into it, and three more who
+    // joined stood out of range behind it, gun down (play-test 2026-12-12). Otherwise they walk in on the pocket, slowly and facing
+    // it as to a firing spot, and stop where the line opens; the pick still runs each second, so a spot found on the way is taken.
+    // The walk ends no nearer than the gun's Min Distance; one that can't go on is said once and they hold where they stand.
+    private void HoldOrCloseIn(bool inSight, Vector3 faceAt)
+    {
+        Vector3 position = _enemy.transform.position;
+        bool inRange = _enemy.IsArmed && _enemy.Arms.InRange(_pocket.Centre);
+        if (inSight || (inRange && FiringSpots.HasClearShot(_enemy, position, _aimTarget)))
+        {
+            if (_closeInHold == _pocket.HoldId && _closeInSeenHold != _pocket.HoldId)
+            {
+                _closeInSeenHold = _pocket.HoldId;
+                DebugLog.Info($"{_enemy.name} has closed in to a clear line on the pocket, {VelocityUtil.FlatDistance(position, _pocket.Centre):0.#} m from it: they hold there (said once per officer per pocket).", _enemy);
+            }
+            _settled = true;
+            Hold(inSight, faceAt);
+            return;
+        }
+        if (_closeInFailedHold == _pocket.HoldId || !FiringSpots.TryGetBand(_enemy, out float near, out _))
+        {
+            // No gun has no band and nothing to close in for: SayNoCover has said so.
+            _settled = true;
+            Hold(inSight, faceAt);
+            return;
+        }
+
+        if (_closeInHold != _pocket.HoldId)
+        {
+            _closeInHold = _pocket.HoldId;
+            DebugLog.Info($"{_enemy.name} has the pocket at {_pocket.Centre} {(inRange ? "in range but no clear line to it" : "out of range")} from where they stand: they close in on it until they have it in a clear line and in range (said once per officer per pocket).", _enemy);
+        }
+        NavResult result = _enemy.Movement.WalkFacing(_pocket.Centre, Mathf.Max(near, HeldSpot.Reach), _enemy.PatrolSpeed * _enemy.CoverMoveFactor, faceAt);
+        if (result == NavResult.Moving) return;
+
+        _closeInFailedHold = _pocket.HoldId;
+        if (result == NavResult.Arrived)
+            Debug.LogWarning($"{_enemy.name} closed in to their gun's Min Distance of the pocket at {_pocket.Centre} and still has no clear line to its exit {_aimTarget}: they hold where they stand (said once per officer per pocket).", _enemy);
         else
-            Debug.LogWarning($"{_enemy.name} has no cover and no firing spot {(hop.HasValue ? "on their side of the pinch " : "")}in range of the pocket at {centre}, and stands out of their gun's range of it (none walkable, reachable, unclaimed and in a clear line, or they are cut off): they stand where they are, gun down (said once per officer per pocket).", _enemy);
+            DebugLog.Info($"{_enemy.name} cannot close in on the pocket at {_pocket.Centre} ({result}: {_enemy.Navigator.FailureReason}): they hold where they stand (said once per officer per pocket).", _enemy);
+        _settled = true;
+        Hold(inSight, faceAt);
     }
 
     // Once per officer per hold: a re-flood of the hold is the same hold. Faults warn, the stated rules log.
@@ -987,6 +1029,9 @@ public class EnemyCover
         _noCover = false;
         _noCoverHold = -1;
         _noSpotHold = -1;
+        _closeInHold = -1;
+        _closeInSeenHold = -1;
+        _closeInFailedHold = -1;
         _foundHold = -1;
         _firingHold = -1;
         _flankFarHold = -1;

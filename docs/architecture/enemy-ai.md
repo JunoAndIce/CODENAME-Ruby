@@ -500,8 +500,12 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
       officer per hold), they hold at a firing spot round the pocket's centre (`FiringSpots.TryPick`, the clear line it
       always asks) and look for cover again each second, walking slowly to it once found. A spot is in the gun's band,
       so out of range they walk slowly toward the nearest one that puts the pocket in range. With no firing spot either,
-      in range they hold where they stand (logged); out of range they stand with the gun down, with one warning per
-      officer per pocket. A pocket with nothing hidden at the moment (`SeenWhole`: she popped out within reach, or the members' eyes
+      they hold where they stand only with the pocket's nearest exit in a clear line from there and the pocket in range
+      (`EnemyCover.HoldOrCloseIn`); otherwise they close in on the pocket, slowly and facing it, and stop where the line
+      opens, no nearer than the gun's Min Distance (each step logged once per officer per pocket; a walk that can't go on
+      holds where they stand, and one that reaches Min Distance with no line warns). Holding anywhere held a wall: an
+      officer past a wall from the pocket fired into it for the whole Hold Time, and three who joined stood out of range
+      behind it, gun down (play-test 2026-12-12). A pocket with nothing hidden at the moment (`SeenWhole`: she popped out within reach, or the members' eyes
       cover it all, as when an officer joins mid-hold) is `CoverFailure.PocketSeen`, a ruled moment: they keep their
       place and claim, say so once per hold, and use up neither their no-cover line nor a firing spot; the next pick
       looks again. Faults (no player, no grid, hidden ground with no exit, i.e. enclosed) warn once per officer per hold; the muzzle
@@ -686,13 +690,13 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
       officer. The role change repicks their cover in the far half at once, so they back off; the deal logs it.
   - **Suppressing fire** (`EnemyCover.Suppressing`, `SuppressPoint`; `AggroState.HoldShoot`; spec 6). A second fire path
     beside `Shoot`, which fires only at her real position when she is tracked: a Watcher, a Holder, a Flanker standing still,
-    or the Coverer before the charge (never the Charger), settled where they hold (their cover's watch point, the stand for low cover and the peek for tall; with no cover, their firing spot or where they stand, if the pocket is in range), holding the pocket (not once it is found empty), not looking away or
+    or the Coverer before the charge (never the Charger), settled where they hold (their cover's watch point, the stand for low cover and the peek for tall; with no cover, their firing spot or where they stand, with the pocket in a clear line and in range), holding the pocket (not once it is found empty), not looking away or
     facing a noise, not reloading, not tracking her, with Ruby on her feet (`PlayerIsUp`: knocked down or dead behind the
     crate, nobody keeps firing at it) and the point in range, aims at **`SuppressPoint`**, the pocket's exit nearest
     them raised to her muzzle height over where she went down, and fires at the gun's cooldown until the magazine is
     empty, then reloads. `Aiming` is true meanwhile; `Firing` stays "shooting at her", so what reads it isn't fooled.
     An officer with no cover suppresses from their firing spot too (the user's ruling: a role that pins her pins her from
-    wherever it holds); out of range, the no-spot rule has their gun down and they don't. Selected, each holder is labelled with their
+    wherever it holds); with neither, they fire only once they stand with the pocket in a clear line and in range, closing in until they do. Selected, each holder is labelled with their
     role (", suppressing" while they fire at the cover; the point is drawn), a dealt bearing (an extra Holder's or a
     Flanker's) is a line out from the pocket's centre, the Charger's corner is a red X with their way to it, and the
     pocket's label with `Intel` selected counts the roles dealt and names the tactic: "pinch" (each Flanker's side a ray
