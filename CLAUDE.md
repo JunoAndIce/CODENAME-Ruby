@@ -246,7 +246,9 @@ belong here.
 - Comments explain **why**, not what, and often name the failure mode being avoided. Match that.
 - **Playtest logging is off by default.** Chatter (hits, lost sight, what an officer heard and why
   they search) goes through `DebugLog.Info`, `[Conditional("RUBY_DEBUG_LOGS")]`. The tether's
-  lines go through it too. Turn it on by adding the symbol under Project Settings > Player >
+  lines go through it too. The stimulus bus and each enemy's answer to it (`STIMULUS`, hears,
+  ignores) go through `DebugLog.Stimulus` on its own define, `RUBY_STIMULUS_LOGS`, because one
+  gunshot writes a line per enemy and buries the fight's decisions. Turn either on by adding its symbol under Project Settings > Player >
   Scripting Define Symbols. Without it the calls compile away, message and all. Real problems (a skipped patrol point, a missing
   component) stay `Debug.LogWarning` / `LogError`, always on. Code inside `#if RUBY_DEBUG_LOGS`
   isn't compiled by `tools/compile_check.py`, so say so when a change touches any. Unity 6 writes

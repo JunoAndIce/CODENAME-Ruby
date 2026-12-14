@@ -37,7 +37,7 @@ public class EnemyReactions
     {
         if (incident.Reason == StimulusResponse.Ignore)
         {
-            DebugLog.Info($"{_enemy.name} ignores {incident}: the map says to ignore it.", _enemy);
+            DebugLog.Stimulus($"{_enemy.name} ignores {incident}: the map says to ignore it.", _enemy);
             return false;
         }
         if (incident.Reason == StimulusResponse.SearchForProblem && ShouldSearchForAttack(incident.Point, out string why))
@@ -48,7 +48,7 @@ public class EnemyReactions
         if (incident.Reason == StimulusResponse.SearchForAttack) BecomeWaryAt(incident.Point, $"{_enemy.name} senses {incident}");
         if (_enemy.IsOverridden || _enemy.CurrentState is RearmState or AggroState)
         {
-            DebugLog.Info($"{_enemy.name} ignores {incident} (priority {incident.Priority}): they are in {_enemy.CurrentState.GetType().Name}.", _enemy);
+            DebugLog.Stimulus($"{_enemy.name} ignores {incident} (priority {incident.Priority}): they are in {_enemy.CurrentState.GetType().Name}.", _enemy);
             return false;
         }
 

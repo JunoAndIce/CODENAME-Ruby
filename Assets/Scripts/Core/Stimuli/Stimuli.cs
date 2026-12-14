@@ -23,7 +23,7 @@ public static class Stimuli
     {
         if (!HasRules()) return;
 
-        DebugLog.Info($"STIMULUS {stimulus.Kind} at {stimulus.Position} origin {stimulus.Origin} loudness {stimulus.Loudness:0.#} m source {(stimulus.Source != null ? stimulus.Source.name : "none")}");
+        DebugLog.Stimulus($"STIMULUS {stimulus.Kind} at {stimulus.Position} origin {stimulus.Origin} loudness {stimulus.Loudness:0.#} m source {(stimulus.Source != null ? stimulus.Source.name : "none")}");
         Emitted?.Invoke(stimulus);
     }
 
