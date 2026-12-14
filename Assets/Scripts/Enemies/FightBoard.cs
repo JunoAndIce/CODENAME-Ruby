@@ -232,6 +232,9 @@ public class FightBoard
         if (!contact && fight.Unseen(pocket) >= _intel.HoldTime)
         {
             DebugLog.Info($"{fight}: nobody has had a sign of Ruby (seen her, or heard a noise of hers) for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}: they give up holding it and hunt the ways out.", _intel);
+            // Why it was never found empty, for the play-test of holds that outlast every cover spot taken: what ground was
+            // still hidden, and what hid it. Compiles away with the line.
+            DebugLog.Info($"{fight}'s pocket at {pocket.Fact.Position} when the hold ran out: {pocket.DescribeHidden(fight.Members)}.", _intel);
             ReleasePocket(fight);
             return;
         }

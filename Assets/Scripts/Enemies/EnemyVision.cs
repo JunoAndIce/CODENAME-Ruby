@@ -243,6 +243,9 @@ public class EnemyVision
     /// </summary>
     public bool HasClearSightFrom(Vector3 eye, Vector3 point, Transform target) => FindSightBlocker(eye, point, target) == null;
 
+    /// <summary>What stops a line from the eye to the point, or null when it is clear: for logs that name the wall or crate.</summary>
+    public Collider BlockerOf(Vector3 eye, Vector3 point) => FindSightBlocker(eye, point, null);
+
     private Collider FindSightBlocker(Vector3 eye, Vector3 point, Transform target)
     {
         Vector3 toPoint = point - eye;

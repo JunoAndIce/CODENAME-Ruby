@@ -329,6 +329,8 @@ public class HidingPocket
 
         pocket = built;
         DebugLog.Info($"{fight}'s pocket where Ruby went down, {v}: {built._cells.Count} of {built._ground.Count} cell(s) within {reach:0.#} m hidden, {built._exits.Count} exit(s), {built._runOnCells.Count} where the hidden ground she went into runs on past reach.", intel);
+        // Whether she can slip out where officers can't follow, for the play-test of a pocket held while she had gone. Compiles away with the line.
+        DebugLog.Info($"{fight}'s pocket where Ruby went down, {v}, at her width: {built.DescribeRubyWays(Nearest(Eyes, v))}.", intel);
         return true;
     }
 
@@ -598,6 +600,165 @@ public class HidingPocket
         }
         seer = null;
         return false;
+    }
+
+    private const float RubyFloorLift = 0.05f;   // her test capsule floats this far off the floor, so the floor itself isn't a hit
+    private static readonly Collider[] RubyHits = new Collider[16];
+
+    /// <summary>
+    /// For the log when a pocket is built: whether Ruby, at her own width, can get out of it where the officers' map says
+    /// nobody can. The map is sized for officers and keeps a skin round props, so a gap she shoved open between a crate and
+    /// a wall can be shut to them and open to her: she walked out of a pocket judged closed while one officer held it with
+    /// fire for the whole Hold Time (play-test 2026-12-12). Walks the cells from where she went down out to the pocket's
+    /// reach, a cell open to her when a capsule her size there touches nothing solid but characters, and counts the cells
+    /// she reaches that officers can stand on but their flood never reached (her ways out), and the cells she crossed that
+    /// are blocked to them (the gaps). The grid as it is now, props where they lie, since her shoving makes these gaps.
+    /// A physics query per cell, so call it only inside a DebugLog line, which compiles away with its arguments.
+    /// </summary>
+    public string DescribeRubyWays(EnemyController asker)
+    {
+        PlayerController ruby = asker != null ? asker.Player : null;
+        if (ruby == null) return "no Ruby to measure (the asker has no player)";
+        if (!ruby.TryGetComponent(out CapsuleCollider capsule)) return $"no capsule on {ruby.name} to measure her width by";
+        Vector3 scale = capsule.transform.lossyScale;
+        float radius = capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+        float height = Mathf.Max(capsule.height * Mathf.Abs(scale.y), 2f * radius);
+        if (!_grid.WorldToCell(Fact.Position, out Vector2Int start)) return $"where she went down, {Fact.Position}, is off the grid";
+
+        float cellSize = _grid.CellSize;
+        var metres = new Dictionary<Vector2Int, float> { [start] = 0f };
+        var open = new Dictionary<Vector2Int, bool>();
+        // Whether her best way to a cell crossed one blocked to officers: only those count as ways out, so a cell the two
+        // floods split on at the rim (the corner rules differ) isn't taken for a gap.
+        var viaGap = new Dictionary<Vector2Int, bool> { [start] = false };
+        var queue = new SortedSet<(float metres, int x, int y)> { (0f, start.x, start.y) };
+        int ways = 0, gaps = 0;
+        Vector3 nearestWay = default;
+        float nearestWayMetres = float.PositiveInfinity;
+
+        bool OpenToRuby(Vector2Int cell)
+        {
+            if (open.TryGetValue(cell, out bool known)) return known;
+            Vector3 floor = _grid.CellToWorld(cell);
+            Vector3 bottom = floor + Vector3.up * (RubyFloorLift + radius);
+            Vector3 top = floor + Vector3.up * (RubyFloorLift + height - radius);
+            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, RubyHits, ~0, QueryTriggerInteraction.Ignore);
+            bool clear = true;
+            for (int i = 0; i < count && clear; i++)
+            {
+                Rigidbody body = RubyHits[i].attachedRigidbody;
+                bool character = body != null && (body.GetComponentInParent<PlayerController>() != null || body.GetComponentInParent<EnemyController>() != null);
+                if (!character) clear = false;
+            }
+            open[cell] = clear;
+            return clear;
+        }
+
+        while (queue.Count > 0)
+        {
+            var (here, x, y) = queue.Min;
+            queue.Remove(queue.Min);
+            var cell = new Vector2Int(x, y);
+            if (here > metres[cell]) continue;
+
+            bool officersStand = _grid.IsWalkable(cell, PropRule.Careful);
+            if (!officersStand) gaps++;
+            else if (viaGap[cell] && !_groundIndex.ContainsKey(cell))
+            {
+                ways++;
+                if (here < nearestWayMetres) { nearestWayMetres = here; nearestWay = _grid.CellToWorld(cell); }
+            }
+
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    if (dx == 0 && dz == 0) continue;
+                    var next = new Vector2Int(x + dx, y + dz);
+                    if (!_grid.InBounds(next) || !OpenToRuby(next)) continue;
+                    // No squeezing diagonally past a corner: both cells beside the step must be open to her too.
+                    if (dx != 0 && dz != 0 && (!OpenToRuby(new Vector2Int(x + dx, y)) || !OpenToRuby(new Vector2Int(x, y + dz)))) continue;
+                    float step = (dx != 0 && dz != 0 ? 1.41421356f : 1f) * cellSize;
+                    float total = here + step;
+                    if (total > _reach) continue;
+                    if (metres.TryGetValue(next, out float best) && best <= total) continue;
+                    metres[next] = total;
+                    viaGap[next] = viaGap[cell] || !officersStand;
+                    queue.Add((total, next.x, next.y));
+                }
+        }
+
+        string size = $"her width {2f * radius:0.##} m";
+        if (ways == 0)
+            return $"no way out for her that the officers' map lacks ({size}; {metres.Count} cell(s) she can reach within {_reach:0.#} m, {gaps} of them blocked to officers)";
+        return $"{ways} cell(s) she can reach within {_reach:0.#} m that the officers' flood never reached, the nearest {nearestWay} ({nearestWayMetres:0.#} m along her way), "
+            + $"through {gaps} cell(s) blocked to officers but open to her ({size}): a way out only she fits";
+    }
+
+    // A cell whose path metres from the start run past its straight distance by more than this was reached round
+    // something (a wall's end, a crate), not across open floor. A grid path runs up to about 8% long on open ground.
+    private const float RoundFactor = 1.1f;
+    private const float RoundSlack = 0.5f;
+
+    /// <summary>
+    /// For the log when a hold runs out with ground still hidden: how much, round where, and why each cell is hidden
+    /// from the fight's eyes now. Blocked: no eye has a clear line to it at all, and the nearest eye's line names what
+    /// stops it. Unwatched: someone has a clear line but nobody watching faces it (looking away, turned, reloading,
+    /// not holding). Also how many were reached only round something, and how many lie against a blocked cell. Casts
+    /// a ray per hidden cell per eye, so call it only inside a DebugLog line, which compiles away with its arguments.
+    /// </summary>
+    public string DescribeHidden(IReadOnlyList<EnemyController> members)
+    {
+        CollectEyes(members, true);
+        int watching = Eyes.Count;
+        CollectEyes(members, false);
+        if (_cells.Count == 0) return "no cell is hidden";
+
+        float height = Fact.Position.y;
+        int blocked = 0, unwatched = 0, round = 0, againstSomething = 0;
+        float farthest = 0f;
+        Vector3 sum = Vector3.zero;
+        var blockers = new Dictionary<string, int>();
+        for (int i = 0; i < _ground.Count; i++)
+        {
+            if (!_hidden[i]) continue;
+            Vector3 ground = _ground[i];
+            sum += ground;
+            float straight = VelocityUtil.FlatDistance(Origin, ground);
+            farthest = Mathf.Max(farthest, straight);
+            if (_groundMetres[i] > straight * RoundFactor + RoundSlack) round++;
+
+            Vector2Int cell = _groundCell[i];
+            bool against = false;
+            for (int dx = -1; dx <= 1 && !against; dx++)
+                for (int dz = -1; dz <= 1 && !against; dz++)
+                    if ((dx != 0 || dz != 0) && !_grid.IsWalkable(new Vector2Int(cell.x + dx, cell.y + dz), PropRule.Careful)) against = true;
+            if (against) againstSomething++;
+
+            Vector3 point = Raise(ground, height);
+            bool anyLine = false;
+            foreach (EnemyController eye in Eyes)
+                if (eye != null && Sees(eye, point, false)) { anyLine = true; break; }
+            if (anyLine) { unwatched++; continue; }
+
+            blocked++;
+            EnemyController nearest = Nearest(Eyes, ground);
+            Collider blocker = nearest != null ? nearest.Vision.BlockerOf(nearest.EyePosition, point) : null;
+            string name = blocker != null ? blocker.name : "nothing named";
+            blockers[name] = blockers.TryGetValue(name, out int n) ? n + 1 : 1;
+        }
+
+        var ranked = new List<KeyValuePair<string, int>>(blockers);
+        ranked.Sort((a, b) => b.Value.CompareTo(a.Value));
+        var named = new System.Text.StringBuilder();
+        for (int k = 0; k < ranked.Count && k < 3; k++)
+            named.Append(k == 0 ? "" : ", ").Append(ranked[k].Key).Append(" ×").Append(ranked[k].Value);
+        if (ranked.Count > 3) named.Append($", and {ranked.Count - 3} more");
+
+        Vector3 centre = sum / _cells.Count;
+        return $"{_cells.Count} of {_ground.Count} cell(s) still hidden at the last check, round {centre} (up to {farthest:0.#} m from the start, {Origin}); "
+            + $"{blocked} blocked from every eye ({(blocked > 0 ? $"the nearest eye's line stopped by {named}" : "none")}), "
+            + $"{unwatched} in someone's clear line but faced by nobody watching ({watching} of {Eyes.Count} eyes watching now); "
+            + $"{round} reached only round something (path much longer than the straight line), {againstSomething} against a blocked cell";
     }
 
     // A clear line from their eyes to the point, and, when asked, the point in their view cone as well.
