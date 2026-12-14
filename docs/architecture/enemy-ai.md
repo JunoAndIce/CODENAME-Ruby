@@ -171,6 +171,19 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
       `HuntPlan.TryPickAlongHeading`), then **every opening gets a route at its middle** before any gets a second,
       ranked along her heading (with none, widest first), then wide openings are cut into directions 3 m apart,
       up to six routes. Ranked point by point, the open ground ahead took all six and a room's other door got none.
+      **Ground the fight sees is no way out** (`HuntPlan.KeepUnwatched`, the user's pick, 2026-12-14): before the rim
+      is read, the reached ground is walked out from V cell to cell and stops at every cell a member saw **as she went**:
+      from where their eye was when they lost her (`EnemyVision.LostSightEye`, noted by `AggroState`), only members who
+      lost her within 0.5 s of the fact, in their view as they faced then (`EnemyVision.SawFromLostSight`: the close
+      circle all round, or the cone out to View Range). Judged all round, ground behind them counted too, and the cut
+      took a median 61% and up to 97% of the reached ground, so a fifth of hunts read as a dead end behind a crate and
+      everyone spread through its shadow (play-test 2026-12-14). Judged from where they stood when the plan was
+      made, the chasers had run up to the corner by then and the cut took nearly everything, leaving one way out on V
+      that the nearest hunter reached and gave up at (play-test 2026-12-14). Ground within 1.5 m of V is always kept; what lies past a watched
+      cell is dropped (logged), and a watched cell never counts as open ground beyond the rim. She'd have been seen going
+      that way. Without it the flood ran out of a walled-off office back through the doorway the chasers watched, the
+      ways out were the hall's exits behind them, and nobody went in (play-test 2026-12-14, Office 5). Not for a converge
+      plan, whose ways in run to where a mate sees her.
       No rim at all is a **dead end**: it logs, and everyone spreads through the reached ground. A re-plan keeps the
       last plan's ways out that still have rim within a route's width first, so a call-out that creeps V doesn't
       swap which openings are covered.

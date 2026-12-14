@@ -51,6 +51,12 @@ public class HuntPlan
     private static readonly HashSet<Vector2Int> Visited = new();
     private static readonly Stack<Vector2Int> Frontier = new();
     private static readonly List<List<int>> Pieces = new();
+    private static readonly HashSet<Vector2Int> Watched = new();
+    private static readonly List<Vector3> KeptPoints = new();
+    private static readonly List<float> KeptMetres = new();
+    private const float VanishSeedRadius = 1.5f; // ground this close to V is hers whatever sees it: she was just there
+    private const float LostSightWindow = 0.5f;  // a member who lost her this long before the fact's time was watching as she went
+    private static readonly List<EnemyController> Watchers = new();
 
     private readonly List<HuntRoute> _routes = new();
     private readonly List<Vector3> _ground = new();
@@ -203,7 +209,13 @@ public class HuntPlan
         heading = heading.magnitude < EnemyAwareness.MinHeadingSpeed ? Vector3.zero : heading.normalized;
 
         plan = new HuntPlan(from, heading, fact.Time) { Converge = converge };
-        plan.FindRoutes(PathGrid.At(from), guessDistance, previous, HidingPocket.SightTest(eyes, from.y), logContext);
+        PathGrid grid = PathGrid.At(from);
+        System.Predicate<Vector3> seen = HidingPocket.SightTest(eyes, from.y);
+        // A converge plan's routes are ways in to where a mate sees her, so ground in sight is exactly where they go.
+        System.Predicate<Vector3> watched = converge ? null : WatchedAsSheWent(eyes, fact.Time, from.y);
+        if (watched != null) KeepUnwatched(grid, from, watched, logContext);
+        else Watched.Clear();
+        plan.FindRoutes(grid, guessDistance, previous, seen, logContext);
         plan.ThinGround();
         plan.Log(guessDistance, logContext);
         return true;
@@ -316,12 +328,99 @@ public class HuntPlan
         }
     }
 
+    /// <summary>
+    /// Cuts the reached ground down to what she could get to without crossing ground the fight's eyes see: walked out
+    /// from V cell to cell, stopping at each watched cell (the user's pick, 2026-12-14). Without it the flood ran out of
+    /// a walled-off office, back through the doorway the chasers were watching, and its "ways out" were the hall's exits
+    /// behind them: nobody went into the office, and the one who held its door found nobody and gave up (play-test
+    /// 2026-12-14, Office 5). Watched cells are kept in Watched so the rim doesn't read them as open ground beyond.
+    /// Ground within VanishSeedRadius of V always counts: she was just seen there. Raycasts only along the walk's front,
+    /// so ground behind a watched doorway is never asked.
+    /// </summary>
+    /// <summary>
+    /// Whether a floor point was in sight of a member as she went: from where each member's eye was when they lost her
+    /// (EnemyVision.LostSightEye), and only those who lost her within LostSightWindow of the fact, in their view as they
+    /// faced then (EnemyVision.SawFromLostSight: the close circle, or the cone out to View Range).
+    /// Not where they stand now: the plan is made after the call-out, when the chasers have run up to the corner, and
+    /// from there they saw the ground she had already run through. Judged that way the cut took 46 to 98% of the reached
+    /// ground and left one way out on the vanish point itself, which the nearest hunter reached at once and gave up at
+    /// (play-test 2026-12-14). Null when nobody lost her then: nothing was watched, so nothing is cut.
+    /// </summary>
+    private static System.Predicate<Vector3> WatchedAsSheWent(IReadOnlyList<EnemyController> eyes, float factTime, float height)
+    {
+        Watchers.Clear();
+        if (eyes != null)
+            for (int i = 0; i < eyes.Count; i++)
+                if (eyes[i] != null && eyes[i].Vision.LostSightAt >= factTime - LostSightWindow) Watchers.Add(eyes[i]);
+        if (Watchers.Count == 0) return null;
+        return point =>
+        {
+            point.y = height;
+            for (int i = 0; i < Watchers.Count; i++)
+            {
+                EnemyController member = Watchers[i];
+                Vector3 eye = member.Vision.LostSightEye;
+                if (!member.Vision.SawFromLostSight(point)) continue;
+                if (member.Vision.HasClearSightFrom(eye, point, null)) return true;
+            }
+            return false;
+        };
+    }
+
+    private static void KeepUnwatched(PathGrid grid, Vector3 from, System.Predicate<Vector3> seen, Object logContext)
+    {
+        Watched.Clear();
+        CellIndex.Clear();
+        for (int i = 0; i < ReachedPoints.Count; i++)
+            if (grid.WorldToCell(ReachedPoints[i], out Vector2Int cell)) CellIndex[cell] = i;
+
+        Visited.Clear();
+        Frontier.Clear();
+        foreach (KeyValuePair<Vector2Int, int> pair in CellIndex)
+            if (VelocityUtil.FlatDistance(ReachedPoints[pair.Value], from) <= VanishSeedRadius && Visited.Add(pair.Key))
+                Frontier.Push(pair.Key);
+        if (Frontier.Count == 0) return;
+
+        while (Frontier.Count > 0)
+        {
+            Vector2Int cell = Frontier.Pop();
+            foreach (Vector2Int step in PathGrid.Steps)
+            {
+                Vector2Int next = cell + step;
+                if (Visited.Contains(next) || Watched.Contains(next) || !CellIndex.TryGetValue(next, out int i)) continue;
+                if (seen(ReachedPoints[i]))
+                {
+                    Watched.Add(next);
+                    continue;
+                }
+                Visited.Add(next);
+                Frontier.Push(next);
+            }
+        }
+        if (Watched.Count == 0) return;
+
+        int before = ReachedPoints.Count;
+        KeptPoints.Clear();
+        KeptMetres.Clear();
+        for (int i = 0; i < ReachedPoints.Count; i++)
+        {
+            if (!grid.WorldToCell(ReachedPoints[i], out Vector2Int cell) || !Visited.Contains(cell)) continue;
+            KeptPoints.Add(ReachedPoints[i]);
+            KeptMetres.Add(ReachedMetres[i]);
+        }
+        ReachedPoints.Clear();
+        ReachedPoints.AddRange(KeptPoints);
+        ReachedMetres.Clear();
+        ReachedMetres.AddRange(KeptMetres);
+        DebugLog.Info($"Hunt plan from {from}: {before - ReachedPoints.Count} of {before} reached cell(s) lie past ground the fight sees ({Watched.Count} watched cell(s), by {Watchers.Count} who lost her then, from where they stood): she'd have been seen going that way, so they're no way out.", logContext);
+    }
+
     private static bool OpenBeyond(PathGrid grid, Vector2Int cell)
     {
         foreach (Vector2Int step in PathGrid.Steps)
         {
             Vector2Int next = cell + step;
-            if (!CellIndex.ContainsKey(next) && grid.IsWalkable(next, PropRule.Careful)) return true;
+            if (!CellIndex.ContainsKey(next) && !Watched.Contains(next) && grid.IsWalkable(next, PropRule.Careful)) return true;
         }
         return false;
     }

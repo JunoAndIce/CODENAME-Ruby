@@ -319,6 +319,7 @@ public class AggroState : EnemyStateBase
         bool hasSight = Enemy.Vision.CanTrackPlayer();
         if (_hadSight && !hasSight)
         {
+            Enemy.Vision.NoteLostSight();
             SightLoss loss = Enemy.Vision.FightLoss;
             string why = loss switch
             {

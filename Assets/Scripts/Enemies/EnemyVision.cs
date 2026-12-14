@@ -33,6 +33,38 @@ public class EnemyVision
     private float _lastFightSight = float.NegativeInfinity;   // when they last had her by FightSees: tracking carries on from it
     private SightLoss _fightLoss;
 
+    /// <summary>
+    /// When they last lost sight of her in a fight, and where their eye was then (AggroState notes it as it logs the loss).
+    /// The hunt plan judges what they watched as she went from here, not from where they have run to since.
+    /// </summary>
+    public float LostSightAt { get; private set; } = float.NegativeInfinity;
+    public Vector3 LostSightEye { get; private set; }
+    // Their body's flat facing then, for the cone (SawFromLostSight). Zero when they had none.
+    public Vector3 LostSightForward { get; private set; }
+
+    public void NoteLostSight()
+    {
+        LostSightAt = Time.time;
+        LostSightEye = _enemy.EyePosition;
+        LostSightForward = TryFlatForward(_enemy.transform, out Vector3 forward) ? forward : Vector3.zero;
+    }
+
+    /// <summary>
+    /// Whether a point was in their view from where they lost her: the close circle all round, or the cone as they faced
+    /// then, out to View Range, as InView judges Ruby. Without the cone the hunt counted ground behind them as watched,
+    /// and cut 60 to 97% of where she could have gone, leaving a "dead end" behind a crate (play-test 2026-12-14).
+    /// The line of sight is the caller's (HasClearSightFrom), since it costs a raycast.
+    /// </summary>
+    public bool SawFromLostSight(Vector3 point)
+    {
+        Vector3 offset = point - LostSightEye;
+        offset.y = 0f;
+        float distance = offset.magnitude;
+        if (distance <= _enemy.CloseRadius) return true;
+        if (distance > _enemy.ViewRange || LostSightForward == Vector3.zero) return false;
+        return Vector3.Angle(LostSightForward, offset) <= _enemy.ViewAngle * 0.5f;
+    }
+
     public EnemyVision(EnemyController enemy)
     {
         _enemy = enemy;
