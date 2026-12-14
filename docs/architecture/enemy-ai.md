@@ -225,8 +225,8 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
       the mode changes). The same flood and routes are then ways **in**: each hunter sets off at once (the user,
       2026-12-08: the reaction pause it began with went) at Chase Speed to their way in and on to her spot, so they
       come at her from several sides, nobody waiting for a mate. One nearer her than their way in, or who can't reach
-      it, goes straight for her; at her spot (or unable to reach it) they look round and Lose Sight Time runs as for
-      any hunt. The converge is kept across the plan's rebuilds at each call-out and ends at the first step that isn't
+      it, goes straight for her; reaching her spot without seeing her ends the hunt as reaching any place does (below),
+      and unable to reach it they look round and Lose Sight Time runs as for any hunt. The converge is kept across the plan's rebuilds at each call-out and ends at the first step that isn't
       one (seeing her, a hold, a hunt plan again), so the next starts over. With a mate in contact the
       plan is always a converge now, so `FaceHerFromSlot` (2A) no longer comes into play. Without a slot (they haven't heard the plan's fact, or fight alone on no grid) they hunt their own guess as
       before, logged once per fact. A slot or guess that moves more than half a metre sends them on. One whose walk
@@ -245,7 +245,24 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     hold the fight's pocket (see **The crate fight**): a pocket found empty sends its holders to search at once, and
     a hold that ends any other way (Hold Time, seen in the open, a new vanish that runs on or can't be held) hands
     them back to the hunt with this clock counting again from where it waited. Knowing nothing at
-    all ends the hunt at once, with a log line. There is no hold at a spot any more, so Known Spot Radius and the
+    all ends the hunt at once, with a log line.
+  - **Reaching their place with nobody on her ends the hunt at once** (`AggroState._arrivedClear`; spec
+    `docs/superpowers/specs/2026-12-11-search-onward-after-hunt-design.md`, the user, 2026-12-11). Arriving at their way
+    out, their guess or her spot at the end of a converge, with nobody in the fight in contact with her, `LostPlayer`
+    is true and they search on from where they stand (see **Joining from Aggro** in
+    [enemy-searching-and-jobs.md](enemy-searching-and-jobs.md)). In fight #7 an officer stood turning on the spot for
+    the whole Lose Sight Time, then walked back to the vanish point: robotic, though it worked as designed. Lose Sight
+    Time now counts only where they stand still for another reason: a mate had her when they arrived (they face her
+    from their slot, and the countdown runs once she is lost, so the fight's grace, call-out and pocket decision come
+    first), their walk is Blocked or has no way, or Search Travel Limit ran out. The arrival also waits while the fight
+    is still deciding (`FightStillDeciding`): anyone in it is in the glimpse grace or has a call-out to come, a sighting
+    a member in Aggro knows of hasn't had its hold decided yet (`Fight.PocketDecidedFor`, the same sightings
+    `DecidePocket` weighs, so each is decided in the end), or they have a hold to take up after their own reaction pause
+    (`EnemyCover.HoldPending`). So an officer already at a guess a step away can't search before the fight decides
+    whether to hold the crate she ducked behind, or while their mates settle into it. Read from the fight's state, not a
+    frame count: a one-frame hold-over depended on which officer updated first (review, 2026-12-11). An arrival counts
+    only while it is still for where the fight sends them (`ArrivalStillCurrent`): a way out re-dealt this frame isn't
+    reached. Arrivals stay one officer at a time, so a fight still doesn't turn to search on one frame. There is no hold at a spot any more, so Known Spot Radius and the
     "stalled behind someone" rule went with it. One who never saw her in this fight (up from a throw, told by word
     of mouth) hunts what they were told and loses her after Lose Sight Time like anyone: Unseen Hold Time used to cut
     that short so a team that came to check didn't leave without them, and that special case went with the field.
@@ -924,7 +941,8 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   teaches them where Ruby is right now, as Heard, and `Alert()`s them into Aggro. That, sight of her
   and `EnemyReactions.GoAfterRed` (a provoked searcher, see **Distraction**, who alone goes in blind to her until she is in their view) are the only ways to Aggro through the senses. **Seeing an enemy killed** (`ScanDeaths`, any enemy, in view with a clear line to the spot they died, within a scan of it) always sends them to check where what killed them came from, as a gunshot does (`Incident.Mobilises`), or where they died if nothing shows it. `ImpactDamage` stamps a body with its killer's origin, since a hit doesn't otherwise. One knocked down, or a flying enemy whose
   throw they didn't see, is a Search at the throw's origin (or where they lie), with no Aggro. They notice **corpses** in the cone
-  with clear sight, and **loose guns** in the cone and sight if they are armed. A body or gun they
+  with clear sight once they have come to rest (`DeadState.AtRest`): one still flying or tumbling is a moving body
+  until then, so it goes on the books, and is searched, where it lies, not where it was first glimpsed, and **loose guns** in the cone and sight if they are armed. A body or gun they
   haven't seen goes on the squad's books and they investigate it. A body the squad already knows they
   **glances** at: they face it and look from where they stand without walking to it, and are wary
   from then on. A gun the squad already knows gets a log line and nothing more. A booked body or gun counts as seen even when they're too busy to investigate it
