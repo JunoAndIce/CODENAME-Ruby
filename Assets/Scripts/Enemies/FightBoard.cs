@@ -454,6 +454,7 @@ public class FightBoard
         bool poolHasIt = pool.RedReported && SameSighting(pool.Red, newest);
         EnemyController witness = null;
         EnemyController nearestWitness = null;
+        EnemyController wasDown = null;
         float nearest = float.PositiveInfinity;
         foreach (EnemyController member in fight.MemberList)
         {
@@ -461,6 +462,14 @@ public class FightBoard
             bool knows = (poolHasIt && member.Intel == _intel)
                 || (member.Awareness.TryGetNewestRedFact(out RubyFact known) && SameSighting(known, newest));
             if (!knows) continue;
+            // Down (grabbed, thrown, knocked over) when she went down, or since: they didn't watch her go behind
+            // anything, they only know where she was. Counted, one who got up alone held the pool's sighting, from
+            // before Ruby grabbed them, for the whole Hold Time while she was long gone (play-test 2026-12-14).
+            if (member.BackUpAt > newest.Time)
+            {
+                wasDown ??= member;
+                continue;
+            }
             float distance = VelocityUtil.FlatDistance(member.transform.position, newest.Position);
             if (distance < nearest)
             {
@@ -468,6 +477,12 @@ public class FightBoard
                 nearestWitness = member;
             }
             if (distance <= member.ViewRange && witness == null) witness = member;
+        }
+        if (nearestWitness == null && wasDown != null)
+        {
+            DebugLog.Info($"{fight}: Ruby went down at {newest.Position} ({newest.Source} fact), but everyone in Aggro who knows of it has been down since (such as {wasDown.name}, up {Time.time - wasDown.BackUpAt:0.#} s ago): nobody watched her go, so no hold; they cover the ways out.", _intel);
+            DropOldPocket(fight, "nobody who knows of where she went down was up to see it");
+            return;
         }
         if (nearestWitness == null)
         {

@@ -366,6 +366,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         // that Enter can start its own.
         PreviousState = from;
         Beat.Cancel();
+        if (from is EnemyStateBase { IsOverride: true } && to is not EnemyStateBase { IsOverride: true }) BackUpAt = Time.time;
 
         if (!ProvokedUnseen || to is AggroState or RearmState) return;
         ProvokedUnseen = false;
@@ -719,6 +720,12 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     /// AI neither senses nor reacts. The one test for it. KnockDown keeps its own set.
     /// </summary>
     public bool IsOverridden => _state.Current is EnemyStateBase { IsOverride: true };
+
+    /// <summary>
+    /// When they last came out of an override (got up, or were let go): what they knew of Ruby from before it, they
+    /// didn't watch happen. A fight's hold needs a witness who was up when she went down (FightBoard.DecidePocket).
+    /// </summary>
+    public float BackUpAt { get; private set; } = float.NegativeInfinity;
 
     /// <summary>In the Searching state right now. The job board reads it to check that a member of a job is searching.</summary>
     public bool IsSearching => _state.Current is SearchingState;
