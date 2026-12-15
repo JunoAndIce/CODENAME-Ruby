@@ -168,7 +168,7 @@ public class FightBoard
         // Any sighting of her, by anyone, ends the hold (spec 2026-12-15-simple-hold, 4), however near the pocket and whatever the
         // ground she stands on: the fight is back in Aggro, firing spots and all, and her ducking out of sight again decides a new
         // hold from that sighting, from closer in. This replaces telling a peek from leaving by where she was seen: a peek kept the
-        // holders watching a crate while she shot the one who saw her, and the rule needed a pop-out tracker to tell her
+        // holders watching a crate while she shot the one who saw her, and the rule needed a tracker to tell her
         // leaving from a run-past. A check under way ends with the hold (ClearPocket).
         if (contact && fight.Pocket != null)
         {
@@ -470,8 +470,8 @@ public class FightBoard
             ? $"stopped ({pocket.VanishSpeed:0.#} m/s)"
             : $"moving {pocket.VanishSpeed:0.#} m/s, but her heading leads into the closed part of it";
 
-        // Ducked back in near the pocket they held: the same hold, re-flooded from her new V, so nobody leaves cover or
-        // gives up a role for a pocket that only moved. Anywhere else it's a new place, and the old hold goes first.
+        // Ducked back in near the pocket they held: the same hold, re-flooded from her new V, so nobody gives up
+        // their place for a pocket that only moved. Anywhere else it's a new place, and the old hold goes first.
         if (fight.Pocket != null && fight.Pocket.Near(newest.Position, reach))
         {
             DebugLog.Info($"{fight}: Ruby ducked back in at {newest.Position}, within {reach:0.#} m of the pocket they held, and hid ({hid}): it is re-flooded from there and they keep their places.", _intel);

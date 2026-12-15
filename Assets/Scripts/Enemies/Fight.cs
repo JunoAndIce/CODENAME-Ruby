@@ -202,7 +202,7 @@ public class Fight
     public bool PocketFoundEmpty { get; private set; }
 
     /// <summary>
-    /// Holds a pocket: a new one, or one re-flooded near the last (she popped out and ducked back). A re-flood keeps the
+    /// Holds a pocket: a new one, or one re-flooded near the last (she vanished again near it). A re-flood keeps the
     /// hold's start (HidingPocket.HoldSince), so a holder still on an earlier fact of the same hold keeps knowing it. The
     /// board clears first for a new place, so only a re-flood finds a pocket here. A new pocket isn't known empty, and
     /// whoever was barred from leading may lead again: the walk is to a new place.

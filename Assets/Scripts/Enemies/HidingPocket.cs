@@ -103,7 +103,7 @@ public class HidingPocket
 
     /// <summary>
     /// The time of the fact the fight's hold began from: this pocket's own, or, re-flooded near an earlier one (she
-    /// popped out and ducked back), carried over from it, so one hold keeps one start however often it moves.
+    /// vanished again near it), carried over from it, so one hold keeps one start however often it moves.
     /// </summary>
     public float HoldSince { get; private set; }
 
@@ -171,8 +171,7 @@ public class HidingPocket
     /// Whether they know Ruby went down here: their newest fact about her is the one it was made from (they saw her
     /// vanish, or heard the call-out or the pool: no psychic knowledge), or any fact of any kind within reach of where she went down no
     /// older than the start of this hold (HoldSince). Any kind, not only their own sighting: a holder who only heard
-    /// the pop-out called out would otherwise drop the hold, leave cover and shuffle for a glimpse a mate had, which
-    /// the spec's pop-out rule forbids. From the hold's start, not this pocket's fact: a re-flood moves the pocket to
+    /// a mate's call-out would otherwise read no pocket and drop the hold to hunt, for a glimpse a mate had. From the hold's start, not this pocket's fact: a re-flood moves the pocket to
     /// her new V, and a holder beyond speech range, still on the old V's fact until the pool publishes (up to an Intel
     /// Interval), would otherwise drop out of cover every time it moved. A told or pooled fact near the pocket is
     /// still only what they know.
@@ -188,9 +187,8 @@ public class HidingPocket
     /// Whether a point lies within reach, measured flat, of where she ducked down: this pocket's V, or the V of an earlier
     /// pocket of the same hold (each re-flood ContinueHold joined carries its own). Not of the hidden ground: that grows
     /// with the watch and with the size of the crate (up to some 6 m from V at a 3 m reach), so "in it" reached metres into
-    /// the open, and she counted as popped out but still in the pocket while standing in plain sight, which restarts Hold
-    /// Time and kept the hold going for good. The earlier Vs count because a holder still on an earlier V's fact after a
-    /// re-flood (KnownBy) would otherwise drop out of cover.
+    /// the open, and a point in plain sight counted as in the pocket. The earlier Vs count because a holder still on an earlier V's fact after a
+    /// re-flood (KnownBy) would otherwise drop the hold.
     /// </summary>
     public bool Near(Vector3 point, float reach)
     {

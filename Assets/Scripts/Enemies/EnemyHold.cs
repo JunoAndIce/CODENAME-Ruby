@@ -119,8 +119,8 @@ public class EnemyHold
     public bool LeadFailed => _leadFailed && InLeadCheck;
 
     // The flags are for the check they were set in. A new check (even one that picks them again) hasn't been noticed by their
-    // own tick yet, and reading the last one's "standing there" judged the pocket looked at with nobody walking to it.
-    private bool InLeadCheck => _enemy.Fight != null && _leadCheck == _enemy.Fight.CheckId;
+    // own tick yet, and reading the last one's "standing there" judged the pocket looked at with nobody walking to it. No check has id -1, which a non-lead's unset id would match: the >= 0 keeps that from reading as a check (their flags are false then anyway).
+    private bool InLeadCheck => _leadCheck >= 0 && _enemy.Fight != null && _leadCheck == _enemy.Fight.CheckId;
 
     /// <summary>Where they stopped closing in, for the overlay. False while they walk, lead or hunt.</summary>
     public bool TryGetStopSpot(out Vector3 spot)

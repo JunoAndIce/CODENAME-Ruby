@@ -130,3 +130,12 @@ using cover) in this form, round her hiding place. Two of step 6's settled point
 of 2026-11-25: "a three never rushes" (three play the pair's tactic, charge included), and "one or two rush when a
 flanker is downed or grabbed in a bigger fight" (a pair's survivor backs off and plays it alone). Built, and play-tested by
 the user on 2026-11-27 along with the fixes, converge, fighting sight and the speed ramp that followed it.
+
+**2026-12-15: the simple hold** (`docs/superpowers/specs/2026-12-15-simple-hold-design.md`, `docs/superpowers/plans/2026-12-15-simple-hold.md`,
+play-test list `docs/plans/2026-12-15-simple-hold-playtest.md`). The crate fight's cover tactics were replaced: cover spots,
+roles by headcount, the pinch and the double peek, suppressing fire and Discipline. They rarely played out, broke down in tight
+halls and corridors, and made the code unreadable. The user also dropped the GTA and Hitman style tactical vision as not fitting the game.
+What stays is the pocket (`HidingPocket`, held or too far, hid or ran on, found empty). What an enemy does while they hold it is now
+`EnemyHold`: close in slowly to their gun's Min Distance with spacing, guns up and never firing at the pocket; at Hold Time the nearest
+leads a check; any sighting of her ends the hold. `EnemyCover`, `CoverRoles`, `CoverSpots` and `FlankPlan` are gone. The entries above
+describe what was built then, not what runs now. Awaiting the user's play-test.
