@@ -50,10 +50,8 @@ public class Intel : MonoBehaviour
     [SerializeField, Min(0.5f)] private float _pocketReach = 3f;
     [Tooltip("A fight holds only where Ruby hid, not where she ran on: moving when she vanished, with her heading within this many degrees of hidden ground that runs on past Pocket Reach, she ran on, and they cover the ways out instead of holding a corner she ran past. Behind a crate against a wall the hidden ground ahead of her ends, so she hid.")]
     [SerializeField, Range(0f, 90f)] private float _runOnAngle = 45f;
-    [Tooltip("The backstop on every hold, in seconds: once nobody in the fight has had a sign of Ruby for this long, they give up the pocket and hunt the ways out, and Lose Sight Time takes over. Without it officers who can't see into the pocket hold an empty crate for good. A sign is seeing her (popping out within reach included) or a noise of hers a holder hears (her shot, her whip landing, an impact she causes; never the officers' own fire), and it starts the count over. Keep it longer than Cover Patience (on the officer): a lone Watcher looks again at Cover Patience, and the hold gives up Hold Time minus that after.")]
+    [Tooltip("How long a hold waits, in seconds, before one of them checks: once nobody in the fight has had a sign of Ruby for this long, the holder with the shortest walk goes to look where she went down, slowly, and the hold waits on them. Nothing there, and they all search. Without it enemies who can't see into the pocket hold an empty crate for good. A sign is seeing her (popping out within reach included) or a noise of hers a holder hears (her shot, her whip landing, an impact she causes; never the enemies' own fire), and it starts the count over.")]
     [SerializeField, Min(0.5f)] private float _holdTime = 14f;
-    [Tooltip("A pair pinches the pocket (each works round to a side, cover to cover) only if each can reach a spot that sees into it from sides at least this many degrees apart round its middle, without walking inside their gun's Min Distance of it. Otherwise they double-peek: one rushes the corner while the other covers.")]
-    [SerializeField, Range(30f, 180f)] private float _pinchAngle = 100f;
 
     [Header("Debug")]
     [Tooltip("Draw how far each sound carried: the cells it reached, shaded by distance, against the plain circle its loudness would cover with no walls. Gizmos must be on.")]
@@ -111,7 +109,6 @@ public class Intel : MonoBehaviour
     public float PocketReach => _pocketReach;
     public float RunOnAngle => _runOnAngle;
     public float HoldTime => _holdTime;
-    public float PinchAngle => _pinchAngle;
 
     /// <summary>
     /// The row for a kind at a point. False when no map has one (the default map warns once about a
@@ -612,10 +609,11 @@ public class Intel : MonoBehaviour
     }
 
     // The place the fight holds where Ruby went down: each cell hidden now a small square (they follow the watch as
-    // officers move; grey once it's found empty), each exit
+    // enemies move; grey once it's found empty), each exit
     // green while a watching member sees it and grey while nobody does, ringed where the hidden ground runs on past
-    // Pocket Reach, and a cross at its centre, where holders aim. So you can see which ways out she could slip by. The
-    // label counts how long nobody has had a sign of her against Hold Time, so a hold about to give up shows.
+    // Pocket Reach, a cross at its centre, where holders aim, and a line to each holder's place. So you can see which ways out
+    // she could slip by. The label counts how long nobody has had a sign of her against Hold Time, so a check about to start
+    // shows, and names the lead while one checks.
     private static void DrawPocket(Fight fight, float holdTime)
     {
         HidingPocket pocket = fight.Pocket;
@@ -640,21 +638,17 @@ public class Intel : MonoBehaviour
         Gizmos.DrawLine(c - Vector3.right * 0.3f, c + Vector3.right * 0.3f);
         Gizmos.DrawLine(c - Vector3.forward * 0.3f, c + Vector3.forward * 0.3f);
 
-        // The pinch: each Flanker's dealt side, a ray from the centre out to their ring, so the two sides and the angle between show.
-        Gizmos.color = new Color(1f, 0.8f, 0.2f);
-        foreach (KeyValuePair<EnemyController, CoverRole> held in fight.Roles)
-        {
-            if (held.Key == null || held.Value != CoverRole.Flanker || !fight.TryGetBearing(held.Key, out float side)) continue;
-            float radians = side * Mathf.Deg2Rad;
-            float length = Mathf.Max(2f, VelocityUtil.FlatDistance(c, held.Key.transform.position));
-            Gizmos.DrawLine(c, c + new Vector3(Mathf.Cos(radians), 0f, Mathf.Sin(radians)) * length);
-        }
+        // Each holder's place: a line from the pocket's centre to where they stopped closing in, so the string of them down a
+        // corridor shows. The lead's walk is drawn on them (EnemyGizmos).
+        Gizmos.color = new Color(1f, 0.3f, 0.8f, 0.5f);
+        foreach (EnemyController member in fight.Members)
+            if (member != null && member.Hold.TryGetStopSpot(out Vector3 stop)) Gizmos.DrawLine(c, stop + Vector3.up * 0.05f);
 #if UNITY_EDITOR
         float unseen = fight.Unseen(pocket);
-        bool pinch = false;
-        foreach (KeyValuePair<EnemyController, CoverRole> held in fight.Roles) pinch |= held.Value == CoverRole.Flanker;
-        string tactic = fight.PeekCharger != null ? $", double peek: {fight.Peek}" : pinch ? ", pinch" : "";
-        UnityEditor.Handles.Label(c + Vector3.up * 0.8f, $"{fight} holds: {pocket.Cells.Count} cells, {watched}/{pocket.Exits.Count} exits watched, no sign {unseen:0.0}/{holdTime:0.#} s, roles dealt to {(fight.DealtCount < 0 ? "none yet" : fight.DealtCount.ToString())}{tactic}{(fight.PocketFoundEmpty ? ", found empty" : "")}");
+        // The lead can be destroyed mid-check until the board's next advance hands the check on.
+        EnemyController lead = fight.Checker;
+        string check = ReferenceEquals(lead, null) ? "" : $", {(lead != null ? lead.name : "a lead since destroyed")} checks ({Time.time - fight.CheckSince:0.0} s)";
+        UnityEditor.Handles.Label(c + Vector3.up * 0.8f, $"{fight} holds: {pocket.Cells.Count} cells, {watched}/{pocket.Exits.Count} exits watched, no sign {unseen:0.0}/{holdTime:0.#} s{check}{(fight.PocketFoundEmpty ? ", found empty" : "")}");
 #endif
     }
 

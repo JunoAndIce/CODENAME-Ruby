@@ -1,0 +1,481 @@
+using UnityEngine;
+
+/// <summary>
+/// One enemy's part in holding the place Ruby went down (spec 2026-12-15-simple-hold): while they hold a pocket, AggroState
+/// hands them here instead of the hunt. The fight decides the pocket and the check (FightBoard, HidingPocket) for everyone on
+/// one frame; each enemy takes up a new hold in their own time (CatchUp), so a fight doesn't stop in lockstep, and leaves
+/// one at once. A plain class the controller owns, like EnemyBeat: no serialized field lives here, and the tuning it needs
+/// is read from the controller.
+/// Once they hold, they close in on where she went down at Cover Move Speed, gun up on it and never firing at it (firing on
+/// sight runs beside this in AggroState), and stand at their gun's Min Distance, where a mate's spot is too near ahead, or
+/// where the walk can't go on. The lead of the check (Fight.Checker) walks on to where she went down instead.
+/// </summary>
+public class EnemyHold
+{
+    // What an enemy does about their fight's hold: hunt (no hold, or one they don't know of), hold it, or search, the
+    // pocket they held having been found empty.
+    private enum Order { Hunt, Hold, Search }
+
+    private const float NoiseFaceTime = 0.5f;   // they face a noise of hers this long, then go back to watching
+    private const float HoldSpacing = 1.2f;     // closing in, a mate's spot within this of a point this far ahead stops them: they string out down a corridor instead of stacking
+    private const float AimRefresh = 1f;        // seconds between picks of the exit the gun is kept on: per step, two near-equal exits swapped the aim as they walked
+
+    private readonly EnemyController _enemy;
+
+    // What they act on, and the pocket it is about (null while they hunt).
+    private Order _acted;
+    private HidingPocket _pocket;
+
+    // A hold the fight began that they haven't taken up yet, and when their pause for it runs out.
+    private bool _pending;
+    private Order _pendingOrder;
+    private int _pendingHold;   // HidingPocket.HoldId of the change: a re-flood of it isn't a new change
+    private float _pause;
+    private float _due;
+
+    private bool _warnedNoPocket;      // the misuse warning below, once per enemy: a caller stuck in it would warn every step
+
+    // A noise of hers they face a moment, and the once-per-hold line for it: her revolver repeats.
+    private float _noiseUntil;
+    private Vector3 _noiseAt;
+    private int _noiseHold = -1;
+
+    // A noise of hers the board hasn't taken yet (TakeNoise): Hear runs outside its advance, so it is only recorded here.
+    private bool _noiseUnreported;
+    private float _noiseSignAt;
+    private bool _noisePlaced;       // the unreported noise told where she stands (her gunshot or whip), at _noiseHer
+    private Vector3 _noiseHer;
+
+    // The exit nearest them, at the pocket's height, where the gun is kept; picked again each AimRefresh.
+    private Vector3 _aimTarget;
+    private float _nextAim;
+
+    // Closing in: where they stopped (claimed in the fight, so mates' spacing sees it), and the place she went down it was
+    // for: a re-flood that moves it has them close in again from where they stand.
+    private bool _stopped;
+    private Vector3 _stopSpot;
+    private Vector3 _stopFor;
+    private int _walkEndHold = -1;   // HoldId the "walk in can't go on" line was said for: once per enemy per hold
+    private int _unarmedHold = -1;
+
+    // Leading the check: the spot they walk to (picked once as they become the lead), and how it went.
+    private bool _leading;
+    private bool _hasCheckSpot;
+    private Vector3 _checkSpot;
+
+    public EnemyHold(EnemyController enemy)
+    {
+        _enemy = enemy;
+    }
+
+    /// <summary>
+    /// They hold a pocket: their fight held one they know of (HidingPocket.KnownBy: they saw her go or were told, never
+    /// psychic), their pause to take it up has run out, and the fight hasn't ended it. Lose Sight Time waits
+    /// meanwhile, and the hunt plan leaves them out. True too once they act on it being found empty (Searching), until
+    /// they leave the hunt.
+    /// </summary>
+    public bool Holding => _acted != Order.Hunt;
+
+    /// <summary>
+    /// The pocket they held was found empty, or the check found nothing: AggroState.LostPlayer sends them to search, the
+    /// same frame.
+    /// </summary>
+    public bool Searching => _acted == Order.Search;
+
+    /// <summary>
+    /// They hold the pocket proper: Holding without the search that follows a pocket found empty. What turns on eyes and ears
+    /// (the cone gate on her sight, her noise turning them) is for a watch that is still on: an enemy about to leave Aggro
+    /// to search has no pocket left to watch and keeps the all-round sight the hunt gives.
+    /// </summary>
+    public bool HoldsPocket => _acted == Order.Hold;
+
+    /// <summary>
+    /// The fight holds a pocket they know of and they haven't taken it up yet: their reaction pause before a hold is still
+    /// running (CatchUp). Holding stays false meanwhile, so AggroState reads this not to leave for a search the moment
+    /// they reach their place while their mates settle into the hold.
+    /// </summary>
+    public bool HoldPending => _pending && _pendingOrder == Order.Hold;
+
+    /// <summary>The pocket they hold. Null while they hunt.</summary>
+    public HidingPocket Pocket => _pocket;
+
+    /// <summary>
+    /// Their eyes are on the pocket, so what is in their cone with a clear line counts as seen (HidingPocket.Refresh): they
+    /// hold it and aren't reloading, their eyes on the gun. A way out their walk turns them from falls outside the cone,
+    /// which Refresh tests for each exit.
+    /// </summary>
+    public bool Watching => HoldsPocket && !(_enemy.IsArmed && _enemy.Arms.IsReloading);
+
+    /// <summary>They lead the check and stand where it goes (within HeldSpot.Reach of their check spot).</summary>
+    public bool AtSpot { get; private set; }
+
+    /// <summary>
+    /// They lead the check and their walk there can't be made: no ground to stand on near where she went down, or the walk
+    /// ended Blocked or with no path. Warned; the board bars them and the next nearest leads. Cleared when they stop leading.
+    /// </summary>
+    public bool LeadFailed { get; private set; }
+
+    /// <summary>Where they stopped closing in, for the overlay. False while they walk, lead or hunt.</summary>
+    public bool TryGetStopSpot(out Vector3 spot)
+    {
+        spot = _stopSpot;
+        return _stopped;
+    }
+
+    /// <summary>Where they walk to check, as the lead, for the overlay. False unless they lead with a spot.</summary>
+    public bool TryGetCheckSpot(out Vector3 spot)
+    {
+        spot = _checkSpot;
+        return _leading && _hasCheckSpot;
+    }
+
+    /// <summary>
+    /// A sound of Ruby's own reached them (EnemySenses.Hear: her gunshot or whip, or an impact that is no bullet's): they
+    /// face it for Noise Face Time, then go back to watching. Hearing it is no notice of her: what they do about it is the
+    /// stimulus map's business, as for any hearer. her is where the sound places Ruby herself, for her gunshot or whip
+    /// (what Hear teaches them as Heard), and null for an impact, which lands where the thing fell, not where she stands:
+    /// the board ends the hold when it places her beyond the pocket's reach. Nothing unless they hold the pocket (HoldsPocket).
+    /// </summary>
+    public void OnNoise(Vector3 at, Vector3? her)
+    {
+        if (!HoldsPocket) return;
+        // A sign of her for the fight's Hold Time (the user's pick, 2026-11-26): recorded here, taken by the board.
+        _noiseSignAt = Time.time;
+        // A placed noise isn't overwritten by an unplaced one before the board takes it: the shot that told where she is still counts.
+        if (!_noiseUnreported) _noisePlaced = false;
+        if (her.HasValue)
+        {
+            _noisePlaced = true;
+            _noiseHer = her.Value;
+        }
+        _noiseUnreported = true;
+        _noiseAt = at;
+        _noiseUntil = Time.time + NoiseFaceTime;
+        // Once per enemy per hold: Hear already says each stimulus, and her revolver repeats.
+        if (_noiseHold == _pocket.HoldId) return;
+        _noiseHold = _pocket.HoldId;
+        DebugLog.Info($"{_enemy.name} hears Ruby at {at}: they face it for {NoiseFaceTime:0.#} s, then watch the pocket again (said once per enemy per hold).", _enemy);
+    }
+
+    /// <summary>
+    /// Where the gun points while they hold and don't have her: where the body faces, at the nearest exit's distance, so
+    /// it settles on the exit as they turn to it and never jumps ahead of the body.
+    /// </summary>
+    public Vector3 AimPoint { get; private set; }
+
+    /// <summary>The gun is up on AimPoint while they hold (AggroState.HoldShoot still keeps it within range, and never fires it).</summary>
+    public bool Aims { get; private set; }
+
+    /// <summary>
+    /// A noise of hers they heard that the board hasn't taken yet, once: FightBoard's advance folds it into the fight's Hold Time
+    /// clock (Fight.NoteSign), where the global rule allows it (OnNoise runs in Hear, outside the advance). placed, with her,
+    /// when one of the noises since the last take told where she stands (OnNoise).
+    /// </summary>
+    public bool TakeNoise(out float at, out bool placed, out Vector3 her)
+    {
+        at = _noiseSignAt;
+        placed = _noiseUnreported && _noisePlaced;
+        her = _noiseHer;
+        bool pending = _noiseUnreported;
+        _noiseUnreported = false;
+        _noisePlaced = false;
+        return pending;
+    }
+
+    /// <summary>
+    /// Once a frame, from FightBoard's advance, after the fight has decided its hold (the user's pick 1A, after step 2's
+    /// second play-test: "They all stop at the same time, all start moving at the same time"). What the fight says for
+    /// them now is compared with what they act on. A hold beginning (or a new one replacing it) is taken up after a pause
+    /// of their own, rolled between Reaction Time Min and Max when they first see it and rolled afresh if it changes again
+    /// first; until then they carry on as they were. A hold ending, back to the hunt or to search a pocket found empty, is acted
+    /// on at once (the user, 2026-12-08: no pause after a hold). Firing on sight is never held up: it doesn't come through
+    /// here. Written in Intel's advance, before the enemies, so the table's LostPlayer reads
+    /// this frame's answer. True when they let go of a hold on this call (back to the hunt), so the fight's hunt plan
+    /// can take them on this frame.
+    /// </summary>
+    public bool CatchUp()
+    {
+        HidingPocket fightPocket = _enemy.Fight?.Pocket;
+        bool knows = fightPocket != null && _enemy.CurrentState is AggroState && fightPocket.KnownBy(_enemy);
+        Order wanted = !knows ? Order.Hunt : _enemy.Fight.PocketFoundEmpty ? Order.Search : Order.Hold;
+        int hold = wanted == Order.Hunt ? 0 : fightPocket.HoldId;
+
+        if (wanted == _acted && (wanted == Order.Hunt || hold == _pocket.HoldId))
+        {
+            // Nothing to act on. A re-flood of the hold they hold is the same hold: they take its newest flood at once,
+            // so the aim follows it, and a change they hadn't acted on that changed back is forgotten.
+            if (wanted != Order.Hunt) _pocket = fightPocket;
+            _pending = false;
+            return false;
+        }
+
+        // Only taking up a hold waits: leaving one, to hunt or to search, is acted on this frame.
+        if (wanted == Order.Hold)
+        {
+            if (!_pending || _pendingOrder != wanted || _pendingHold != hold)
+            {
+                _pending = true;
+                _pendingOrder = wanted;
+                _pendingHold = hold;
+                _pause = Random.Range(_enemy.ReactionTimeMin, _enemy.ReactionTimeMax);
+                _due = Time.time + _pause;
+            }
+            if (Time.time < _due) return false;
+        }
+
+        Order was = _acted;
+        HidingPocket left = _pocket;
+        _acted = wanted;
+        _pocket = wanted == Order.Hunt ? null : fightPocket;
+        _pending = false;
+        // Where they stood for the hold they have just let go of or replaced: its claim goes now.
+        ClearPlace();
+
+        switch (wanted)
+        {
+            case Order.Hold:
+                DebugLog.Info($"{_enemy.name} holds where Ruby went down, {_pocket.Fact.Position}, after {_pause:0.##} s: they close in on it, slowly, gun up and holding their fire.", _enemy);
+                break;
+            case Order.Hunt:
+                DebugLog.Info($"{_enemy.name} lets go of the pocket at {left.Fact.Position}: back to the hunt.", _enemy);
+                break;
+            // Order.Search: AggroState.Exit says it as they leave the hunt to search.
+        }
+        return was != Order.Hunt && wanted == Order.Hunt;
+    }
+
+    /// <summary>
+    /// A step of holding: the lead walks to check where she went down; everyone else closes in on it, or stands where they
+    /// stopped. Body and gun are turned on Ruby when she is in sight (so the gun the hunt fires at her isn't turned across
+    /// the body), on a noise of hers for Noise Face Time, else on the pocket's nearest exit (the lead: on their check spot).
+    /// The gun is held where the body faces, at the exit's distance, so the body turns at Turn Speed and the aim follows it.
+    /// </summary>
+    public void FixedTick(bool inSight)
+    {
+        if (_pocket == null)
+        {
+            // Holding is the only way here and needs a pocket: a caller that skipped it would hold nothing.
+            if (!_warnedNoPocket)
+            {
+                _warnedNoPocket = true;
+                Debug.LogWarning($"{_enemy.name} was asked to hold a hiding pocket while holding none: they stand where they are (said once).", _enemy);
+            }
+            _enemy.Stop();
+            Aims = false;
+            return;
+        }
+
+        if (Time.time >= _nextAim) RefreshAimTarget();
+        Fight fight = _enemy.Fight;
+        bool leads = fight != null && fight.Pocket == _pocket && fight.Checker == _enemy;
+        if (leads != _leading) SetLeading(leads);
+
+        Vector3 look = _leading && _hasCheckSpot ? _checkSpot : _aimTarget;
+        Vector3 faceAt = inSight && _enemy.PlayerTransform != null ? _enemy.PlayerTransform.position
+            : Time.time < _noiseUntil ? _noiseAt
+            : look;
+
+        if (_leading) Lead(fight, inSight, faceAt);
+        else CloseIn(fight, inSight, faceAt);
+
+        Aims = true;
+        Vector3 forward = _enemy.transform.forward;
+        forward.y = 0f;
+        Vector3 position = _enemy.transform.position;
+        Vector3 aim = position + forward.normalized * VelocityUtil.FlatDistance(position, _aimTarget);
+        aim.y = _aimTarget.y;
+        AimPoint = aim;
+    }
+
+    // Not the lead: towards where she went down, slowly, gun on it, until the gun's Min Distance, a mate's spot too near
+    // ahead, or a walk that can't go on. Then they stand there, claiming it, until the place she went down moves (a re-flood)
+    // or they lead. Already inside Min Distance they stand where they are: backing off would be a step away from the crate
+    // with nothing to gain. Unarmed, no Min Distance to stop at: they stand where they took it up.
+    private void CloseIn(Fight fight, bool inSight, Vector3 faceAt)
+    {
+        Vector3 target = _pocket.Fact.Position;
+        if (_stopped && VelocityUtil.FlatDistance(_stopFor, target) > 0.01f) Unstop(fight);
+        if (_stopped)
+        {
+            Stand(inSight, faceAt);
+            return;
+        }
+
+        if (!FiringSpots.TryGetBand(_enemy, out float near, out _))
+        {
+            if (_unarmedHold != _pocket.HoldId)
+            {
+                _unarmedHold = _pocket.HoldId;
+                DebugLog.Info($"{_enemy.name} has no gun, so no Min Distance to close in to: they hold where they stand (said once per hold).", _enemy);
+            }
+            StopHere(fight, target);
+            Stand(inSight, faceAt);
+            return;
+        }
+
+        Vector3 position = _enemy.transform.position;
+        NavResult result = NavResult.Moving;
+        if (VelocityUtil.FlatDistance(position, target) > near)
+        {
+            // A point a spacing ahead along the way they are going: a mate who stopped there first has them stop behind, so a
+            // corridor strings out instead of two walking into one place.
+            if (fight != null && fight.IsTakenNear(position + Heading(position, target) * HoldSpacing, HoldSpacing, _enemy))
+            {
+                StopHere(fight, target);
+                DebugLog.Info($"{_enemy.name} has a mate's spot within {HoldSpacing:0.#} m ahead: they stand where they are, {VelocityUtil.FlatDistance(position, target):0.#} m from where Ruby went down.", _enemy);
+                Stand(inSight, faceAt);
+                return;
+            }
+            result = _enemy.Movement.WalkFacing(target, Mathf.Max(near, HeldSpot.Reach), HoldSpeed, faceAt);
+            if (result == NavResult.Moving) return;
+        }
+
+        // Within Min Distance (the walk's Arrived is the same), or a walk that can't go on: they stand where they are.
+        StopHere(fight, target);
+        if (result == NavResult.Moving || result == NavResult.Arrived)
+        {
+            DebugLog.Info($"{_enemy.name} is within their gun's Min Distance ({near:0.#} m) of where Ruby went down: they stand there, gun on it.", _enemy);
+        }
+        else if (_walkEndHold != _pocket.HoldId)
+        {
+            _walkEndHold = _pocket.HoldId;
+            DebugLog.Info($"{_enemy.name}'s walk in on where Ruby went down can't go on ({result}: {_enemy.Navigator.FailureReason}): they stand where they are, {VelocityUtil.FlatDistance(_enemy.transform.position, target):0.#} m from it (said once per enemy per hold).", _enemy);
+        }
+        Stand(inSight, faceAt);
+    }
+
+    // The lead: to their check spot, slowly, facing it, until they stand there. No spacing: the lead goes where nobody else
+    // does. A walk that ends anywhere but there fails, warned, and the board hands the check on.
+    private void Lead(Fight fight, bool inSight, Vector3 faceAt)
+    {
+        if (LeadFailed || AtSpot || !_hasCheckSpot)
+        {
+            Stand(inSight, faceAt);
+            return;
+        }
+
+        NavResult result = _enemy.Movement.WalkFacing(_checkSpot, HeldSpot.Reach, HoldSpeed, faceAt);
+        if (result == NavResult.Moving) return;
+        if (result == NavResult.Arrived)
+        {
+            AtSpot = true;
+            DebugLog.Info($"{_enemy.name} stands where Ruby went down, {_checkSpot}, and looks.", _enemy);
+        }
+        else
+        {
+            LeadFailed = true;
+            Debug.LogWarning($"{_enemy.name} can't get to where Ruby went down, {_checkSpot}, to check it ({result}: {_enemy.Navigator.FailureReason}): they stand where they are, and the next nearest leads.", _enemy);
+        }
+        Stand(inSight, faceAt);
+    }
+
+    // Becoming the lead picks the check spot once: the nearest walkable ground to where she went down that they can reach
+    // (inside a prop, the ground beside it), so it doesn't move under them as the pocket re-floods. Their stop spot goes:
+    // mates' spacing is for where people stand, and they are leaving it. Stopping leading forgets the check: they close in
+    // again from wherever they stand, which inside Min Distance means they stand.
+    private void SetLeading(bool leads)
+    {
+        _leading = leads;
+        AtSpot = false;
+        LeadFailed = false;
+        _hasCheckSpot = false;
+        if (!leads) return;
+
+        Unstop(_enemy.Fight);
+        Vector3 target = _pocket.Fact.Position;
+        PathGrid floor = _enemy.Fight.Floor;
+        string reason = null;
+        if (floor == null) reason = "their fight is on no grid";
+        else if (!floor.NearestReachable(_enemy.transform.position, target, _enemy.Intel.PocketReach, _enemy.PropRule, out _checkSpot))
+            reason = "no reachable ground within Pocket Reach of where she went down";
+        if (reason != null)
+        {
+            LeadFailed = true;
+            Debug.LogWarning($"{_enemy.name} leads the check of where Ruby went down, {target}, but can't walk there: {reason}. The next nearest leads.", _enemy);
+            return;
+        }
+        _hasCheckSpot = true;
+        DebugLog.Info($"{_enemy.name} leads the check: they walk, slowly, to where Ruby went down, {_checkSpot}, gun up.", _enemy);
+    }
+
+    // The way they are going, flat: their velocity while they move, else straight at the target.
+    private Vector3 Heading(Vector3 position, Vector3 target)
+    {
+        Vector3 velocity = VelocityUtil.Flatten(_enemy.Body.linearVelocity);
+        if (velocity.sqrMagnitude > 0.01f) return velocity.normalized;
+        Vector3 toward = target - position;
+        toward.y = 0f;
+        return toward.sqrMagnitude > 0.0001f ? toward.normalized : Vector3.zero;
+    }
+
+    // Hold movement is slow everywhere, closing in and leading alike: she sees them coming (spec: never Chase Speed).
+    private float HoldSpeed => _enemy.PatrolSpeed * _enemy.CoverMoveFactor;
+
+    private void StopHere(Fight fight, Vector3 target)
+    {
+        _stopped = true;
+        _stopSpot = _enemy.transform.position;
+        _stopFor = target;
+        fight?.Claim(_enemy, _stopSpot, target);
+    }
+
+    private void Unstop(Fight fight)
+    {
+        if (_stopped) fight?.Release(_enemy);
+        _stopped = false;
+    }
+
+    // Stand where they are: turned on Ruby in sight, else turning at Turn Speed to where they face (the exit, a noise).
+    private void Stand(bool inSight, Vector3 faceAt)
+    {
+        _enemy.Stop();
+        if (inSight) _enemy.Movement.FaceTarget();
+        else _enemy.Movement.TurnToward(faceAt);
+    }
+
+    // The nearest exit to them, at the pocket's height: where the gun is kept, so a pocket with no exit left is held at its
+    // centre.
+    private void RefreshAimTarget()
+    {
+        _nextAim = Time.time + AimRefresh;
+        _aimTarget = _pocket.Centre;
+        float best = float.PositiveInfinity;
+        Vector3 position = _enemy.transform.position;
+        foreach (PocketExit exit in _pocket.Exits)
+        {
+            float d = VelocityUtil.FlatDistance(position, exit.Cell);
+            if (d >= best) continue;
+            best = d;
+            _aimTarget = exit.Cell;
+        }
+        _aimTarget.y = _pocket.Centre.y;
+    }
+
+    // Nothing of where they stood to hold carries over: a hold that ended, was replaced or left behind.
+    private void ClearPlace()
+    {
+        Unstop(_enemy.Fight);
+        _walkEndHold = -1;
+        _unarmedHold = -1;
+        _leading = false;
+        _hasCheckSpot = false;
+        AtSpot = false;
+        LeadFailed = false;
+        _nextAim = 0f;
+        _noiseUntil = 0f;
+        _noiseHold = -1;
+    }
+
+    /// <summary>Entering or leaving Aggro: nothing they were holding, or about to act on, carries over.</summary>
+    public void Reset()
+    {
+        ClearPlace();
+        _acted = Order.Hunt;
+        _pocket = null;
+        _pending = false;
+        Aims = false;
+        AimPoint = default;
+        _noiseUnreported = false;
+        _noisePlaced = false;
+    }
+}

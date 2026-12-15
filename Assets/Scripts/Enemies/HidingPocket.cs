@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// One way out of Ruby's hiding place: a pocket cell she could step out of it from. Watched when a watching member
-/// (EnemyCover.Watching) has a clear line to it or to the ground it opens onto, so her leaving through it would be
+/// (EnemyHold.Watching) has a clear line to it or to the ground it opens onto, so her leaving through it would be
 /// seen. An exit cell is hidden by definition (it is part of the pocket), so a line to the cell alone would leave
 /// every exit unwatched, even one bordering ground an officer is staring at.
 /// </summary>
@@ -74,9 +74,6 @@ public class HidingPocket
     private bool[] _hidden;               // per ground cell, as of the last test
     private EnemyController[] _seer;      // per ground cell, the first who saw it at the last test: asked first next time
 
-    // The ground that was hidden when the hold began, plus whatever each re-flood of it found hidden then (ContinueHold):
-    // what officer cover judges its sight against.
-    private readonly List<Vector3> _holdCells = new();
     // Where she ducked down: this pocket's V, then the V of each earlier pocket of the same hold (ContinueHold), for Near.
     private readonly List<Vector3> _vanishes = new();
 
@@ -124,22 +121,11 @@ public class HidingPocket
         // earlier V's fact after a re-flood stays a holder.
         for (int i = 0; i < previous._vanishes.Count; i++)
             _vanishes.Add(previous._vanishes[i]);
-
-        // The hold's ground carries over: this build's cells come from the eyes of the moment, officers already in cover
-        // included, so everything they see is missing from it, and their cover would fail a sight test against it as it
-        // did against the live exits. Union, skipping a cell both have.
-        for (int i = 0; i < previous._holdCells.Count; i++)
-        {
-            bool known = false;
-            for (int j = 0; j < _holdCells.Count && !known; j++)
-                known = VelocityUtil.FlatDistance(_holdCells[j], previous._holdCells[i]) < 0.01f;
-            if (!known) _holdCells.Add(previous._holdCells[i]);
-        }
     }
 
     /// <summary>
     /// Which hold this pocket belongs to: its own, or, re-flooded, the one it continues. An officer acting on the hold
-    /// in their own time (EnemyCover) reads a re-flood as the same hold, not a change to react to: nobody pauses or
+    /// in their own time (EnemyHold) reads a re-flood as the same hold, not a change to react to: nobody pauses or
     /// leaves their place for a pocket that only moved.
     /// </summary>
     public int HoldId { get; private set; }
@@ -157,15 +143,6 @@ public class HidingPocket
     /// </summary>
     public Vector3 Centre { get; private set; }
 
-    /// <summary>
-    /// The cells that were hidden when the hold began, on the floor, plus those each re-flood of the hold found hidden
-    /// (ContinueHold): fixed for the hold's life, unlike Cells and Exits, which follow what the watchers see now. A new
-    /// hold (a new place) starts fresh. Officer cover judges what it sees against these: a spot seen into from is what
-    /// makes cells seen, so against the live set a spot that sees the pocket would shrink it out from under itself and
-    /// fail the same test next refresh, and a re-flood's own build, made with officers already in cover, leaves out
-    /// everything they see.
-    /// </summary>
-    public IReadOnlyList<Vector3> HoldCells => _holdCells;
 
     /// <summary>The ground within reach that no member sees right now (as of the last Refresh), on the floor.</summary>
     public IReadOnlyList<Vector3> Cells => _cells;
@@ -319,8 +296,6 @@ public class HidingPocket
             Debug.LogWarning($"{fight} can't hold where Ruby went down, {v}: every cell within {reach:0.#} m of it is in some member's sight, so there is nowhere near for her to be. They cover the ways out instead.", intel);
             return false;
         }
-        for (int i = 0; i < built._ground.Count; i++)
-            if (built._hidden[i]) built._holdCells.Add(built._ground[i]);
         built.FindRunOn(seed);
         built.Recompute();
         // The build was a full test with the members' eyes: it stands as the first refresh while the same eyes watch.
@@ -430,7 +405,7 @@ public class HidingPocket
     }
 
     /// <summary>
-    /// Re-tests sight over all the ground within reach from the members who are watching (EnemyCover.Watching), a cell
+    /// Re-tests sight over all the ground within reach from the members who are watching (EnemyHold.Watching), a cell
     /// counting as seen only in the watcher's view cone as well as in clear line (EnemyVision.InCone), each
     /// cell stopping at its first watcher (the one who saw it last time is asked first). The cells nobody sees are the
     /// pocket now: Cells, Exits and Centre follow them, and SeenWhole is true when none is left. At most every 0.2 s,
@@ -538,7 +513,7 @@ public class HidingPocket
     }
 
     // A change in who is watching re-tests at once: waiting out the budget would show a stale watch for a fifth of a
-    // second after a mate looked away or joined.
+    // second after a mate turned, reloaded or joined.
     private bool SameWatchers()
     {
         if (Eyes.Count != _watchers.Count) return false;
@@ -564,7 +539,7 @@ public class HidingPocket
             EnemyController member = members[i];
             if (member == null || member.Health.IsDead || member.CurrentState is not AggroState) continue;
             if (member.Vision.StillProvokedUnseen()) continue;
-            if (watchingOnly && !member.Cover.Watching) continue;
+            if (watchingOnly && !member.Hold.Watching) continue;
             into.Add(member);
         }
     }
@@ -700,9 +675,9 @@ public class HidingPocket
     private const float RoundSlack = 0.5f;
 
     /// <summary>
-    /// For the log when a hold runs out with ground still hidden: how much, round where, and why each cell is hidden
+    /// For the log when a check ends with ground still hidden: how much, round where, and why each cell is hidden
     /// from the fight's eyes now. Blocked: no eye has a clear line to it at all, and the nearest eye's line names what
-    /// stops it. Unwatched: someone has a clear line but nobody watching faces it (looking away, turned, reloading,
+    /// stops it. Unwatched: someone has a clear line but nobody watching faces it (turned, reloading,
     /// not holding). Also how many were reached only round something, and how many lie against a blocked cell. Casts
     /// a ray per hidden cell per eye, so call it only inside a DebugLog line, which compiles away with its arguments.
     /// </summary>

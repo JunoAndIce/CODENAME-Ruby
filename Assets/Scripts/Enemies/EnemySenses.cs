@@ -49,11 +49,11 @@ public class EnemySenses
         if (mate == _enemy) mate = null;
         if (mate != null && JoinSeenMate(mate)) return;
 
-        // Before the row, and whatever the map says of it: an officer holding the pocket turns to her noise even where
-        // the map ignores it (a masked range), because what snaps their eyes back is the sound, not its worth. Only while
-        // the watch is on (HoldsPocket): one about to leave to search has no pocket to look away from.
-        if (_enemy.Cover != null && _enemy.Cover.HoldsPocket && IsRubysNoise(stimulus, ruby))
-            _enemy.Cover.OnNoise(stimulus.Position, ruby != null ? ruby.transform.position : (Vector3?)null);
+        // Before the row, and whatever the map says of it: an enemy holding the pocket turns to her noise even where
+        // the map ignores it (a masked range), because what turns them is the sound, not its worth. Only while the watch
+        // is on (HoldsPocket): one about to leave to search has no pocket to watch.
+        if (_enemy.Hold != null && _enemy.Hold.HoldsPocket && IsRubysNoise(stimulus, ruby))
+            _enemy.Hold.OnNoise(stimulus.Position, ruby != null ? ruby.transform.position : (Vector3?)null);
 
         // The row first: a sound the map ignores, or has no row for, was not heard as anything worth
         // knowing. Learning before the lookup had Ruby firing inside a busy range's mask teach every

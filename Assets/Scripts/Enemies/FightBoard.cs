@@ -102,7 +102,7 @@ public class FightBoard
                 // The pocket first, then each member acts on it in their own time, then the hunt plan, which leaves out
                 // whoever is holding.
                 HoldPocket(fight);
-                CatchUpCover(fight);
+                CatchUpHolds(fight);
                 PlanHunt(fight);
             }
 
@@ -114,24 +114,25 @@ public class FightBoard
         }
     }
 
-    // The crate fight (spec 2026-11-25-crate-fight, "Her hiding place"): when Ruby hides behind cover within View
-    // Range of a member who saw her go, the fight holds the place she went down instead of losing her. Decided here,
-    // in Intel's advance before any enemy ticks, so each member's cover (CatchUpCover, next) and the table's LostPlayer
-    // read this frame's pocket and its "found empty". It never moves anyone; each holder's AggroState hands them to
-    // their EnemyCover, and each acts on what is decided here after their own pause.
+    // The hold (spec 2026-12-15-simple-hold): when Ruby hides behind cover within View Range of a member who saw her go,
+    // the fight holds the place she went down instead of losing her. Decided here, in Intel's advance before any enemy
+    // ticks, so each member's hold (CatchUpHolds, next) and the table's LostPlayer read this frame's pocket and its "found
+    // empty". It never moves anyone; each holder's AggroState hands them to their EnemyHold, and each acts on what is
+    // decided here after their own pause. Every hold ends in Aggro (she is seen) or a search (found empty, or the check
+    // found nothing), or is let go when she is heard away from it or nobody holds it.
     private void HoldPocket(Fight fight)
     {
         float reach = _intel.PocketReach;
         bool contact = InContact(fight, out EnemyController spotter);
         if (contact) fight.NoteContact(Time.time);
         // Ruby's own noise a holder heard since the last advance restarts the Hold Time clock as contact does (the user's pick,
-        // 2026-11-26). Hear runs outside this advance and only records it (EnemyCover.OnNoise): LostPlayer reads nothing a
+        // 2026-11-26). Hear runs outside this advance and only records it (EnemyHold.OnNoise): LostPlayer reads nothing a
         // Tick or FixedTick wrote, and the clock is read below, in the advance.
         EnemyController farHearer = null;
         Vector3 farHer = default;
         foreach (EnemyController member in fight.MemberList)
         {
-            if (member == null || !member.Cover.TakeNoise(out float heard, out bool placed, out Vector3 her)) continue;
+            if (member == null || !member.Hold.TakeNoise(out float heard, out bool placed, out Vector3 her)) continue;
             fight.NoteSign(heard);
             if (placed && farHearer == null && fight.Pocket != null && !fight.Pocket.Near(her, reach))
             {
@@ -159,10 +160,10 @@ public class FightBoard
         }
 
         // Seen within reach, it depends on the ground she stands on (the user's pick A, 2026-11-26). Hidden from every watcher at the
-        // last look: she hasn't moved out, an officer's new angle found her (the Charger round the corner, a Flanker getting
-        // round), so her hiding place is gone and firing spots take over. On ground they already watched: she popped out of it and
-        // is still in it, and everyone keeps their place. Without this a Charger who found her held the hold for good, shooting
-        // from where they stood while the rest fired at the crate. Read before this advance's refresh, which would count the
+        // last look: she hasn't moved out, an enemy's new angle found her (the lead coming round the crate), so her hiding place
+        // is gone and firing spots take over. On ground they already watched: she popped out of it and is still in it, and
+        // everyone keeps their place. Without this one who found her held the hold for good, shooting from where they stood
+        // while the rest watched the crate. Read before this advance's refresh, which would count the
         // finder's view of her and make it look like a pop-out.
         bool poppedOut = false;
         if (fight.Pocket != null && contact)
@@ -186,7 +187,7 @@ public class FightBoard
         // A pop-out, or leaving (the user's pick, 2026-12-13): a peek to shoot stops or turns back within the glimpse grace,
         // so holders keep their place; she keeps moving away from the hidden ground for all of it, she is leaving, and the
         // hold ends as when she's seen in the open. Without this a Ruby who sprinted past a crate was a pop-out for as long as
-        // she stayed within reach, and she whipped the one officer who saw her and walked off while the rest watched the
+        // she stayed within reach, and she whipped the one enemy who saw her and walked off while the rest watched the
         // crate (fight #2, play-test 2026-12-13).
         if (poppedOut)
         {
@@ -224,43 +225,17 @@ public class FightBoard
         if (fight.FirstSeenPocket(pocket) && !AnyKnows(fight, pocket))
             DebugLog.Info($"{fight} holds the pocket at {pocket.Fact.Position}, but nobody in it knows of where Ruby went down (no member's newest fact is that sighting or lies near it): nobody holds it until one does, and the hunt goes on.", _intel);
 
-        // No hold lasts for ever (the user's pick, after step 2's play-test): officers who can't see into the pocket
-        // and don't move held an empty corner for good. Counted from the last sign of her anyone in the fight had: seeing her
-        // or a noise of hers a holder heard (the pocket's own sighting, if the board's record is older), so only a sign of her
-        // starts it over, a pop-out within reach included; a re-flood comes from a sighting, so it starts over with one and
-        // never on its own.
-        // A sign of her calls a check off: the hold goes on, and the next time Hold Time runs out checks afresh.
-        if (contact && fight.Checker != null)
+        // A sign of her calls a check off: the hold goes on, and the next time Hold Time runs out (counted from that sign)
+        // checks afresh.
+        if (contact && !ReferenceEquals(fight.Checker, null))
         {
-            DebugLog.Info($"{fight}: a sign of Ruby while {(fight.Checker != null ? fight.Checker.name : "nobody")} checked the pocket at {pocket.Fact.Position}: the check is called off and the hold goes on.", _intel);
-            fight.EndCheck(again: true);
-        }
-
-        // Before giving up, someone looks (the user's pick, 2026-12-14): Hold Time ran out with ground still hidden, so the holder
-        // with the shortest walk goes to the pocket's corner, slowly, and looks round it (EnemyCover, the walk a charge takes).
-        // Their eyes then see it empty (they search), find her (firing spots), or the corner shows nothing more and the hold gives
-        // up as before. Without it a lone Watcher held a crate for the whole Hold Time without seeing one cell of it and hunted
-        // the ways out, so she was never confirmed gone (play-test 2026-12-14). Once per hold, and bounded by CheckLimit.
-        if (!contact && fight.Unseen(pocket) >= _intel.HoldTime && !fight.PocketFoundEmpty && fight.Checker == null
-            && fight.CheckedHold != pocket.HoldId && TryPickChecker(fight, pocket, out EnemyController checker))
-        {
-            fight.BeginCheck(checker, pocket.HoldId);
-            DebugLog.Info($"{fight}: nobody has had a sign of Ruby for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}, but ground there is still hidden: {checker.name}, the holder with the shortest walk to it, goes to look round its corner before they give up.", _intel);
-        }
-
-        if (!contact && fight.Unseen(pocket) >= _intel.HoldTime && !CheckRunning(fight))
-        {
-            DebugLog.Info($"{fight}: nobody has had a sign of Ruby (seen her, or heard a noise of hers) for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}{(fight.CheckedHold == pocket.HoldId ? ", and the look round its corner found nothing" : "")}: they give up holding it and hunt the ways out.", _intel);
-            // Why it was never found empty, for the play-test of holds that outlast every cover spot taken: what ground was
-            // still hidden, and what hid it. Compiles away with the line.
-            DebugLog.Info($"{fight}'s pocket at {pocket.Fact.Position} when the hold ran out: {pocket.DescribeHidden(fight.Members)}.", _intel);
-            ReleasePocket(fight);
-            return;
+            DebugLog.Info($"{fight}: a sign of Ruby while {(fight.Checker != null ? fight.Checker.name : "a lead since destroyed")} checked the pocket at {pocket.Fact.Position}: the check is called off and the hold goes on.", _intel);
+            fight.EndCheck();
         }
 
         // Nobody holding it (every holder rearming, on newer news of her elsewhere, or still in their pause to take it
         // up): the watch is for its holders, so an unheld pocket casts no rays. When someone holds it the refresh runs at
-        // once: its budget has run out. Who holds is what each acts on (EnemyCover.Holding), as of their last catch-up.
+        // once: its budget has run out. Who holds is what each acts on (EnemyHold.Holding), as of their last catch-up.
         bool held = AnyHolding(fight);
         if (held)
         {
@@ -281,93 +256,81 @@ public class FightBoard
             return;
         }
 
-        DealRoles(fight);
+        if (!contact) RunCheck(fight, pocket);
     }
 
-    // How long a role-holder who stopped being able without leaving the fight (a Rearm, a provoked flip, out of range) is waited
-    // for, and the least time between two deals for arrivals: against shuffling (spec 5, "damping").
-    private const float LossWait = 1f;
-    private const float ArrivalGap = 1f;
-
-    private readonly List<EnemyController> _able = new();
-
-    // The roles of the crate fight (spec 5), dealt by CoverRoles when a pocket is first held and again when the headcount of the
-    // able changes, damped: a loss that lasts (dead, grabbed, knocked down: Prune says so) deals again at once; one that may
-    // not (Rearm, a provoked flip, out of range) waits LossWait and deals only if it still holds; an arrival deals at most once
-    // a second. A Charger is kept by the deal itself unless they are the one lost. Decided here with the pocket, in the advance
-    // before the enemies, so each officer's next cover pick reads this frame's roles. It never moves anyone.
-    private void DealRoles(Fight fight)
+    // The check (spec 2026-12-15-simple-hold, 3): once Hold Time runs out with ground still hidden, one member, the lead,
+    // walks to where she went down while the rest keep their guns on it, and the hold waits on them, with no cap. It ends
+    // when the squad's eyes find the pocket empty, or the lead stands where she went down (nothing there: they search), or
+    // she is seen (contact, above). A lead out of the hold or whose walk failed is replaced at once by the next nearest.
+    // Hold Time is read only here, to start a check: no hold ends on time alone, so none ends in the ways out with nobody
+    // having looked.
+    private void RunCheck(Fight fight, HidingPocket pocket)
     {
-        HidingPocket pocket = fight.Pocket;
-        if (pocket == null || fight.PocketFoundEmpty) return;
-
-        CoverRoles.CountAble(fight, _able);
-        bool deal = fight.DealtHold != pocket.HoldId || fight.TakeLastingLoss();
-
-        bool gone = false;
-        foreach (KeyValuePair<EnemyController, CoverRole> held in fight.Roles)
-            if (!_able.Contains(held.Key)) gone = true;
-        if (!gone)
+        bool replacing = false;
+        EnemyController lead = fight.Checker;
+        // Not Unity's null: a lead destroyed mid-check is still a check to replace.
+        if (!ReferenceEquals(lead, null))
         {
-            fight.BriefLossSince = float.NaN;
-        }
-        else if (float.IsNaN(fight.BriefLossSince))
-        {
-            fight.BriefLossSince = Time.time;
-        }
-        else if (Time.time - fight.BriefLossSince >= LossWait)
-        {
-            deal = true;
-        }
-
-        if (!deal && Time.time >= fight.LastDeal + ArrivalGap)
-            foreach (EnemyController member in _able)
-                if (fight.RoleOf(member) == CoverRole.None) deal = true;
-
-        if (deal) CoverRoles.Deal(fight, _intel);
-        AdvancePeek(fight);
-    }
-
-    // The pair's double peek (spec 5), moved on here after the deal so both of the pair read one phase on this frame. Settling: once
-    // both stand in place (at their cover's watch point, their firing spot, or where they hold with neither), the Charger's Pin Time
-    // runs from when they first both did, then the charge. Charging: once the Charger is at the corner or has given the charge up,
-    // Peeking, stamped, so the Coverer's Peek Delay counts from the Charger's arrival. A new Charger starts it over; with none it rests.
-    // What each of them does in a phase is their EnemyCover's business: this only says which phase it is.
-    private void AdvancePeek(Fight fight)
-    {
-        EnemyController charger = null;
-        EnemyController coverer = null;
-        foreach (KeyValuePair<EnemyController, CoverRole> held in fight.Roles)
-        {
-            if (held.Key == null) continue;
-            if (held.Value == CoverRole.Charger) charger = held.Key;
-            else if (held.Value == CoverRole.Coverer) coverer = held.Key;
-        }
-        if (charger != fight.PeekCharger) fight.SetPeek(PeekPhase.Settling, charger, float.NaN);
-        if (charger == null) return;
-
-        switch (fight.Peek)
-        {
-            case PeekPhase.Settling:
-                // Both able and standing in place, as of their last step. One rearming or provoked (a loss the deal waits a second
-                // for) isn't stepping their cover, so their InPlace is stale: the peek waits, and no charge goes in uncovered.
-                if (coverer == null || !_able.Contains(charger) || !_able.Contains(coverer)) return;
-                if (!charger.Cover.InPlace || !coverer.Cover.InPlace) return;
-                if (float.IsNaN(fight.PeekSince))
-                {
-                    fight.SetPeek(PeekPhase.Settling, charger, Time.time);
+            bool holds = fight.MemberList.Contains(lead) && InAggro(lead) && lead.Hold.HoldsPocket;
+            bool failed = holds && lead.Hold.LeadFailed;
+            // A destroyed lead has no name to read.
+            string who = lead != null ? lead.name : "a lead since destroyed";
+            switch (HoldRules.JudgeCheck(fight.PocketFoundEmpty, holds, failed, holds && lead.Hold.AtSpot))
+            {
+                case HoldRules.CheckEnd.Running:
                     return;
-                }
-                if (Time.time - fight.PeekSince < charger.PinTime) return;
-                fight.SetPeek(PeekPhase.Charging, charger, Time.time);
-                DebugLog.Info($"{fight}: {charger.name} and {coverer.name} have held the pocket at {fight.Pocket.Fact.Position} from cover for {charger.PinTime:0.#} s (Pin Time): {charger.name} rushes the corner, and {coverer.name} stops firing.", _intel);
-                return;
-            case PeekPhase.Charging:
-                if (!_able.Contains(charger) || !charger.Cover.ChargeOver) return;
-                fight.SetPeek(PeekPhase.Peeking, charger, Time.time);
-                DebugLog.Info($"{fight}: {charger.name}'s charge is over ({(charger.Cover.AtCorner ? "at the corner" : "they gave it up where they stand")}): the Coverer peeks after their Peek Delay.", _intel);
-                return;
+                case HoldRules.CheckEnd.FoundEmpty:
+                    // The found-empty refresh has said so, and its search is under way.
+                    DebugLog.Info($"{fight}: {who}'s check of the pocket at {pocket.Fact.Position} is over: it was found empty.", _intel);
+                    fight.EndCheck();
+                    return;
+                case HoldRules.CheckEnd.Looked:
+                    DebugLog.Info($"{fight}: {who} looked where she went down, {pocket.Fact.Position}: nothing. The pocket counts as empty, and its holders search, each after their own pause.", _intel);
+                    // What was still hidden then, for the play-test of a pocket larger than one look covers. Compiles away with the line.
+                    DebugLog.Info($"{fight}'s pocket at {pocket.Fact.Position} when the check ended: {pocket.DescribeHidden(fight.Members)}.", _intel);
+                    fight.MarkPocketEmpty();
+                    fight.EndCheck();
+                    return;
+                case HoldRules.CheckEnd.NewLead:
+                    if (failed) fight.BarFromLeading(lead);
+                    DebugLog.Info($"{fight}: {who} can't go on with the check of the pocket at {pocket.Fact.Position} ({(failed ? "their walk there failed" : "they are out of the hold: down, grabbed, dead or out of Aggro")}): the next nearest takes over.", _intel);
+                    fight.EndCheck();
+                    replacing = true;
+                    break;
+            }
         }
+
+        // A lead is wanted once Hold Time has run out; a replacement at once, whatever a noise since has done to the clock.
+        if (!replacing && (fight.PocketFoundEmpty || fight.Unseen(pocket) < _intel.HoldTime)) return;
+
+        if (TryPickChecker(fight, pocket, out EnemyController checker))
+        {
+            fight.BeginCheck(checker, pocket.HoldId);
+            if (replacing)
+                DebugLog.Info($"{fight}: {checker.name}, the holder with the next shortest walk, takes over the check of the pocket at {pocket.Fact.Position}.", _intel);
+            else
+                DebugLog.Info($"{fight}: nobody has had a sign of Ruby for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}, and ground there is still hidden: {checker.name}, the holder with the shortest walk to it, goes to look, and the hold waits on them.", _intel);
+            return;
+        }
+
+        // Nobody able to lead. A lead lost with nobody to replace them, or holders who are all barred: nobody can look, so
+        // the hold ends in a search, warned, since nobody did. Only members still in their pause: the check waits for the
+        // first to take it up. Nobody holding or about to: nobody knows of the pocket, and the hunt has it.
+        if (replacing || AnyHolding(fight))
+        {
+            Debug.LogWarning($"{fight}: nobody can check the pocket at {pocket.Fact.Position} ({(replacing ? "the lead was lost and no other holder can take over" : "every holder's walk there has failed")}): nobody looked, so it counts as empty and they search, each after their own pause.", _intel);
+            fight.MarkPocketEmpty();
+            return;
+        }
+        if (AnyPending(fight))
+        {
+            if (fight.FirstWarning($"lead waits {pocket.HoldId}"))
+                DebugLog.Info($"{fight}: Hold Time has run out on the pocket at {pocket.Fact.Position}, but everyone who knows of it is still in their pause to take up the hold: the check waits for the first to take it up (said once per hold).", _intel);
+            return;
+        }
+        DebugLog.Info($"{fight}: Hold Time has run out on the pocket at {pocket.Fact.Position} and nobody holds it (nobody in Aggro knows of it, or each is on newer news): {fight} lets it go, and the hunt takes over.", _intel);
+        ReleasePocket(fight);
     }
 
     // Why a decision is put off or skipped, each said once per sighting (Fight.FirstHoldSkip).
@@ -579,67 +542,50 @@ public class FightBoard
         ReleasePocket(fight);
     }
 
-    // The fight lets go of the pocket. Its holders let go in their own time (CatchUpCover), holding it until then.
+    // The fight lets go of the pocket. Its holders let go when they catch up (CatchUpHolds), which leaving a hold does at once.
     private static void ReleasePocket(Fight fight) => fight.ClearPocket();
 
-    // How long a check before giving up may take, walk and look together: no hold lasts for ever, a check included.
-    private const float CheckLimit = 12f;
+    private readonly List<EnemyController> _leadCandidates = new();
+    private readonly List<float> _leadWalks = new();
+    private readonly List<bool> _leadAble = new();
 
-    // The holder with the shortest walk to the pocket, by its own reach (as the roles are dealt); no reach, the nearest.
-    private static bool TryPickChecker(Fight fight, HidingPocket pocket, out EnemyController checker)
+    // The lead of a check (HoldRules.PickLead): the shortest walk to the pocket by its own reach, among members in Aggro who
+    // hold it and haven't been barred from leading it. Off the reach (cut off, or no reach at all, which PocketReach warns
+    // of) a member's walk is the straight line plus 1000 m: anyone on it ranks first, and one off it still leads when nobody
+    // else can, their own walk then saying whether they get there (warned if not).
+    private bool TryPickChecker(Fight fight, HidingPocket pocket, out EnemyController checker)
     {
-        checker = null;
+        _leadCandidates.Clear();
+        _leadWalks.Clear();
+        _leadAble.Clear();
         FlowField reach = fight.PocketReach(pocket);
-        float best = float.PositiveInfinity;
         foreach (EnemyController member in fight.MemberList)
         {
-            if (!InAggro(member) || !member.Cover.HoldsPocket) continue;
+            if (member == null) continue;
             float walk = reach != null && reach.TryGetDistance(member.transform.position, out float metres)
                 ? metres
                 : VelocityUtil.FlatDistance(member.transform.position, pocket.Centre) + 1000f;
-            if (checker != null && walk >= best) continue;
-            best = walk;
-            checker = member;
+            _leadCandidates.Add(member);
+            _leadWalks.Add(walk);
+            _leadAble.Add(InAggro(member) && member.Hold.HoldsPocket && !fight.CannotLead(member));
         }
+        int lead = HoldRules.PickLead(_leadWalks, _leadAble);
+        checker = lead >= 0 ? _leadCandidates[lead] : null;
         return checker != null;
     }
 
-    // A check is running until the checker has stood at the corner (or given the walk up) for their Peek Delay, as the Coverer's
-    // peek waits on the Charger's, or it outruns CheckLimit, or the checker is gone from the hold. Said once when it ends.
-    private static bool CheckRunning(Fight fight)
-    {
-        EnemyController checker = fight.Checker;
-        if (checker == null) return false;
-        string over = null;
-        if (!fight.MemberList.Contains(checker) || !InAggro(checker) || !checker.Cover.HoldsPocket) over = "they are out of the hold";
-        else if (Time.time - fight.CheckSince > CheckLimit) over = $"it took longer than {CheckLimit:0} s";
-        else if (checker.Cover.ChargeOver)
-        {
-            if (float.IsNaN(fight.CheckedAt))
-            {
-                fight.CheckedAt = Time.time;
-                DebugLog.Info($"{checker.name} {(checker.Cover.AtCorner ? "is at the pocket's corner and looks round it" : "gave the walk to the corner up and looks from where they stand")} for {checker.PeekDelay:0.#} s (Peek Delay).", checker);
-            }
-            if (Time.time - fight.CheckedAt >= checker.PeekDelay) over = "they have looked";
-        }
-        if (over == null) return true;
-        DebugLog.Info($"{fight}: {checker.name}'s check of the pocket is over ({over}).", checker);
-        fight.EndCheck();
-        return false;
-    }
-
-    // Each member acts on the fight's hold after a pause of their own (the user's pick 1A: EnemyCover.CatchUp), after
+    // Each member acts on the fight's hold after a pause of their own (the user's pick 1A: EnemyHold.CatchUp), after
     // HoldPocket has decided it this frame and before the hunt plan and the enemies read it. Holders who let go of a
     // pocket on this frame hunt the ways out from their next step, but PlanHunt reads who hunted on their last step,
     // which was a hold: left to that, they hunt their own guess for a step (and say they have no slot) before the plan
     // takes them the frame after. So those whose next step is a hunt (out of sight, past the grace, not drawing:
     // AggroState.FixedTick's way to HuntGuess) are handed to this frame's PlanHunt.
-    private void CatchUpCover(Fight fight)
+    private void CatchUpHolds(Fight fight)
     {
         _released.Clear();
         foreach (EnemyController member in fight.MemberList)
         {
-            if (member == null || !member.Cover.CatchUp()) continue;
+            if (member == null || !member.Hold.CatchUp()) continue;
             if (member.Vision.CanTrackPlayer() || member.Awareness.InGlimpseGrace || member.Aggro.Drawing) continue;
             _released.Add(member);
         }
@@ -668,7 +614,15 @@ public class FightBoard
     private static bool AnyHolding(Fight fight)
     {
         foreach (EnemyController member in fight.MemberList)
-            if (InAggro(member) && member.Cover.Holding) return true;
+            if (InAggro(member) && member.Hold.Holding) return true;
+        return false;
+    }
+
+    // Someone in Aggro knows of the hold and is still in their pause to take it up (EnemyHold.HoldPending).
+    private static bool AnyPending(Fight fight)
+    {
+        foreach (EnemyController member in fight.MemberList)
+            if (InAggro(member) && member.Hold.HoldPending) return true;
         return false;
     }
 
@@ -687,7 +641,7 @@ public class FightBoard
         return any;
     }
 
-    // Holders who let go of a pocket this frame (CatchUpCover), whose next step is a hunt: PlanHunt counts them as hunters now.
+    // Holders who let go of a pocket this frame (CatchUpHolds), whose next step is a hunt: PlanHunt counts them as hunters now.
     private readonly List<EnemyController> _released = new();
 
     private readonly List<EnemyController> _hunters = new();
@@ -713,12 +667,12 @@ public class FightBoard
         foreach (EnemyController member in fight.MemberList)
         {
             if (member == null || member.CurrentState is not AggroState) continue;
-            // Let go of a pocket this frame (CatchUpCover, just before): their next step is a hunt, though their last was a hold.
+            // Let go of a pocket this frame (CatchUpHolds, just before): their next step is a hunt, though their last was a hold.
             if (!member.Aggro.HuntingOutOfSight && !_released.Contains(member)) continue;
             // Holding the place she went down: they hunt nothing. On the frame they take up a hold their last step was
             // still a hunt, so the flag alone would plan them once more. Only those actually holding: one who knows of
             // the pocket but whose pause hasn't run out is still hunting, and keeps their slot until it does.
-            if (member.Cover.Holding) continue;
+            if (member.Hold.Holding) continue;
             // Off every walkable floor (up on a tall prop they were thrown onto, say): they can't walk anywhere, so a slot
             // would only be a way out nobody covers. Measured as "far", one was handed the way she was running and kept it
             // while the two who could walk took side doors, and she was lost in the room she ran into. Left out, they free
@@ -805,9 +759,7 @@ public class FightBoard
             // The one place a claim is guaranteed to go with its owner, whichever way they left (dead, grabbed,
             // destroyed). A destroyed key is still the same dictionary key.
             fight.Release(member);
-            fight.ReleaseCover(member);
             fight.ReleaseSlot(member);
-            fight.LoseRole(member);
             if (member == null) continue;   // destroyed: nothing more to clear
             member.Fight = null;
             DebugLog.Info($"{member.name} leaves {fight}.", _intel);

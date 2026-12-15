@@ -2,9 +2,9 @@ using UnityEngine;
 
 /// <summary>
 /// A fighter's own side of a firing spot they claimed in their fight (FiringSpots): where it is, whether they stand on it, and
-/// how near counts as there. AggroState holds one round Ruby and EnemyCover one round a pocket when they have no cover, so
-/// a fighter arrives, is shoved off and lets go of a spot by the same rules round either. The walk itself stays with the
-/// caller, which knows where to face on the way.
+/// how near counts as there. AggroState holds one round Ruby, so a fighter arrives, is shoved off and lets go of a spot by
+/// these rules; EnemyHold reads Reach for how near the check's lead must get to where she went down. The walk itself stays
+/// with the caller, which knows where to face on the way.
 /// </summary>
 public sealed class HeldSpot
 {

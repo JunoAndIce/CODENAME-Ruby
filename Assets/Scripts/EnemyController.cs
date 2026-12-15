@@ -62,20 +62,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     [Tooltip("The least distance between two fighters' firing spots, in metres, measured flat. Each armed enemy in a fight claims a spot of their own round Ruby and nobody else takes one this close to it. Also how far past their band Ruby moves before they pick again (half of it).")]
     [FormerlySerializedAs("_squadSpacing")] [SerializeField, Min(0.5f)] private float _spotSpacing = 2f;
-    [Tooltip("How fast they walk between cover spots, and to a firing spot when they have no cover, as a share of Patrol Speed: slow, gun up on where Ruby went down. 1 is Patrol Speed itself.")]
+    [Tooltip("How fast they move while they hold the place Ruby went down, as a share of Patrol Speed: closing in on it, and the lead's walk to check it. Slow, gun up on it, so she sees them coming. 1 is Patrol Speed itself.")]
     [SerializeField, Range(0.1f, 1f)] private float _coverMoveFactor = 0.6f;
-    [Tooltip("How far, in metres, they step to one side of tall cover to see round it (and back to reload). Low cover, which they see over, needs no step.")]
-    [SerializeField, Min(0.25f)] private float _peekStep = 1f;
-    [Tooltip("Set per character model. How steadily they watch a hidden Ruby: 1 never looks away.")]
-    [SerializeField, Range(0f, 1f)] private float _discipline = 0.5f;
-    [Tooltip("A stand-in until Discipline is set per character model: on, each enemy draws their Discipline at random (0 to 1) when the level starts, replacing the value above, logged and shown here in Play. Off, the value above holds.")]
-    [SerializeField] private bool _randomDiscipline = true;
-    [Tooltip("The lone Watcher's patience, in seconds: with no sign of Ruby (a sighting, or a noise of hers: her shot, her whip landing, an impact she causes; never the officers' own fire) for this long, they walk cover to cover, slowly, to a spot that sees the ground nobody has seen, still in the far half of their gun's band. A careful look from range, never a charge. Keep it shorter than Hold Time (on Intel), or the hold gives up before they look.")]
-    [SerializeField, Min(1f)] private float _coverPatience = 8f;
-    [Tooltip("The double peek, for a pair who can't pinch the pocket: seconds both must have stood in cover, holding her down, before the Charger rushes the corner. Read from the Charger.")]
-    [SerializeField, Min(0f)] private float _pinTime = 2f;
-    [Tooltip("The double peek: seconds after the Charger reaches the corner before the Coverer steps out to their own peek, so Ruby turning on the Charger shows herself to the Coverer. Read from the Coverer.")]
-    [SerializeField, Min(0f)] private float _peekDelay = 0.5f;
 
     [Header("Suspicion")]
     [Tooltip("A disturbance within this distance of where Ruby was last reported is searched for as an attack, not a problem, while that report is recent (Attack Near Time). Measured flat, in metres.")]
@@ -277,8 +265,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public EnemyBodyState BodyState { get; private set; }
     /// <summary>The beat they roll through between states (EnemyBeat): cancelled on every change of state.</summary>
     public EnemyBeat Beat { get; private set; }
-    /// <summary>Their part in holding the place Ruby went down behind cover, while their fight holds one (EnemyCover).</summary>
-    internal EnemyCover Cover { get; private set; }
+    /// <summary>Their part in holding the place Ruby went down behind cover, while their fight holds one (EnemyHold).</summary>
+    internal EnemyHold Hold { get; private set; }
 
     /// <summary>The state they were in before the last change: whether Aggro and Searching start a beat depends on it.</summary>
     internal IState PreviousState { get; private set; }
@@ -322,13 +310,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         Awareness = new EnemyAwareness(this);
         BodyState = new EnemyBodyState(this);
         Beat = new EnemyBeat(this);
-        Cover = new EnemyCover(this);
-        // Written to the serialized field, so the Inspector shows the drawn value in Play rather than the one it replaced.
-        if (_randomDiscipline)
-        {
-            _discipline = Random.value;
-            DebugLog.Info($"{name} draws Discipline {_discipline:0.00} at random (Random Discipline is on).", this);
-        }
+        Hold = new EnemyHold(this);
 
         if (!TryGetComponent(out IRagdollBody ragdoll))
             Debug.LogError($"{name} has no IRagdollBody — it cannot be thrown.", this);
@@ -400,16 +382,15 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     }
 
     // The "!" tells her what a hold means for her (the user, 2026-12-14): green over everyone holding a pocket, blue over the
-    // pair who will come for it: the pinch's Flankers, and the double peek's Charger and Coverer. Null keeps the state's own colour. HoldsPocket, not Holding: one whose
-    // pocket was found empty is about to search and holds nothing.
+    // lead who is coming to check it. Null keeps the state's own colour. HoldsPocket, not Holding: one whose pocket was found
+    // empty is about to search and holds nothing.
     private static readonly Color HoldMarkColour = new(0.25f, 0.95f, 0.35f);
-    private static readonly Color FlankMarkColour = new(0.3f, 0.55f, 1f);
+    private static readonly Color LeadMarkColour = new(0.3f, 0.55f, 1f);
 
     private Color? MarkColour()
     {
-        if (Cover == null || !Cover.HoldsPocket) return null;
-        CoverRole role = Fight != null ? Fight.RoleOf(this) : CoverRole.None;
-        return role is CoverRole.Flanker or CoverRole.Charger or CoverRole.Coverer ? FlankMarkColour : HoldMarkColour;
+        if (Hold == null || !Hold.HoldsPocket) return null;
+        return Fight != null && Fight.Checker == this ? LeadMarkColour : HoldMarkColour;
     }
 
     private void OnEnable() => Health.OnDamaged += HandleDamaged;
@@ -584,11 +565,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     public float SpotSpacing => _spotSpacing;
     public float CoverMoveFactor => _coverMoveFactor;
-    public float PeekStep => _peekStep;
-    public float Discipline => _discipline;
-    public float CoverPatience => _coverPatience;
-    public float PinTime => _pinTime;
-    public float PeekDelay => _peekDelay;
 
     /// <summary>
     /// Provoked to their limit and sent after Ruby (EnemyReactions.GoAfterRed), they have not yet had her in
@@ -609,7 +585,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         return Fight != null && Fight.TryGetClaim(this, out spot);
     }
 
-    /// <summary>What their firing spot was picked round (Ruby, her last seen place or a pocket), for the gizmo. False with none.</summary>
+    /// <summary>What their firing spot was picked round (Ruby, or her last seen place), for the gizmo. False with none.</summary>
     public bool TryGetFiringCentre(out Vector3 centre)
     {
         centre = default;
@@ -657,7 +633,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     /// <summary>
     /// CanSeeSpot as if they stood at `stand`: whether ground they could walk to has the spot in sight. `stand` may be
     /// their pivot or a point on the floor (a grid cell's centre, at floor height), so the eye goes at their own eye's
-    /// height, as FiringSpots and CoverSpots place it, never `_eyeHeight` above `stand`: from a floor point that put the
+    /// height, as FiringSpots places it, never `_eyeHeight` above `stand`: from a floor point that put the
     /// eye half a metre off the ground, under a table's top, and a gun on the armory table was "cut off (behind a wall)".
     /// </summary>
     internal bool CanSeeSpotFrom(Vector3 stand, Vector3 point)

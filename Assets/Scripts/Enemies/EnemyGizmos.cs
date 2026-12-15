@@ -102,80 +102,40 @@ internal static class EnemyGizmos
             Gizmos.DrawWireSphere(enemy.transform.position, enemy.RearmRadius);
         }
 
-        // Holding the place Ruby went down (EnemyCover): a line from their eyes to where their gun is kept, the pocket.
-        if (Application.isPlaying && enemy.Cover != null && enemy.Cover.Holding && enemy.Cover.Aims)
+        // Holding the place Ruby went down (EnemyHold): a line from their eyes to where their gun is kept, the pocket.
+        if (Application.isPlaying && enemy.Hold != null && enemy.Hold.Holding && enemy.Hold.Aims)
         {
             Gizmos.color = new Color(1f, 0.3f, 0.8f);
-            Gizmos.DrawLine(eye, enemy.Cover.AimPoint);
-            Gizmos.DrawWireSphere(enemy.Cover.AimPoint, 0.2f);
+            Gizmos.DrawLine(eye, enemy.Hold.AimPoint);
+            Gizmos.DrawWireSphere(enemy.Hold.AimPoint, 0.2f);
         }
 
-        // Looking away from the pocket (their Discipline): where they turn to, in yellow, while it lasts. The pink line above is
-        // gone then (the gun is down), and the pocket's exits grey where nobody else watches them (Intel's overlay).
-        if (Application.isPlaying && enemy.Cover != null && enemy.Cover.LookingAway)
+        // Where they stopped closing in (a filled square), or, leading the check, an X where they walk to look and their way
+        // there, labelled with how it stands: so a hold reads at a glance, who stands where and who goes to look.
+        if (Application.isPlaying && enemy.Hold != null && enemy.Hold.Holding)
         {
-            Gizmos.color = Color.yellow;
-            Gizmos.DrawLine(eye, enemy.Cover.LookPoint);
-            Gizmos.DrawWireSphere(enemy.Cover.LookPoint, 0.25f);
-#if UNITY_EDITOR
-            UnityEditor.Handles.Label(eye + Vector3.up * 0.5f, "looking away");
-#endif
-        }
-
-        // Their cover round the pocket (CoverSpots): where they stand (a filled square) and where they watch from (hollow; the
-        // same spot for low cover, which they see over), a line between, and one to the spot they walk to. No cover is a
-        // rule, not a fault, so it is marked, and their firing spot (below) shows where they hold instead.
-        if (Application.isPlaying && enemy.Cover != null && enemy.Cover.Holding)
-        {
-            if (enemy.Cover.TryGetSpot(out CoverSpot cover))
+            if (enemy.Hold.TryGetStopSpot(out Vector3 stop))
             {
-                Vector3 stand = cover.Stand + Vector3.up * 0.05f;
-                Vector3 peek = cover.Peek + Vector3.up * 0.05f;
-                Gizmos.color = cover.Low ? new Color(0.3f, 0.9f, 1f) : new Color(0.2f, 0.6f, 1f);
-                Gizmos.DrawCube(stand, new Vector3(0.45f, 0.1f, 0.45f));
-                Gizmos.DrawWireCube(peek, new Vector3(0.6f, 0.1f, 0.6f));
-                Gizmos.DrawLine(stand, peek);
-                Gizmos.DrawLine(enemy.transform.position, stand);
+                Gizmos.color = new Color(1f, 0.3f, 0.8f);
+                Gizmos.DrawCube(stop + Vector3.up * 0.05f, new Vector3(0.45f, 0.1f, 0.45f));
             }
-            if (enemy.Cover.NoCover)
+            if (enemy.Hold.TryGetCheckSpot(out Vector3 check))
             {
-#if UNITY_EDITOR
-                UnityEditor.Handles.Label(enemy.transform.position + Vector3.up * 1.2f, "no cover");
-#endif
-            }
-
-            // Their role in the hold (the fight's CoverRoles deal), what they fire at while holding her down, and the side an extra
-            // Holder was asked to cover (a line out from the pocket's centre, where it asked for cover).
-            CoverRole role = enemy.Fight != null ? enemy.Fight.RoleOf(enemy) : CoverRole.None;
-#if UNITY_EDITOR
-            UnityEditor.Handles.Label(enemy.transform.position + Vector3.up * 1.6f, $"{role}{(enemy.Cover.Suppressing ? ", suppressing" : "")}{(enemy.Cover.NoLook ? ", no cover so no new look" : "")}");
-#endif
-            if (enemy.Cover.Suppressing)
-            {
-                Gizmos.color = new Color(1f, 0.4f, 0.1f);
-                Gizmos.DrawLine(eye, enemy.Cover.SuppressPoint);
-                Gizmos.DrawWireSphere(enemy.Cover.SuppressPoint, 0.15f);
-            }
-            // The Charger's corner (the double peek): an X where they rush to, and their way there.
-            if (enemy.Cover.TryGetCorner(out Vector3 corner))
-            {
-                Gizmos.color = new Color(1f, 0.15f, 0.15f);
-                Vector3 c = corner + Vector3.up * 0.1f;
+                Gizmos.color = new Color(0.3f, 0.55f, 1f);
+                Vector3 c = check + Vector3.up * 0.1f;
                 Gizmos.DrawLine(c + new Vector3(-0.3f, 0f, -0.3f), c + new Vector3(0.3f, 0f, 0.3f));
                 Gizmos.DrawLine(c + new Vector3(-0.3f, 0f, 0.3f), c + new Vector3(0.3f, 0f, -0.3f));
                 Gizmos.DrawLine(enemy.transform.position + Vector3.up * 0.1f, c);
             }
-            if (enemy.Fight != null && enemy.Fight.Pocket != null && enemy.Fight.TryGetBearing(enemy, out float bearing))
-            {
-                Vector3 centre = enemy.Fight.Pocket.Centre + Vector3.up * 0.1f;
-                float radians = bearing * Mathf.Deg2Rad;
-                Gizmos.color = new Color(0.6f, 0.4f, 1f);
-                Gizmos.DrawLine(centre, centre + new Vector3(Mathf.Cos(radians), 0f, Mathf.Sin(radians)) * 3f);
-            }
+#if UNITY_EDITOR
+            if (enemy.Fight != null && enemy.Fight.Checker == enemy)
+                UnityEditor.Handles.Label(enemy.transform.position + Vector3.up * 1.6f, enemy.Hold.LeadFailed ? "lead: can't get there" : enemy.Hold.AtSpot ? "lead: looking" : "lead: walking in");
+#endif
         }
 
-        // The firing spot they have claimed in their fight, and the way they'd walk to it.
-        if (Application.isPlaying && enemy.TryGetFiringSpot(out Vector3 firingSpot))
+        // The firing spot they have claimed in their fight, and the way they'd walk to it. Not while they hold: their claim then
+        // is where they stopped closing in, drawn above, and no band was picked round it.
+        if (Application.isPlaying && !(enemy.Hold != null && enemy.Hold.Holding) && enemy.TryGetFiringSpot(out Vector3 firingSpot))
         {
             Gizmos.color = Color.yellow;
             Gizmos.DrawWireSphere(firingSpot, 0.4f);

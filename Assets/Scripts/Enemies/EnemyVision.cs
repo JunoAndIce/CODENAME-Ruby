@@ -7,7 +7,7 @@ public enum SightLoss
     Blocked,         // no clear line (SightBlocker names what's in the way)
     TooFar,          // past View Range
     OutOfView,       // out of their cone and close circle, and not tracked within the glimpse grace
-    OutOfHoldCone,   // holding a pocket, she is out of their cone (looking away, or behind them)
+    OutOfHoldCone,   // holding a pocket, she is out of their cone (turned to a noise, or behind them)
     ProvokedUnseen,  // provoked and still blind to her until they lay eyes on her
 }
 
@@ -146,7 +146,7 @@ public class EnemyVision
     /// <summary>
     /// Why CanTrackPlayer is false, for the "lost sight" line, checked in its order: provoked and unseen, then FightSees' own
     /// reason (blocked, too far, out of view), then a holder's cone. None while they have her. All three gates are asked here:
-    /// FightSees' reason alone went stale when a later gate failed, and the line named an old blocker for a holder looking away.
+    /// FightSees' reason alone went stale when a later gate failed, and the line named an old blocker for a holder turned from her.
     /// </summary>
     public SightLoss FightLoss
     {
@@ -186,14 +186,13 @@ public class EnemyVision
     }
 
     /// <summary>
-    /// Holding the place she hid, their eyes are where they face and not all round: one looking away (EnemyCover.LookingAway,
-    /// the user: "some should [take their eyes off her]") really isn't looking, and a clear line to her behind them is no
-    /// sight. With the all-round sight Aggro gives, discipline would have been a gap in a watch that has none. True when
-    /// they hold no pocket (the search that follows one found empty included), so the hunt keeps the sight it always had.
+    /// Holding the place she hid, their eyes are where they face and not all round: one turned to a noise or walking in
+    /// isn't looking behind them, and a clear line to her there is no sight. True when they hold no pocket (the search
+    /// that follows one found empty included), so the hunt keeps the sight it always had.
     /// </summary>
     private bool FacingHerWhileHolding()
     {
-        if (_enemy.Cover == null || !_enemy.Cover.HoldsPocket) return true;
+        if (_enemy.Hold == null || !_enemy.Hold.HoldsPocket) return true;
         return _enemy.Player != null && InCone(_enemy.Player.transform.position);
     }
 

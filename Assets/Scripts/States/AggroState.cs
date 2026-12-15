@@ -11,10 +11,10 @@ using UnityEngine;
 /// own sight of her, or a fight mate's), not counting their walk there, so each searches in their own time after
 /// arriving; or at once with nothing to go on. The table then sends them to search.
 /// When their fight holds the place she ducked behind cover (FightBoard, HidingPocket) they hold it instead
-/// (EnemyCover): Lose Sight Time waits, and while they hold it LostPlayer flips only when the fight finds it empty
-/// (they search). The hold also ends without a search, back to this hunt with Lose Sight Time counting again: on Hold
-/// Time, when she's seen in the open, or when a new vanish runs on or can't be held. Each officer takes up a hold after
-/// a pause of their own (EnemyCover.CatchUp) and leaves one, to hunt or to search, at once.
+/// (EnemyHold): Lose Sight Time waits, and while they hold it LostPlayer flips only when the fight finds it empty or
+/// the check finds nothing (they search). The hold also ends without a search, back to this hunt with Lose Sight Time
+/// counting again: when she's seen in the open, heard away from it, or when a new vanish runs on or can't be held.
+/// Each enemy takes up a hold after a pause of their own (EnemyHold.CatchUp) and leaves one, to hunt or to search, at once.
 /// Covering a way out of where she vanished while a fight mate has her, they face where she is and hold their gun
 /// on it, not the outward look round; the outward look comes back once nobody has her.
 /// Every read of sight here is EnemyVision.CanTrackPlayer, never CanSeePlayer: a provoked enemy who hasn't
@@ -92,9 +92,9 @@ public class AggroState : EnemyStateBase
         {
             if (Enemy.Vision.InContactWithPlayer()) return false;
             // Holding the place she went down behind cover: she isn't lost while they hold it, only once the fight has
-            // found it empty. Their cover is caught up in FightBoard's advance this frame, from this frame's fight,
+            // found it empty (the check marks it so too). Their hold is caught up in FightBoard's advance this frame, from this frame's fight,
             // before the table reads it.
-            if (Enemy.Cover.Holding) return Enemy.Cover.Searching;
+            if (Enemy.Hold.Holding) return Enemy.Hold.Searching;
             // A fight mate with her in contact keeps the whole fight going: they stay in, hunting what they
             // are told, instead of a member behind a wall giving up while another has her.
             if (MateInContact()) return false;
@@ -108,14 +108,14 @@ public class AggroState : EnemyStateBase
     // The fight hasn't settled what comes next for them: someone in it has only just lost her (in the glimpse grace, or with
     // their call-out still to come), the fight hasn't yet decided whether to hold the newest sighting a member in Aggro knows
     // of (FightBoard.DecidePocket, in Intel's advance at the start of a later frame), or they have a hold still to take up
-    // after their own reaction pause (EnemyCover.HoldPending). A member already standing at their place (a guess a step away,
+    // after their own reaction pause (EnemyHold.HoldPending). A member already standing at their place (a guess a step away,
     // a way out beside them) would otherwise search before the fight could hold the crate she ducked behind; meanwhile the
     // arrival waits, and Lose Sight Time counts on as before. Read from the fight's own state, never a frame count: one
     // frame's hold-over depended on which officer updated first, and ran out inside the reaction pause (review, 2026-12-11).
     // The sightings are those DecidePocket weighs, so every one of them ends up decided and nobody waits for good.
     private bool FightStillDeciding()
     {
-        if (Enemy.Cover.HoldPending) return true;
+        if (Enemy.Hold.HoldPending) return true;
         Fight fight = Enemy.Fight;
         if (fight == null) return false;
         // A fight on no floor decides no hold at all (FightBoard skips HoldPocket), so nothing below would ever be decided
@@ -231,7 +231,7 @@ public class AggroState : EnemyStateBase
         _facingHer = false;
         _wasFacingHer = false;
         _turningOut = false;
-        Enemy.Cover.Reset();
+        Enemy.Hold.Reset();
         // Rearm hands back through here, so a re-join is a no-op that keeps their place. With no Intel
         // they fight alone, as already reported at Start.
         if (Enemy.Intel != null) Enemy.Intel.Join(Enemy);
@@ -280,9 +280,9 @@ public class AggroState : EnemyStateBase
         // Read before the cover is reset: a holder's LostPlayer is their cover's (found empty), and a reset cover would
         // read as not lost.
         bool lost = LostPlayer;
-        bool foundEmpty = Enemy.Cover.Searching;
-        HidingPocket heldPocket = Enemy.Cover.Pocket;
-        Enemy.Cover.Reset();
+        bool foundEmpty = Enemy.Hold.Searching;
+        HidingPocket heldPocket = Enemy.Hold.Pocket;
+        Enemy.Hold.Reset();
         if (lost)
         {
             // The newest fact is the pocket's V (or a newer fact within reach of it), so the search below already
@@ -326,7 +326,7 @@ public class AggroState : EnemyStateBase
                 SightLoss.Blocked => $"blocked by {(Enemy.Vision.SightBlocker != null ? Enemy.Vision.SightBlocker.name : "something")}",
                 SightLoss.TooFar => $"farther than View Range ({Enemy.ViewRange:0.#} m)",
                 SightLoss.OutOfView => "out of their view, and they hadn't kept track of her",
-                SightLoss.OutOfHoldCone => "out of their cone while they hold where she hid (looking away, or she's behind them)",
+                SightLoss.OutOfHoldCone => "out of their cone while they hold where she hid (turned away, or she's behind them)",
                 SightLoss.ProvokedUnseen => "provoked, and they haven't laid eyes on her yet",
                 _ => $"for no reason sight can name ({loss}): a bug, since CanTrackPlayer is false",
             };
@@ -353,7 +353,7 @@ public class AggroState : EnemyStateBase
             _loggedRunLimit = false;
             _arrivedClear = false;
         }
-        else if (!Enemy.Cover.Holding && !OnHuntWalk()) _lostTimer += Time.deltaTime;
+        else if (!Enemy.Hold.Holding && !OnHuntWalk()) _lostTimer += Time.deltaTime;
     }
 
     // They don't give up on the way (spec: "They don't give up on the way"; for everyone since the user's ruling of
@@ -415,15 +415,15 @@ public class AggroState : EnemyStateBase
 
         bool inSight = Enemy.Vision.CanTrackPlayer();
         // Holding the place she went down behind cover (the fight decided it in Intel's advance): no firing spot, no
-        // hunt, no walking to a guess. Their EnemyCover keeps them on the pocket, and the gun fires at her if she pops
+        // hunt, no walking to a guess. Their EnemyHold keeps them on the pocket, and the gun fires at her if she pops
         // out within reach of it, from where they are, so nobody shuffles out of place for a glimpse.
-        if (Enemy.Cover.Holding)
+        if (Enemy.Hold.Holding)
         {
             ReleaseSpot();
             _looking = false;
             _arrivedClear = false;
             _heading = Vector3.zero;   // the way they walked before the hold isn't the way on from the pocket
-            Enemy.Cover.FixedTick(inSight);
+            Enemy.Hold.FixedTick(inSight);
             HoldShoot(inSight);
             return;
         }
@@ -704,7 +704,7 @@ public class AggroState : EnemyStateBase
     // FixedTick holds their gun on it, within range, instead of sweeping the way out. Where she is now, read from the
     // mate's live sight: the spec shares a fight mate's contact (it keeps the whole fight going), and 2A says "where she
     // is". The call-outs and the pool they would otherwise go by step about once a second, so the turn stepped with
-    // them. They keep their slot: nobody moves for this, and getting a line on her is EnemyCover's job. Turned at Turn
+    // them. They keep their slot: nobody moves for this, and getting a line on her is their own sight's job. Turned at Turn
     // Speed, so a mate's contact starting doesn't snap them round. False once nobody has her, and the outward look comes
     // back. FixedTick has already stood them still if she has no transform.
     private bool FaceHerFromSlot(HuntSlot slot)
@@ -838,12 +838,9 @@ public class AggroState : EnemyStateBase
         if (!FireAtHer()) Enemy.Arms.Lower();
     }
 
-    // Holding a pocket (EnemyCover): at her when they have her, as Shoot fires; else, holding her down (Cover.Suppressing: a
-    // Watcher or a Holder at their cover's watch point), fire at the pocket's exit nearest them, raised to her muzzle height, so
-    // the bullets strike the cover; otherwise the gun held on the pocket, never on where she really is behind the crate. Within
-    // range only, as everywhere in the hunt: beyond it the gun stays down. Suppressing is a second fire path beside Shoot's, not a
-    // change to it: Shoot fires at her real position, and this at a point while she is unseen. Firing stays "shooting at her", so
-    // the stance, the draw and anything else reading it don't take suppression for a shot at her; Aiming is true meanwhile.
+    // Holding a pocket (EnemyHold): at her when they have her, as Shoot fires; otherwise the gun held on the pocket, never
+    // fired (spec 2026-12-15-simple-hold: nobody fires at a place where they can't see her), and never on where she really
+    // is behind the crate. Within range only, as everywhere in the hunt: beyond it the gun stays down.
     private void HoldShoot(bool inSight)
     {
         Firing = false;
@@ -851,28 +848,11 @@ public class AggroState : EnemyStateBase
         if (!Enemy.IsArmed) return;
         if (LowerForReload()) return;
         if (inSight && FireAtHer()) return;
-        if (!inSight && SuppressAtPocket()) return;
 
-        AimPoint = Enemy.Cover.AimPoint;
-        Aiming = Enemy.Cover.Aims && Enemy.Arms.InRange(AimPoint);
+        AimPoint = Enemy.Hold.AimPoint;
+        Aiming = Enemy.Hold.Aims && Enemy.Arms.InRange(AimPoint);
         if (Aiming) Enemy.Arms.AimAt(AimPoint);
         else Enemy.Arms.Lower();
-    }
-
-    // Not tracking her, holding her down: aim and fire at the pocket's exit, in range, never reloading (HoldShoot has checked) and only while
-    // Ruby is on her feet: knocked down or dead behind the crate, nobody keeps shooting it. False,
-    // with nothing aimed, otherwise; the caller holds the gun on the pocket as before. Armed only: the caller checks.
-    private bool SuppressAtPocket()
-    {
-        if (!Enemy.Cover.Suppressing || !Enemy.PlayerIsUp) return false;
-        Vector3 point = Enemy.Cover.SuppressPoint;
-        if (!Enemy.Arms.InRange(point)) return false;
-
-        AimPoint = point;
-        Aiming = true;
-        Enemy.Arms.AimAt(point);
-        if (Planted) Enemy.Arms.TryFireAt(point);
-        return true;
     }
 
     // Covering a way out while a mate has her (FaceHerFromSlot): the gun held on where the mate sees her, never fired
@@ -922,7 +902,7 @@ public class AggroState : EnemyStateBase
     // The gun would shoot her now if they stood still: armed, ready (cooldown, rounds, no reload) and FireAtHer's tests.
     private bool ShotDue() => Enemy.IsArmed && Enemy.Arms.Ready && CanFireAtHer();
 
-    // Stood still for Plant Time: every shot they fire waits for it, at her (FireAtHer) and at a pocket (SuppressAtPocket).
-    // Holding a pocket nothing stops them for it, since EnemyCover owns their feet there: they fire once they stand.
+    // Stood still for Plant Time: every shot they fire waits for it (FireAtHer). Holding a pocket nothing stops them for
+    // it, since EnemyHold owns their feet there: they fire once they stand.
     private bool Planted => _stoodFor >= Enemy.PlantTime;
 }
