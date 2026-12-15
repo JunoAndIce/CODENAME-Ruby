@@ -212,6 +212,8 @@ public class Fight
         if (Pocket != null) pocket.ContinueHold(Pocket);
         Pocket = pocket;
         PocketFoundEmpty = false;
+        // A fresh sighting is fresher than a noise heard before it: a stale wish must not start a check at once.
+        NoiseStart = null;
         _barred.Clear();
     }
 

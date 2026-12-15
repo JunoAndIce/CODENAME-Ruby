@@ -144,7 +144,9 @@ public class FightBoard
 
         if (farHearer != null && !contact)
         {
-            DebugLog.Info($"{farHearer.name} hears Ruby at {farHer}, farther than {reach:0.#} m from where she went down, {fight.Pocket.Fact.Position}, and in another room: she has left it, and {fight} stops holding it.", _intel);
+            Room factRoom = _intel.RoomAt(fight.Pocket.Fact.Position);
+            string elsewhere = factRoom != null ? $"in another room than {factRoom.name}, where she went down" : "and where she went down is in no room";
+            DebugLog.Info($"{farHearer.name} hears Ruby at {farHer}, beyond {reach:0.#} m from where she went down, {fight.Pocket.Fact.Position}, {elsewhere}: she has left it, and {fight} stops holding it.", _intel);
             ReleasePocket(fight);
         }
         else if (nearHearer != null && !contact && !fight.PocketFoundEmpty)

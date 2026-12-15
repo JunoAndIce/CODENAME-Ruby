@@ -141,11 +141,11 @@ public class EnemyHold
     /// face it for Noise Face Time, then go back to watching. Hearing it is no notice of her: what they do about it is the
     /// stimulus map's business, as for any hearer. her is where the sound places Ruby herself, for her gunshot or whip
     /// (what Hear teaches them as Heard), and null for an impact, which lands where the thing fell, not where she stands:
-    /// the board judges it against the pocket (near: the check goes in; elsewhere: the hold ends). Nothing unless they hold the pocket (HoldsPocket).
+    /// the board judges it against the pocket (near: the check goes in; elsewhere: the hold ends). Nothing unless they hold the pocket (HoldsPocket) or are in their pause to take it up (HoldPending): a noise of hers near the hold sends someone in whoever hears it.
     /// </summary>
     public void OnNoise(Vector3 at, Vector3? her)
     {
-        if (!HoldsPocket) return;
+        if (!HoldsPocket && !HoldPending) return;
         // A placed noise isn't overwritten by an unplaced one before the board takes it: the shot that told where she is still counts.
         if (!_noiseUnreported) _noisePlaced = false;
         if (her.HasValue)
@@ -157,8 +157,9 @@ public class EnemyHold
         _noiseAt = at;
         _noiseUntil = Time.time + NoiseFaceTime;
         // Once per enemy per hold: Hear already says each stimulus, and her revolver repeats.
-        if (_noiseHold == _pocket.HoldId) return;
-        _noiseHold = _pocket.HoldId;
+        int hold = HoldsPocket ? _pocket.HoldId : _pendingHold;
+        if (_noiseHold == hold) return;
+        _noiseHold = hold;
         DebugLog.Info($"{_enemy.name} hears Ruby at {at}: they face it for {NoiseFaceTime:0.#} s, then watch the pocket again (said once per enemy per hold).", _enemy);
     }
 
