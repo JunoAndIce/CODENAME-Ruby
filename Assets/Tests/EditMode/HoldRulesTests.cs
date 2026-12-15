@@ -56,4 +56,16 @@ public class HoldRulesTests
         Assert.IsFalse(HoldRules.ActsOnHold(false, true, true, true, true));
     [Test] public void LeavingAggroEndsAHoldTakenUp() =>
         Assert.IsFalse(HoldRules.ActsOnHold(true, false, true, true, true));
+
+    // ClosedIn(holders, closedIn, anyPending, lastClosedIn, now, beat)
+    [Test] public void AllClosedInABeatAgoSendsTheCheck() =>
+        Assert.IsTrue(HoldRules.ClosedIn(3, 3, false, 10f, 11f, 1f));
+    [Test] public void TheLastToCloseInHoldsItForTheBeat() =>
+        Assert.IsFalse(HoldRules.ClosedIn(3, 3, false, 10f, 10.5f, 1f));
+    [Test] public void OneStillWalkingHoldsItBack() =>
+        Assert.IsFalse(HoldRules.ClosedIn(3, 2, false, 10f, 20f, 1f));
+    [Test] public void OneStillInTheirPauseHoldsItBack() =>
+        Assert.IsFalse(HoldRules.ClosedIn(2, 2, true, 10f, 20f, 1f));
+    [Test] public void NobodyHoldingIsNotClosedIn() =>
+        Assert.IsFalse(HoldRules.ClosedIn(0, 0, false, 0f, 20f, 1f));
 }

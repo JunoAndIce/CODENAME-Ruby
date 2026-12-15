@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// The hold's pure decisions (spec 2026-12-15-simple-hold), apart from the board so they can be tested on their own:
-/// who acts on the hold, who leads the check when Hold Time runs out, how a running check stands, and whether a noise of hers is near the hold. FightBoard gathers what they need from
+/// who acts on the hold, when the hold has closed in, who leads the check, how a running check stands, and whether a noise of hers is near the hold. FightBoard gathers what they need from
 /// the members and acts on the answer.
 /// </summary>
 public static class HoldRules
@@ -44,6 +44,15 @@ public static class HoldRules
     /// </summary>
     public static bool ActsOnHold(bool fightHolds, bool inAggro, bool knownByFact, bool takenUp, bool pendingIt) =>
         fightHolds && inAggro && (knownByFact || takenUp || pendingIt);
+
+    /// <summary>
+    /// Whether the hold has closed in, so the check goes in without waiting out Hold Time: someone holds, every holder has
+    /// stopped closing in (at Min Distance, behind a mate, or where their walk ended), nobody is still in their pause to
+    /// take the hold up, and the last to stop did so a beat ago. Without it, holders already within Min Distance of where
+    /// she went down stood on the spot the whole of Hold Time, and the lead then "walked" a few centimetres.
+    /// </summary>
+    public static bool ClosedIn(int holders, int closedIn, bool anyPending, float lastClosedIn, float now, float beat) =>
+        holders > 0 && closedIn == holders && !anyPending && now - lastClosedIn >= beat;
 
     /// <summary>
     /// Whether a noise that places her is near the pocket: within reach (flat distance) of where she went down, or in the

@@ -54,6 +54,7 @@ public class EnemyHold
     private bool _stopped;
     private Vector3 _stopSpot;
     private Vector3 _stopFor;
+    private float _stoppedAt;        // when they stopped, for the board's Close In Beat
     private int _walkEndHold = -1;   // HoldId the "walk in can't go on" line was said for: once per enemy per hold
     private int _unarmedHold = -1;
     private int _nearHold = -1;      // HoldId the "within Min Distance" line was said for: a re-flood makes the walk end here again
@@ -122,6 +123,16 @@ public class EnemyHold
     // The flags are for the check they were set in. A new check (even one that picks them again) hasn't been noticed by their
     // own tick yet, and reading the last one's "standing there" judged the pocket looked at with nobody walking to it. No check has id -1, which a non-lead's unset id would match: the >= 0 keeps that from reading as a check (their flags are false then anyway).
     private bool InLeadCheck => _leadCheck >= 0 && _enemy.Fight != null && _leadCheck == _enemy.Fight.CheckId;
+
+    /// <summary>
+    /// They hold the pocket, don't lead, and have stopped closing in (at Min Distance, behind a mate, or where their walk
+    /// ended), since `since`. The board sends the check in once every holder has, a Close In Beat after the last.
+    /// </summary>
+    public bool ClosedIn(out float since)
+    {
+        since = _stoppedAt;
+        return HoldsPocket && _stopped && !_leading;
+    }
 
     /// <summary>Where they stopped closing in, for the overlay. False while they walk, lead or hunt.</summary>
     public bool TryGetStopSpot(out Vector3 spot)
@@ -454,6 +465,7 @@ public class EnemyHold
     private void StopHere(Fight fight, Vector3 target)
     {
         _stopped = true;
+        _stoppedAt = Time.time;
         _stopSpot = _enemy.transform.position;
         _stopFor = target;
         fight?.Claim(_enemy, _stopSpot, target);

@@ -50,8 +50,10 @@ public class Intel : MonoBehaviour
     [SerializeField, Min(0.5f)] private float _pocketReach = 3f;
     [Tooltip("A fight holds only where Ruby hid, not where she ran on: moving when she vanished, with her heading within this many degrees of hidden ground that runs on past Pocket Reach, she ran on, and they cover the ways out instead of holding a corner she ran past. Behind a crate against a wall the hidden ground ahead of her ends, so she hid.")]
     [SerializeField, Range(0f, 90f)] private float _runOnAngle = 45f;
-    [Tooltip("How long a hold waits, in seconds, before one of them checks: once nobody in the fight has seen Ruby for this long, the holder with the shortest walk goes to look where she went down, slowly, and the hold waits on them. Nothing there, and they all search. Without it enemies who can't see into the pocket hold an empty crate for good. Only seeing her counts, and that ends the hold; a noise of hers near the hold starts the check at once instead (see Pocket Reach), and none restarts the count.")]
-    [SerializeField, Min(0.5f)] private float _holdTime = 14f;
+    [Tooltip("The longest a hold waits, in seconds, before one of them checks: once nobody in the fight has seen Ruby for this long, the holder with the shortest walk goes to look where she went down, slowly, and the hold waits on them. Nothing there, and they all search. Usually the check goes in sooner, once everyone holding has closed in (see Close In Beat); this is the cap for a close-in that takes long. Only seeing her counts, and that ends the hold; a noise of hers near the hold starts the check at once instead (see Pocket Reach), and none restarts the count.")]
+    [SerializeField, Min(0.5f)] private float _holdTime = 5f;
+    [Tooltip("Seconds after the last holder stops closing in (at their gun's Min Distance, behind a mate, or where their walk ended) before the one with the shortest walk goes in to check. A beat to take in the corner, not a wait: holders already close stood on the spot for the whole of Hold Time without it.")]
+    [SerializeField, Min(0f)] private float _closeInBeat = 1f;
 
     [Header("Debug")]
     [Tooltip("Draw how far each sound carried: the cells it reached, shaded by distance, against the plain circle its loudness would cover with no walls. Gizmos must be on.")]
@@ -109,6 +111,7 @@ public class Intel : MonoBehaviour
     public float PocketReach => _pocketReach;
     public float RunOnAngle => _runOnAngle;
     public float HoldTime => _holdTime;
+    public float CloseInBeat => _closeInBeat;
 
     /// <summary>
     /// The row for a kind at a point. False when no map has one (the default map warns once about a

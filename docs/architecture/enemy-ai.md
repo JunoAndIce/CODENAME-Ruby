@@ -543,9 +543,14 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
       **Elsewhere** she has left it: the hold ends (logged), and the hunt goes after the sound, her newest news. A noise never decides a hold from itself,
       and it **does not restart Hold Time**: holders turned to her shots and went on watching, each winding the clock back, and she could shoot from
       behind a crate for ever. Only seeing her counts as a sign. Not while someone has her in contact (the sighting ends the hold first).
-    - **Hold Time** (14 s, on `Intel`) only starts the check, below. No hold ends on the clock alone.
-  - **The check** (`FightBoard.RunCheck`, `HoldRules`, `EnemyHold.Lead`; spec 2026-12-15-simple-hold, 3). When Hold Time has run out since the fight's last sign of her
-    (`Fight.Unseen`: the board's record of the last contact, or the pocket's own sighting if newer) with ground still hidden, or at once on a near noise, one holder becomes the **lead**
+    - **Hold Time** (5 s, on `Intel`) is only the cap on the wait before the check, below. No hold ends on the clock alone.
+  - **The check** (`FightBoard.RunCheck`, `HoldRules`, `EnemyHold.Lead`; spec 2026-12-15-simple-hold, 3). With ground still hidden, the check starts
+    **once the hold has closed in**: every member in Aggro holding the pocket has stopped closing in (`EnemyHold.ClosedIn`: at Min Distance, behind a mate,
+    or where their walk ended), nobody is still in their pause, and **Close In Beat** (1 s, on `Intel`) has passed since the last of them stopped
+    (`HoldRules.ClosedIn`). Hold Time caps it for a close-in that takes long: once that long has passed since the fight's last sign of her
+    (`Fight.Unseen`: the board's record of the last contact, or the pocket's own sighting if newer), the check starts anyway. A near noise starts it at once. Without the
+    closed-in start, holders already inside Min Distance of where she went down stood on the spot for the whole Hold Time (14 s then), and the lead then
+    walked a few centimetres: a timer wait on the spot. Then one holder becomes the **lead**
     (`Fight.Checker`, `Fight.BeginCheck`): the shortest walk to the pocket by its own reach (`Fight.PocketReach`; cut off counts as longest; `HoldRules.PickLead`, ties to the lower index),
     among members in Aggro who hold it and aren't barred. The lead picks their **check spot** once (`PathGrid.NearestReachable` within Pocket Reach of where she went
     down, on ground their prop rule lets them reach: inside a prop, the ground beside it, so the walk never aims at the crate itself) and walks to it at Patrol Speed times Cover Move Factor, no spacing, facing it,

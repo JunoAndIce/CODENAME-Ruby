@@ -256,11 +256,16 @@ public class FightBoard
             }
         }
 
-        // A lead is wanted once Hold Time has run out, or at once on a noise of hers near the hold (HoldPocket); a replacement
-        // at once either way.
+        // A lead is wanted once every holder has closed in and a Close In Beat has passed, once Hold Time has run out (the
+        // cap on a long close-in), or at once on a noise of hers near the hold (HoldPocket); a replacement at once either way.
         string noiseStart = fight.NoiseStart;
-        if (!replacing && (fight.PocketFoundEmpty || (noiseStart == null && fight.Unseen(pocket) < _intel.HoldTime))) return;
-        string why = noiseStart ?? $"nobody has had a sign of Ruby for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}, and ground there is still hidden";
+        if (fight.PocketFoundEmpty && !replacing) return;
+        bool closedIn = !replacing && noiseStart == null && AllClosedIn(fight);
+        if (!replacing && noiseStart == null && !closedIn && fight.Unseen(pocket) < _intel.HoldTime) return;
+        string why = noiseStart
+            ?? (closedIn
+                ? $"everyone holding the pocket at {pocket.Fact.Position} has closed in on it and stood {_intel.CloseInBeat:0.#} s (Close In Beat), and ground there is still hidden"
+                : $"nobody has had a sign of Ruby for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}, and ground there is still hidden");
 
         if (TryPickChecker(fight, pocket, out EnemyController checker))
         {
@@ -574,6 +579,23 @@ public class FightBoard
         foreach (EnemyController member in fight.MemberList)
             if (InAggro(member) && member.Hold.Holding) return true;
         return false;
+    }
+
+    // Every member in Aggro holding the pocket has stopped closing in, nobody is still in their pause, and the last stopped
+    // a Close In Beat ago (HoldRules.ClosedIn).
+    private bool AllClosedIn(Fight fight)
+    {
+        int holders = 0, closedIn = 0;
+        float last = float.NegativeInfinity;
+        foreach (EnemyController member in fight.MemberList)
+        {
+            if (!InAggro(member) || !member.Hold.HoldsPocket || member.Hold.Pocket != fight.Pocket) continue;
+            holders++;
+            if (!member.Hold.ClosedIn(out float since)) continue;
+            closedIn++;
+            last = Mathf.Max(last, since);
+        }
+        return HoldRules.ClosedIn(holders, closedIn, AnyPending(fight), last, Time.time, _intel.CloseInBeat);
     }
 
     // Someone in Aggro knows of the hold and is still in their pause to take it up (EnemyHold.HoldPending).

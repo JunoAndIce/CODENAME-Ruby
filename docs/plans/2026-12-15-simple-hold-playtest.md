@@ -14,7 +14,7 @@ Log lines to look for (names are the enemy's, `{...}` is a value):
 - Stopped: `is within their gun's Min Distance ({m} m) of where Ruby went down: they stand there, gun on it` (once per enemy per hold).
 - Spacing: `has a mate's spot within 1.2 m ahead: they stand where they are, {m} m from where Ruby went down.`
 - Walk can't go on: `'s walk in on where Ruby went down can't go on ({result}: {reason}): they stand where they are`.
-- Lead picked: `{fight}: nobody has had a sign of Ruby for 14 s (Hold Time) since she went down at {pos}, and ground there is still hidden: {name}, the holder with the shortest walk to it, goes in now to look, and the hold waits on them.`
+- Lead picked: `{fight}: everyone holding the pocket at {pos} has closed in on it and stood 1 s (Close In Beat), and ground there is still hidden: {name},` (or, at the cap, `nobody has had a sign of Ruby for 5 s (Hold Time) since she went down at {pos}, and ground there is still hidden: {name},`) the holder with the shortest walk to it, goes in now to look, and the hold waits on them.`
 - Lead walking: `leads the check: they walk, slowly, to where Ruby went down, {spot}, gun up.` then `stands where Ruby went down, {spot}, and looks.`
 - Lead out: `{fight}: {name} can't go on with the check of the pocket at {pos} (their walk there failed | they are out of the hold: down, grabbed, dead or out of Aggro): the next nearest takes over.` then `the holder with the next shortest walk, takes over the check`.
 - Nobody left to lead (a warning): `nobody can check the pocket at {pos} (...): nobody looked, so it counts as empty and they search, each after their own pause.`
@@ -28,7 +28,7 @@ Log lines to look for (names are the enemy's, `{...}` is a value):
 
 1. **Three on a crate in an open room.** Hide behind a crate in a room, out of sight of all three. They should slow to
    Patrol Speed times Cover Move Factor (the Inspector field on the enemy, 0.6) and close in with guns up and no shots, stopping at their gun's Min Distance, spread by a metre or two,
-   not stacked. At Hold Time (14 s) the one nearest walks in, slowly, to where you went down. Nothing there: all three go
+   not stacked. About a second after the last of them stops (Close In Beat), the one nearest walks in, slowly, to where you went down; nobody should stand still for long first. Nothing there: all three go
    to search. Look for the lead and "looked ... nothing" lines.
 
 2. **Three in a corridor.** Same, down a corridor. They should string out in a line, each stopping behind the one
@@ -43,7 +43,7 @@ Log lines to look for (names are the enemy's, `{...}` is a value):
    itself. A warning "no reachable ground within Pocket Reach" means there really was none; say where you were.
 
 5. **Hold Time runs out while everyone is still in their reaction pause.** Duck out of sight at the moment they lose you
-   and wait for the 14 s mark with the fight just formed (or duck, show yourself, duck again close to the 14 s mark). The check should wait ("the
+   and wait for the 5 s mark with the fight just formed (or duck, show yourself, duck again close to the 5 s mark). The check should wait ("the
    check waits for the first to take it up"), then start once one has taken up the hold. Nobody should give up.
 
 6. **Fire from behind cover in a room, more than 3 m from where you went down.** Go down behind a crate, then move to other

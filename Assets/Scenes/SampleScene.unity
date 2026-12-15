@@ -2203,8 +2203,8 @@ MonoBehaviour:
   _searchMinimumTime: 6.92
   _pocketReach: 5
   _runOnAngle: 45
-  _holdTime: 14
-  _pinchAngle: 100
+  _holdTime: 5
+  _closeInBeat: 1
   _showSoundRange: 0
   _soundTrailTime: 3
 --- !u!4 &310388065
