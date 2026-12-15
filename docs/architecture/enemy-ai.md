@@ -454,7 +454,15 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     beyond speech range, still on an earlier V of the same hold until the pool publishes, doesn't drop it
     every time the pocket moves. The witness rule counts the pool's report as known to every member, so a pocket can be
     built that nobody knows of by this rule: the board says so once per pocket (`Fight.FirstSeenPocket`), and the hunt
-    goes on until someone does. A holder hunts
+    goes on until someone does. `KnownBy` only decides who **takes a hold up**: once a member has (they hold it, or act on
+    its search), or is in their pause for it, **only the board ends it for them** (`HoldRules.ActsOnHold`, tested): a
+    sighting, her noise elsewhere, found empty, the check's end, a newer pocket (another `HoldId`), or the pocket let go;
+    leaving Aggro too. Their own newer fact never does: her gunshot across the pocket's room, past Pocket Reach, taught each
+    hearer a Heard fact `KnownBy` didn't accept, so the hearers dropped the hold and ran at her at Chase Speed while the
+    board, which had judged the same shot near, sent a lead in and then replaced them as "out of the hold". A newer
+    sighting a member is told of reaches the board through `DecidePocket` (a newer pocket, or the old one dropped), and
+    a mate seen dragged or thrown on the chain is handed to the board as a sign of her (below), so nothing that once
+    ended a hold through `KnownBy` is lost. A holder hunts
     nothing (`FightBoard.PlanHunt` leaves out those actually holding and frees their slot; one still in their pause
     to take it up hunts on), holds no firing spot of their own, and their **Lose Sight Time waits**. Firing on sight is
     unchanged: with Ruby in sight and in range they shoot at her from where they stand, as `AggroState.Shoot` does in the hunt. Otherwise they
@@ -463,7 +471,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     they had and pick no new one.
   - **Closing in** (`EnemyHold.FixedTick`, `CloseIn`; spec `docs/superpowers/specs/2026-12-15-simple-hold-design.md`). This replaced
     cover spots, roles and every tactic round the crate (2026-12-15, see `project-history.md`). A holder who isn't the lead
-    walks towards where she went down (V) at Patrol Speed times **Cover Move Speed** (0.6, `EnemyController`), slowly, so she
+    walks towards where she went down (V) at Patrol Speed times **Cover Move Factor** (0.6, `EnemyController`), slowly, so she
     sees them coming, body and gun turned on the pocket's nearest exit (or on Ruby when they have her in sight, or on a
     noise for Noise Face Time) through `EnemyMovement.WalkFacing`. They stop at the first of: **their gun's Min Distance
     from V** (`FiringSpots.TryGetBand`; already inside it they stand where they are, backing off would be a step away from the
@@ -502,7 +510,11 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     so one turned to a noise or walking in doesn't see her behind them; and **noise snaps attention** (`EnemySenses.Hear`,
     first thing, before the map's row): her gunshot or whip (a `Gunshot` or `WhipLanding` whose source is under her
     `PlayerController`) or an `Impact` whose source is no `Bullet` calls `EnemyHold.OnNoise`, which turns them to it for
-    **Noise Face Time** (0.5 s, a constant), then back to watching. Their own side's gunshots never count; a Gunshot, WhipLanding or Impact with
+    **Noise Face Time** (0.5 s, a constant), then back to watching. It is called in their reaction pause to take the hold
+    up too (`HoldPending`), so a noise of hers heard while every holder is still pausing reaches the board; a noise heard in
+    the pause keeps its face time and its once-per-hold log line into the hold it was heard for (`CatchUp` clears them only
+    for another hold). Seeing a mate dragged or thrown on the chain (`EnemyReactions.SeeAttack`) calls `EnemyHold.OnSeenAttack`,
+    which places her as surely as her gunshot and is handed to the board the same way. Their own side's gunshots never count; a Gunshot, WhipLanding or Impact with
     no source can't be told from theirs, so it counts as nobody's and warns once per enemy. What they do about the sound is still the map's business,
     and what the hold does about it is below (**Her noise**). There is no looking away any more: Discipline, Random Discipline and
     the glances went with the old tactics.
@@ -515,13 +527,15 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   - **How a hold ends.** Decided in `FightBoard.HoldPocket`, in Intel's advance, so the table's `LostPlayer` reads this frame's answer.
     - **Any sighting of her, by anyone, ends it** (`FightBoard.HoldPocket`, logged: "sees Ruby at ...: the hold ... is over"). However
       near the pocket, whatever the ground she stands on, a check under way ending with it (`Fight.ClearPocket`): the fight is back in Aggro with
-      firing spots and the hunt. Her ducking out of sight again decides a new hold from that sighting (`DecidePocket`, as above), from closer in. This replaced telling a
+      firing spots and the hunt. Her ducking out of sight again decides a new hold from that sighting (`DecidePocket`, as above), from closer in.
+      So when she peeks and one holder sees her, holders who can't see her may break from the slow close-in into a Chase Speed
+      converge on her for under a second, then slow again once she ducks and the new hold is taken up (play-test case 8 watches for it). This replaced telling a
       peek from leaving by where she was seen: a peek kept the holders watching a crate while she shot the one who saw her. A pocket made
       from a sighting is never rebuilt from the same one once dropped (`Fight.NotePocketDecided`).
     - **Found empty.** See above: the squad's eyes cover all the ground, and everyone searches.
     - **The check finds nothing:** the lead stands where she went down and nobody has her: it counts as empty (`Fight.MarkPocketEmpty`) and the holders search.
     - **Her noise** (`EnemyHold.TakeNoise`, `HoldRules.NoiseNearPocket`; the user's ruling, 2026-11-26, and pick A, 2026-12-15). Only a noise that
-      **places her** counts (her gunshot or whip, which `EnemySenses.Hear` hands over with her position): an impact lands where the thing fell, so a crate
+      **places her** counts (her gunshot or whip, which `EnemySenses.Hear` hands over with her position, or a mate seen dragged or thrown on the chain): an impact lands where the thing fell, so a crate
       she threw at them from behind cover would otherwise judge the hold by where it landed. `FightBoard.HoldPocket` takes the noise in the advance
       (`OnNoise` only records it, because `LostPlayer` must read nothing a Tick or FixedTick wrote). **Near** the hold, within Pocket Reach of
       where she went down or in the same room (`Room`, so a noise across a big room is near and one through a wall isn't), she is still at it: the
@@ -534,7 +548,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     (`Fight.Unseen`: the board's record of the last contact, or the pocket's own sighting if newer) with ground still hidden, or at once on a near noise, one holder becomes the **lead**
     (`Fight.Checker`, `Fight.BeginCheck`): the shortest walk to the pocket by its own reach (`Fight.PocketReach`; cut off counts as longest; `HoldRules.PickLead`, ties to the lower index),
     among members in Aggro who hold it and aren't barred. The lead picks their **check spot** once (`PathGrid.NearestReachable` within Pocket Reach of where she went
-    down, on ground their prop rule lets them reach: inside a prop, the ground beside it, so the walk never aims at the crate itself) and walks to it at Cover Move Speed, no spacing, facing it,
+    down, on ground their prop rule lets them reach: inside a prop, the ground beside it, so the walk never aims at the crate itself) and walks to it at Patrol Speed times Cover Move Factor, no spacing, facing it,
     gun up and holding fire. Everyone else goes on closing in or standing, guns on the exit. **The hold waits on the lead, with no time cap**: Hold Time isn't
     read again while a check runs. It ends one of three ways, in this order (`HoldRules.JudgeCheck`): the pocket is found empty by the squad's eyes
     (the search is under way already); the lead is out of the hold or their walk failed (down, grabbed, dead, out of Aggro, no ground near V, a walk ending Blocked or with no path)

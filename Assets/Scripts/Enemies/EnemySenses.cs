@@ -51,8 +51,10 @@ public class EnemySenses
 
         // Before the row, and whatever the map says of it: an enemy holding the pocket turns to her noise even where
         // the map ignores it (a masked range), because what turns them is the sound, not its worth. Only while the watch
-        // is on (HoldsPocket): one about to leave to search has no pocket to watch.
-        if (_enemy.Hold != null && _enemy.Hold.HoldsPocket && IsRubysNoise(stimulus, ruby))
+        // is on (HoldsPocket) or about to be (HoldPending: in their pause to take it up, so a noise of hers near the hold
+        // heard while every holder is still pausing reaches the board, and the check waits for the first to take it up):
+        // one about to leave to search has no pocket to watch.
+        if (_enemy.Hold != null && (_enemy.Hold.HoldsPocket || _enemy.Hold.HoldPending) && IsRubysNoise(stimulus, ruby))
             _enemy.Hold.OnNoise(stimulus.Position, ruby != null ? ruby.transform.position : (Vector3?)null);
 
         // The row first: a sound the map ignores, or has no row for, was not heard as anything worth

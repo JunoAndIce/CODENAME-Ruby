@@ -163,6 +163,8 @@ public class EnemyReactions
     {
         Vector3 ruby = _enemy.Player.transform.position;
         _enemy.Memory.Learn(new RubyFact(ruby, Time.time, Knowledge.Heard));
+        // A holder's fact alone no longer ends their hold (HoldRules.ActsOnHold): the board judges this sign of her instead.
+        _enemy.Hold?.OnSeenAttack(ruby, $"{victim.name} {how}");
         BecomeWary();
         if (_enemy.Alert($"saw {victim.name} {how}"))
             DebugLog.Info($"{_enemy.name} sees {victim.name} {how}: they go for Ruby at {ruby}.", _enemy);

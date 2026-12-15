@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// The hold's pure decisions (spec 2026-12-15-simple-hold), apart from the board so they can be tested on their own:
-/// who leads the check when Hold Time runs out, how a running check stands, and whether a noise of hers is near the hold. FightBoard gathers what they need from
+/// who acts on the hold, who leads the check when Hold Time runs out, how a running check stands, and whether a noise of hers is near the hold. FightBoard gathers what they need from
 /// the members and acts on the answer.
 /// </summary>
 public static class HoldRules
@@ -31,6 +31,19 @@ public static class HoldRules
         }
         return lead;
     }
+
+    /// <summary>
+    /// Whether a member acts on their fight's hold (EnemyHold.CatchUp): the fight holds a pocket and they are in Aggro, and
+    /// either they know of it by their own newest fact (HidingPocket.KnownBy: the rule for who takes a hold up), or they
+    /// have already taken up this very hold (takenUp: they hold it or act on its search) or are in their pause to take it
+    /// up (pendingIt: KnownBy let them in, and the pause is only their reaction time). Once in, only the board ends it for
+    /// them: a sighting, her noise elsewhere, found empty, the check's end, a newer pocket (another HoldId) or the pocket
+    /// let go. Their own newest fact can't: her gunshot across the room, which the board judged near and answered with the
+    /// check, taught each hearer a Heard fact beyond Pocket Reach, KnownBy turned false, and the hearers sprinted at her
+    /// at Chase Speed while the lead was replaced as "out of the hold".
+    /// </summary>
+    public static bool ActsOnHold(bool fightHolds, bool inAggro, bool knownByFact, bool takenUp, bool pendingIt) =>
+        fightHolds && inAggro && (knownByFact || takenUp || pendingIt);
 
     /// <summary>
     /// Whether a noise that places her is near the pocket: within reach (flat distance) of where she went down, or in the

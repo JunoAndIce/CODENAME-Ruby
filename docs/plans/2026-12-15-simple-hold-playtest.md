@@ -27,7 +27,7 @@ Log lines to look for (names are the enemy's, `{...}` is a value):
 ## The cases
 
 1. **Three on a crate in an open room.** Hide behind a crate in a room, out of sight of all three. They should slow to
-   Cover Move Speed and close in with guns up and no shots, stopping at their gun's Min Distance, spread by a metre or two,
+   Patrol Speed times Cover Move Factor (the Inspector field on the enemy, 0.6) and close in with guns up and no shots, stopping at their gun's Min Distance, spread by a metre or two,
    not stacked. At Hold Time (14 s) the one nearest walks in, slowly, to where you went down. Nothing there: all three go
    to search. Look for the lead and "looked ... nothing" lines.
 
@@ -48,13 +48,17 @@ Log lines to look for (names are the enemy's, `{...}` is a value):
 
 6. **Fire from behind cover in a room, more than 3 m from where you went down.** Go down behind a crate, then move to other
    cover in the same room, farther than 3 m, and shoot. The lead should go in at once (the "near where she went down ... (in the same room ...)" line), and
-   Hold Time does not restart, so shooting never holds them off.
+   Hold Time does not restart, so shooting never holds them off. Everyone else keeps holding: nobody who heard the shot
+   should run at you at Chase Speed or log "lets go of the pocket", and the lead should not be replaced as "out of the hold".
 
 7. **Make noise in another room.** Duck behind a crate, then fire or whip from a different room. The hold ends ("she has left it")
    and they go to the sound, not into the first room.
 
 8. **Peek out and get seen.** Step out in view of any one of them and step back. The hold ends at once ("sees Ruby ... back
    in Aggro") and they fire and take firing spots. Duck out of sight again: a new hold should begin, from closer in (they close in from where they are).
+   Watch the ones who **didn't** see you: any sighting ends the hold, so they may break from the slow close-in into a sprint
+   at Chase Speed towards you for under a second, then drop back to the slow walk once you duck and the new hold is taken up.
+   Tell us whether that looks janky.
 
 9. **A member who stopped and is shoved (known, parked).** Shove or knock a holder who has stopped. Do they walk back to
    where they were? The old rule would; this hold only claims the stop. Tell us if it looks janky.

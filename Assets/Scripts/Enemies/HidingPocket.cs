@@ -173,8 +173,9 @@ public class HidingPocket
     /// older than the start of this hold (HoldSince). Any kind, not only their own sighting: a holder who only heard
     /// a mate's call-out would otherwise read no pocket and drop the hold to hunt, for a glimpse a mate had. From the hold's start, not this pocket's fact: a re-flood moves the pocket to
     /// her new V, and a holder beyond speech range, still on the old V's fact until the pool publishes (up to an Intel
-    /// Interval), would otherwise drop out of cover every time it moved. A told or pooled fact near the pocket is
-    /// still only what they know.
+    /// Interval), would otherwise drop the hold every time it moved. A told or pooled fact near the pocket is
+    /// still only what they know. This decides who takes a hold up; once they have, a newer fact of theirs no longer
+    /// ends it, only the board does (HoldRules.ActsOnHold).
     /// </summary>
     public bool KnownBy(EnemyController who)
     {

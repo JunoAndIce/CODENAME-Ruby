@@ -6,7 +6,7 @@ using UnityEngine;
 /// one frame; each enemy takes up a new hold in their own time (CatchUp), so a fight doesn't stop in lockstep, and leaves
 /// one at once. A plain class the controller owns, like EnemyBeat: no serialized field lives here, and the tuning it needs
 /// is read from the controller.
-/// Once they hold, they close in on where she went down at Cover Move Speed, gun up on it and never firing at it (firing on
+/// Once they hold, they close in on where she went down at Patrol Speed times Cover Move Factor, gun up on it and never firing at it (firing on
 /// sight runs beside this in AggroState), and stand at their gun's Min Distance, where a mate's spot is too near ahead, or
 /// where the walk can't go on. The lead of the check (Fight.Checker) walks on to where she went down instead.
 /// </summary>
@@ -73,7 +73,8 @@ public class EnemyHold
 
     /// <summary>
     /// They hold a pocket: their fight held one they know of (HidingPocket.KnownBy: they saw her go or were told, never
-    /// psychic), their pause to take it up has run out, and the fight hasn't ended it. Lose Sight Time waits
+    /// psychic), their pause to take it up has run out, and the fight hasn't ended it (once taken up, only the fight ends
+    /// it: HoldRules.ActsOnHold). Lose Sight Time waits
     /// meanwhile, and the hunt plan leaves them out. True too once they act on it being found empty (Searching), until
     /// they leave the hunt.
     /// </summary>
@@ -146,6 +147,25 @@ public class EnemyHold
     public void OnNoise(Vector3 at, Vector3? her)
     {
         if (!HoldsPocket && !HoldPending) return;
+        Record(at, her, $"hears Ruby at {at}");
+    }
+
+    /// <summary>
+    /// They see the chain drag or throw a mate (EnemyReactions.SeeAttack), which places her as surely as her gunshot: handed
+    /// to the board the same way, judged near or elsewhere against the pocket. Their Heard fact of it once ended the hold
+    /// through KnownBy; now that only the board ends a hold taken up (HoldRules.ActsOnHold), left here it would keep them
+    /// watching a crate while she threw their mate from across the map. Nothing unless they hold the pocket or are in
+    /// their pause to take it up.
+    /// </summary>
+    public void OnSeenAttack(Vector3 her, string what)
+    {
+        if (!HoldsPocket && !HoldPending) return;
+        Record(her, her, $"sees {what} and so where Ruby is, {her}");
+    }
+
+    // A sign of her for the board to take (TakeNoise), turned to for Noise Face Time; heard says what it was, for the log.
+    private void Record(Vector3 at, Vector3? her, string heard)
+    {
         // A placed noise isn't overwritten by an unplaced one before the board takes it: the shot that told where she is still counts.
         if (!_noiseUnreported) _noisePlaced = false;
         if (her.HasValue)
@@ -160,7 +180,7 @@ public class EnemyHold
         int hold = HoldsPocket ? _pocket.HoldId : _pendingHold;
         if (_noiseHold == hold) return;
         _noiseHold = hold;
-        DebugLog.Info($"{_enemy.name} hears Ruby at {at}: they face it for {NoiseFaceTime:0.#} s, then watch the pocket again (said once per enemy per hold).", _enemy);
+        DebugLog.Info($"{_enemy.name} {heard}: they face it for {NoiseFaceTime:0.#} s, then watch the pocket again (said once per enemy per hold).", _enemy);
     }
 
     /// <summary>
@@ -201,7 +221,13 @@ public class EnemyHold
     public bool CatchUp()
     {
         HidingPocket fightPocket = _enemy.Fight?.Pocket;
-        bool knows = fightPocket != null && _enemy.CurrentState is AggroState && fightPocket.KnownBy(_enemy);
+        // KnownBy decides who takes a hold up; once they have (or are in their pause for it), only the board ends it
+        // (HoldRules.ActsOnHold says why: a noise of hers the board judged near pulled each hearer off the hold).
+        bool fightHolds = fightPocket != null;
+        bool takenUp = fightHolds && _acted != Order.Hunt && _pocket != null && _pocket.HoldId == fightPocket.HoldId;
+        bool pendingIt = fightHolds && HoldPending && _pendingHold == fightPocket.HoldId;
+        bool knows = HoldRules.ActsOnHold(fightHolds, _enemy.CurrentState is AggroState,
+            fightHolds && fightPocket.KnownBy(_enemy), takenUp, pendingIt);
         Order wanted = !knows ? Order.Hunt : _enemy.Fight.PocketFoundEmpty ? Order.Search : Order.Hold;
         int hold = wanted == Order.Hunt ? 0 : fightPocket.HoldId;
 
@@ -235,6 +261,9 @@ public class EnemyHold
         _pending = false;
         // Where they stood for the hold they have just let go of or replaced: its claim goes now.
         ClearPlace();
+        // A noise of hers heard in their pause for this very hold (OnNoise keys it by _pendingHold) carries into it: cleared,
+        // one who turned to her shot snapped back the moment they took the hold up, and said "hears Ruby" twice for it.
+        if (wanted != Order.Hold || _noiseHold != hold) ClearNoise();
 
         switch (wanted)
         {
@@ -475,6 +504,12 @@ public class EnemyHold
         _atSpot = false;
         _leadFailed = false;
         _nextAim = 0f;
+    }
+
+    // The noise they face and its once-per-hold line: kept apart from ClearPlace so CatchUp can carry a noise heard in the
+    // pause into the hold it was heard for.
+    private void ClearNoise()
+    {
         _noiseUntil = 0f;
         _noiseHold = -1;
     }
@@ -483,6 +518,7 @@ public class EnemyHold
     public void Reset()
     {
         ClearPlace();
+        ClearNoise();
         _acted = Order.Hunt;
         _pocket = null;
         _pending = false;

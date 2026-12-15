@@ -2,8 +2,9 @@ using NUnit.Framework;
 using UnityEngine;
 
 /// <summary>
-/// HoldRules, the hold's two pure decisions: who leads the check (the shortest walk among those who can) and how a running
-/// check stands (found empty first, then a lead to replace, then looked).
+/// HoldRules, the hold's pure decisions: who acts on the hold (once taken up, only the board ends it), who leads the check
+/// (the shortest walk among those who can), how a running check stands (found empty first, then a lead to replace, then
+/// looked), and whether her noise is near the hold.
 /// </summary>
 public class HoldRulesTests
 {
@@ -41,4 +42,18 @@ public class HoldRulesTests
     }
     [Test] public void InNoRoomOnlyReachCounts() =>
         Assert.IsFalse(HoldRules.NoiseNearPocket(new Vector3(6, 0, 0), Vector3.zero, 3f, null, null));
+
+    // ActsOnHold(fightHolds, inAggro, knownByFact, takenUp, pendingIt)
+    [Test] public void ThoseWhoKnowOfItTakeItUp() =>
+        Assert.IsTrue(HoldRules.ActsOnHold(true, true, true, false, false));
+    [Test] public void ThoseWhoDontKnowOfItHunt() =>
+        Assert.IsFalse(HoldRules.ActsOnHold(true, true, false, false, false));
+    [Test] public void AHoldTakenUpOutlivesANewerFactOfTheirs() =>
+        Assert.IsTrue(HoldRules.ActsOnHold(true, true, false, true, false));
+    [Test] public void APauseForTheHoldOutlivesANewerFactOfTheirs() =>
+        Assert.IsTrue(HoldRules.ActsOnHold(true, true, false, false, true));
+    [Test] public void NoPocketEndsAHoldTakenUp() =>
+        Assert.IsFalse(HoldRules.ActsOnHold(false, true, true, true, true));
+    [Test] public void LeavingAggroEndsAHoldTakenUp() =>
+        Assert.IsFalse(HoldRules.ActsOnHold(true, false, true, true, true));
 }
