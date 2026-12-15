@@ -654,10 +654,15 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     /// <summary>A clear line at their eye height to a place on the floor. Raised to their eyes because a spot can lie at or under floor level, where the floor itself would block it.</summary>
     internal bool CanSeeSpot(Vector3 point) => CanSeeSpotFrom(transform.position, point);
 
-    /// <summary>CanSeeSpot as if they stood at `stand`: whether ground they could walk to has the spot in sight.</summary>
+    /// <summary>
+    /// CanSeeSpot as if they stood at `stand`: whether ground they could walk to has the spot in sight. `stand` may be
+    /// their pivot or a point on the floor (a grid cell's centre, at floor height), so the eye goes at their own eye's
+    /// height, as FiringSpots and CoverSpots place it, never `_eyeHeight` above `stand`: from a floor point that put the
+    /// eye half a metre off the ground, under a table's top, and a gun on the armory table was "cut off (behind a wall)".
+    /// </summary>
     internal bool CanSeeSpotFrom(Vector3 stand, Vector3 point)
     {
-        Vector3 eye = stand + Vector3.up * _eyeHeight;
+        Vector3 eye = new(stand.x, EyePosition.y, stand.z);
         point.y = eye.y;
         return Vision.HasClearSightFrom(eye, point, null);
     }

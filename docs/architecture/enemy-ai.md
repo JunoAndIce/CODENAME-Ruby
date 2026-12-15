@@ -87,7 +87,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   Sounds arrive from the bus whenever a weapon or impact emits them, in any phase.
 - **Sight** (`EnemyVision.CanSeePlayer`): a ray from eye height to
   the player. **Anything solid blocks it except characters** (any body under the player or an enemy, so Ruby's own ragdoll bones
-  never hide her). Unlike paths, sight is
+  never hide her) **and colliders marked `SeeThrough`** (windows: solid to bodies, bullets and the grid, clear to the eye). Unlike paths, sight is
   checked fresh every frame, so a crate or table can hide the player, while a prop lower than the eye
   line can't. Cached once per frame.
 - **Detection**: idle, patrolling or searching, with Ruby in their view **and** in sight → Aggro

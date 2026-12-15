@@ -257,6 +257,8 @@ public class EnemyVision
         {
             Collider hit = SightHits[i].collider;
             if (IsCharacter(hit) || (target != null && hit.transform.IsChildOf(target))) continue;
+            // Windows: solid to bodies and bullets, but they look through them.
+            if (hit.TryGetComponent(out SeeThrough _)) continue;
             return hit;
         }
         return null;
