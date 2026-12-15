@@ -57,9 +57,13 @@ public class EnemyHold
     private Vector3 _stopFor;
     private int _walkEndHold = -1;   // HoldId the "walk in can't go on" line was said for: once per enemy per hold
     private int _unarmedHold = -1;
+    private int _nearHold = -1;      // HoldId the "within Min Distance" line was said for: a re-flood makes the walk end here again
 
     // Leading the check: the spot they walk to (picked once as they become the lead), and how it went.
     private bool _leading;
+    private int _leadCheck = -1;   // Fight.CheckId the flags below were learnt in: flags of another check read as unset
+    private bool _atSpot;
+    private bool _leadFailed;
     private bool _hasCheckSpot;
     private Vector3 _checkSpot;
 
@@ -107,13 +111,17 @@ public class EnemyHold
     public bool Watching => HoldsPocket && !(_enemy.IsArmed && _enemy.Arms.IsReloading);
 
     /// <summary>They lead the check and stand where it goes (within HeldSpot.Reach of their check spot).</summary>
-    public bool AtSpot { get; private set; }
+    public bool AtSpot => _atSpot && InLeadCheck;
 
     /// <summary>
     /// They lead the check and their walk there can't be made: no ground to stand on near where she went down, or the walk
     /// ended Blocked or with no path. Warned; the board bars them and the next nearest leads. Cleared when they stop leading.
     /// </summary>
-    public bool LeadFailed { get; private set; }
+    public bool LeadFailed => _leadFailed && InLeadCheck;
+
+    // The flags are for the check they were set in. A new check (even one that picks them again) hasn't been noticed by their
+    // own tick yet, and reading the last one's "standing there" judged the pocket looked at with nobody walking to it.
+    private bool InLeadCheck => _enemy.Fight != null && _leadCheck == _enemy.Fight.CheckId;
 
     /// <summary>Where they stopped closing in, for the overlay. False while they walk, lead or hunt.</summary>
     public bool TryGetStopSpot(out Vector3 spot)
@@ -268,7 +276,8 @@ public class EnemyHold
         if (Time.time >= _nextAim) RefreshAimTarget();
         Fight fight = _enemy.Fight;
         bool leads = fight != null && fight.Pocket == _pocket && fight.Checker == _enemy;
-        if (leads != _leading) SetLeading(leads);
+        int check = leads ? fight.CheckId : -1;
+        if (leads != _leading || check != _leadCheck) SetLeading(leads, check);
 
         Vector3 look = _leading && _hasCheckSpot ? _checkSpot : _aimTarget;
         Vector3 faceAt = inSight && _enemy.PlayerTransform != null ? _enemy.PlayerTransform.position
@@ -334,7 +343,11 @@ public class EnemyHold
         StopHere(fight, target);
         if (result == NavResult.Moving || result == NavResult.Arrived)
         {
-            DebugLog.Info($"{_enemy.name} is within their gun's Min Distance ({near:0.#} m) of where Ruby went down: they stand there, gun on it.", _enemy);
+            if (_nearHold != _pocket.HoldId)
+            {
+                _nearHold = _pocket.HoldId;
+                DebugLog.Info($"{_enemy.name} is within their gun's Min Distance ({near:0.#} m) of where Ruby went down: they stand there, gun on it (said once per enemy per hold).", _enemy);
+            }
         }
         else if (_walkEndHold != _pocket.HoldId)
         {
@@ -348,7 +361,7 @@ public class EnemyHold
     // does. A walk that ends anywhere but there fails, warned, and the board hands the check on.
     private void Lead(Fight fight, bool inSight, Vector3 faceAt)
     {
-        if (LeadFailed || AtSpot || !_hasCheckSpot)
+        if (_leadFailed || _atSpot || !_hasCheckSpot)
         {
             Stand(inSight, faceAt);
             return;
@@ -358,12 +371,12 @@ public class EnemyHold
         if (result == NavResult.Moving) return;
         if (result == NavResult.Arrived)
         {
-            AtSpot = true;
+            _atSpot = true;
             DebugLog.Info($"{_enemy.name} stands where Ruby went down, {_checkSpot}, and looks.", _enemy);
         }
         else
         {
-            LeadFailed = true;
+            _leadFailed = true;
             Debug.LogWarning($"{_enemy.name} can't get to where Ruby went down, {_checkSpot}, to check it ({result}: {_enemy.Navigator.FailureReason}): they stand where they are, and the next nearest leads.", _enemy);
         }
         Stand(inSight, faceAt);
@@ -373,11 +386,12 @@ public class EnemyHold
     // (inside a prop, the ground beside it), so it doesn't move under them as the pocket re-floods. Their stop spot goes:
     // mates' spacing is for where people stand, and they are leaving it. Stopping leading forgets the check: they close in
     // again from wherever they stand, which inside Min Distance means they stand.
-    private void SetLeading(bool leads)
+    private void SetLeading(bool leads, int check)
     {
         _leading = leads;
-        AtSpot = false;
-        LeadFailed = false;
+        _leadCheck = check;
+        _atSpot = false;
+        _leadFailed = false;
         _hasCheckSpot = false;
         if (!leads) return;
 
@@ -390,7 +404,7 @@ public class EnemyHold
             reason = "no reachable ground within Pocket Reach of where she went down";
         if (reason != null)
         {
-            LeadFailed = true;
+            _leadFailed = true;
             Debug.LogWarning($"{_enemy.name} leads the check of where Ruby went down, {target}, but can't walk there: {reason}. The next nearest leads.", _enemy);
             return;
         }
@@ -457,10 +471,12 @@ public class EnemyHold
         Unstop(_enemy.Fight);
         _walkEndHold = -1;
         _unarmedHold = -1;
+        _nearHold = -1;
         _leading = false;
         _hasCheckSpot = false;
-        AtSpot = false;
-        LeadFailed = false;
+        _leadCheck = -1;
+        _atSpot = false;
+        _leadFailed = false;
         _nextAim = 0f;
         _noiseUntil = 0f;
         _noiseHold = -1;
