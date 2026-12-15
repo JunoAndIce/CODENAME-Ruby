@@ -224,6 +224,7 @@ public class Fight
     {
         Pocket = null;
         PocketFoundEmpty = false;
+        NoiseStart = null;
         EndCheck();
         _barred.Clear();
     }
@@ -250,8 +251,16 @@ public class Fight
 
     private int _checkCount;
 
+    /// <summary>
+    /// Why the check is wanted now without waiting for Hold Time: a noise of hers near the hold (spec 2026-12-15-simple-hold).
+    /// Kept until the check begins or the hold ends, because the noise is heard once and nobody may have taken up the hold yet
+    /// to lead. Null when none.
+    /// </summary>
+    public string NoiseStart { get; internal set; }
+
     internal void BeginCheck(EnemyController who)
     {
+        NoiseStart = null;
         Checker = who;
         CheckSince = Time.time;
         CheckId = _checkCount++;
@@ -271,21 +280,17 @@ public class Fight
     public void BarFromLeading(EnemyController who) => _barred.Add(who);
 
     /// <summary>
-    /// When anyone in the fight last had a sign of Ruby, as the board saw it in its advance: her in contact, or a noise of
-    /// hers a holder heard (the user's pick, 2026-11-26). Hold Time, after which the check starts, counts from it (or from the pocket's own
-    /// sighting, if that is newer), so a re-flood never restarts the clock on its own: only a sign of her does. Never
-    /// officers' own fire: EnemySenses decides what is hers.
+    /// When anyone in the fight last saw Ruby, as the board saw it in its advance. Hold Time, after which the check starts,
+    /// counts from it (or from the pocket's own sighting, if that is newer), so a re-flood never restarts the clock on its
+    /// own: only seeing her does. A noise of hers never does (spec 2026-12-15-simple-hold): a near one starts the check.
     /// </summary>
     public float LastContact { get; private set; } = float.NegativeInfinity;
 
-    public void NoteContact(float time) => NoteSign(time);
-
-    /// <summary>A sign of her (contact, or a noise of hers heard): the newest one counts, so a late-arriving older noise can't wind the clock back.</summary>
-    public void NoteSign(float time) => LastContact = Mathf.Max(LastContact, time);
+    public void NoteContact(float time) => LastContact = Mathf.Max(LastContact, time);
 
     /// <summary>
-    /// How long nobody in the fight has had a sign of her, for Hold Time and its overlay: since the last contact
-    /// or noise of hers the board saw, or the pocket's own sighting if that is newer. One formula, so the overlay can't drift from the rule.
+    /// How long nobody in the fight has seen her, for Hold Time and its overlay: since the last contact
+    /// the board saw, or the pocket's own sighting if that is newer. One formula, so the overlay can't drift from the rule.
     /// </summary>
     public float Unseen(HidingPocket pocket) => Time.time - Mathf.Max(LastContact, pocket.Fact.Time);
 

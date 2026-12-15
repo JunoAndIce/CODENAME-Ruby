@@ -46,11 +46,11 @@ public class Intel : MonoBehaviour
     [SerializeField, Min(0f)] private float _searchMinimumTime = 5f;
 
     [Header("Fights")]
-    [Tooltip("How far round the place Ruby ducks behind cover a fight holds as her hiding place (the pocket), in path metres from where she vanished: the ground within it that no member can see, joined to that place. Also the pop-out test, as a flat distance to where she went down (or an earlier place of the same hold, after a duck back): seen again within it, she popped out and is still in the pocket; farther, she's in the open and the hold ends.")]
+    [Tooltip("How far round the place Ruby ducks behind cover a fight holds as her hiding place (the pocket), in path metres from where she vanished: the ground within it that no member can see, joined to that place. It is also how near where she went down a sighting must be for a hold, and how near a noise of hers that places her counts as near (the same room counts too): a near noise sends the check in at once; a farther one, in another room, means she has left and the hold ends.")]
     [SerializeField, Min(0.5f)] private float _pocketReach = 3f;
     [Tooltip("A fight holds only where Ruby hid, not where she ran on: moving when she vanished, with her heading within this many degrees of hidden ground that runs on past Pocket Reach, she ran on, and they cover the ways out instead of holding a corner she ran past. Behind a crate against a wall the hidden ground ahead of her ends, so she hid.")]
     [SerializeField, Range(0f, 90f)] private float _runOnAngle = 45f;
-    [Tooltip("How long a hold waits, in seconds, before one of them checks: once nobody in the fight has had a sign of Ruby for this long, the holder with the shortest walk goes to look where she went down, slowly, and the hold waits on them. Nothing there, and they all search. Without it enemies who can't see into the pocket hold an empty crate for good. A sign is seeing her (popping out within reach included) or a noise of hers a holder hears (her shot, her whip landing, an impact she causes; never the enemies' own fire), and it starts the count over.")]
+    [Tooltip("How long a hold waits, in seconds, before one of them checks: once nobody in the fight has seen Ruby for this long, the holder with the shortest walk goes to look where she went down, slowly, and the hold waits on them. Nothing there, and they all search. Without it enemies who can't see into the pocket hold an empty crate for good. Only seeing her counts, and that ends the hold; a noise of hers near the hold starts the check at once instead (see Pocket Reach), and none restarts the count.")]
     [SerializeField, Min(0.5f)] private float _holdTime = 14f;
 
     [Header("Debug")]
@@ -193,8 +193,22 @@ public class Intel : MonoBehaviour
     /// <summary>The placed rooms that stand on a floor, smallest first (see RoomIndex).</summary>
     public IReadOnlyList<Room> Rooms => _roomIndex.Rooms;
 
-    /// <summary>The smallest room holding the point, or null (see RoomIndex.SmallestAt).</summary>
-    public Room RoomAt(Vector3 point) => _roomIndex.SmallestAt(point);
+    /// <summary>
+    /// The smallest room holding the point, or null (see RoomIndex.SmallestAt). With no index yet (Start hasn't run) it is
+    /// null too, warned once, so the caller's room test quietly missing is not mistaken for "in no room".
+    /// </summary>
+    public Room RoomAt(Vector3 point)
+    {
+        if (_roomIndex != null) return _roomIndex.SmallestAt(point);
+        if (!_warnedNoRoomIndex)
+        {
+            _warnedNoRoomIndex = true;
+            Debug.LogWarning("Intel.RoomAt asked before the room index was built (Start hasn't run): no room is known, so callers judge by distance alone.", this);
+        }
+        return null;
+    }
+
+    private bool _warnedNoRoomIndex;
 
     /// <summary>The room at the point if it holds no rooms, else null (see RoomIndex.LeafAt).</summary>
     public Room LeafRoomAt(Vector3 point) => _roomIndex.LeafAt(point);

@@ -42,7 +42,6 @@ public class EnemyHold
 
     // A noise of hers the board hasn't taken yet (TakeNoise): Hear runs outside its advance, so it is only recorded here.
     private bool _noiseUnreported;
-    private float _noiseSignAt;
     private bool _noisePlaced;       // the unreported noise told where she stands (her gunshot or whip), at _noiseHer
     private Vector3 _noiseHer;
 
@@ -142,13 +141,11 @@ public class EnemyHold
     /// face it for Noise Face Time, then go back to watching. Hearing it is no notice of her: what they do about it is the
     /// stimulus map's business, as for any hearer. her is where the sound places Ruby herself, for her gunshot or whip
     /// (what Hear teaches them as Heard), and null for an impact, which lands where the thing fell, not where she stands:
-    /// the board ends the hold when it places her beyond the pocket's reach. Nothing unless they hold the pocket (HoldsPocket).
+    /// the board judges it against the pocket (near: the check goes in; elsewhere: the hold ends). Nothing unless they hold the pocket (HoldsPocket).
     /// </summary>
     public void OnNoise(Vector3 at, Vector3? her)
     {
         if (!HoldsPocket) return;
-        // A sign of her for the fight's Hold Time (the user's pick, 2026-11-26): recorded here, taken by the board.
-        _noiseSignAt = Time.time;
         // A placed noise isn't overwritten by an unplaced one before the board takes it: the shot that told where she is still counts.
         if (!_noiseUnreported) _noisePlaced = false;
         if (her.HasValue)
@@ -175,13 +172,12 @@ public class EnemyHold
     public bool Aims { get; private set; }
 
     /// <summary>
-    /// A noise of hers they heard that the board hasn't taken yet, once: FightBoard's advance folds it into the fight's Hold Time
-    /// clock (Fight.NoteSign), where the global rule allows it (OnNoise runs in Hear, outside the advance). placed, with her,
-    /// when one of the noises since the last take told where she stands (OnNoise).
+    /// A noise of hers they heard that the board hasn't taken yet, once: FightBoard's advance judges it against the pocket
+    /// (near starts the check, elsewhere ends the hold; OnNoise runs in Hear, outside the advance, so it only records).
+    /// placed, with her, when one of the noises since the last take told where she stands (OnNoise).
     /// </summary>
-    public bool TakeNoise(out float at, out bool placed, out Vector3 her)
+    public bool TakeNoise(out bool placed, out Vector3 her)
     {
-        at = _noiseSignAt;
         placed = _noiseUnreported && _noisePlaced;
         her = _noiseHer;
         bool pending = _noiseUnreported;

@@ -125,31 +125,42 @@ public class FightBoard
         float reach = _intel.PocketReach;
         bool contact = InContact(fight, out EnemyController spotter);
         if (contact) fight.NoteContact(Time.time);
-        // Ruby's own noise a holder heard since the last advance restarts the Hold Time clock as contact does (the user's pick,
-        // 2026-11-26). Hear runs outside this advance and only records it (EnemyHold.OnNoise): LostPlayer reads nothing a
-        // Tick or FixedTick wrote, and the clock is read below, in the advance.
-        EnemyController farHearer = null;
-        Vector3 farHer = default;
+        // Ruby's own noise a holder heard since the last advance (the user's pick A, 2026-12-15): Hear runs outside this advance
+        // and only records it (EnemyHold.OnNoise), because LostPlayer reads nothing a Tick or FixedTick wrote. Only a noise that
+        // places her (her gunshot or whip) says where she is: an impact lands where the thing fell, so a crate she threw at
+        // them from behind cover would otherwise judge the hold by where it landed. Near the hold (within Pocket Reach, or the
+        // same room) she is still at it, and the check goes in now rather than waiting out Hold Time; elsewhere she has left
+        // it, as when seen there (the user's ruling, 2026-11-26). A noise no longer restarts Hold Time: holders turned to her
+        // shots and went on watching, each one winding the clock back, and she could shoot from behind a crate for ever.
+        EnemyController farHearer = null, nearHearer = null;
+        Vector3 farHer = default, nearHer = default;
         foreach (EnemyController member in fight.MemberList)
         {
-            if (member == null || !member.Hold.TakeNoise(out float heard, out bool placed, out Vector3 her)) continue;
-            fight.NoteSign(heard);
-            if (placed && farHearer == null && fight.Pocket != null && !fight.Pocket.Near(her, reach))
-            {
-                farHearer = member;
-                farHer = her;
-            }
+            if (member == null || !member.Hold.TakeNoise(out bool placed, out Vector3 her) || !placed || fight.Pocket == null) continue;
+            bool near = HoldRules.NoiseNearPocket(her, fight.Pocket.Fact.Position, reach, _intel.RoomAt(her), _intel.RoomAt(fight.Pocket.Fact.Position));
+            if (!near && farHearer == null) { farHearer = member; farHer = her; }
+            else if (near && nearHearer == null) { nearHearer = member; nearHer = her; }
         }
 
-        // Heard farther than Pocket Reach from it, she has left it, as when seen there (the user's ruling, 2026-11-26): the hold is
-        // over, and the hunt goes after her newest news, the sound (Hear taught it as Heard; a sound is never a sighting to hold,
-        // so DecidePocket doesn't hold it). Only a noise that places her (her gunshot or whip): an impact lands where the thing
-        // fell, so a crate she threw at them from behind cover would end the hold she is still in. Without this, holders turned to
-        // her shots 15 m off for half a second and went back to watching the crate she had left, and each one restarted Hold Time.
         if (farHearer != null && !contact)
         {
-            DebugLog.Info($"{farHearer.name} hears Ruby at {farHer}, farther than {reach:0.#} m from where she went down, {fight.Pocket.Fact.Position}: she has left it, and {fight} stops holding it.", _intel);
+            DebugLog.Info($"{farHearer.name} hears Ruby at {farHer}, farther than {reach:0.#} m from where she went down, {fight.Pocket.Fact.Position}, and in another room: she has left it, and {fight} stops holding it.", _intel);
             ReleasePocket(fight);
+        }
+        else if (nearHearer != null && !contact && !fight.PocketFoundEmpty)
+        {
+            Vector3 fact = fight.Pocket.Fact.Position;
+            if (!ReferenceEquals(fight.Checker, null))
+            {
+                if (fight.FirstWarning($"near noise during check {fight.Pocket.HoldId}"))
+                    DebugLog.Info($"{nearHearer.name} hears Ruby at {nearHer}, near where she went down, {fact}, with a check already under way: nothing changes (said once per hold).", _intel);
+            }
+            else
+            {
+                float dist = VelocityUtil.FlatDistance(nearHer, fact);
+                string test = dist <= reach ? $"within {reach:0.#} m, {dist:0.#} m away" : $"in the same room, {_intel.RoomAt(fact).name}";
+                fight.NoiseStart = $"{nearHearer.name} hears Ruby at {nearHer} near where she went down, {fact} ({test})";
+            }
         }
 
         // Any sighting of her, by anyone, ends the hold (spec 2026-12-15-simple-hold, 4), however near the pocket and whatever the
@@ -243,8 +254,11 @@ public class FightBoard
             }
         }
 
-        // A lead is wanted once Hold Time has run out; a replacement at once, whatever a noise since has done to the clock.
-        if (!replacing && (fight.PocketFoundEmpty || fight.Unseen(pocket) < _intel.HoldTime)) return;
+        // A lead is wanted once Hold Time has run out, or at once on a noise of hers near the hold (HoldPocket); a replacement
+        // at once either way.
+        string noiseStart = fight.NoiseStart;
+        if (!replacing && (fight.PocketFoundEmpty || (noiseStart == null && fight.Unseen(pocket) < _intel.HoldTime))) return;
+        string why = noiseStart ?? $"nobody has had a sign of Ruby for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}, and ground there is still hidden";
 
         if (TryPickChecker(fight, pocket, out EnemyController checker))
         {
@@ -252,7 +266,7 @@ public class FightBoard
             if (replacing)
                 DebugLog.Info($"{fight}: {checker.name}, the holder with the next shortest walk, takes over the check of the pocket at {pocket.Fact.Position}.", _intel);
             else
-                DebugLog.Info($"{fight}: nobody has had a sign of Ruby for {_intel.HoldTime:0.#} s (Hold Time) since she went down at {pocket.Fact.Position}, and ground there is still hidden: {checker.name}, the holder with the shortest walk to it, goes to look, and the hold waits on them.", _intel);
+                DebugLog.Info($"{fight}: {why}: {checker.name}, the holder with the shortest walk to it, goes in now to look, and the hold waits on them.", _intel);
             return;
         }
 
@@ -268,10 +282,10 @@ public class FightBoard
         if (AnyPending(fight))
         {
             if (fight.FirstWarning($"lead waits {pocket.HoldId}"))
-                DebugLog.Info($"{fight}: Hold Time has run out on the pocket at {pocket.Fact.Position}, but everyone who knows of it is still in their pause to take up the hold: the check waits for the first to take it up (said once per hold).", _intel);
+                DebugLog.Info($"{fight}: {(noiseStart != null ? "A noise of hers near" : "Hold Time has run out on")} the pocket at {pocket.Fact.Position}, but everyone who knows of it is still in their pause to take up the hold: the check waits for the first to take it up (said once per hold).", _intel);
             return;
         }
-        DebugLog.Info($"{fight}: Hold Time has run out on the pocket at {pocket.Fact.Position} and nobody holds it (nobody in Aggro knows of it, or each is on newer news): {fight} lets it go, and the hunt takes over.", _intel);
+        DebugLog.Info($"{fight}: {(noiseStart != null ? "A noise of hers near" : "Hold Time has run out on")} the pocket at {pocket.Fact.Position} and nobody holds it (nobody in Aggro knows of it, or each is on newer news): {fight} lets it go, and the hunt takes over.", _intel);
         ReleasePocket(fight);
     }
 
