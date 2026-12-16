@@ -1,27 +1,36 @@
+using System;
 using UnityEngine;
 
 /// <summary>
-/// Makes walking feel mass. Authored velocity is an unlimited force, so without this a character
-/// shoves anything it touches. The part of a move heading into a movable body is scaled by
-/// clamp01(1 - pushedMass / pusherMass): anything as heavy as the pusher blocks like a wall.
+/// Makes walking feel mass. An authored velocity is an unlimited force, so without this a character shoves anything
+/// it touches. The part of a move heading into a movable body is scaled by clamp01(1 − pushed mass / pusher mass):
+/// anything as heavy as the pusher blocks like a wall.
 ///
-/// It casts ahead instead of reading collision callbacks, which arrive a step late: the first
-/// step into a heavy crate would kick it. A walker can name bodies it doesn't push at all (treatAsFixed).
+/// It casts ahead instead of reading collision callbacks, which arrive a step late: the first step into a heavy crate
+/// would kick it.
 /// </summary>
 public static class PushLimit
 {
-    // A slimmer capsule cast a little further, so a body already touching a prop still hits it
-    // with a real face normal: a cast that starts overlapping reports none.
-    const float Skin = 0.02f;
+    // A slimmer capsule cast a little further, so a body already touching a prop still hits it with a real face
+    // normal: a cast that starts overlapping reports none.
+    private const float Skin = 0.02f;
 
-    static readonly RaycastHit[] Hits = new RaycastHit[16];
+    private static readonly RaycastHit[] Hits = new RaycastHit[16];
 
-    public static Vector3 Limit(CapsuleCollider capsule, Vector3 move, System.Func<Rigidbody, bool> treatAsFixed = null)
+    /// <summary>
+    /// `move` with the part heading into each movable body ahead scaled by the bodies' weights. A body stopsLikeAWall
+    /// accepts lets none of the push through, whatever it weighs: an enemy's legs won't shove a prop their route treats
+    /// as a wall. It is asked only about bodies the move heads into, so it can count a press. Null when weight alone
+    /// decides.
+    /// </summary>
+    public static Vector3 Limit(CapsuleCollider capsule, Vector3 move, Func<Rigidbody, bool> stopsLikeAWall)
     {
         float speed = move.magnitude;
         if (speed < 0.0001f) return move;
 
         Rigidbody self = capsule.attachedRigidbody;
+        if (self == null)
+            throw new ArgumentException($"{capsule.name}: PushLimit needs a capsule on a Rigidbody, to weigh the walker.", nameof(capsule));
 
         Ends(capsule, out Vector3 top, out Vector3 bottom, out float radius);
         int count = Physics.CapsuleCastNonAlloc(top, bottom, radius - Skin, move / speed, Hits,
@@ -36,27 +45,31 @@ public static class PushLimit
             // Walls and kinematic bodies already stop the solver.
             if (other == null || other == self || other.isKinematic) continue;
 
-            // Queries ignore IgnoreCollision: a parked host spins through the player, and must
-            // not slow the walk as it sweeps past.
+            // Queries don't honour ignored pairs, so check them here: a body set to pass through the walker must not
+            // slow the walk as it sweeps past.
             if (Physics.GetIgnoreCollision(capsule, hit.collider)) continue;
             if (Physics.GetIgnoreLayerCollision(capsule.gameObject.layer, hit.collider.gameObject.layer)) continue;
 
-            Vector3 normal = new(hit.normal.x, 0f, hit.normal.z);
+            var normal = new Vector3(hit.normal.x, 0f, hit.normal.z);
             if (normal.sqrMagnitude < 0.0001f) continue;
             normal.Normalize();
 
             float into = -Vector3.Dot(move, normal);
             if (into <= 0f) continue;
 
-            float f = treatAsFixed != null && treatAsFixed(other) ? 0f : Mathf.Clamp01(1f - other.mass / self.mass);
-            move += normal * (into * (1f - f));
+            float share = stopsLikeAWall != null && stopsLikeAWall(other) ? 0f : Share(other.mass, self.mass);
+            move += normal * (into * (1f - share));
         }
 
         return move;
     }
 
+    /// <summary>The share of a push that gets through, clamp01(1 − pushed / pusher): all of it into something
+    /// weightless, none into anything as heavy as the pusher.</summary>
+    public static float Share(float pushedKg, float pusherKg) => Mathf.Clamp01(1f - pushedKg / pusherKg);
+
     // World-space sphere centres and radius of a capsule, scale included.
-    static void Ends(CapsuleCollider capsule, out Vector3 top, out Vector3 bottom, out float radius)
+    private static void Ends(CapsuleCollider capsule, out Vector3 top, out Vector3 bottom, out float radius)
     {
         Transform t = capsule.transform;
         Vector3 scale = t.lossyScale;
@@ -64,9 +77,9 @@ public static class PushLimit
         float axisScale, radiusScale;
         switch (capsule.direction)
         {
-            case 0:  axis = t.right;   axisScale = Mathf.Abs(scale.x); radiusScale = Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)); break;
-            case 2:  axis = t.forward; axisScale = Mathf.Abs(scale.z); radiusScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y)); break;
-            default: axis = t.up;      axisScale = Mathf.Abs(scale.y); radiusScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)); break;
+            case 0: axis = t.right; axisScale = Mathf.Abs(scale.x); radiusScale = Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)); break;
+            case 2: axis = t.forward; axisScale = Mathf.Abs(scale.z); radiusScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y)); break;
+            default: axis = t.up; axisScale = Mathf.Abs(scale.y); radiusScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)); break;
         }
 
         radius = capsule.radius * radiusScale;

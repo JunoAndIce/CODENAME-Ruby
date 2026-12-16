@@ -100,7 +100,7 @@ public class SearchArea
             return Growth.Refused;
         }
         for (int i = 0; i < _places.Count; i++)
-            if (PathGrid.FlatDistance(_places[i], spot) <= PointSpacing) return Growth.AlreadyThere;
+            if (VelocityUtil.FlatDistance(_places[i], spot) <= PointSpacing) return Growth.AlreadyThere;
 
         int roomsBefore = _rooms.Count, groundBefore = _ground.Count;
         SeedKept();
@@ -192,7 +192,7 @@ public class SearchArea
         float best = float.MaxValue;
         for (int i = 0; i < _places.Count; i++)
         {
-            float distance = PathGrid.FlatDistance(_places[i], spot);
+            float distance = VelocityUtil.FlatDistance(_places[i], spot);
             if (distance > PointSpacing || distance >= best) continue;
             best = distance;
             place = _places[i];
@@ -223,8 +223,8 @@ public class SearchArea
     private bool FloodPatch(Vector3 place, float radius, Intel intel)
     {
         GridArea circle = GridArea.Circle(place, radius);
-        if (!_floor.ResolveArea(circle, place, out _, out Vector3 start)) return false;
-        if (!_floor.CollectGround(start, _floor.CellSize, circle.Contains, Reached)) return false;
+        if (!_floor.ResolveArea(circle, place, PropRule.Careful, out _, out Vector3 start)) return false;
+        if (!_floor.CollectGround(start, _floor.CellSize, circle.Contains, PropRule.Careful, Reached)) return false;
 
         _current = new List<Vector3>();
         _patchGround.Add(_current);
@@ -277,7 +277,7 @@ public class SearchArea
                     hasSeed = true;
                 }
                 if (!_floor.WorldToCell(seed, out Vector2Int seedCell) || Flooded.Contains(seedCell)) continue;
-                if (!_floor.CollectGround(seed, _floor.CellSize, room.Contains, RoomCells)) continue;
+                if (!_floor.CollectGround(seed, _floor.CellSize, room.Contains, PropRule.Careful, RoomCells)) continue;
                 foreach (Vector3 cellPoint in RoomCells)
                 {
                     if (_floor.WorldToCell(cellPoint, out Vector2Int cell)) Flooded.Add(cell);
@@ -316,6 +316,17 @@ public class SearchArea
     /// <summary>The floor every patch is on, or null when the first place is on no grid.</summary>
     public PathGrid Floor => _floor;
 
+    /// <summary>
+    /// Whether a point is on the area's floor, with the floor it is on (null for none) for the caller's message. False
+    /// when either is on no grid: floors are independent, so a job never reaches another, and nothing off a grid can be
+    /// walked to.
+    /// </summary>
+    public bool IsOnFloor(Vector3 point, out PathGrid floor)
+    {
+        floor = PathGrid.At(point);
+        return floor != null && floor == _floor;
+    }
+
     /// <summary>Every patch's place, the first the constructor's and then each one absorbed, in order. Place is one of them.</summary>
     public IReadOnlyList<Vector3> Places => _places;
     /// <summary>The circle radius of the patch at the same index in Places.</summary>
@@ -350,7 +361,7 @@ public class SearchArea
         if (floor == null) return false;
         if (floor == _floor)
             for (int i = 0; i < _places.Count; i++)
-                if (PathGrid.FlatDistance(point, _places[i]) <= _radii[i]) return true;
+                if (VelocityUtil.FlatDistance(point, _places[i]) <= _radii[i]) return true;
         return InRoom(point, floor);
     }
 
@@ -361,12 +372,17 @@ public class SearchArea
     /// </summary>
     public bool InRoom(Vector3 point) => _floor != null && InRoom(point, PathGrid.At(point));
 
-    private bool InRoom(Vector3 point, PathGrid floor)
+    private bool InRoom(Vector3 point, PathGrid floor) => RoomOf(point, floor) != null;
+
+    /// <summary>The marked room holding the point, on its own floor, or null (open ground in a circle, outside the area, or on no grid).</summary>
+    public Room RoomOf(Vector3 point) => _floor != null ? RoomOf(point, PathGrid.At(point)) : null;
+
+    private Room RoomOf(Vector3 point, PathGrid floor)
     {
-        if (floor == null) return false;
+        if (floor == null) return null;
         for (int i = 0; i < _rooms.Count; i++)
-            if (_rooms[i].Floor == floor && _rooms[i].Contains(point)) return true;
-        return false;
+            if (_rooms[i].Floor == floor && _rooms[i].Contains(point)) return _rooms[i];
+        return null;
     }
 
     /// <summary>A room both areas mark, or null. Rooms are per floor, so sharing one means sharing its floor. Short lists, no allocation.</summary>

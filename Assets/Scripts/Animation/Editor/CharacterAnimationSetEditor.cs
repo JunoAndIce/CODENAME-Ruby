@@ -13,6 +13,9 @@ public class CharacterAnimationSetEditor : Editor
         if (empty.Count > 0)
             EditorGUILayout.HelpBox($"Empty beat slots: {BeatSlots.Names(empty)}. Characters hold their stance and turn for the tuned time until a clip is added.", MessageType.Info);
 
+        if (!((CharacterAnimationSet)target).GetUpStartsCurrent)
+            EditorGUILayout.HelpBox("The Get Ups have changed since the controller was last built, so a fallen body can't be matched to one: officers get up with a random clip, with a warning, until you Build Controller again.", MessageType.Warning);
+
         EditorGUILayout.Space();
         if (GUILayout.Button("Build Controller")) CharacterControllerBuilder.Build((CharacterAnimationSet)target);
     }

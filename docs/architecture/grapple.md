@@ -1,116 +1,271 @@
 # Grapple
 
-Split out of `CLAUDE.md` to keep the per-prompt context small. Read it before changing this system, and keep it current when you do.
+Read this before changing the grapple, and keep it current when you do. The grapple comes from the rebuild branch
+(its [plan](../plans/2026-12-08-combine.md) put it into this game): the whip, the rope and its corners, pull, the
+parked spin, the charged throw and letting go, against crates, world anchors and this game's enemies (see "Grabbing
+enemies"). **The clothesline and the old aim orb were dropped in the combine, to be built again later**; the
+clothesline's old text is kept at the end as the spec for that.
+Defaults are the Red prefab's values.
 
-#### Grapple
+## The pieces
 
-`GrappleController` (player side) launches a physical whip (`WhipChain`, a verlet tendril) at the
-`GrappleNode` the aim orb marks. `GrappleNode.FindBest` picks the free node **nearest the cursor**,
-within Snap Radius of it and max chain length of Ruby, so a fast click grabs what the reticle is on.
-The node must also be **in Ruby's sight**, where only static geometry (walls, immovable objects)
-blocks: crates and enemies don't, and the rope catches on them once hooked. The marked node keeps the
-mark until another is 0.3 m nearer the cursor, so it doesn't flicker, and a click hooks the marked
-node rather than searching again. Sight is tested nearest first, so usually one raycast runs a
-frame. When the whip lands, a `Tether` takes over. Design truths
-and the input map live in `docs/design/grapple-ux.md`.
+All of it is in `Ruby.Grapple` (`Assets/Scripts/Grapple/`, referencing Core and the Input System), and it reaches the
+game only through `IGrappleUser`, which `PlayerController` implements: the aim point, and `LimitMove(WalkLimit)`, the
+rope's limit on her walk for the coming step.
 
-`Tether` is a **velocity constraint, not a joint**: each physics step it enforces rope length by
-writing velocity onto the host, and tension reads out as the corrective impulse. The rope catches
-on geometry (`RopeWraps`: pivots found by linecasts). **The tether never moves Ruby** ("Ruby is
-stronger than that"): no correction, yank or snap-back ever reaches her. Where the host can't
-follow, the rope stops her walk instead (see **The rope stops the walk** below).
+| Piece | Owns |
+| --- | --- |
+| `GrappleController` | the phases (Ready, Flying, Attached, Trailing), input, every tuning value, the charge and throw |
+| `GrappleNode` | a hookable point and its host; `FindBest` marks the node to hook; the record of where Ruby last held it from |
+| `WhipChain` | the chain as drawn: a Verlet rope, the strike, the crack, the trail. Only the look |
+| `Tether` | the rope's physics once hooked: length, servo, walk limit, yank, reel, throw, jiggle |
+| `RopeWraps` | where the rope is caught on the level |
+| `TetherSpin` | the parked spin: speed, rev-up, direction, bounce (`SpinTuning` carries its values) |
+| `PullReading` | the pull button read as a tap, a hold or a double tap |
+| `HostContacts` | the host's wall contacts while tethered, for the spin's bounce |
+| `PassThrough` | timed collision ignores between her colliders and a host's, restoring only what it set |
+| `GrappleVisuals` | the marking orb and the chain line, built in code with no collider |
 
-**The pull button is the hand on the chain** (`Tether.Gripped`). Held, the rope keeps its length:
-reel and tap shorten it, and it yields only under a pull the servo can't absorb. Released, it's
-loose: it slides out as the ends separate, up to max chain length, and never takes slack back in by
-itself. That's what lets a host spun up while reeling fan out when you let go. Held at min length
-with a moving host **no heavier than the player** in hand, it's **parked**: the player is the pivot,
-so the chain moves only the host, and the host spins around the player (Spin Speed, on the
-GrappleController), which is what letting go flings out. The spin **revs up** rather than snapping
-to speed: the tether's own spin speed (`_spinNow`) closes a share of the gap to Spin Speed each
-step, reaching about 95% after Spin Up Time, like an arm winding up, and the host's sideways speed
-is set to it every step. It must not be read back off the host: the host moves in straight steps
-around a circle, the rod takes some of its sideways speed every step (about 10% at 27 m/s on a
-1.2 m radius), and a rev-up measured after that loss stalls far below Spin Speed. Above about
-30–40 m/s on that radius the host covers so much of the circle per physics step that it strobes
-rather than sweeps, so higher Spin Speeds don't read as faster.
+The controller looks up `Grab`, `Pull` and `Fire` from `PlayerInput` by the names in its constants, with
+`throwIfNotFound`. Without a Rigidbody, an `IGrappleUser`, a `PlayerInput` or a Chain Hand it logs an error and
+disables itself.
 
-**A spun host bounces off what stops it.** The tether remembers which way the host goes round
-(`_spinDirection`). If a step leaves the host with less than half the sideways speed an
-unobstructed one keeps (`ExpectedAfterStep`, which allows for the rod's own loss at speed) **and** it
-touched something wall-like that step, it hit something: the spin reverses and keeps Spin Bounce of
-its speed, then revs back up, so it keeps swinging. Wall-like means a contact facing sideways,
-recorded by a `HostContacts` component the tether adds to the host for its life: lost speed alone
-isn't enough, because a tumbling box snags its corners on the floor (contacts facing up), and
-reversing on every snag kept a big box from ever building speed. Walls, crate sides and enemies all
-count; Ruby doesn't (a parked host passes through her). With debug logs on, each bounce logs
-`SPIN BOUNCE off <name>`.
-Before any of this, the spin re-added full speed in the same direction every step and ground the
-host into the wall, the first half of the old wall lock. **The spin ignores aim and never moves the
-player.** Holding a host on its circle takes an inward pull of spin² / radius each step, so while
-parked the servo's cap grows by exactly that: under the plain 20 m/s cap a spin above about 35 m/s
-can't be held, the rope stretches and the host unparks. Parked, she walks freely and carries the
-spinning host with her: the walk limit doesn't apply. While parked,
-the host can't collide with the player (`Physics.IgnoreCollision`, given back the moment it stops
-being parked or the chain lets go): a spun body tumbles, and a bounce can carry it into the player
-between two steps of the rod. Heavier hosts don't park. A moving host's min length grows to clear its size,
-because a pivot that lets the held body overlap the player turns every collision shove into flight.
+## Marking and the whip
 
-Grabbing: a node grabs the `IGrabbable` on it or above it in the hierarchy (the enemy). `LandWhip` calls
-`EnterGrabbed()` when `CanBeGrabbed` (always, corpses included), and the controller keeps it for the whole
-tether. A grabbed officer is **tied upright** in one piece, alive or dead, standing on their
-capsule in the restrained pose: a living one is stood up as they leave Ragdoll (`RagdollState.Exit`
-calls `Recover`), and a corpse by `DeadState.Grab` (`Hold`, which is `Recover`). A limp grab was tried and dropped (the enemy
-ragdolls spec): the chain pulls one body, and a limp one dragged its limbs on the floor, ground the
-spin down, and stretched when driven round fast enough to clear it. **Holding right click on a host charges a throw**, reaching full at Full Charge Time and
-holding there. **Left click throws** at `Throw Impulse × lerp(Min Throw Fraction, 1, charge)`.
-Letting right click go first cancels the charge and keeps hold, unless it was a tap shorter than
-Tap Threshold, which drops the host (`EndGrab()`). **The charge buffers:** right click still held
-from the launch when the whip lands on a host starts charging at once, so a throw can follow the
-grab immediately. Letting a buffered charge go early only cancels; as a tap it would drop what was
-just grabbed. While it charges the host jiggles sideways
-across the rope, growing with the charge and quickening at full (`Tether.Jiggle`). The jiggle moves
-the body's position, not its velocity, because the parked spin resets sideways speed every step.
-On a fixed anchor there's nothing to throw, so the press just lets go. A throw calls `Release(its velocity)`, because `Tether.Throw` has already
-set it: the throw **replaces** the held thing's velocity with one along **Ruby's aim** (the line
-from her through the cursor, `GrappleController.AimDirection`), at a speed split by mass. The aim,
-not the line from the host to the cursor point, so the same cursor always sends it the same way
-wherever the host is in its swing.
-**It never moves the player.** **The throw lands on the click and the chain detaches at once**, so
-the next grab can follow without waiting: the whip's crack and its trail after the thrown host
-still play, but only as visuals, the grapple is ready during the trail (`Phase.Trailing` can
-launch), and a new launch cuts the trail short. Only pull bites still wait for their crack. For Throw Pass Through (0.15 s) after a throw, the thrown host can't collide with the
-player (`PassThrough`, shared with the parked tether), so a host thrown from behind mid-spin passes
-through them instead of hitting them in the back. The window starts only once the grabbable has
-been let go (`Detach`), on every collider the host collides through at that moment
-(`Footprint.BodyColliders`): an officer goes limp as they're released, colliding through their bones, and
-Unity drops an ignore pair set on a disabled collider, so a window set before the release missed their
-limbs and her own throw could knock her down. Any other detach calls `EndGrab()`: the enemy falls
-limp at the speed it had. Let go while parked (`Tether.IsParked`, passed as `EndGrab(wasSpun)`), the
-host keeps its speed but is turned onto Ruby's aim first (`Tether.AimRelease`, for any host, crates
-included), gets the same pass-through window as a throw, and an enemy flies out along it, limp. A
-throw tumbles limp too. (A spinning top that traded momentum with other officers, and a dizzy spin
-on release, were dropped with the capsule ragdoll.)
+Ready, `GrappleNode.FindBest` marks the free node **nearest the cursor**, within Snap Radius (2 m) of it and Max Chain
+Length (9 m) of her, flat. The node must be **in her sight**, where only static geometry blocks: crates don't, and the
+rope catches on them once hooked. Sight ignores hits within 0.35 m of the anchor, the surface it's mounted on. The
+marked node keeps the mark until another is 0.3 m nearer the cursor, so it doesn't flicker, and sight is tested
+nearest first, so usually one raycast runs. A Grab press hooks the marked node. Max Chain Length also sizes the pad's
+aim circle, which `PlayerController` reads from the grapple.
 
-**The rope stops the walk.** Each step (except while parked) the tether passes Ruby a walk limit
-through `IGrappleUser.LimitMove`: away from the far end (or the first wrap, when caught on
-geometry) she may walk at most
+When the whip arrives it makes a **whip landing** sound at the anchor, heard Whip Loudness (6 m) of path along the floor,
+made by Ruby's body, so an enemy who hears it learns where she stood and goes to check the anchor (see Hearing and Search
+in [enemies.md](enemies.md)).
+
+**A node sits on top of what it's mounted on.** A node on an object with a collider sits on that collider's bounds,
+over its centre, read live, so a tipped crate keeps its node in view from the camera overhead and never buries the orb
+inside the box. A node with no collider of its own, or with it switched off, sits where it's placed. Its host is the
+nearest Rigidbody above it; a kinematic host or none makes it static world. A hooked node is occupied, so no second
+whip takes it.
+
+The whip (`WhipChain`) is coiled at the Chain Hand at launch, a serialized Transform. The tail strikes at the node,
+read live so a moving host turns it, and the rope unfurls behind it. Once the tail lands it is pinned there and a
+`Tether` takes over (Attached). A Grab press while Flying does nothing; the whip lands within a quarter second. Only
+the drawing starts at the hand: the rope's length, corners, pull, spin and walk limit all work from her centre of mass,
+so the hand's sway never reaches the physics. The chain's segments resist stretch only, so slack drapes, and its points
+are pinned at the rope's corners. It pushes out of a collider only within the heights that collider covers, out through
+a box's nearest side or up onto its top when that is nearer: a floor built as one big box would otherwise throw the
+points by a node on the ground (a loose gun) out to its edge, against the outer wall. It never pushes out of the body
+it's hooked on, so the tail lies on a crate's node instead of being pushed off its side. Spheres and capsules keep it out of their `Footprint.Radius` circle; a mesh
+has no simple footprint and the drawn rope passes through it.
+
+## The tether
+
+`Tether` is a **velocity constraint, not a joint**: each physics step it keeps the rope's length by writing velocity
+onto the host. **It never moves Ruby.** Where the host can't follow, the rope limits her walk instead. Distances are
+flat: a node on a tall post doesn't shorten the rope.
+
+**The rope stops the walk.** Each step (except while parked) the tether hands her a `WalkLimit`: away from the far end,
+or from the first corner when caught, she may walk at most
 
 ```text
 max(0, (limit − path length) / dt  +  dragFraction × her outward walking speed)
 ```
 
-where the limit is the current length when held and max length when loose, and
-`dragFraction = clamp01(1 − hostMass / herMass)`, the walking push rule (0 for bare world and
-immovable objects). With slack she walks freely; at the limit she drags the host at her drag
-fraction, and the servo pulls it after her. A host that can't follow (fixed, wedged against a wall,
-as heavy as her) leaves the rope stretched, the negative slack eats the drag, and she stops within
-centimetres: no separate "stuck" test. She circles at full speed and nothing snaps her back.
-Stopping her through external velocity instead, the old scheme, built up a push that yanked her
-toward the anchor as soon as she stopped walking, and held her against walls (the wall lock).
+where the limit is the length when held and Max Chain Length when loose, and `dragFraction = PushLimit.Share(host kg,
+her kg)`, the walking push rule (0 for static world). With slack she walks freely; at the limit she drags the host at
+her drag fraction and the servo pulls it after her. A host that can't follow (fixed, wedged, as heavy as her) leaves
+the rope stretched, the negative slack eats the drag, and she stops within centimetres, with no separate "stuck" test.
+The sideways part of her walk is untouched, so she circles at full speed.
 
-**Pull does nothing on what she can't move** (`Tether.CanPull`, drag fraction above 0): no tap, no
-reel, no grip on bare world, immovable objects or anything as heavy as her, so the rope never zips
-her anywhere. On a movable host the servo's cap is 20 m/s times the **square root** of the drag
-fraction: a gentler weight curve than walking drag, so heavier still comes in slower but an enemy
-(fraction 0.17) arrives at about 8 m/s rather than 3. The reel rate (Pull Impulse) caps it too.
+**The host is corrected toward her at no more than a servo cap**, 20 m/s times the square root of the drag fraction:
+a gentler curve than walking drag, so heavier comes slower but a 50 kg body still arrives at a run. The correction has
+two parts. Keeping pace with her stays on the host, as momentum should. Closing the gap is taken back off at the next
+step: left on, it carried a dragged crate past the length and into her. Her walk limit counts the gap the host closes
+this step, so the two don't both close it. While hooked, a host's collision detection is Continuous Dynamic, so a host
+hauled at the cap doesn't tunnel through a thin wall; letting go restores its own mode.
+
+**Nothing on the chain rises by itself** (`Tether.KeepDown`, each step before the rest). Spinning, fanning out, reeled
+or dragged, a host keeps no upward speed: at spin speed a hit on a low crate, a table or a corner kicked it up over the
+3 m walls and past the floor's edge, where it fell for good with the chain pinned to it (found on the office floor,
+which is full of such ramps). Falling is left alone. The one lift allowed is a yank's own along the rope, during its
+bite, so a host below her still comes up the rope: zeroed each step, the yank's top-up along the rope put back only a
+sliver of it. A host already thrown off the chain flies by physics as before.
+
+**Loose and held.** The pull button is the hand on the chain (`Tether.Gripped`). Held, the rope keeps its length,
+yielding slowly only under a pull the host can't follow. Loose, it pays out as the ends separate, up to Max Chain
+Length, and never takes slack back in by itself. **The rope's shortest** is Min Chain Length (1 m) or the length that
+keeps the host's colliders clear of hers, whichever is longer.
+
+**Corners** (`RopeWraps`). Each step linecasts from her end keep the rope's pivots. A blocked first span catches a new
+pivot; a pivot whose neighbours see each other again unwraps. Only her end catches, because the rope sweeps from her
+side. The rope catches **only on sides** (contact normals within 45 degrees of flat): striking a top or an underside it
+passes over or under, so the floor and a low crate's lid never catch it. A box catches it at the corner it bends round,
+or both corners of the side it goes round; a tipped crate's corners are those of the face it rests on. Round shapes,
+other colliders and a box still tumbling catch it where it struck. A pivot sits just off the surface at the rope's
+height. Wrapped, her walk limit runs along the first span and the host is pulled toward the last pivot, so a crate
+dragged round a corner comes round it. The rope holds four corners; a fifth logs one warning per hook and the rope
+passes through that newest corner. **Characters never catch it** (the user, 2026-12-03), alive or dead: anything the chain grabs
+(`IGrabbable`) is passed, as sight passes characters; caught on an enemy, the rope wrapped and unwrapped every step. **Nor
+within 0.75 m (flat) of what it holds** (the user, 2026-12-03): a gun reeled in against a wall kinked the rope at the
+wall's corner with the gun in plain view; now it is pulled straight at her and slides along the wall itself. Real
+corners farther from the host still wrap.
+Behind `RUBY_DEBUG_LOGS`, each catch logs what it struck, where, the corners it took and both ends of the rope, and each
+unwrap logs too.
+
+A node or host destroyed or switched off ends the tether, with a debug line saying so. `Tether.HostGone` is read live
+and checked in `Update` as well as at the physics step, so a frame with no step since the host went never yanks or
+throws a body that's gone. Letting go takes back the last step's catch-up speed, so a host dropped mid-drag doesn't
+coast on into her.
+
+## Pull
+
+`PullReading` reads the pull button. **The press cracks the whip at once** (a hump swept down the chain, a random side
+and strength each time), so it answers; what it meant is known on the release or once Pull Tap Window (0.2 s) passes.
+The hand grips only for a press the reading took. Pull held through the whip's flight counts as a press the moment it
+lands. **Pull does nothing on what she can't move** (`Tether.CanPull`, drag fraction above 0): no tap, reel or grip on
+static world or anything as heavy as her, so the rope never zips her anywhere.
+
+- **A tap yanks** (`Tether.Yank`): for a 0.2 s bite the host is hauled toward her, or toward the corner the rope bends
+  round, at Yank Impulse (230 N s) / its mass, no faster than Yank Max Speed (40 m/s). The haul runs along the rope's
+  own line and is held for the bite, so a table whose feet catch the floor is hauled on through its middle. The bite
+  ends early once the host is in at the shortest length. A tap's bite lands only after its crack has reached the tail.
+- **A hold reels** (`Tether.ReelIn`) at Reel Speed (10 m/s), never faster than the servo can pull this host, once the
+  crack lands. **Letting go of a reel stops the host where it is** (`Tether.StopReel`): the next step takes off its
+  flat speed toward her, measured against the ground (against her, walking toward the host would read as its approach
+  and shove it away). The stop isn't applied after a spin, which fans out.
+- **A double tap spins the host where it is** (`Tether.SpinHere`): a second press inside Double Tap Window (0.12 s)
+  of a tap's release cancels the yank and spins the host at its distance, no reeling in, for as long as that press is
+  held. Missed, the tap yanks once the window has passed, so every tap's bite comes after the crack you see.
+
+**A pull starts from the taut length** (`Tether.Taut`, the shorter of the rope's length and how far it actually runs):
+a tap or a reel hauls in any slack first, so a coasting host doesn't spend the next tap on slack.
+
+## The parked spin
+
+**Reeled all the way in and held for Spin Delay (0.25 s), a host lighter than her parks**: she is the pivot, she walks
+freely carrying it, and it spins round her. The beat is what makes tap, hold-to-pull and hold-to-spin three moves on
+one button: without it, holding a reel a little long spun the host by accident. A double tap parks at once, at the
+radius it's at. Only the hand arms it, never a tap's bite, and once armed it stays armed until the hand lets go, so a
+bounce that stretches the rope for a step re-parks at once. A rope caught on a corner doesn't park; a double tap's spin
+waits, held, and spins again once the rope is clear.
+
+- **Speed.** Reeled in and held, the host spins at Spin Speed Held (40 m/s). A double tap's spin grows with the radius
+  (`TetherSpin.SpinSpeedAt`): Spin Speed (32 m/s) at the shortest length, rising in a straight line to Spin Speed Far
+  (40 m/s) at Max Chain Length, so a wide spin doesn't turn lazily. The speeds are the same for every weight.
+- **Rev-up.** The spin's own speed closes a share of the gap to full each step, reaching 95% after Spin Up Time
+  (0.7 s), and the host's sideways speed is set to it every step. It isn't read back off the host, which loses some
+  sideways speed every step to the rod and would stall the rev-up far below full.
+- **The rod.** Parked, the rope holds the radius both ways, and the cap grows by speed² / radius, the inward pull a
+  circle needs, sized for the faster spin speed at the shortest length, which covers every radius. Without that a spin
+  above about 35 m/s couldn't be held and would unpark.
+- **Direction** (`TetherSpin.ChooseDirection`). A spin starts the short way round toward the reticle: aim left of the
+  line from her to the host and it goes one way, right the other, so the player picks which way it sweeps. The choice
+  is made once per hold. Within 5 degrees of the line the reticle picks no side and the host keeps its own way round,
+  a stated rule that logs as such.
+- **Bounce.** If a step leaves the host with less than half the sideways speed an unobstructed step keeps, **and** it
+  touched something wall-like that step (a sideways contact recorded by `HostContacts`, which the tether adds to the
+  host for its life), the spin reverses at Spin Bounce (0.7) of its speed and revs back up. Lost speed alone isn't
+  enough, because a tumbling box snags its corners on the floor. Each bounce logs `SPIN BOUNCE off <name>` (debug
+  logs).
+- **Passing through.** While parked the host can't collide with her (`PassThrough`, given back the moment it stops
+  being parked), and the rope passes through anything that moves, so only walls and fixed things catch it: walking
+  moves a spin's circle faster than it turns, and crates ended up inside it.
+- **The fan-out.** Let go of a spin and the rope runs out; her grip brakes it (`Tether.IsFanningOut`) along the rope
+  with Release Grip (2500 N), so the host slows by grip over its mass, only while rope runs out and only up to the
+  host's own outward speed over the ground, so it never hauls the host back. It ends below 0.5 m/s over the ground, at
+  Max Chain Length, on a new grip, or when the rope catches a corner. The fan-out passes through moving bodies too.
+
+## The charged throw and letting go
+
+**Holding Grab on a host charges a throw**, full at Full Charge Time (0.8 s from the press). **Fire throws** at
+`Throw Impulse (120) × lerp(Min Throw Fraction (0.3), 1, charge)`, the charge running from Tap Threshold (0.3 s) to
+Full Charge Time. Letting Grab go first cancels the charge and keeps hold, unless it was a tap shorter than Tap
+Threshold, which drops the host. **The charge buffers:** Grab still held from the launch when the whip lands on a host
+starts charging at once, so a throw can follow the grab immediately, and letting a buffered charge go early only
+cancels, since as a tap it would drop what was just grabbed. On static world a Grab press lets go. The gun doesn't
+exist yet: when it comes, left click must throw rather than fire while a charge is held.
+
+**The charge shakes the host** across the rope (`Tether.Jiggle`), from Jiggle Min Amplitude (0.03 m) past the tap
+threshold to Jiggle Max Amplitude (0.1 m), at Jiggle Frequency (12 a second), quickening to Jiggle Full Frequency (22)
+at full charge, so full can be felt without a meter. It moves the body's position by the change in offset, never its
+velocity, because the parked spin rewrites sideways speed every step, and its phase runs on the time between calls,
+so the quickening doesn't jump. An amplitude of 0 settles the host back, and with no shake to undo it leaves the body
+alone: a position write resets its interpolation, and done every step of holding, the crate stuttered on camera.
+
+**The throw replaces the host's flat velocity** with one along her aim (`GrappleController.AimDirection`, flat from
+her centre through the aim point; aimed at her own centre, the way she faces, with a debug line), at
+`impulse × (1/host kg) / (1/her kg + 1/host kg)`: light things fly faster. The aim, not the line from the host to the
+cursor, so the same cursor sends it the same way wherever the host is in its swing. Her own velocity is untouched.
+**Let go of a spin without throwing**, the host keeps its flat speed but turns onto the aim (`Tether.AimRelease`).
+
+Either way the host may start behind her, so for Throw Pass Through (0.15 s) it can't collide with her, on every
+collider it collides through at the detach. That window is set after the tether is disposed, because the dispose
+hands back the parked spin's own ignores, and set before, its pairs would read as already ignored and be undone.
+
+**The throw lands on the click and the chain detaches at once**, so the next hook can follow. For 0.4 s the whip
+rides the thrown host's node and plays its crack (Trailing) as a visual only; the grapple is Ready during the trail,
+and a new launch cuts it short.
+
+## Tests
+
+[GrappleTests.cs](../../Assets/Tests/EditMode/GrappleTests.cs) covers marking and sight, nodes on top of tipped
+bodies, the whip's landing, the walk limit and keep-pace, corners on boxes and tipped crates, the fifth corner, pull's
+reading, yank, reel and stop, the spin's speed, rev-up, direction, bounce, rod, parking, pass-through and fan-out, and
+the throw, aimed release and jiggle. `TetherRig` builds Ruby and a box far from the origin and steps physics by script.
+They check the numbers; how it feels is the play-test's.
+
+## Grabbing enemies
+
+The chain moves an enemy as it moves any host. [IGrabbable](../../Assets/Scripts/Grapple/IGrabbable.cs) only tells
+the host's owner when that starts and ends:
+- A node resolves its host's own `IGrabbable` when it binds (none for static world, or for a crate).
+- The `Tether` calls `Grabbed()` when it takes the host, before it measures the host's colliders, so a resting corpse
+  (trigger colliders) or a ragdolled enemy (bones) is stood up on their capsule first and measured as held, and `Released()` last in `Dispose`, after any throw or aimed
+  release has set the velocity. So one report covers a throw, a spin's release and a drop.
+- `Released(thrown)` says how it ended: `thrown` is true after a throw or a spin's aimed release, false for a plain
+  drop, so the enemy flies on or crumples, and anyone watching counts only the first as a throw.
+- It reports whenever the grabbable still exists, including when only the node went away (or the enemy would stay held
+  for good), and never to a destroyed one.
+
+**Where a thing was thrown from.** While the chain holds a dynamic host, `GrappleController` writes onto the hooked
+node where Ruby stands (`GrappleNode.NoteHeld`), every physics step after the tether's solve and once more in `LetGo`
+before the tether is disposed, and stamps the host with the same point (`Disturbance.Stamp`), which is what enemies
+read: the stamp passes on to whatever the body knocks into and makes its impact sounds. The swap to this grapple lost
+the stamp for a while (2026-12-08 to 12-09), and an enemy seen flying was searched for where it was seen mid-flight. `GrappleNode.TryGetOrigin(host)` reads the newest record among a host's nodes. The
+grapple only records; enemies decide how fresh counts (their Origin Lifetime), so a thrown crate or gun leads them back
+to where she threw it from (see [enemies.md](enemies.md), **What they see**). The record is time-stamped on the physics
+clock (`Time.fixedTime`), the same clock enemies read, even when a throw lets go in `Update`.
+
+What the enemy does with the reports is in [enemy-ai.md](enemy-ai.md): grabbed, they drop their gun and are held
+upright; released, they ragdoll at the speed the chain gave them.
+
+**When Ruby goes down,** `PlayerController` calls `GrappleController.StandDown()`: it lets go, hides the orb and the
+chain, and switches the grapple off. Getting up switches it back on.
+
+## Still to come: the old game's text, kept as the spec
+
+These describe the old grapple. They return against the pieces above (the rope already passes
+through moving bodies while a host spins or fans out, which the clothesline needs).
+
+**The fast part of the rope is a clothesline** (`Clothesline`, owned by the `GrappleController` beside
+`RopeWraps` and stepped after each solve). A taut rope (`Tether.IsTaut`: its path at its length, within 5 cm,
+so a held spin or the fan-out through her braking hand, never slack) swept across a body carrying an
+`IKnockdown` at Impact Rules' Knockdown Speed or faster floors it and carries on; slower rope passes through as
+above, so the spin never stops for a body. Only the rope's last span sweeps, from the last wrap (or her centre of
+mass) to the anchor. Each step it tests the **strip** swept between last step's span and this one, not the line:
+at spin speed a short rope turns a long way in a step, and a line test steps clean over whoever it passed. The
+speed is the rope's own, sideways, where it crossed them: it rises in a straight line from nothing at the pivot
+to the host's speed, so in a 40 m/s spin on 8 m only the rope beyond about 5 m floors anyone, and nobody close to
+Ruby. Because the speed is linear along the span, a step where neither end reached Knockdown Speed skips the scan
+(most of a held rope's life). The floored body goes over along the sweep at **Clothesline Fling** (0.5) of that
+speed, through `IKnockdown.KnockDown(launchVelocity)`: half keeps a 25 m/s sweep's launch under Knockdown Speed, so
+a floored enemy doesn't floor the next by bumping; 1 gives chain reactions. **No damage:** the impact formula
+weighs the hitter, and a chain weighs next to nothing; the spun host kills. Ruby and the host are never hit, one
+test per `IKnockdown` per step (a ragdoll's bones all lead to one), and an enemy already down stays down (their
+`KnockDown` guards; one getting up is floored again). A step whose pivot changed (the rope caught on a corner or
+came off one) tests nothing: the strip between the two spans would be meaningless. The first step of a new rope
+records only. **Impact Rules** must be assigned on the `GrappleController`, or it logs an error at start and the
+chain floors no one. Each hit logs `CLOTHESLINE <name> at <speed> m/s` (debug logs); with Ruby selected the last
+strip is drawn, gold if it floored anyone.

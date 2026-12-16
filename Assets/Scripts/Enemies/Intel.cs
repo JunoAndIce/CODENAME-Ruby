@@ -45,6 +45,16 @@ public class Intel : MonoBehaviour
     [Tooltip("The least time a search lasts, in seconds, from when the first member reached its place. It ends once everything is cleared and this has passed; until then a member with nothing left to clear walks to spots across the area and sweeps them again. No time cap cuts a search short. A gunshot in the area starts it over.")]
     [SerializeField, Min(0f)] private float _searchMinimumTime = 5f;
 
+    [Header("Fights")]
+    [Tooltip("How far round the place Ruby ducks behind cover a fight holds as her hiding place (the pocket), in path metres from where she vanished: the ground within it that no member can see, joined to that place. It is also how near where she went down a sighting must be for a hold, and how near a noise of hers that places her counts as near (the same room counts too): a near noise sends the check in at once; a farther one, in another room, means she has left and the hold ends.")]
+    [SerializeField, Min(0.5f)] private float _pocketReach = 3f;
+    [Tooltip("A fight holds only where Ruby hid, not where she ran on: moving when she vanished, with her heading within this many degrees of hidden ground that runs on past Pocket Reach, she ran on, and they cover the ways out instead of holding a corner she ran past. Behind a crate against a wall the hidden ground ahead of her ends, so she hid.")]
+    [SerializeField, Range(0f, 90f)] private float _runOnAngle = 45f;
+    [Tooltip("The longest a hold waits, in seconds, before one of them checks: once nobody in the fight has seen Ruby for this long, the holder with the shortest walk goes to look where she went down, slowly, and the hold waits on them. Nothing there, and they all search. Usually the check goes in sooner, once everyone holding has closed in (see Close In Beat); this is the cap for a close-in that takes long. Only seeing her counts, and that ends the hold; a noise of hers near the hold starts the check at once instead (see Pocket Reach), and none restarts the count.")]
+    [SerializeField, Min(0.5f)] private float _holdTime = 5f;
+    [Tooltip("Seconds after the last holder stops closing in (at their gun's Min Distance, behind a mate, or where their walk ended) before the one with the shortest walk goes in to check. A beat to take in the corner, not a wait: holders already close stood on the spot for the whole of Hold Time without it.")]
+    [SerializeField, Min(0f)] private float _closeInBeat = 1f;
+
     [Header("Debug")]
     [Tooltip("Draw how far each sound carried: the cells it reached, shaded by distance, against the plain circle its loudness would cover with no walls. Gizmos must be on.")]
     [SerializeField] private bool _showSoundRange;
@@ -98,6 +108,10 @@ public class Intel : MonoBehaviour
     public float SearchAreaRadius => _searchAreaRadius;
     public float SearchStartRadius => _searchStartRadius;
     public float SearchMinimumTime => _searchMinimumTime;
+    public float PocketReach => _pocketReach;
+    public float RunOnAngle => _runOnAngle;
+    public float HoldTime => _holdTime;
+    public float CloseInBeat => _closeInBeat;
 
     /// <summary>
     /// The row for a kind at a point. False when no map has one (the default map warns once about a
@@ -170,8 +184,11 @@ public class Intel : MonoBehaviour
     {
         _board = new JobBoard(this);
         _fights = new FightBoard(this);
-        _roomIndex = new RoomIndex(this);
     }
+
+    // The room index asks each floor's grid what it covers, which a grid answers only once baked. The grids bake in
+    // their Start, at an earlier order (-40) than Intel's, and the enemies, who read rooms, start after Intel.
+    private void Start() => _roomIndex = new RoomIndex(this);
 
     /// <summary>Whether Awake has built the room index, so a Room enabled later can tell it was missed.</summary>
     public bool HasRoomIndex => _roomIndex != null;
@@ -179,8 +196,22 @@ public class Intel : MonoBehaviour
     /// <summary>The placed rooms that stand on a floor, smallest first (see RoomIndex).</summary>
     public IReadOnlyList<Room> Rooms => _roomIndex.Rooms;
 
-    /// <summary>The smallest room holding the point, or null (see RoomIndex.SmallestAt).</summary>
-    public Room RoomAt(Vector3 point) => _roomIndex.SmallestAt(point);
+    /// <summary>
+    /// The smallest room holding the point, or null (see RoomIndex.SmallestAt). With no index yet (Start hasn't run) it is
+    /// null too, warned once, so the caller's room test quietly missing is not mistaken for "in no room".
+    /// </summary>
+    public Room RoomAt(Vector3 point)
+    {
+        if (_roomIndex != null) return _roomIndex.SmallestAt(point);
+        if (!_warnedNoRoomIndex)
+        {
+            _warnedNoRoomIndex = true;
+            Debug.LogWarning("Intel.RoomAt asked before the room index was built (Start hasn't run): no room is known, so callers judge by distance alone.", this);
+        }
+        return null;
+    }
+
+    private bool _warnedNoRoomIndex;
 
     /// <summary>The room at the point if it holds no rooms, else null (see RoomIndex.LeafAt).</summary>
     public Room LeafRoomAt(Vector3 point) => _roomIndex.LeafAt(point);
@@ -217,13 +248,10 @@ public class Intel : MonoBehaviour
         _pool.Tick(_intelInterval, this);
     }
 
-    /// <summary>How long a job stays in its current step, in seconds, as fixed when the step began. Zero for a step that waits on someone, not the clock.</summary>
-    public float StepDuration(GroupJob job) => _board.StepDuration(job);
-
-    /// <summary>A member has reached the spot or a Search's area, or stopped short of it. A Check moves on at the first; a Search when every member has (see JobBoard.NoteArrived).</summary>
+    /// <summary>Forwards to JobBoard.NoteArrived, where the rule is written.</summary>
     public void NoteArrived(GroupJob job, EnemyController who) => _board.NoteArrived(job, who);
 
-    /// <summary>The member who goes to the spot while the rest follow, or null for a Search (see JobBoard).</summary>
+    /// <summary>Forwards to JobBoard.CheckerOf, where the rule is written.</summary>
     public EnemyController CheckerOf(GroupJob job) => _board.CheckerOf(job);
 
     public void Register(EnemyController enemy)
@@ -247,11 +275,12 @@ public class Intel : MonoBehaviour
 
     /// <summary>
     /// A spoken report: every other living enemy within Speech Range along the floor learns it at
-    /// once, as Told, and it goes in the inbox too. Measured in path metres, so a shout doesn't
-    /// carry through a wall to the room behind it. It is also **word of mouth**: an enemy who sees
-    /// Ruby recruits everyone who hears them, whatever they were doing, so each one is alerted into
-    /// Aggro (not the grabbed, ragdolling or dead, which Alert refuses). Piece 6 will cap how many
-    /// of them fight; until then everyone told joins.
+    /// once, as Told, and it goes in the inbox too. It carries as a sound does (Hear): in path
+    /// metres on the speaker's floor, so a shout doesn't carry through a wall to the room behind it,
+    /// however near. It is also **word of mouth**: an enemy who sees Ruby recruits everyone who hears
+    /// them, whatever they were doing, so each one is alerted into Aggro (not the grabbed,
+    /// ragdolling or dead, which Alert refuses). Piece 6 will cap how many of them fight; until then
+    /// everyone told joins.
     /// </summary>
     public void Say(EnemyController speaker, RubyFact fact)
     {
@@ -264,13 +293,12 @@ public class Intel : MonoBehaviour
                 Debug.LogWarning($"{speaker.name} is on no PathGrid, so nobody hears them: speech travels along the floor, which needs a grid.", speaker);
             return;
         }
-        // Against a blocked cell the path range reaches no one, but their room still hears them, so this
-        // warns and goes on to the room fill instead of returning.
-        bool noReach = status == FloorReach.Status.NoReach;
-        if (noReach)
+        if (status == FloorReach.Status.NoReach)
         {
+            // Mirrors Hear: no walkable ground within reach of the speaker is a setup problem, not silence.
             if (_speech.FirstNoReach(speaker))
-                Debug.LogWarning($"{speaker.name}'s speech reaches no one along the floor: no walkable ground is within reach of where they stand (against a blocked cell?). Only their room hears them.", speaker);
+                Debug.LogWarning($"{speaker.name}'s speech reaches no one: no walkable ground is within reach of where they stand (against a blocked cell?).", speaker);
+            return;
         }
         RubyFact told = fact.WithSource(Knowledge.Told);
         // Collected first, while the scratch field is intact, and told afterwards, as Hear does:
@@ -279,39 +307,20 @@ public class Intel : MonoBehaviour
         bool nested = _saying;
         List<EnemyController> hearers = nested ? new List<EnemyController>() : _hearers;
         hearers.Clear();
-        if (!noReach)
+        foreach (EnemyController listener in _enemies)
         {
-            foreach (EnemyController listener in _enemies)
+            if (listener == speaker || listener.Health.IsDead) continue;
+            // Another floor is out of range: floors are independent by design, so they simply don't hear.
+            FloorReach.Standing standing = _speech.Measure(listener, _speechRange, out _);
+            if (standing == FloorReach.Standing.OffGrid)
             {
-                if (listener == speaker || listener.Health.IsDead) continue;
-                // Another floor is out of range: floors are independent by design, so they simply don't hear.
-                FloorReach.Standing standing = _speech.Measure(listener, _speechRange, out _);
-                if (standing == FloorReach.Standing.OffGrid)
-                {
-                    if (_speech.FirstOffGrid(listener))
-                        Debug.LogWarning($"{listener.name} is on no PathGrid, so they can't hear speech.", listener);
-                    continue;
-                }
-                if (standing == FloorReach.Standing.InRange) hearers.Add(listener);
+                if (_speech.FirstOffGrid(listener))
+                    Debug.LogWarning($"{listener.name} is on no PathGrid, so they can't hear speech.", listener);
+                continue;
             }
-            _speech.End("speech", speaker);
+            if (standing == FloorReach.Standing.InRange) hearers.Add(listener);
         }
-
-        // A shout also fills the speaker's own room, past the path range, when that room holds no rooms
-        // (a floor-sized room would carry it everywhere). Same floor, living, not already counted.
-        int inRange = hearers.Count;
-        Room leaf = _roomIndex.LeafAt(speaker.transform.position);
-        if (leaf != null)
-        {
-            PathGrid floor = PathGrid.At(speaker.transform.position);
-            foreach (EnemyController listener in _enemies)
-            {
-                if (listener == speaker || listener.Health.IsDead || hearers.Contains(listener)) continue;
-                Vector3 at = listener.transform.position;
-                if (PathGrid.At(at) != floor || !leaf.Contains(at)) continue;
-                hearers.Add(listener);
-            }
-        }
+        _speech.End("speech", speaker);
 
         int heard = hearers.Count;
         int joined = 0;
@@ -321,14 +330,14 @@ public class Intel : MonoBehaviour
             for (int i = 0; i < hearers.Count; i++)
             {
                 hearers[i].Memory.Learn(told);
-                if (hearers[i].Alert()) joined++;
+                if (hearers[i].Alert($"told by {speaker.name} where Ruby is")) joined++;
             }
         }
         finally
         {
             if (!nested) _saying = false;
         }
-        DebugLog.Info($"{speaker.name} calls out Ruby's position: {heard} heard ({heard - inRange} of them only because they share their room), {joined} joined the fight.", speaker);
+        DebugLog.Info($"{speaker.name} calls out Ruby's position: {heard} heard, {joined} joined the fight.", speaker);
     }
 
     /// <summary>
@@ -396,10 +405,10 @@ public class Intel : MonoBehaviour
         }
     }
 
-    /// <summary>The one decision for an enemy who senses something worth investigating: see JobBoard.Handle.</summary>
+    /// <summary>Forwards to JobBoard.Handle, where the rule is written.</summary>
     public GroupJob Handle(EnemyController who, Incident incident) => _board.Handle(who, incident);
 
-    /// <summary>Takes an enemy off their job (see JobBoard.Leave).</summary>
+    /// <summary>Forwards to JobBoard.Leave, where the rule is written.</summary>
     public void Leave(EnemyController who) => _board.Leave(who);
 
     /// <summary>They have gone to Aggro: they join the fight on their floor or start one (see FightBoard.Join).</summary>
@@ -409,43 +418,40 @@ public class Intel : MonoBehaviour
     /// <summary>Whether anyone in the fight but them has Ruby in contact (see FightBoard.AnyInContact).</summary>
     public bool AnyInContact(Fight fight, EnemyController except) => _fights.AnyInContact(fight, except);
 
-    /// <summary>An enemy who has just lost a fight joins or starts a job at the spot they search (see JobBoard.JoinFromAggro).</summary>
+    /// <summary>Forwards to JobBoard.JoinFromAggro, where the rule is written.</summary>
     public void JoinFromAggro(EnemyController who, Vector3 point, Vector3? guess) => _board.JoinFromAggro(who, point, guess);
 
-    /// <summary>Takes a member off a search they can't reach and sends them back to their patrol (see JobBoard.DropFromSearch).</summary>
+    /// <summary>Forwards to JobBoard.DropFromSearch, where the rule is written.</summary>
     public void DropFromSearch(EnemyController who, string why) => _board.DropFromSearch(who, why);
 
-    /// <summary>Whether a point is at a job's place (see JobBoard.Covers).</summary>
+    /// <summary>Forwards to JobBoard.Covers, where the rule is written.</summary>
     public bool Covers(GroupJob job, Vector3 point) => _board.Covers(job, point);
 
-    /// <summary>Where a Search's members walk to before they spread out: its place, or the ground nearest it they can reach (see JobBoard.TryGetSearchStart).</summary>
+    /// <summary>Forwards to JobBoard.TryGetSearchStart, where the rule is written.</summary>
     public bool TryGetSearchStart(GroupJob job, EnemyController who, out Vector3 start, out bool forTeam, out string why) => _board.TryGetSearchStart(job, who, out start, out forTeam, out why);
 
-    /// <summary>Whether a point is in a job's search area: the circle round its place, or a room it marks (see JobBoard.InSearchArea).</summary>
-    public bool InSearchArea(GroupJob job, Vector3 point) => _board.InSearchArea(job, point);
-
-    /// <summary>Whether a thing is serious: a gunshot, a killing, a body nobody had booked, or an enemy seen flying (see JobBoard.Serious).</summary>
+    /// <summary>Forwards to JobBoard.Serious, where the rule is written.</summary>
     public bool Serious(Incident thing) => _board.Serious(thing);
 
-    /// <summary>A searcher notices a serious thing: the whole job goes there, after a beat. True when taken (see JobBoard.Mobilise).</summary>
+    /// <summary>Forwards to JobBoard.Mobilise, where the rule is written.</summary>
     public bool Mobilise(EnemyController who, Incident thing) => _board.Mobilise(who, thing);
 
-    /// <summary>A job member's ordinary distraction: it grows the search and sends one to check it. True when they go (see JobBoard.Noticed).</summary>
+    /// <summary>Forwards to JobBoard.Noticed, where the rule is written.</summary>
     public bool Noticed(EnemyController who, Incident thing) => _board.Noticed(who, thing);
 
-    /// <summary>Whether an open job other than `own` has a point, by its place or its search area (see JobBoard.AnotherJobHas).</summary>
+    /// <summary>Forwards to JobBoard.AnotherJobHas, where the rule is written.</summary>
     public bool AnotherJobHas(GroupJob own, Vector3 point) => _board.AnotherJobHas(own, point);
 
-    /// <summary>What a job's team hasn't looked at yet (see JobBoard.CoverageOf).</summary>
+    /// <summary>Forwards to JobBoard.CoverageOf, where the rule is written.</summary>
     public SearchCoverage CoverageOf(GroupJob job) => _board.CoverageOf(job);
 
-    /// <summary>A member has finished checking what they were sent to (see JobBoard.CheckDone).</summary>
+    /// <summary>Forwards to JobBoard.CheckDone, where the rule is written.</summary>
     public void CheckDone(GroupJob job, EnemyController who) => _board.CheckDone(job, who);
 
-    /// <summary>A member's stimulus at their own job's place (see JobBoard.HandleAtOwnJob).</summary>
+    /// <summary>Forwards to JobBoard.HandleAtOwnJob, where the rule is written.</summary>
     public bool HandleAtOwnJob(EnemyController who, SearchRequest request) => _board.HandleAtOwnJob(who, request);
 
-    /// <summary>A member has learned something that makes the whole job an attack (see JobBoard.RaiseJobAt).</summary>
+    /// <summary>Forwards to JobBoard.RaiseJobAt, where the rule is written.</summary>
     public bool RaiseJobAt(EnemyController who, Vector3 point, string why) => _board.RaiseJobAt(who, point, why);
 
     private void RecordSound(Stimulus stimulus, FlowField reach)
@@ -615,7 +621,52 @@ public class Intel : MonoBehaviour
                 UnityEditor.Handles.Label(members[0].transform.position + Vector3.up * 2.2f, $"{fight}: {members.Count} in it");
 #endif
             DrawHuntPlan(fight);
+            DrawPocket(fight, _holdTime);
         }
+    }
+
+    // The place the fight holds where Ruby went down: each cell hidden now a small square (they follow the watch as
+    // enemies move; grey once it's found empty), each exit
+    // green while a watching member sees it and grey while nobody does, ringed where the hidden ground runs on past
+    // Pocket Reach, a cross at its centre, where holders aim, and a line to each holder's place. So you can see which ways out
+    // she could slip by. The label counts how long nobody has had a sign of her against Hold Time, so a check about to start
+    // shows, and names the lead while one checks.
+    private static void DrawPocket(Fight fight, float holdTime)
+    {
+        HidingPocket pocket = fight.Pocket;
+        if (pocket == null) return;
+        var square = new Vector3(0.12f, 0.02f, 0.12f);
+        Gizmos.color = fight.PocketFoundEmpty ? new Color(0.6f, 0.6f, 0.6f, 0.5f) : new Color(1f, 0.3f, 0.8f, 0.55f);
+        foreach (Vector3 cell in pocket.Cells) Gizmos.DrawCube(cell + Vector3.up * 0.05f, square);
+
+        // Who watches a way out past reach costs rays, and only this overlay asks, so it is worked out here.
+        pocket.WatchExits();
+        int watched = 0;
+        foreach (PocketExit exit in pocket.Exits)
+        {
+            if (exit.Watched) watched++;
+            Gizmos.color = exit.Watched ? Color.green : Color.grey;
+            Gizmos.DrawCube(exit.Cell + Vector3.up * 0.07f, square * 1.4f);
+            if (exit.PastReach) DrawCircle(exit.Cell, 0.18f);
+        }
+
+        Gizmos.color = new Color(1f, 0.3f, 0.8f);
+        Vector3 c = pocket.Centre;
+        Gizmos.DrawLine(c - Vector3.right * 0.3f, c + Vector3.right * 0.3f);
+        Gizmos.DrawLine(c - Vector3.forward * 0.3f, c + Vector3.forward * 0.3f);
+
+        // Each holder's place: a line from the pocket's centre to where they stopped closing in, so the string of them down a
+        // corridor shows. The lead's walk is drawn on them (EnemyGizmos).
+        Gizmos.color = new Color(1f, 0.3f, 0.8f, 0.5f);
+        foreach (EnemyController member in fight.Members)
+            if (member != null && member.Hold.TryGetStopSpot(out Vector3 stop)) Gizmos.DrawLine(c, stop + Vector3.up * 0.05f);
+#if UNITY_EDITOR
+        float unseen = fight.Unseen(pocket);
+        // The lead can be destroyed mid-check until the board's next advance hands the check on.
+        EnemyController lead = fight.Checker;
+        string check = ReferenceEquals(lead, null) ? "" : $", {(lead != null ? lead.name : "a lead since destroyed")} checks ({Time.time - fight.CheckSince:0.0} s)";
+        UnityEditor.Handles.Label(c + Vector3.up * 0.8f, $"{fight} holds: {pocket.Cells.Count} cells, {watched}/{pocket.Exits.Count} exits watched, no sign {unseen:0.0}/{holdTime:0.#} s{check}{(fight.PocketFoundEmpty ? ", found empty" : "")}");
+#endif
     }
 
     // The fight's hunt plan: a cross where she vanished, each way out ranked, and a line from each hunter to the

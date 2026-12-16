@@ -10,8 +10,10 @@ using UnityEngine;
 /// </summary>
 public readonly struct Incident
 {
-    public Incident(Vector3 point, StimulusResponse reason, int priority, bool makesSearch = false, bool saysNothingOfRuby = false, bool mobilises = false, StimulusKind? kind = null, Object source = null)
+    public Incident(Vector3 point, StimulusResponse reason, int priority, bool makesSearch = false, bool saysNothingOfRuby = false, bool mobilises = false, StimulusKind? kind = null, Object source = null, int throwId = 0, bool byMate = false)
     {
+        ByMate = byMate;
+        ThrowId = throwId;
         Kind = kind;
         Source = source;
         Mobilises = mobilises;
@@ -59,8 +61,20 @@ public readonly struct Incident
     /// with the kind it is what makes two members' noticing "the same thing" (JobBoard.Noticed).
     /// </summary>
     public Object Source { get; }
+    /// <summary>
+    /// The throw of Ruby's it came from (Disturbance.NewThrow), or 0: a thrown body's thud, the sight of it, or of a
+    /// killing it did. Each enemy counts one throw once toward their distraction limit (EnemyMemory.HasCountedThrow).
+    /// </summary>
+    public int ThrowId { get; }
 
-    public Incident WithReason(StimulusResponse reason) => new Incident(Point, reason, Priority, MakesSearch, SaysNothingOfRed, Mobilises, Kind, Source);
+    /// <summary>
+    /// A squadmate's gunshot whose shooter they didn't see (EnemySenses.Hear): still an attack to search, but it never
+    /// counts toward being provoked. Counted, the shots of two officers holding a crate provoked a searcher in a second,
+    /// who ran off blind after where Ruby was, away from the fight (play-test 2026-12-14; the user's pick).
+    /// </summary>
+    public bool ByMate { get; }
+
+    public Incident WithReason(StimulusResponse reason) => new Incident(Point, reason, Priority, MakesSearch, SaysNothingOfRed, Mobilises, Kind, Source, ThrowId, ByMate);
 
     // The "reason at point" the logs print, so it reads the same wherever it is written.
     public override string ToString() => $"{Reason} at {Point}";
@@ -74,12 +88,13 @@ public readonly struct Incident
 /// </summary>
 public readonly struct SearchRequest
 {
-    public SearchRequest(Incident incident, bool walkThere = true, bool afterLostFight = false, Vector3? guess = null)
+    public SearchRequest(Incident incident, bool walkThere = true, bool afterLostFight = false, Vector3? guess = null, Vector3? onward = null)
     {
         Incident = incident;
         WalkThere = walkThere;
         AfterLostFight = afterLostFight;
         Guess = guess;
+        Onward = onward;
     }
 
     public Incident Incident { get; }
@@ -95,4 +110,10 @@ public readonly struct SearchRequest
     /// vanish point itself: the job they join grows to take it in, so the search covers where she went too.
     /// </summary>
     public Vector3? Guess { get; }
+    /// <summary>
+    /// After a lost fight, the flat way on from where they stand (AggroState.OnwardHeading): down the way out they reached,
+    /// or the way they were walking. A search they start where they stand makes its first claim that way. Null when
+    /// nothing says which way.
+    /// </summary>
+    public Vector3? Onward { get; }
 }

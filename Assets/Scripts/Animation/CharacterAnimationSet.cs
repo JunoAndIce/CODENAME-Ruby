@@ -20,6 +20,21 @@ public class DirectionalClips
 }
 
 /// <summary>
+/// Where a get-up clip starts: the humanoid body's rotation and position at its first frame, in the character's own
+/// space (the clip's RootQ and RootT; the position is normalised, so it is scaled by the Animator's humanScale). One
+/// per get-up state, mirrors included, in the order CharacterAnimator numbers them. Baked by Build Controller, since
+/// a clip's curves can only be read in the editor, and compared at runtime with how a fallen body lies.
+/// </summary>
+[Serializable]
+public struct GetUpStart
+{
+    public AnimationClip Clip;
+    public bool Mirrored;
+    public Quaternion BodyRotation;
+    public Vector3 BodyPosition;
+}
+
+/// <summary>
 /// A character's animations, one slot per moment. Real animations replace the stand-ins here, and
 /// Build Controller turns the set into the character's Animator Controller, so swapping a clip
 /// never touches code. An empty slot is simply left out of the controller.
@@ -41,7 +56,14 @@ public class CharacterAnimationSet : ScriptableObject
     [SerializeField] private AnimationClip _turnRight;
     [Tooltip("Held on the chain, tied upright: alive, or a corpse.")]
     [SerializeField] private AnimationClip _restrained;
-    [SerializeField] private AnimationClip _getUp;
+    [Tooltip("Getting up off the floor after a fall, from lying or sitting to standing. Each get-up plays one of these at random, so a room of officers knocked flat doesn't rise in one motion. Scrubbed across the character's tuned Get Up Time, so clips of different lengths all end as they move off. Empty: they stand in their stance for it.")]
+    [SerializeField] private AnimationClip[] _getUps = Array.Empty<AnimationClip>();
+    [Tooltip("Adds a mirrored copy of each get-up, so a body lying turned to the left or the right has a rise that starts that way, and two officers who land alike can rise opposite ways. Off for a clip pack whose get-ups don't mirror well (a hand that must land on one side).")]
+    [SerializeField] private bool _mirrorGetUps = true;
+    [Tooltip("Seconds the bones take to ease out of the fallen body's pose into the get-up clip. Without it the body snaps from how it lay to the clip's first frame.")]
+    [SerializeField, Min(0f)] private float _getUpBlend = 0.3f;
+    // Written by Build Controller, read to match a fallen body to a get-up: not for hand editing.
+    [SerializeField, HideInInspector] private GetUpStart[] _getUpStarts = Array.Empty<GetUpStart>();
 
     [Header("Beats")]
     [Tooltip("Drawing on first sight of the target. Upper body only, under Upper Body Mask, so the legs coast to a stop beneath it. Scrubbed across the character's tuned Draw Time. Empty: they hold their stance while they turn.")]
@@ -69,7 +91,38 @@ public class CharacterAnimationSet : ScriptableObject
     public AnimationClip TurnLeft => _turnLeft;
     public AnimationClip TurnRight => _turnRight;
     public AnimationClip Restrained => _restrained;
-    public AnimationClip GetUp => _getUp;
+    public AnimationClip[] GetUps => _getUps;
+    public bool MirrorGetUps => _mirrorGetUps;
+    public float GetUpBlend => _getUpBlend;
+    public GetUpStart[] GetUpStarts => _getUpStarts;
+
+    /// <summary>
+    /// The baked starts still describe the Get Ups list: each filled humanoid clip in order, followed by its mirror while Mirror
+    /// Get Ups is on. False once the list or the toggle changes without a rebuild, and then the controller's states no
+    /// longer line up with them either.
+    /// </summary>
+    public bool GetUpStartsCurrent
+    {
+        get
+        {
+            GetUpStart[] starts = _getUpStarts ?? Array.Empty<GetUpStart>();
+            int next = 0;
+            foreach (AnimationClip clip in _getUps ?? Array.Empty<AnimationClip>())
+            {
+                // Build Controller leaves out a gap and a clip with no humanoid body curves to read, with a warning.
+                if (clip == null || !clip.humanMotion) continue;
+                if (!Matches(starts, next++, clip, false)) return false;
+                if (_mirrorGetUps && !Matches(starts, next++, clip, true)) return false;
+            }
+            return next == starts.Length;
+        }
+    }
+
+    private static bool Matches(GetUpStart[] starts, int index, AnimationClip clip, bool mirrored) =>
+        index < starts.Length && starts[index].Clip == clip && starts[index].Mirrored == mirrored;
+
+    /// <summary>Build Controller's: the starts it read from the clips, one per get-up state it made.</summary>
+    public void SetGetUpStarts(GetUpStart[] starts) => _getUpStarts = starts ?? Array.Empty<GetUpStart>();
     public AnimationClip Grip => _grip;
     public AvatarMask GripMask => _gripMask;
     public AnimationClip Draw => _draw;

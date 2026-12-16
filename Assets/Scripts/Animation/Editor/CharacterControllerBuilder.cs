@@ -47,6 +47,16 @@ public static class CharacterControllerBuilder
         controller.AddParameter(CharacterAnimator.WeaponParameter, AnimatorControllerParameterType.Int);
         controller.AddParameter(CharacterAnimator.BeatParameter, AnimatorControllerParameterType.Int);
         controller.AddParameter(CharacterAnimator.BeatTimeParameter, AnimatorControllerParameterType.Float);
+        GetUpStart[] getUps = BakeGetUpStarts(set);
+        controller.AddParameter(CharacterAnimator.GetUpVariantParameter, AnimatorControllerParameterType.Int);
+        controller.AddParameter(CharacterAnimator.GetUpTimeParameter, AnimatorControllerParameterType.Float);
+        // Read by CharacterAnimator for how many to pick from: a count, not a value anything writes.
+        controller.AddParameter(new AnimatorControllerParameter
+        {
+            name = CharacterAnimator.GetUpVariantsParameter,
+            type = AnimatorControllerParameterType.Int,
+            defaultInt = getUps.Length,
+        });
 
         AnimatorStateMachine machine = controller.layers[0].stateMachine;
         AnimatorState first = null;
@@ -71,7 +81,7 @@ public static class CharacterControllerBuilder
         }
 
         AnimatorState restrained = AddSingle(machine, "Restrained", set.Restrained, AnimStance.Restrained);
-        AnimatorState getUp = AddSingle(machine, "Get Up", set.GetUp, AnimStance.GettingUp);
+        AnimatorState getUp = AddGetUps(machine, getUps);
         first ??= restrained ?? getUp;
 
         AnimatorState start = restUnarmed ?? first;
@@ -208,6 +218,90 @@ public static class CharacterControllerBuilder
         }
     }
 
+    // Where each of the set's get-up clips starts (its humanoid body at frame 0), and each one's mirror while Mirror Get
+    // Ups is on, written into the set for CharacterAnimator to match a fallen body against. A gap in the list, and a
+    // clip with no humanoid body curves to read, are said and left out, so the numbering has no hole that would leave
+    // a rise with no state.
+    private static GetUpStart[] BakeGetUpStarts(CharacterAnimationSet set)
+    {
+        var starts = new List<GetUpStart>();
+        AnimationClip[] listed = set.GetUps ?? System.Array.Empty<AnimationClip>();
+        for (int i = 0; i < listed.Length; i++)
+        {
+            AnimationClip clip = listed[i];
+            if (clip == null)
+            {
+                Debug.LogWarning($"{set.name}'s Get Ups list has an empty entry at element {i}: it is left out of the controller. Fill or remove it and build again.", set);
+                continue;
+            }
+            if (!clip.humanMotion || !TryReadBody(clip, out Quaternion rotation, out Vector3 position))
+            {
+                Debug.LogWarning($"{set.name}'s get-up {clip.name} has no humanoid body curves (RootQ, RootT) to read where it starts, so it can't be matched to a fallen body: it is left out of the controller. Import it with Rig: Humanoid and build again.", set);
+                continue;
+            }
+
+            starts.Add(new GetUpStart { Clip = clip, Mirrored = false, BodyRotation = rotation, BodyPosition = position });
+            // Mirrored across the body's left-right plane: x flips in a position, and a rotation about y or z turns the other way.
+            if (set.MirrorGetUps)
+                starts.Add(new GetUpStart
+                {
+                    Clip = clip,
+                    Mirrored = true,
+                    BodyRotation = new Quaternion(rotation.x, -rotation.y, -rotation.z, rotation.w),
+                    BodyPosition = new Vector3(-position.x, position.y, position.z),
+                });
+        }
+
+        GetUpStart[] baked = starts.ToArray();
+        set.SetGetUpStarts(baked);
+        EditorUtility.SetDirty(set);
+        return baked;
+    }
+
+    private static bool TryReadBody(AnimationClip clip, out Quaternion rotation, out Vector3 position)
+    {
+        bool ok = true;
+        float Read(string property)
+        {
+            AnimationCurve curve = AnimationUtility.GetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), property));
+            if (curve == null)
+            {
+                ok = false;
+                return 0f;
+            }
+            return curve.Evaluate(0f);
+        }
+
+        rotation = new Quaternion(Read("RootQ.x"), Read("RootQ.y"), Read("RootQ.z"), Read("RootQ.w"));
+        position = new Vector3(Read("RootT.x"), Read("RootT.y"), Read("RootT.z"));
+        if (ok) rotation = Quaternion.Normalize(rotation);
+        return ok;
+    }
+
+    // One state per baked start, each entered on the GettingUp stance with its own variant number (CharacterAnimator
+    // picks the one that best fits how the body lies) and scrubbed by GetUpTime, the rise's progress, like a beat. The
+    // entry is instant: CharacterAnimator eases the bones out of the fallen pose itself, and a cross-fade from the
+    // frozen state underneath would blend in a pose the body never had.
+    private static AnimatorState AddGetUps(AnimatorStateMachine machine, GetUpStart[] starts)
+    {
+        AnimatorState first = null;
+        int clip = -1;
+        for (int i = 0; i < starts.Length; i++)
+        {
+            if (!starts[i].Mirrored) clip++;
+            AnimatorState state = machine.AddState(CharacterAnimator.GetUpStateName(clip, starts[i].Mirrored));
+            state.motion = starts[i].Clip;
+            state.mirror = starts[i].Mirrored;
+            state.timeParameterActive = true;
+            state.timeParameter = CharacterAnimator.GetUpTimeParameter;
+            AnimatorStateTransition transition = AddEntry(machine, state, AnimStance.GettingUp, null);
+            transition.AddCondition(AnimatorConditionMode.Equals, i, CharacterAnimator.GetUpVariantParameter);
+            transition.duration = 0f;
+            first ??= state;
+        }
+        return first;
+    }
+
     private static AnimatorState AddSingle(AnimatorStateMachine machine, string name, AnimationClip clip, AnimStance stance)
     {
         if (clip == null) return null;
@@ -218,7 +312,7 @@ public static class CharacterControllerBuilder
     }
 
     // From Any State, so the game's stance and weapon pick the state wherever it is now.
-    private static void AddEntry(AnimatorStateMachine machine, AnimatorState state, AnimStance stance, WeaponHold? weapon)
+    private static AnimatorStateTransition AddEntry(AnimatorStateMachine machine, AnimatorState state, AnimStance stance, WeaponHold? weapon)
     {
         AnimatorStateTransition transition = machine.AddAnyStateTransition(state);
         transition.AddCondition(AnimatorConditionMode.Equals, (int)stance, CharacterAnimator.StanceParameter);
@@ -227,6 +321,7 @@ public static class CharacterControllerBuilder
         transition.hasFixedDuration = true;
         transition.duration = TransitionTime;
         transition.canTransitionToSelf = false;
+        return transition;
     }
 
     // Empties the controller for a rebuild. Removing a state or a layer can leave its blend trees,

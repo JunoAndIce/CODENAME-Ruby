@@ -37,7 +37,7 @@ public class EnemyReactions
     {
         if (incident.Reason == StimulusResponse.Ignore)
         {
-            DebugLog.Info($"{_enemy.name} ignores {incident}: the map says to ignore it.", _enemy);
+            DebugLog.Stimulus($"{_enemy.name} ignores {incident}: the map says to ignore it.", _enemy);
             return false;
         }
         if (incident.Reason == StimulusResponse.SearchForProblem && ShouldSearchForAttack(incident.Point, out string why))
@@ -48,7 +48,7 @@ public class EnemyReactions
         if (incident.Reason == StimulusResponse.SearchForAttack) BecomeWaryAt(incident.Point, $"{_enemy.name} senses {incident}");
         if (_enemy.IsOverridden || _enemy.CurrentState is RearmState or AggroState)
         {
-            DebugLog.Info($"{_enemy.name} ignores {incident} (priority {incident.Priority}): they are in {_enemy.CurrentState.GetType().Name}.", _enemy);
+            DebugLog.Stimulus($"{_enemy.name} ignores {incident} (priority {incident.Priority}): they are in {_enemy.CurrentState.GetType().Name}.", _enemy);
             return false;
         }
 
@@ -72,11 +72,11 @@ public class EnemyReactions
             bool onRunningJob = own != null && own.Step != JobStep.Done;
             if (walkThere && _enemy.Intel != null && (incident.Mobilises || (onRunningJob && _enemy.Intel.Serious(incident))))
             {
-                bool fresh = CountDistraction(incident, out int count, out bool hadEnough);
+                bool fresh = CountDistraction(incident, out bool hadEnough, out string tally);
                 if (hadEnough && _enemy.CurrentState is not SearchingState) return true;
                 if (_enemy.Intel.Mobilise(_enemy, incident)) return true;
                 _enemy.Searching.Distract(incident.Point, fresh);
-                DebugLog.Info($"{_enemy.name} {(fresh ? "is distracted by" : "glances again at")} {incident} (serious, but {(_enemy.Job != null ? _enemy.Job.ToString() : "the squad")} doesn't go there now): {(incident.SaysNothingOfRed ? "not counted, it isn't Ruby doing anything" : $"{count} of {_enemy.DistractionThreshold}")}.", _enemy);
+                DebugLog.Info($"{_enemy.name} {(fresh ? "is distracted by" : "glances again at")} {incident} (serious, but {(_enemy.Job != null ? _enemy.Job.ToString() : "the squad")} doesn't go there now): {tally}.", _enemy);
                 return true;
             }
 
@@ -130,7 +130,7 @@ public class EnemyReactions
             return true;
         }
 
-        _enemy.BeginSearch(new SearchRequest(incident, walkThere));
+        _enemy.BeginSearch(new SearchRequest(incident, walkThere), $"checks {incident.Reason} at {incident.Point}");
         DebugLog.Info($"{_enemy.name} starts a search at {incident.Point}: {incident.Reason} at priority {incident.Priority}.", _enemy);
         return true;
     }
@@ -163,8 +163,10 @@ public class EnemyReactions
     {
         Vector3 ruby = _enemy.Player.transform.position;
         _enemy.Memory.Learn(new RubyFact(ruby, Time.time, Knowledge.Heard));
+        // A holder's fact alone no longer ends their hold (HoldRules.ActsOnHold): the board judges this sign of her instead.
+        _enemy.Hold?.OnSeenAttack(ruby, $"{victim.name} {how}");
         BecomeWary();
-        if (_enemy.Alert())
+        if (_enemy.Alert($"saw {victim.name} {how}"))
             DebugLog.Info($"{_enemy.name} sees {victim.name} {how}: they go for Ruby at {ruby}.", _enemy);
     }
 
@@ -183,28 +185,33 @@ public class EnemyReactions
     // Intel) they only turn, as before (spec: "Off a job").
     private bool Distract(Incident incident, bool othersHaveIt = false)
     {
-        bool fresh = CountDistraction(incident, out int count, out bool hadEnough);
+        bool fresh = CountDistraction(incident, out bool hadEnough, out string tally);
         if (hadEnough) return true;
-
-        bool counts = !incident.SaysNothingOfRed;
 
         // Only a fresh one: the same tumbling body thudding again within Distraction Gap is one thing, so it
         // can't send them twice or grow the search per thud.
         bool sent = fresh && !othersHaveIt && _enemy.Job != null && _enemy.Intel != null && _enemy.Intel.Noticed(_enemy, incident);
         // The one who goes sets off at once: a pause first would have them stand facing it for Distraction Time.
         if (!sent) _enemy.Searching.Distract(incident.Point, fresh);
-        string tally = counts ? $"{count} of {_enemy.DistractionThreshold}" : "not counted, it isn't Ruby doing anything";
         DebugLog.Info($"{_enemy.name} {(fresh ? "is distracted by" : "glances again at")} {incident} (priority {incident.Priority}, their search is {_enemy.Searching.Priority}){(sent ? " and goes to check it" : "")}: {tally}.", _enemy);
         return true;
     }
 
     // Their own count of a distraction, split out of Distract so a serious thing is counted by everyone who notices
     // it, before the job handles it. Returns whether it is fresh (the pause, the job and the log read that:
-    // either clock). `hadEnough` is the threshold: the count has cleared and GoAfterRed has run.
-    private bool CountDistraction(Incident incident, out int count, out bool hadEnough)
+    // either clock). `hadEnough` is the threshold: the count has cleared and GoAfterRed has run. `tally` is the log's word on
+    // the count. A throw they have already counted doesn't count again, whether they hear or see it (spec
+    // 2026-12-11-count-a-throw-once): one throw provoked Enemy (3) on its own, by two thuds and its corpse (play-test 2026-12-11).
+    private bool CountDistraction(Incident incident, out bool hadEnough, out string tally)
     {
-        bool counts = !incident.SaysNothingOfRed;
-        count = _enemy.Memory.NoteDistraction(Time.time, _enemy.DistractionMemory, _enemy.DistractionGap, counts, out bool isNew, out bool counted);
+        bool sameThrow = !incident.SaysNothingOfRed && _enemy.Memory.HasCountedThrow(incident.ThrowId, Time.time, _enemy.DistractionMemory);
+        bool counts = !incident.SaysNothingOfRed && !sameThrow && !incident.ByMate;
+        int count = _enemy.Memory.NoteDistraction(Time.time, _enemy.DistractionMemory, _enemy.DistractionGap, counts, out bool isNew, out bool counted);
+        if (counted) _enemy.Memory.NoteThrowCounted(incident.ThrowId, Time.time);
+        tally = incident.SaysNothingOfRed ? "not counted, it isn't Ruby doing anything"
+            : sameThrow ? "not counted, the same throw as one they already counted"
+            : incident.ByMate ? "not counted, a squadmate's shot"
+            : $"{count} of {_enemy.DistractionThreshold}";
         // The threshold reads the counted clock; the pause, the job and the log read either, so a thud that
         // only counted still turns them and goes to the job.
         hadEnough = counted && count >= _enemy.DistractionThreshold;
@@ -242,7 +249,7 @@ public class EnemyReactions
         _enemy.Memory.Learn(new RubyFact(ruby.transform.position, Time.time, Knowledge.Heard));
         DebugLog.Info($"{_enemy.name}: Enemies have been disturbed too much! ({count} disturbances in {_enemy.DistractionMemory:0.#}s, the last {last}); they go after Ruby at {ruby.transform.position}, and sees her only once she is in their view.", _enemy);
         _enemy.ProvokedUnseen = true;
-        if (_enemy.Alert()) return;
+        if (_enemy.Alert("provoked too often: goes after Ruby")) return;
 
         // Investigate only counts in Searching, so Alert can't refuse them; if a later route ever calls this
         // where it can, the flag mustn't wait on a state change that isn't coming.
@@ -278,7 +285,7 @@ public class EnemyReactions
         if (_enemy.Awareness.TryGetNewestRedFact(out RubyFact fact))
         {
             float age = Time.time - fact.Time;
-            float distance = PathGrid.FlatDistance(fact.Position, point);
+            float distance = VelocityUtil.FlatDistance(fact.Position, point);
             // Floors are independent: news of Ruby upstairs says nothing about a thud downstairs, whatever
             // their flat distance. A fact or point on no grid isn't near anything. That isn't warned here
             // because it can't arise unwarned: a point off every grid was warned where it came from (Hear,

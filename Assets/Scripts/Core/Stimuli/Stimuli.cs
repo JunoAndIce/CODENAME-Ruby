@@ -23,7 +23,7 @@ public static class Stimuli
     {
         if (!HasRules()) return;
 
-        DebugLog.Info($"STIMULUS {stimulus.Kind} at {stimulus.Position} origin {stimulus.Origin} loudness {stimulus.Loudness:0.#} m source {(stimulus.Source != null ? stimulus.Source.name : "none")}");
+        DebugLog.Stimulus($"STIMULUS {stimulus.Kind} at {stimulus.Position} origin {stimulus.Origin} loudness {stimulus.Loudness:0.#} m source {(stimulus.Source != null ? stimulus.Source.name : "none")}");
         Emitted?.Invoke(stimulus);
     }
 
@@ -33,10 +33,11 @@ public static class Stimuli
         Emit(new Stimulus(StimulusKind.Gunshot, at, at, Rules.GunshotLoudness, shooter));
     }
 
-    public static void WhipLanding(Vector3 at, Transform user)
+    /// <summary>The whip landing. `throwId` is the hold it starts (Disturbance.NewThrow): the crack and the throw that follows are one provocation.</summary>
+    public static void WhipLanding(Vector3 at, Transform user, int throwId = 0)
     {
         if (!HasRules()) return;
-        Emit(new Stimulus(StimulusKind.WhipLanding, at, at, Rules.WhipLoudness, user));
+        Emit(new Stimulus(StimulusKind.WhipLanding, at, at, Rules.WhipLoudness, user, throwId));
     }
 
     // Keyed on the rules, not on listeners: nothing may listen yet in a scene that is set up right,

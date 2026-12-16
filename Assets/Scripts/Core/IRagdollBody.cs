@@ -25,5 +25,12 @@ public interface IRagdollBody
     /// </summary>
     void Rest();
 
+    /// <summary>Stood up where its body lies, on the ground under its pelvis, keeping the way the root faces.</summary>
     void Recover();
+
+    /// <summary>
+    /// Stood up at this point (its x and z, on the ground found under it) and turned to this facing's yaw: a get-up
+    /// clip picked for how the body lies starts where the body is, so the character it stands up is placed for it.
+    /// </summary>
+    void Recover(Vector3 position, Quaternion facing);
 }

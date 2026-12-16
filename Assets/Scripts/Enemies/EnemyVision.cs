@@ -1,5 +1,16 @@
 using UnityEngine;
 
+/// <summary>Why a hunt's sight of Ruby (EnemyVision.CanTrackPlayer) fails: EnemyVision.FightLoss.</summary>
+public enum SightLoss
+{
+    None,            // they have her
+    Blocked,         // no clear line (SightBlocker names what's in the way)
+    TooFar,          // past View Range
+    OutOfView,       // out of their cone and close circle, and not tracked within the glimpse grace
+    OutOfHoldCone,   // holding a pocket, she is out of their cone (turned to a noise, or behind them)
+    ProvokedUnseen,  // provoked and still blind to her until they lay eyes on her
+}
+
 /// <summary>
 /// One enemy's sight: the view cone and close circle, and the line to a point. Kept out of
 /// EnemyController so the controller doesn't carry the geometry. The tuning (View Range, View
@@ -15,6 +26,44 @@ public class EnemyVision
     private int _sightFrame = -1;
     private bool _canSeePlayer;
     private Collider _sightBlocker;
+
+    // A fight's sight (FightSees), worked out once a frame: several transitions, the state and their fight mates ask.
+    private int _fightFrame = -1;
+    private bool _fightSees;
+    private float _lastFightSight = float.NegativeInfinity;   // when they last had her by FightSees: tracking carries on from it
+    private SightLoss _fightLoss;
+
+    /// <summary>
+    /// When they last lost sight of her in a fight, and where their eye was then (AggroState notes it as it logs the loss).
+    /// The hunt plan judges what they watched as she went from here, not from where they have run to since.
+    /// </summary>
+    public float LostSightAt { get; private set; } = float.NegativeInfinity;
+    public Vector3 LostSightEye { get; private set; }
+    // Their body's flat facing then, for the cone (SawFromLostSight). Zero when they had none.
+    public Vector3 LostSightForward { get; private set; }
+
+    public void NoteLostSight()
+    {
+        LostSightAt = Time.time;
+        LostSightEye = _enemy.EyePosition;
+        LostSightForward = TryFlatForward(_enemy.transform, out Vector3 forward) ? forward : Vector3.zero;
+    }
+
+    /// <summary>
+    /// Whether a point was in their view from where they lost her: the close circle all round, or the cone as they faced
+    /// then, out to View Range, as InView judges Ruby. Without the cone the hunt counted ground behind them as watched,
+    /// and cut 60 to 97% of where she could have gone, leaving a "dead end" behind a crate (play-test 2026-12-14).
+    /// The line of sight is the caller's (HasClearSightFrom), since it costs a raycast.
+    /// </summary>
+    public bool SawFromLostSight(Vector3 point)
+    {
+        Vector3 offset = point - LostSightEye;
+        offset.y = 0f;
+        float distance = offset.magnitude;
+        if (distance <= _enemy.CloseRadius) return true;
+        if (distance > _enemy.ViewRange || LostSightForward == Vector3.zero) return false;
+        return Vector3.Angle(LostSightForward, offset) <= _enemy.ViewAngle * 0.5f;
+    }
 
     public EnemyVision(EnemyController enemy)
     {
@@ -35,8 +84,9 @@ public class EnemyVision
     /// <summary>
     /// Whether a point is in the cone in front of them (View Angle, centred on their facing) out to View
     /// Range. Every visual notice of a thing asks this: corpses, loose guns, moving bodies, an enemy on the
-    /// chain, seen killed or seen thrown (spec 2026-11-19-sight-through-the-cone). The all-round Motion Radius
-    /// and a separate corpse range gave them eyes in the back of their head. With no horizontal facing
+    /// chain, seen killed or seen thrown (spec 2026-11-19-sight-through-the-cone). A 20 m all-round motion
+    /// sweep and a separate corpse range gave them eyes in the back of their head; the one thing seen all round
+    /// besides Ruby is a fast body inside the small Motion Radius (InMotionRing). With no horizontal facing
     /// there's no cone. Their root never pitches in play (its rotation is frozen and only turned about Y),
     /// so that only covers an enemy placed pitched in the scene.
     /// </summary>
@@ -50,6 +100,13 @@ public class EnemyVision
         if (!TryFlatForward(_enemy.transform, out Vector3 forward)) return false;
         return Vector3.Angle(forward, offset) <= _enemy.ViewAngle * 0.5f;
     }
+
+    /// <summary>
+    /// Whether a point is inside Motion Radius, all round: a body moving there at Notice Speed or faster is
+    /// noticed whichever way they face (EnemySenses.Consider). Only the shape, measured flat; the line is
+    /// still checked.
+    /// </summary>
+    public bool InMotionRing(Vector3 point) => FlatDistance(point) <= _enemy.MotionRadius;
 
     private float FlatDistance(Vector3 point)
     {
@@ -72,20 +129,72 @@ public class EnemyVision
     }
 
     /// <summary>
-    /// Aggro's contact test: she is in sight, at any distance. Lose Sight Time ends the hunt, not a radius: a
-    /// give-up radius used to make two rules of one idea, sight past it still teaching them where she was while
-    /// counting as no contact. Never for a provoked enemy who hasn't laid eyes on her (StillProvokedUnseen), which
-    /// also keeps them from giving their fight mates contact (FightBoard.AnyInContact) that they haven't got.
+    /// Aggro's contact test: she is in a fight's sight (FightSees). Lose Sight Time ends the hunt, not a separate radius.
+    /// Never for a provoked enemy who hasn't laid eyes on her (StillProvokedUnseen), which also keeps them from giving their
+    /// fight mates contact (FightBoard.AnyInContact) that they haven't got. While they hold a hiding pocket she must also
+    /// be in their cone (FacingHerWhileHolding).
     /// </summary>
-    public bool InContactWithPlayer() => !StillProvokedUnseen() && CanSeePlayer();
+    public bool InContactWithPlayer() => !StillProvokedUnseen() && FightSees() && FacingHerWhileHolding();
 
     /// <summary>
-    /// Whether the hunt may use where Ruby really is: a clear line to her, at any distance, the all-round
-    /// sight Aggro gives. Every reader of sight in the hunt asks this and not CanSeePlayer (the chase, the
-    /// firing spot, shooting, holding the band, the call-out), so a provoked enemy who hasn't laid eyes on
-    /// her can't see her by any of them.
+    /// Whether the hunt may use where Ruby really is: the same test as InContactWithPlayer. Every reader of sight in the
+    /// hunt asks this and not CanSeePlayer (the chase, the firing spot, shooting, holding the band, the call-out), so a
+    /// provoked enemy who hasn't laid eyes on her can't see her by any of them.
     /// </summary>
-    public bool CanTrackPlayer() => !StillProvokedUnseen() && CanSeePlayer();
+    public bool CanTrackPlayer() => !StillProvokedUnseen() && FightSees() && FacingHerWhileHolding();
+
+    /// <summary>
+    /// Why CanTrackPlayer is false, for the "lost sight" line, checked in its order: provoked and unseen, then FightSees' own
+    /// reason (blocked, too far, out of view), then a holder's cone. None while they have her. All three gates are asked here:
+    /// FightSees' reason alone went stale when a later gate failed, and the line named an old blocker for a holder turned from her.
+    /// </summary>
+    public SightLoss FightLoss
+    {
+        get
+        {
+            if (StillProvokedUnseen()) return SightLoss.ProvokedUnseen;
+            if (!FightSees()) return _fightLoss;
+            if (!FacingHerWhileHolding()) return SightLoss.OutOfHoldCone;
+            return SightLoss.None;
+        }
+    }
+
+    // A fight's sight (the user: "remove enemies' infinite vision", 2026-11-26). It used to be any clear line to her, at any
+    // distance and all round, so an officer across the floor tracked her through a doorway 30 m off and one with their back
+    // to her saw her step out behind them. Now a clear line within View Range (15 m on the officer, their gun's Range), and
+    // either in their view (the cone or the close circle, as for noticing her) or tracked: while they have had her within
+    // the glimpse grace they keep her all round, as anyone keeps their eyes on someone they are fighting while they walk
+    // to a firing spot. Lost for longer than that, she must be spotted again in their view.
+    private bool FightSees()
+    {
+        if (_fightFrame == Time.frameCount) return _fightSees;
+        _fightFrame = Time.frameCount;
+        _fightSees = false;
+        PlayerController player = _enemy.Player;
+        if (player == null)
+        {
+            _fightLoss = SightLoss.Blocked;
+            return false;
+        }
+        Vector3 her = player.transform.position;
+        if (!CanSeePlayer()) _fightLoss = SightLoss.Blocked;
+        else if (FlatDistance(her) > _enemy.ViewRange) _fightLoss = SightLoss.TooFar;
+        else if (!InView(her) && Time.time - _lastFightSight > EnemyAwareness.GlimpseGrace) _fightLoss = SightLoss.OutOfView;
+        else _fightSees = true;
+        if (_fightSees) _lastFightSight = Time.time;
+        return _fightSees;
+    }
+
+    /// <summary>
+    /// Holding the place she hid, their eyes are where they face and not all round: one turned to a noise or walking in
+    /// isn't looking behind them, and a clear line to her there is no sight. True when they hold no pocket (the search
+    /// that follows one found empty included), so the hunt keeps the sight it always had.
+    /// </summary>
+    private bool FacingHerWhileHolding()
+    {
+        if (_enemy.Hold == null || !_enemy.Hold.HoldsPocket) return true;
+        return _enemy.Player != null && InCone(_enemy.Player.transform.position);
+    }
 
     /// <summary>
     /// Provoked and still blind to her: EnemyController.ProvokedUnseen, cleared here the first time she is
@@ -133,6 +242,9 @@ public class EnemyVision
     /// </summary>
     public bool HasClearSightFrom(Vector3 eye, Vector3 point, Transform target) => FindSightBlocker(eye, point, target) == null;
 
+    /// <summary>What stops a line from the eye to the point, or null when it is clear: for logs that name the wall or crate.</summary>
+    public Collider BlockerOf(Vector3 eye, Vector3 point) => FindSightBlocker(eye, point, null);
+
     private Collider FindSightBlocker(Vector3 eye, Vector3 point, Transform target)
     {
         Vector3 toPoint = point - eye;
@@ -144,6 +256,8 @@ public class EnemyVision
         {
             Collider hit = SightHits[i].collider;
             if (IsCharacter(hit) || (target != null && hit.transform.IsChildOf(target))) continue;
+            // Windows: solid to bodies and bullets, but they look through them.
+            if (hit.TryGetComponent(out SeeThrough _)) continue;
             return hit;
         }
         return null;
@@ -156,16 +270,6 @@ public class EnemyVision
         if (body == null) return false;
         // Player null would match every body with no PlayerController above it (null == null) and see through every prop.
         return (_enemy.Player != null && body.GetComponentInParent<PlayerController>() == _enemy.Player) || body.GetComponentInParent<EnemyController>() != null;
-    }
-
-    public float DistanceToPlayer()
-    {
-        PlayerController player = _enemy.Player;
-        if (player == null) return float.MaxValue;
-
-        Vector3 delta = player.transform.position - _enemy.transform.position;
-        delta.y = 0f;
-        return delta.magnitude;
     }
 }
  

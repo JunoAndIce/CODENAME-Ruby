@@ -1,46 +1,46 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Switches collisions off between two sets of colliders, optionally for a set time. The tether
-/// uses it while a host is parked; the grapple keeps it on briefly after a throw, so a host thrown
-/// from behind the player passes through them instead of hitting them.
+/// Switches collisions off between two sets of colliders, until cleared or for a set time. The tether uses it while a
+/// host is parked, so a tumbling spun body can't be carried into her between two steps of the rod.
+///
+/// It gives back only the pairs it switched off: a pair someone else already ignores stays ignored. It reads times it
+/// is given, so it holds no clock.
 /// </summary>
-class PassThrough
+public sealed class PassThrough
 {
-    Collider[] _a;
-    Collider[] _b;
-    float _timer = float.PositiveInfinity;
+    private readonly List<(Collider a, Collider b)> _pairs = new();
+    private float _endsAt = float.PositiveInfinity;
 
-    public bool IsOn => _a != null;
-
-    /// <summary>Ignore collisions between the two sets until End, or for `seconds` when given.</summary>
-    public void Begin(Collider[] a, Collider[] b, float seconds = float.PositiveInfinity)
+    /// <summary>Ignores collisions between every collider in `a` and every one in `b`, from `now` for `seconds`, or
+    /// until Clear when `seconds` is 0. Any earlier window is cleared first.</summary>
+    public void Ignore(IEnumerable<Collider> a, IEnumerable<Collider> b, float seconds, float now)
     {
-        End();
-        _a = a;
-        _b = b;
-        _timer = seconds;
-        Set(true);
+        Clear();
+        _endsAt = seconds > 0f ? now + seconds : float.PositiveInfinity;
+        foreach (Collider first in a)
+            foreach (Collider second in b)
+            {
+                if (first == null || second == null || Physics.GetIgnoreCollision(first, second)) continue;
+                Physics.IgnoreCollision(first, second, true);
+                _pairs.Add((first, second));
+            }
     }
 
-    public void Tick(float deltaTime)
+    /// <summary>Gives the pairs back once the window has passed.</summary>
+    public void Tick(float now)
     {
-        if (!IsOn) return;
-        _timer -= deltaTime;
-        if (_timer <= 0f) End();
+        if (now >= _endsAt) Clear();
     }
 
-    public void End()
+    /// <summary>Gives back every pair this switched off.</summary>
+    public void Clear()
     {
-        if (!IsOn) return;
-        Set(false);
-        _a = _b = null;
-    }
-
-    void Set(bool ignore)
-    {
-        foreach (Collider a in _a)
-            foreach (Collider b in _b)
-                if (a != null && b != null) Physics.IgnoreCollision(a, b, ignore);   // a dead host's colliders are gone
+        // A destroyed host's colliders are already gone.
+        foreach ((Collider a, Collider b) in _pairs)
+            if (a != null && b != null) Physics.IgnoreCollision(a, b, false);
+        _pairs.Clear();
+        _endsAt = float.PositiveInfinity;
     }
 }

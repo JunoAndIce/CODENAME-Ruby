@@ -16,7 +16,7 @@ internal static class EnemyGizmos
 
         // The view, flat at eye height: green when the player is noticed, red when she's in the
         // view but hidden, grey otherwise. Edit mode has no player to test, so it stays grey. The arc is
-        // all they see things by; the close circle is for Ruby alone.
+        // all they see things by, but for the close circle, which is for Ruby alone, and the motion ring (below).
         bool tracking = Application.isPlaying && enemy.Player != null;
         bool inView = tracking && enemy.Vision.InView(enemy.Player.transform.position);
         Gizmos.color = inView ? (enemy.Vision.CanSeePlayer() ? Color.green : Color.red) : Color.grey;
@@ -25,6 +25,9 @@ internal static class EnemyGizmos
         // Pitched straight up or down they have no facing and no cone (see InView), so draw none
         // rather than invent a direction.
         if (EnemyVision.TryFlatForward(enemy.transform, out Vector3 flatForward)) DrawFlatArc(eye, flatForward, enemy.ViewAngle, enemy.ViewRange);
+        // The motion ring: a body at Notice Speed or faster inside it is seen whichever way they face.
+        Gizmos.color = new Color(1f, 0.6f, 0.1f, 0.8f);
+        DrawFlatCircle(eye, enemy.MotionRadius);
 
         // The beat they are rolling through, and what it turns them toward.
         if (Application.isPlaying && enemy.Beat != null && enemy.Beat.Running)
@@ -99,12 +102,64 @@ internal static class EnemyGizmos
             Gizmos.DrawWireSphere(enemy.transform.position, enemy.RearmRadius);
         }
 
-        // The firing spot they have claimed in their fight, and the way they'd walk to it.
-        if (Application.isPlaying && enemy.TryGetFiringSpot(out Vector3 firingSpot))
+        // Holding the place Ruby went down (EnemyHold): a line from their eyes to where their gun is kept, the pocket.
+        if (Application.isPlaying && enemy.Hold != null && enemy.Hold.Holding && enemy.Hold.Aims)
+        {
+            Gizmos.color = new Color(1f, 0.3f, 0.8f);
+            Gizmos.DrawLine(eye, enemy.Hold.AimPoint);
+            Gizmos.DrawWireSphere(enemy.Hold.AimPoint, 0.2f);
+        }
+
+        // Where they stopped closing in (a filled square), or, leading the check, an X where they walk to look and their way
+        // there, labelled with how it stands: so a hold reads at a glance, who stands where and who goes to look.
+        if (Application.isPlaying && enemy.Hold != null && enemy.Hold.Holding)
+        {
+            if (enemy.Hold.TryGetStopSpot(out Vector3 stop))
+            {
+                Gizmos.color = new Color(1f, 0.3f, 0.8f);
+                Gizmos.DrawCube(stop + Vector3.up * 0.05f, new Vector3(0.45f, 0.1f, 0.45f));
+            }
+            if (enemy.Hold.TryGetCheckSpot(out Vector3 check))
+            {
+                Gizmos.color = new Color(0.3f, 0.55f, 1f);
+                Vector3 c = check + Vector3.up * 0.1f;
+                Gizmos.DrawLine(c + new Vector3(-0.3f, 0f, -0.3f), c + new Vector3(0.3f, 0f, 0.3f));
+                Gizmos.DrawLine(c + new Vector3(-0.3f, 0f, 0.3f), c + new Vector3(0.3f, 0f, -0.3f));
+                Gizmos.DrawLine(enemy.transform.position + Vector3.up * 0.1f, c);
+            }
+#if UNITY_EDITOR
+            if (enemy.Fight != null && enemy.Fight.Checker == enemy)
+                UnityEditor.Handles.Label(enemy.transform.position + Vector3.up * 1.6f, enemy.Hold.LeadFailed ? "lead: can't get there" : enemy.Hold.AtSpot ? "lead: looking" : "lead: walking in");
+#endif
+        }
+
+        // The firing spot they have claimed in their fight, and the way they'd walk to it. Not while they hold: their claim then
+        // is where they stopped closing in, drawn above, and no band was picked round it.
+        if (Application.isPlaying && !(enemy.Hold != null && enemy.Hold.Holding) && enemy.TryGetFiringSpot(out Vector3 firingSpot))
         {
             Gizmos.color = Color.yellow;
             Gizmos.DrawWireSphere(firingSpot, 0.4f);
             Gizmos.DrawLine(enemy.transform.position, firingSpot);
+
+            // The band the spot was picked in, round what it was picked round (Ruby, where they last saw her, or the pocket),
+            // not round them: solid rings at its near side (the gun's Min Distance) and far side (Range less the margin), a
+            // faint ring at the keep slack past it (a spot out there is still kept; farther, they re-pick), and the
+            // centre's cross. The orange and magenta spheres above are the gun's own reach round the officer.
+            if (enemy.TryGetFiringCentre(out Vector3 bandCentre) && FiringSpots.TryGetBand(enemy, out float bandNear, out float bandFar))
+            {
+                Vector3 c = bandCentre + Vector3.up * 0.08f;
+                Gizmos.color = new Color(1f, 0.85f, 0.1f, 0.9f);
+                DrawFlatCircle(c, bandNear);
+                DrawFlatCircle(c, bandFar);
+                Gizmos.color = new Color(1f, 0.85f, 0.1f, 0.3f);
+                DrawFlatCircle(c, bandFar + enemy.SpotSpacing * 0.5f);
+                Gizmos.color = new Color(1f, 0.85f, 0.1f, 0.9f);
+                Gizmos.DrawLine(c + new Vector3(-0.3f, 0f, 0f), c + new Vector3(0.3f, 0f, 0f));
+                Gizmos.DrawLine(c + new Vector3(0f, 0f, -0.3f), c + new Vector3(0f, 0f, 0.3f));
+#if UNITY_EDITOR
+                UnityEditor.Handles.Label(c + Vector3.right * bandFar, $"band {bandNear:0.#}-{bandFar:0.#} m");
+#endif
+            }
         }
 
         // Sight line in play: green when the player is in view, red when something static is in the way.

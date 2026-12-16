@@ -221,6 +221,8 @@ public class GroupJob
     public IReadOnlyList<EnemyController> Members => _members;
     public int Count => _members.Count;
     public bool IsFull => _members.Count >= Cap;
+    /// <summary>Still being worked or waited on: not Done, and not emptied mid-walk and waiting for the board to remove it.</summary>
+    public bool IsOpen => Step != JobStep.Done && _members.Count > 0;
     public bool Has(EnemyController who) => _members.Contains(who);
 
     /// <summary>The enemy who started it, or the next member if they have left. Null for a job with nobody in it.</summary>
@@ -266,7 +268,28 @@ public class GroupJob
     /// Whether a late enemy can still be taken on: a Check until it looks (someone arriving after
     /// that would only stand about), a Search until it's done, and never beyond the cap.
     /// </summary>
-    public bool Recruiting => !IsFull && (Kind == JobKind.Search ? Step != JobStep.Done : Step is JobStep.Call or JobStep.Gather or JobStep.Go);
+    public bool Recruiting => !IsFull && AtRecruitingStep;
+    /// <summary>At a step that takes late enemies, whether or not there is room: what a full job lacks only a place for.</summary>
+    public bool AtRecruitingStep => Kind == JobKind.Search ? Step != JobStep.Done : Step is JobStep.Call or JobStep.Gather or JobStep.Go;
+
+    // Members who came onto this job straight from a lost fight (JobBoard.JoinFromAggro, or carried over in a merge).
+    // They saw Ruby go, so a full job makes room for one of them by dropping a member who only came over a noise
+    // (user, 2026-12-14): the reverse turned the officers who knew most out to patrol while the job kept the ones
+    // who knew least.
+    private readonly HashSet<EnemyController> _fromFight = new();
+    internal void MarkFromFight(EnemyController who) { if (_members.Contains(who)) _fromFight.Add(who); }
+    public bool CameFromFight(EnemyController who) => _fromFight.Contains(who);
+
+    /// <summary>
+    /// The member a fighter may take the place of: the newest who didn't come from a lost fight, never the lead
+    /// (who holds the job's calls and timing). Null when everyone but the lead came from one.
+    /// </summary>
+    public EnemyController Bumpable()
+    {
+        for (int i = _members.Count - 1; i > 0; i--)
+            if (!_fromFight.Contains(_members[i])) return _members[i];
+        return null;
+    }
 
     internal void Tick(float dt)
     {
@@ -299,6 +322,7 @@ public class GroupJob
         Coverage?.Release(who);
         if (Callee == who) Callee = null;
         _arrived.Remove(who);
+        _fromFight.Remove(who);
         // A noticing that names them as the one who went would have the next to notice the same thing defer to
         // someone who is gone, for up to its half second: cleared, so the next who notices it goes. By reference,
         // since a member being destroyed may already read as null through Unity's ==.
@@ -567,7 +591,7 @@ public class GroupJob
     {
         if (Kind == JobKind.Search && !asCheck) return UpgradeSearch(incident);
 
-        bool moved = PathGrid.FlatDistance(Point, incident.Point) > SamePlace;
+        bool moved = VelocityUtil.FlatDistance(Point, incident.Point) > SamePlace;
         bool becomesSearch = kind == JobKind.Search && Kind == JobKind.Check;
 
         // Point and the area move together, and only on a move, which starts the job over and throws its
@@ -591,7 +615,7 @@ public class GroupJob
     // A Search's upgrade: it rises, and moves only its source, keeping its area and what was seen (see Upgrade).
     private bool UpgradeSearch(Incident incident)
     {
-        bool stays = PathGrid.FlatDistance(Point, incident.Point) <= SamePlace || Area.InRoom(incident.Point);
+        bool stays = VelocityUtil.FlatDistance(Point, incident.Point) <= SamePlace || Area.InRoom(incident.Point);
         Elevate(incident.Reason);
         RaisePriority(incident.Priority);
         if (stays) return false;

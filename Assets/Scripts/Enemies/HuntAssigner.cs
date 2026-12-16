@@ -88,7 +88,7 @@ public static class HuntAssigner
             if (!fight.TryGetSlot(keeper, out HuntSlot old) || old.Route < 0) continue;
             for (int r = 0; r < routeCount; r++)
             {
-                float d = PathGrid.FlatDistance(old.Spot, plan.Routes[r].Spot);
+                float d = VelocityUtil.FlatDistance(old.Spot, plan.Routes[r].Spot);
                 if (d < HuntPlan.RouteWidth) Keeps.Add((d, h, r));
             }
         }
@@ -147,7 +147,7 @@ public static class HuntAssigner
             foreach (EnemyController hunter in Near)
             {
                 if (Assigned.ContainsKey(hunter)) continue;
-                float d = PathGrid.FlatDistance(hunter.transform.position, plan.Routes[r].Spot);
+                float d = VelocityUtil.FlatDistance(hunter.transform.position, plan.Routes[r].Spot);
                 if (d >= best) continue;
                 best = d;
                 pick = hunter;
@@ -271,15 +271,15 @@ public static class HuntAssigner
         Vector3 across = new Vector3(route.Outward.z, 0f, -route.Outward.x) * spacing;
         Vector3 left = route.Spot + across;
         Vector3 right = route.Spot - across;
-        bool wasHere = Before.TryGetValue(hunter, out HuntSlot old) && old.Route >= 0 && PathGrid.FlatDistance(old.Spot, route.Spot) < HuntPlan.RouteWidth + spacing;
+        bool wasHere = Before.TryGetValue(hunter, out HuntSlot old) && old.Route >= 0 && VelocityUtil.FlatDistance(old.Spot, route.Spot) < HuntPlan.RouteWidth + spacing;
         spot = route.Spot;
         float best = float.MaxValue;
         bool found = false;
         foreach (Vector3 point in plan.Ground)
         {
-            float offset = Mathf.Min(PathGrid.FlatDistance(point, left), PathGrid.FlatDistance(point, right));
+            float offset = Mathf.Min(VelocityUtil.FlatDistance(point, left), VelocityUtil.FlatDistance(point, right));
             if (offset > SecondSnap || GapToSlots(point, standing, hunter) < spacing || NearOtherRoute(plan, route, point, spacing)) continue;
-            float key = wasHere ? PathGrid.FlatDistance(point, old.Spot) : offset;
+            float key = wasHere ? VelocityUtil.FlatDistance(point, old.Spot) : offset;
             if (key >= best) continue;
             best = key;
             spot = point;
@@ -292,7 +292,7 @@ public static class HuntAssigner
     private static bool NearOtherRoute(HuntPlan plan, HuntRoute own, Vector3 point, float spacing)
     {
         foreach (HuntRoute route in plan.Routes)
-            if (route.Rank != own.Rank && PathGrid.FlatDistance(route.Spot, point) < spacing) return true;
+            if (route.Rank != own.Rank && VelocityUtil.FlatDistance(route.Spot, point) < spacing) return true;
         return false;
     }
 
@@ -315,7 +315,7 @@ public static class HuntAssigner
                 roomiest = point;
             }
             if (gap < spacing) continue;
-            float d = PathGrid.FlatDistance(from, point);
+            float d = VelocityUtil.FlatDistance(from, point);
             if (d >= nearestDistance) continue;
             nearestDistance = d;
             nearest = point;
@@ -334,16 +334,16 @@ public static class HuntAssigner
     {
         float gap = float.MaxValue;
         foreach (KeyValuePair<EnemyController, HuntSlot> pair in Assigned)
-            if (pair.Key != except) gap = Mathf.Min(gap, PathGrid.FlatDistance(point, pair.Value.Spot));
+            if (pair.Key != except) gap = Mathf.Min(gap, VelocityUtil.FlatDistance(point, pair.Value.Spot));
         if (fight == null) return gap;
         foreach (KeyValuePair<EnemyController, HuntSlot> pair in fight.Slots)
-            if (pair.Key != except && !Assigned.ContainsKey(pair.Key)) gap = Mathf.Min(gap, PathGrid.FlatDistance(point, pair.Value.Spot));
+            if (pair.Key != except && !Assigned.ContainsKey(pair.Key)) gap = Mathf.Min(gap, VelocityUtil.FlatDistance(point, pair.Value.Spot));
         return gap;
     }
 
     private static void Set(Fight fight, EnemyController hunter, HuntSlot slot, Object logContext)
     {
-        bool changed = !fight.TryGetSlot(hunter, out HuntSlot old) || old.Route != slot.Route || PathGrid.FlatDistance(old.Spot, slot.Spot) > 0.1f;
+        bool changed = !fight.TryGetSlot(hunter, out HuntSlot old) || old.Route != slot.Route || VelocityUtil.FlatDistance(old.Spot, slot.Spot) > 0.1f;
         fight.SetSlot(hunter, slot);
         if (changed) DebugLog.Info($"{hunter.name} covers {slot} in {fight}'s hunt.", logContext);
     }

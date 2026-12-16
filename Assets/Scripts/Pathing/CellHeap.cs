@@ -1,21 +1,12 @@
-using System;
-
 /// <summary>
-/// Binary min-heap of grid cell indices keyed by integer cost, for Dijkstra and A*. Unity's .NET
-/// profile has no PriorityQueue. Duplicates are allowed: callers skip stale entries as they pop
-/// them, which is simpler and faster than decrease-key.
+/// A binary min-heap of (cell, cost) integers: the open set of a grid search. It never decreases a key: a cheaper route
+/// to a queued cell pushes it again, and the search skips the stale entry when it pops.
 /// </summary>
 public class CellHeap
 {
-    private int[] _cells;
-    private int[] _costs;
+    private int[] _cells = new int[256];
+    private int[] _costs = new int[256];
     private int _count;
-
-    public CellHeap(int capacity)
-    {
-        _cells = new int[Math.Max(1, capacity)];
-        _costs = new int[_cells.Length];
-    }
 
     public void Clear() => _count = 0;
 
@@ -23,14 +14,13 @@ public class CellHeap
     {
         if (_count == _cells.Length)
         {
-            Array.Resize(ref _cells, _cells.Length * 2);
-            Array.Resize(ref _costs, _costs.Length * 2);
+            System.Array.Resize(ref _cells, _count * 2);
+            System.Array.Resize(ref _costs, _count * 2);
         }
-
         int i = _count++;
         while (i > 0)
         {
-            int parent = (i - 1) >> 1;
+            int parent = (i - 1) / 2;
             if (_costs[parent] <= cost) break;
             _cells[i] = _cells[parent];
             _costs[i] = _costs[parent];
@@ -47,13 +37,10 @@ public class CellHeap
             cell = cost = 0;
             return false;
         }
-
         cell = _cells[0];
         cost = _costs[0];
-
         _count--;
-        int lastCell = _cells[_count];
-        int lastCost = _costs[_count];
+        int lastCell = _cells[_count], lastCost = _costs[_count];
         int i = 0;
         while (true)
         {
@@ -65,11 +52,8 @@ public class CellHeap
             _costs[i] = _costs[child];
             i = child;
         }
-        if (_count > 0)
-        {
-            _cells[i] = lastCell;
-            _costs[i] = lastCost;
-        }
+        _cells[i] = lastCell;
+        _costs[i] = lastCost;
         return true;
     }
 }

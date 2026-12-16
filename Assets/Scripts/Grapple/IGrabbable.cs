@@ -1,26 +1,16 @@
-using UnityEngine;
-
 /// <summary>
-/// Anything the grapple can take hold of, drag and throw. The grapple only talks to this, so
-/// making something new grabbable never changes the grapple.
+/// Something the chain can hold that wants to know: an enemy, who must stop steering while held and go loose when let go.
+/// The tether moves the body as it moves any host; this only tells its owner when that starts and ends.
 /// </summary>
 public interface IGrabbable
 {
-    /// <summary>False when it mustn't be grabbed right now (dead, scripted, ...).</summary>
-    bool CanBeGrabbed { get; }
-
-    /// <summary>The body the rope drags.</summary>
-    Rigidbody Body { get; }
-
-    /// <summary>The whip landed on it: stop steering and let the rope own the body.</summary>
-    void EnterGrabbed();
-
-    /// <summary>Thrown, at this velocity.</summary>
-    void Release(Vector3 velocity);
+    /// <summary>The chain has taken hold: stop steering, the rope owns the body now.</summary>
+    void Grabbed();
 
     /// <summary>
-    /// The rope let go without a throw (dropped, or its node was destroyed). `wasSpun` is true when
-    /// it was parked and spinning around the player at that moment.
+    /// The chain let go: thrown, flung from a spin, or dropped. The tether has already given the body its velocity, so one
+    /// report covers all three; `thrown` is true for a throw or a spin's aimed release, which anyone watching reads as a
+    /// throw, and false for a plain drop.
     /// </summary>
-    void EndGrab(bool wasSpun);
+    void Released(bool thrown);
 }

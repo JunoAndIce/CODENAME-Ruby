@@ -75,8 +75,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a9cc6c94a501a81199bfc06faf1f912e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Ruby.Grapple::GrappleNode
-  _breakStrength: 800
-  _grabable: 1
 --- !u!1 &4006947282758649360
 GameObject:
   m_ObjectHideFlags: 0
@@ -193,13 +191,15 @@ MonoBehaviour:
   _bulletPrefab: {fileID: 3479739455237520935, guid: e2ebb2d34e24c2a49ad2f3111df81702, type: 3}
   _muzzle: {fileID: 3412596131734603948}
   _damage: 30
-  _knockback: 240
-  _bulletSpeed: 40
+  _knockback: 200
+  _bulletSpeed: 15
   _fireCooldown: 0.6
+  _magazineSize: 6
+  _reloadTime: 2
   _spread: 2
   _bulletLifetime: 2
-  _range: 12.5
-  _minDistance: 5
+  _range: 15
+  _minDistance: 2.5
   _droppedOnly:
   - {fileID: 3387325438042766178}
 --- !u!1 &5883688588926228448

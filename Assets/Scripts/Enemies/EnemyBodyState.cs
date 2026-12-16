@@ -29,7 +29,7 @@ public class EnemyBodyState
     public bool IsHeld { get; private set; }
 
     /// <summary>How far they have been moved from where they were grabbed, in flat metres; 0 when they aren't held. What tells a watcher Ruby is dragging them.</summary>
-    public float HeldMovedBy => IsHeld ? PathGrid.FlatDistance(_heldFrom, _enemy.transform.position) : 0f;
+    public float HeldMovedBy => IsHeld ? VelocityUtil.FlatDistance(_heldFrom, _enemy.transform.position) : 0f;
 
     /// <summary>
     /// Whether the chain threw them within the last `within` seconds, and where they were when it let go. A

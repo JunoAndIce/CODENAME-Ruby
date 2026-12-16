@@ -28,4 +28,9 @@ public interface IAnimatedCharacter
 
     /// <summary>How far through the beat it is, 0 to 1: the slot's clip is scrubbed by it, so any clip fills the beat's length.</summary>
     float BeatProgress => 0f;
+    /// <summary>
+    /// How far through getting up it is, 0 to 1, while its stance is GettingUp: the get-up clip is scrubbed by it, so
+    /// any clip fills the tuned time. A default body, so a character that never gets up this way (Ruby) implements nothing.
+    /// </summary>
+    float GetUpProgress => 0f;
 }

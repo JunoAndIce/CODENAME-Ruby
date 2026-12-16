@@ -1,118 +1,151 @@
 using System.Collections.Generic;
 using UnityEngine;
+using static VelocityUtil;
 
 /// <summary>
-/// A grapple anchor on any host: static world, entity or prop, several per object if wanted.
-/// A kinematic or missing body means the node counts as static world.
+/// A point the whip can hook: on the static world, a prop or (later) an enemy, several per object if wanted. Its host
+/// is the nearest Rigidbody above it; a kinematic host or none means the node counts as static world.
+///
+/// A node on an object with a collider (a crate, a post) sits on top of that collider, over its centre, whichever way
+/// it lies, so it is always in view from the camera overhead and never buried inside a box. A node with no collider of
+/// its own, or with its collider switched off, sits where it is placed.
 /// </summary>
 public class GrappleNode : MonoBehaviour
 {
-    [Header("Strength")]
-    [Tooltip("Tension this node should take before tearing free. The chain never breaks: going over this only logs a warning, as tuning data for the later structural-break system.")]
-    [SerializeField, Min(1f)] private float _breakStrength = 800f;
-
-    [Header("Grabbing")]
-    [Tooltip("Whether the grapple can attach here.")]
-    [SerializeField] private bool _grabable = true;   // keeps its old spelling: scene overrides name it
-
-    /// <summary>All live nodes, so the grapple scans a list instead of searching the scene.</summary>
+    /// <summary>Every enabled node, so marking scans a list instead of searching the scene.</summary>
     public static readonly List<GrappleNode> All = new();
 
-    const float MountSkip = 0.35f;     // sight ignores hits this close to the anchor: its mount surface
-    const float StickMargin = 0.3f;    // how much nearer the cursor another node must be to take the mark
+    /// <summary>Hits this close to an anchor are the surface its node is mounted on: they neither block sight nor catch
+    /// the rope.</summary>
+    internal const float MountSkip = 0.35f;
+    // How much nearer the cursor another node must be to take the mark from the marked one.
+    private const float StickMargin = 0.3f;
 
-    static readonly List<(float distance, GrappleNode node)> Candidates = new();
-    static readonly RaycastHit[] SightHits = new RaycastHit[16];
+    private static readonly List<(float score, GrappleNode node)> Candidates = new();
+    private static readonly RaycastHit[] SightHits = new RaycastHit[16];
 
-    public float BreakStrength => _breakStrength;
-    public bool Attachable => _grabable;
+    private Collider _mount;
+    private bool _warnedSight;
 
     public Rigidbody Host { get; private set; }
-    public bool IsStaticWorld => Host == null || Host.isKinematic;
-    public bool IsOccupied { get; internal set; }
-    /// <summary>What this node lets the grapple grab (an enemy). Null for world and props.</summary>
+    /// <summary>The host's own IGrabbable, told when the chain takes it and lets it go; null for anything that doesn't
+    /// care (a crate) or static world.</summary>
     public IGrabbable Grabbable { get; private set; }
-
-    public Vector3 AnchorPoint => transform.position;
-
-    // Resolved on every enable, not once on wake: a node that first woke somewhere else would keep
-    // that old owner. A gun's grab point wakes in an officer's hand and is switched on only once
-    // the gun is dropped; resolved on wake, grabbing the dropped gun would grab the officer.
-    void OnEnable()
+    public bool IsStaticWorld => Host == null || Host.isKinematic;
+    /// <summary>Hooked by a tether now, so no second whip can take it.</summary>
+    public bool IsOccupied { get; internal set; }
+    /// <summary>
+    /// Where Ruby stood the last time the chain held this node, and when: written every step it is held and once more as
+    /// it leaves, so a thing thrown shows where it was thrown from. The grapple only records; how fresh counts is for
+    /// whoever reads it.
+    /// </summary>
+    public bool HasHeldFrom { get; private set; }
+    public Vector3 HeldFrom { get; private set; }
+    public float HeldAt { get; private set; }
+    /// <summary>The collider the node sits on, if it has one.</summary>
+    internal Collider Mount => _mount;
+    public Vector3 AnchorPoint
     {
-        Host = GetComponentInParent<Rigidbody>();
-        Grabbable = GetComponentInParent<IGrabbable>();
+        get
+        {
+            // A switched-off collider's bounds collapse to the world origin, so it can't be stood on.
+            if (_mount == null || !_mount.enabled) return transform.position;
+            Bounds bounds = _mount.bounds;
+            return new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+        }
+    }
+
+    // Resolved on every enable, not once on wake: a node can wake under one owner and be switched on under another
+    // (a gun's grab point wakes in a hand and comes on once the gun is dropped), and resolved on wake it would keep
+    // the old owner.
+    private void OnEnable()
+    {
+        Bind();
         All.Add(this);
     }
-    void OnDisable() => All.Remove(this);
 
-    /// <summary>
-    /// The free node nearest the cursor: within `snapRadius` of it, within `range` of the user, and
-    /// in the user's sight. Nearest the cursor, not the user, so a fast click grabs what the
-    /// reticle is on. `current` (the node marked last frame) keeps the mark until another is
-    /// clearly nearer, so the mark doesn't flicker between two close nodes. Sight is tested
-    /// nearest first, so usually one raycast runs.
-    /// </summary>
-    public static GrappleNode FindBest(Vector3 origin, Vector3 cursor, float range, float snapRadius,
-                                       GrappleNode current, Rigidbody user)
+    private void OnDisable() => All.Remove(this);
+
+    internal void NoteHeld(Vector3 rubyAt, float now)
     {
-        Candidates.Clear();
+        HasHeldFrom = true;
+        HeldFrom = rubyAt;
+        HeldAt = now;
+    }
+
+    /// <summary>The newest record of where Ruby held `host` from, among all its nodes; false when none has one.</summary>
+    public static bool TryGetOrigin(Rigidbody host, out Vector3 at, out float time)
+    {
+        at = default;
+        time = float.NegativeInfinity;
+        bool found = false;
         foreach (GrappleNode node in All)
         {
-            if (node == null || node.IsOccupied || !node.Attachable) continue;
-            if (FlatDistance(node.AnchorPoint, origin) > range) continue;
-
-            float toCursor = FlatDistance(node.AnchorPoint, cursor);
-            if (toCursor <= snapRadius) Candidates.Add((toCursor, node));
+            if (node == null || node.Host != host || !node.HasHeldFrom || node.HeldAt <= time) continue;
+            at = node.HeldFrom;
+            time = node.HeldAt;
+            found = true;
         }
-        Candidates.Sort((a, b) => a.distance.CompareTo(b.distance));
-
-        GrappleNode best = null;
-        float bestDistance = 0f;
-        foreach ((float distance, GrappleNode node) in Candidates)
-        {
-            if (!InSight(origin, node, user)) continue;
-            best = node;
-            bestDistance = distance;
-            break;
-        }
-        if (best == null || current == null || current == best) return best;
-
-        // The marked node keeps the mark unless the best is clearly nearer.
-        foreach ((float distance, GrappleNode node) in Candidates)
-        {
-            if (node != current) continue;
-            if (distance - bestDistance < StickMargin && InSight(origin, current, user)) return current;
-            break;
-        }
-        return best;
+        return found;
     }
 
-    // A clear line from the user to the anchor. Only static geometry blocks it: walls and
-    // immovable objects, not crates or enemies, which the rope catches on once hooked instead.
-    static bool InSight(Vector3 origin, GrappleNode node, Rigidbody user)
+    /// <summary>Finds the host and the collider the node sits on. Internal for the tests, where OnEnable doesn't run.
+    /// </summary>
+    internal void Bind()
     {
-        Vector3 to = node.AnchorPoint - origin;
-        float distance = to.magnitude;
-        if (distance < 0.01f) return true;
+        Host = GetComponentInParent<Rigidbody>();
+        Grabbable = IsStaticWorld ? null : Host.GetComponent<IGrabbable>();
+        _mount = GetComponent<Collider>();
+    }
 
-        int count = Physics.RaycastNonAlloc(origin, to / distance, SightHits, distance, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+    /// <summary>
+    /// The node a Grab press would hook: free, within `range` of `origin` and `snapRadius` of `cursor` (flat), in
+    /// sight of `origin`, and of those the nearest the cursor. Nearest the cursor, not the user, so a fast click hooks
+    /// what the reticle is on. `current`, the node marked last frame, counts as Stick Margin nearer than it is, so the
+    /// mark changes hands only to a node clearly nearer and doesn't flicker between two close ones. Sight costs a
+    /// raycast, so it's tested in that order and usually only once.
+    /// </summary>
+    public static GrappleNode FindBest(IReadOnlyList<GrappleNode> nodes, Vector3 origin, Vector3 cursor, float range,
+                                       float snapRadius, GrappleNode current, Rigidbody user)
+    {
+        Candidates.Clear();
+        foreach (GrappleNode node in nodes)
+        {
+            if (node == null || node.IsOccupied) continue;
+            Vector3 anchor = node.AnchorPoint;
+            float toCursor = FlatDistance(anchor, cursor);
+            if (toCursor > snapRadius || FlatDistance(anchor, origin) > range) continue;
+            Candidates.Add((node == current ? toCursor - StickMargin : toCursor, node));
+        }
+        Candidates.Sort((a, b) => a.score.CompareTo(b.score));
+        foreach ((float _, GrappleNode node) in Candidates)
+            if (InSight(origin, node, user)) return node;
+        return null;
+    }
+
+    // Only what can't be moved blocks sight: walls and kinematic bodies. Crates don't, since the rope catches on them
+    // once hooked, and neither do the user, the node's own host or the surface the node is mounted on.
+    private static bool InSight(Vector3 origin, GrappleNode node, Rigidbody user)
+    {
+        Vector3 anchor = node.AnchorPoint;
+        Vector3 line = anchor - origin;
+        float length = line.magnitude;
+        if (length < 0.01f) return true;
+
+        int count = Physics.RaycastNonAlloc(origin, line / length, SightHits, length, ~0, QueryTriggerInteraction.Ignore);
+        if (count == SightHits.Length && !node._warnedSight)
+        {
+            node._warnedSight = true;
+            Debug.LogWarning($"{node.name}: the line of sight to this node crosses {SightHits.Length} or more colliders, so a wall beyond them may be missed.", node);
+        }
         for (int i = 0; i < count; i++)
         {
-            RaycastHit hit = SightHits[i];
-            Rigidbody body = hit.collider.attachedRigidbody;
-            if (body != null && !body.isKinematic) continue;
-            if (body != null && (body == user || body == node.Host)) continue;
-            // The surface a world node is mounted on.
-            if ((hit.point - node.AnchorPoint).sqrMagnitude < MountSkip * MountSkip) continue;
-            return false;
+            Rigidbody body = SightHits[i].collider.attachedRigidbody;
+            bool movable = body != null && !body.isKinematic;
+            bool ownEnd = body != null && (body == user || body == node.Host);
+            bool mount = (SightHits[i].point - anchor).sqrMagnitude < MountSkip * MountSkip;
+            if (!movable && !ownEnd && !mount) return false;
         }
         return true;
-    }
-
-    static float FlatDistance(Vector3 a, Vector3 b)
-    {
-        float dx = a.x - b.x, dz = a.z - b.z;
-        return Mathf.Sqrt(dx * dx + dz * dz);
     }
 }

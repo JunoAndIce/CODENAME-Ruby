@@ -42,9 +42,14 @@ public class EnemyAwareness
     public bool VanishPending => _vanishPending;
 
     // The guess at where she went (TryGetGuess). One flood per fact, never per frame: CollectReached walks the whole grid.
-    private const float MinHeadingSpeed = 0.5f;  // slower than this she was standing still: no heading to follow (HuntPlan uses the same)
+    /// <summary>
+    /// Slower than this she was standing still: no heading to follow. The guess, the hunt plan and the crate fight's
+    /// "ran on" test all read her heading from this speed up, so they can't disagree about whether she was moving.
+    /// </summary>
+    public const float MinHeadingSpeed = 0.5f;
     private readonly FloorReach _reach = new();
     private readonly List<Vector3> _reachedPoints = new();
+    private readonly List<EnemyController> _eyes = new();   // whose sight rules ground out of the guess
     private readonly List<float> _reachedMetres = new();
     private bool _hasCache;
     private float _cacheTime;
@@ -193,13 +198,21 @@ public class EnemyAwareness
         _reach.Field.CollectReached(_reachedPoints, _reachedMetres);
         _reach.End("the guess at where Ruby went", _enemy);
 
+        // Ground the fight sees is where she can't be: their fight's eyes, or theirs alone when they fight alone.
+        if (_enemy.Fight != null) HidingPocket.CollectEyes(_enemy.Fight.Members, false, _eyes);
+        else { _eyes.Clear(); _eyes.Add(_enemy); }
+
         // Scored in one place with the hunt plan's first route, so the guess and the plan can't disagree.
-        if (!HuntPlan.TryPickAlongHeading(_reachedPoints, fact.Position, heading / speed, out Vector3 best))
+        if (!HuntPlan.TryPickAlongHeading(_reachedPoints, fact.Position, heading / speed, HidingPocket.SightTest(_eyes, fact.Position.y), out Vector3 best, out bool hidden))
         {
             DebugLog.Info($"{_enemy.name} finds no ground ahead of where they lost Ruby, {fact.Position}, along her heading: they hunt that spot itself.", _enemy);
             return fact.Position;
         }
-        DebugLog.Info($"{_enemy.name} guesses Ruby went to {best}, {PathGrid.FlatDistance(best, fact.Position):0.#} m on from {fact.Position} along her heading ({speed:0.#} m/s).", _enemy);
+        float on = VelocityUtil.FlatDistance(best, fact.Position);
+        if (hidden)
+            DebugLog.Info($"{_enemy.name} guesses Ruby went to {best}, {on:0.#} m on from {fact.Position}: the first ground along her heading ({speed:0.#} m/s) out of {_eyes.Count} pair(s) of eyes' sight.", _enemy);
+        else
+            DebugLog.Info($"{_enemy.name} guesses Ruby went to {best}, {on:0.#} m on from {fact.Position}: {(_eyes.Count == 0 ? "nobody in their fight has eyes to judge by" : "every point ahead of her is in sight, so she got past reach")}, so it is the furthest point along her heading ({speed:0.#} m/s).", _enemy);
         return best;
     }
 

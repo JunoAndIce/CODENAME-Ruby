@@ -17,6 +17,7 @@ public class EnemySenses
     private readonly HashSet<EnemyController> _noticedHeld = new();
     private readonly HashSet<EnemyController> _sawDie = new();
     private float _nextScan;
+    private bool _warnedNoSource;   // IsRubysNoise's warning, once per officer
 
     public EnemySenses(EnemyController enemy)
     {
@@ -37,28 +38,88 @@ public class EnemySenses
     /// </summary>
     public void Hear(in Stimulus stimulus)
     {
+        PlayerController ruby = stimulus.Source != null ? stimulus.Source.GetComponentInParent<PlayerController>() : null;
+
+        // A squadmate's shot (the user's pick, 2026-12-14). Seen firing in a fight, they're fighting Ruby: join them as
+        // if told where she is, from the shooter's newest news. Unseen, it's searched as any gunshot, but never counts
+        // toward being provoked (Incident.ByMate): two officers firing at a crate provoked a searcher who could see them,
+        // who then ran off blind after Ruby's true position, away from the fight.
+        EnemyController mate = ruby == null && stimulus.Kind == StimulusKind.Gunshot && stimulus.Source != null
+            ? stimulus.Source.GetComponentInParent<EnemyController>() : null;
+        if (mate == _enemy) mate = null;
+        if (mate != null && JoinSeenMate(mate)) return;
+
+        // Before the row, and whatever the map says of it: an enemy holding the pocket turns to her noise even where
+        // the map ignores it (a masked range), because what turns them is the sound, not its worth. Only while the watch
+        // is on (HoldsPocket) or about to be (HoldPending: in their pause to take it up, so a noise of hers near the hold
+        // heard while every holder is still pausing reaches the board, and the check waits for the first to take it up):
+        // one about to leave to search has no pocket to watch.
+        if (_enemy.Hold != null && (_enemy.Hold.HoldsPocket || _enemy.Hold.HoldPending) && IsRubysNoise(stimulus, ruby))
+            _enemy.Hold.OnNoise(stimulus.Position, ruby != null ? ruby.transform.position : (Vector3?)null);
+
         // The row first: a sound the map ignores, or has no row for, was not heard as anything worth
         // knowing. Learning before the lookup had Ruby firing inside a busy range's mask teach every
         // hearer where she was, though the shot itself was masked as practice. TryGetRow only returns a
         // row that applies (Only While In Use is already judged there).
         if (!_enemy.Intel.TryGetRow(stimulus.Position, stimulus.Kind, true, out BehaviourMap.Row row)) return;
 
-        PlayerController ruby = stimulus.Source != null ? stimulus.Source.GetComponentInParent<PlayerController>() : null;
         // Where Ruby was when she fired or whipped, not where the sound landed: a whip's stimulus
         // sits at its anchor (up to a chain's length from her, or on the enemy she grabbed), and
         // teaching that would send the hunt to the wrong place.
         if (ruby != null && row.Response != StimulusResponse.Ignore)
             _enemy.Memory.Learn(new RubyFact(ruby.transform.position, stimulus.Time, Knowledge.Heard));
 
-        DebugLog.Info($"{_enemy.name} hears {stimulus.Kind} from {stimulus.Position}: {row.Response} at priority {row.Priority}.", _enemy);
-        _enemy.Reactions.Investigate(new Incident(stimulus.Position, row.Response, row.Priority, mobilises: stimulus.Kind == StimulusKind.Gunshot, kind: stimulus.Kind, source: stimulus.Source));
+        DebugLog.Stimulus($"{_enemy.name} hears {stimulus.Kind} from {stimulus.Position}: {row.Response} at priority {row.Priority}.", _enemy);
+        _enemy.Reactions.Investigate(new Incident(stimulus.Position, row.Response, row.Priority, mobilises: stimulus.Kind == StimulusKind.Gunshot, kind: stimulus.Kind, source: stimulus.Source, throwId: stimulus.ThrowId, byMate: mate != null));
+    }
+
+    // They see the mate who fired, the mate is fighting (Aggro) and knows something of Ruby: learned as Told and alerted,
+    // as a call-out does. True when that took it (alerted, or already fighting or down, so nothing more to do with the
+    // shot); false leaves it to be heard as a gunshot.
+    private bool JoinSeenMate(EnemyController mate)
+    {
+        if (mate.Health.IsDead || mate.CurrentState is not AggroState) return false;
+        if (!_enemy.Vision.InView(mate.transform.position) || !_enemy.Vision.HasClearSight(mate.EyePosition, mate.transform)) return false;
+        if (!mate.Awareness.TryGetNewestRedFact(out RubyFact fact)) return false;
+        if (_enemy.IsOverridden || _enemy.CurrentState is AggroState) return true;
+        _enemy.Memory.Learn(fact.WithSource(Knowledge.Told));
+        if (_enemy.Alert($"saw {mate.name} fire at Ruby"))
+            DebugLog.Info($"{_enemy.name} sees {mate.name} fire: they join the fight, knowing Ruby at {fact.Position} ({fact.Source} fact of {mate.name}'s).", _enemy);
+        return true;
+    }
+
+    // Her own noise (spec 2026-11-25-crate-fight): her gunshot or whip, or a thing landing hard that is no bullet (the
+    // crate she threw, a body she swung). An officer's own gunshot never counts, or their fire at the crate would snap
+    // every mate's eyes round each time.
+    // `ruby` is the PlayerController above the Source, which Hear has already looked up. Every one of these kinds is emitted
+    // with a source, so one without can't be told from an officer's: it counts as nobody's and warns once per officer.
+    private bool IsRubysNoise(in Stimulus stimulus, PlayerController ruby)
+    {
+        switch (stimulus.Kind)
+        {
+            case StimulusKind.Gunshot:
+            case StimulusKind.WhipLanding:
+            case StimulusKind.Impact:
+                if (stimulus.Source == null)
+                {
+                    if (!_warnedNoSource)
+                    {
+                        _warnedNoSource = true;
+                        Debug.LogWarning($"{_enemy.name} heard a {stimulus.Kind} at {stimulus.Position} with no source, so can't tell whether it is Ruby's: it doesn't snap their eyes round (said once per officer).", _enemy);
+                    }
+                    return false;
+                }
+                return stimulus.Kind == StimulusKind.Impact ? stimulus.Source.GetComponentInParent<Bullet>() == null : ruby != null;
+            default:
+                return false;
+        }
     }
 
     /// <summary>
     /// Every Scan Interval: looks for enemies on the chain, for bodies moving (a fast one is FastObject, a
     /// slower one MovingObject), for corpses and for loose guns. Every one of them only in the cone out to View
     /// Range with a clear line (EnemyVision.InCone): what's behind them they don't see, though they may hear it
-    /// land. The map decides what each is worth. A moving body is reacted to once per Origin Lifetime, so a
+    /// land. The one exception is a body at Notice Speed or faster inside Motion Radius, seen all round. The map decides what each is worth. A moving body is reacted to once per Origin Lifetime, so a
     /// settled thrown body doesn't keep them searching.
     /// </summary>
     public void Scan()
@@ -100,12 +161,12 @@ public class EnemySenses
             if (!_enemy.Vision.InCone(where) || !_enemy.Vision.HasClearSight(where, other.transform)) continue;
 
             _sawDie.Add(other);
-            bool hasOrigin = Disturbance.TryGetOrigin(other.Body, out Vector3 source);
+            bool hasOrigin = Disturbance.TryGetOrigin(other.Body, out Vector3 source, out int throwId);
             Vector3 point = hasOrigin ? source : where;
             if (!_enemy.Intel.TryGetRow(point, StimulusKind.Body, false, out BehaviourMap.Row row)) continue;
 
             DebugLog.Info($"{_enemy.name} sees {other.name} killed: they go to check {(hasOrigin ? "where it came from" : "where they died, since nothing shows where it came from")}, {point}.", _enemy);
-            _enemy.Reactions.Investigate(new Incident(point, row.Response, row.Priority, makesSearch: true, saysNothingOfRuby: !hasOrigin, mobilises: true, kind: StimulusKind.Body, source: other.transform));
+            _enemy.Reactions.Investigate(new Incident(point, row.Response, row.Priority, makesSearch: true, saysNothingOfRuby: !hasOrigin, mobilises: true, kind: StimulusKind.Body, source: other.transform, throwId: throwId));
         }
     }
 
@@ -148,7 +209,9 @@ public class EnemySenses
             // Marked only when taken: one they couldn't act on (in a fight, fetching a gun) may still send them.
             // A living one standing on the chain shows exactly where Ruby is, so it says something of her (a job
             // member goes to check it, and it counts toward their limit); a held corpse is still only a find.
-            if (!TooBusy && !_noticedHeld.Contains(other) && Notice(at, StimulusKind.Body, $"{other.name} on the chain", other.transform, showsRuby: !other.Health.IsDead))
+            // The chain restamps its host every step with its hold's throw, so seeing them held and then thrown is one throw.
+            Disturbance.TryGetOrigin(other.Body, out _, out int throwId);
+            if (!TooBusy && !_noticedHeld.Contains(other) && Notice(at, StimulusKind.Body, $"{other.name} on the chain", other.transform, showsRuby: !other.Health.IsDead, throwId: throwId))
                 _noticedHeld.Add(other);
         }
     }
@@ -161,12 +224,12 @@ public class EnemySenses
         float lifetime = Stimuli.Rules.OriginLifetime;
         Forget(now, lifetime);
 
-        // Out to View Range, the cone's reach: Consider keeps only what is in the cone. Walls and floors share
+        // Out to the farther of View Range (the cone's reach) and Motion Radius: Consider keeps only what is in one of them. Walls and floors share
         // the Default layer with the bodies, so no mask can leave them out and they fill the buffer too. A full
         // buffer may have dropped the one body that matters, so it grows and sweeps again; it only allocates
         // when it grows, and the size is kept for every enemy after.
         int count;
-        while ((count = Physics.OverlapSphereNonAlloc(_enemy.transform.position, _enemy.ViewRange, Nearby, ~0, QueryTriggerInteraction.Ignore)) == Nearby.Length)
+        while ((count = Physics.OverlapSphereNonAlloc(_enemy.transform.position, Mathf.Max(_enemy.ViewRange, _enemy.MotionRadius), Nearby, ~0, QueryTriggerInteraction.Ignore)) == Nearby.Length)
             Nearby = new Collider[Nearby.Length * 2];
 
         _bodies.Clear();
@@ -193,6 +256,10 @@ public class EnemySenses
             EnemyController enemy = enemies[i];
             if (enemy == null || enemy == _enemy || !enemy.Health.IsDead) continue;
             if (_enemy.Memory.KnowsBody(enemy)) continue;
+            // Found only where it lies. Booked while still flying, the squad's search went to the throw's origin, 23 m from
+            // where it came down, and everyone who later found it there only glanced, taking it as searched (play-test
+            // 2026-12-11). A tumbling corpse is a moving body in Consider meanwhile; a held one is ScanHeld's.
+            if (!enemy.Dead.AtRest) continue;
 
             Vector3 at = enemy.transform.position;
             if (!_enemy.Vision.InCone(at) || !_enemy.Vision.HasClearSight(at, enemy.transform)) continue;
@@ -258,7 +325,7 @@ public class EnemySenses
     }
 
     // True when they took it. `source` is the thing itself (the body, the gun), so two members noticing it are one notice.
-    private bool Notice(Vector3 origin, StimulusKind kind, string what, Object source, bool showsRuby = false)
+    private bool Notice(Vector3 origin, StimulusKind kind, string what, Object source, bool showsRuby = false, int throwId = 0)
     {
         if (!_enemy.Intel.TryGetRow(origin, kind, false, out BehaviourMap.Row row)) return false;
 
@@ -266,7 +333,7 @@ public class EnemySenses
         // A body or a gun is found, not heard: there is nothing to check, so it is a Search, and it says
         // nothing about where Ruby is.
         bool found = kind is StimulusKind.Body or StimulusKind.LooseGun;
-        return _enemy.Reactions.Investigate(new Incident(origin, row.Response, row.Priority, makesSearch: found, saysNothingOfRuby: found && !showsRuby, kind: kind, source: source));
+        return _enemy.Reactions.Investigate(new Incident(origin, row.Response, row.Priority, makesSearch: found, saysNothingOfRuby: found && !showsRuby, kind: kind, source: source, throwId: throwId));
     }
 
     // A character is one body for this purpose, so a bone of a tumbling enemy isn't a body of its
@@ -287,18 +354,21 @@ public class EnemySenses
         EnemyController enemy = body.GetComponentInParent<EnemyController>();
         if (enemy != null && !enemy.IsHeld && !IsTumbling(body)) return;
 
-        // Only what is in front of them: a body thrown past behind them is heard when it lands, not seen.
-        if (!_enemy.Vision.InCone(body.position)) return;
+        // What is in front of them, or close all round (Motion Radius): a body thrown past behind them, farther
+        // out, is heard when it lands, not seen.
+        bool inCone = _enemy.Vision.InCone(body.position);
+        if (!inCone && !_enemy.Vision.InMotionRing(body.position)) return;
 
         // A body too slow to catch the eye still counts when it is an enemy down in front of them: one
-        // knocked down or killed may hardly move. Held and slow is ScanHeld's, which walks them over.
+        // knocked down or killed may hardly move. Held and slow is ScanHeld's, which walks them over. Behind
+        // them, only the ring sees it, and the ring is for things moving at Notice Speed or faster.
         float speed = body.linearVelocity.magnitude;
-        if (speed < Stimuli.Rules.NoticeSpeed && (enemy == null || enemy.IsHeld)) return;
+        if (speed < Stimuli.Rules.NoticeSpeed && (!inCone || enemy == null || enemy.IsHeld)) return;
         if (!_enemy.Vision.HasClearSight(body.worldCenterOfMass, body.transform)) return;
         if (_reactedAt.TryGetValue(body, out float reactedAt) && now - reactedAt < lifetime) return;
 
         var kind = speed >= Stimuli.Rules.AlarmSpeed ? StimulusKind.FastObject : StimulusKind.MovingObject;
-        bool hasOrigin = Disturbance.TryGetOrigin(body, out Vector3 thrownFrom);
+        bool hasOrigin = Disturbance.TryGetOrigin(body, out Vector3 thrownFrom, out int throwId);
         Vector3 origin = hasOrigin ? thrownFrom : body.position;
 
         // The map is that of where they see it, so the rows are read at the body's own position: judged at
@@ -331,7 +401,11 @@ public class EnemySenses
             // needs more than one enemy's short look, so it makes a Search there. So does anything at
             // Alarm Speed. A slower flying gun stays a Check: one knocked out of a hand is far less alarming.
             // With no origin the point is only where it is, which says nothing about her.
-            if (_enemy.Reactions.Investigate(new Incident(origin, response, priority, makesSearch: isEnemy || kind == StimulusKind.FastObject, saysNothingOfRuby: !hasOrigin, kind: kind, source: body.transform))) _reactedAt[body] = now;
+            // A body that has come to rest is lying there, not Ruby doing anything: they look, and it doesn't count, origin
+            // or not. The corpse of a throw, still carrying its origin, counted as Enemy (3)'s third distraction at 0.0 m/s
+            // (play-test 2026-12-11). It is still taken as what it is (the slow exception above lets them see it).
+            bool atRest = speed < Stimuli.Rules.NoticeSpeed;
+            if (_enemy.Reactions.Investigate(new Incident(origin, response, priority, makesSearch: isEnemy || kind == StimulusKind.FastObject, saysNothingOfRuby: !hasOrigin || atRest, kind: kind, source: body.transform, throwId: throwId))) _reactedAt[body] = now;
             return;
         }
 
@@ -341,7 +415,7 @@ public class EnemySenses
         // Something this fast could kill, and no ordinary person throws it, so it is worth more than one
         // enemy's short look: a Search, wherever it started. Slower, it's a Check.
         // Recorded only when they took it: one they ignored (mid-fight, say) may still send them later.
-        if (_enemy.Reactions.Investigate(new Incident(origin, row.Response, row.Priority, makesSearch: kind == StimulusKind.FastObject, kind: kind, source: body.transform))) _reactedAt[body] = now;
+        if (_enemy.Reactions.Investigate(new Incident(origin, row.Response, row.Priority, makesSearch: kind == StimulusKind.FastObject, kind: kind, source: body.transform, throwId: throwId))) _reactedAt[body] = now;
     }
 
     // The stronger of two rows: response by severity, priority by number, each taken on its own. An

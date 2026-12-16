@@ -125,7 +125,7 @@ public class EnemyMemory
     /// </summary>
     public bool NoteRaisedAt(Vector3 point, float radius)
     {
-        if (_hasRaisedAt && PathGrid.FlatDistance(_raisedAt, point) < radius) return false;
+        if (_hasRaisedAt && VelocityUtil.FlatDistance(_raisedAt, point) < radius) return false;
         _raisedAt = point;
         _hasRaisedAt = true;
         return true;
@@ -161,6 +161,35 @@ public class EnemyMemory
             _distractions.Add(now);
         }
         return _distractions.Count;
+    }
+
+    // The throws (Disturbance's throw id) they have counted, and when: one throw of Ruby's is one provocation, however
+    // many times it thuds or they see it (spec 2026-12-11-count-a-throw-once). The Distraction Gap alone merged only thuds
+    // inside it, and one throw provoked Enemy (3) on its own: two thuds and the corpse it left (play-test 2026-12-11).
+    private readonly List<(int id, float at)> _countedThrows = new();
+
+    /// <summary>
+    /// Whether they have already counted this throw within memory seconds. 0 is no throw (a gunshot, a body with no
+    /// record) and never matches. Forgets older throws as it reads, in a loop for the reason NoteDistraction gives.
+    /// </summary>
+    public bool HasCountedThrow(int throwId, float now, float memory)
+    {
+        bool found = false;
+        int kept = 0;
+        for (int i = 0; i < _countedThrows.Count; i++)
+        {
+            if (now - _countedThrows[i].at > memory) continue;
+            if (_countedThrows[i].id == throwId) found = true;
+            _countedThrows[kept++] = _countedThrows[i];
+        }
+        _countedThrows.RemoveRange(kept, _countedThrows.Count - kept);
+        return throwId != 0 && found;
+    }
+
+    /// <summary>They counted this throw now. Ignores 0. Kept through ClearDistractions: the throw that provoked them mustn't count again.</summary>
+    public void NoteThrowCounted(int throwId, float now)
+    {
+        if (throwId != 0) _countedThrows.Add((throwId, now));
     }
 
     public void ClearDistractions()

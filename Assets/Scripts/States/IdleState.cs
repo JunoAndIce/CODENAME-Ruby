@@ -22,7 +22,7 @@ public class IdleState : EnemyStateBase
 
     public IdleState(EnemyController enemy) : base(enemy) { }
 
-    private bool AwayFromPost => PathGrid.FlatDistance(Enemy.transform.position, Enemy.PostPosition) > Enemy.PostTolerance;
+    private bool AwayFromPost => VelocityUtil.FlatDistance(Enemy.transform.position, Enemy.PostPosition) > Enemy.PostTolerance;
 
     public override void Enter()
     {

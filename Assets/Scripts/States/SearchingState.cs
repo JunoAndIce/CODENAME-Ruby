@@ -26,6 +26,8 @@ public enum SearchStep { Walk, Look, StandDown, Done }
 /// </summary>
 public class SearchingState : EnemyStateBase
 {
+    public override string Mark => "?";
+
     private Vector3 _target;
     private StimulusResponse _reason;
     private int _priority;
@@ -47,6 +49,20 @@ public class SearchingState : EnemyStateBase
     private Vector3 _ownStart;
     private GroupJob _ownStartJob;
     private Vector3 _ownStartFor;
+    // A lost fight's Search starts where they stand and carries on outward (spec 2026-12-11-search-onward-after-hunt): they
+    // reached their place in the hunt, and a walk back to where she vanished read as robotic in fight #7. Only the first
+    // walk-in: a job moved or merged sends them to its new source like everyone else (Begin clears these).
+    private bool _startHere;
+    private Vector3? _onward;          // the way on from where they stand: their first claim lies that way (SearchCoverage.LiesOnward)
+    private bool _firstPickOnward;
+    // Searching on from a lost fight, they don't stop for the job's Call step (the lead calling free officers in): the stop
+    // and the turn to face the vanish point were the stop dead and turn on the spot the rule forbids (review, 2026-12-11).
+    // The lead makes the calls on the move. Begin clears it, so a moved or merged job is walked to like anyone's.
+    private bool _throughCall;
+    private bool _saidThroughCall;
+    // They reached the source, or started where they stand, while the job was still in Call: Go clears the job's arrivals,
+    // so they are noted again the moment it sets off, or the search would wait in Go for them.
+    private bool _arrivedInCall;
 
     // Clearing, from the moment they reach a Search's source: they creep toward what nobody has looked at yet,
     // or look about if nothing is free. Reset by Begin, so an upgrade or a new place starts them over.
@@ -123,26 +139,23 @@ public class SearchingState : EnemyStateBase
         // they have just begun (a scene with no Intel is reported elsewhere).
         if (request.AfterLostFight && Enemy.Intel != null)
             Enemy.Intel.JoinFromAggro(Enemy, request.Incident.Point, request.Guess);
+        // After the join, which can Retarget and so run Begin. Incident.Point is where she vanished (AggroState.Exit).
+        if (request.AfterLostFight && Job != null && Job.Kind == JobKind.Search)
+        {
+            _startHere = true;
+            _throughCall = true;
+            _onward = request.Onward;
+        }
         StartEntryBeat(request.AfterLostFight);
     }
 
     // They roll into the search (spec 2026-11-20-smooth-transitions). From calm they stop and take in what they are
-    // going to check, seen or heard: the Notice beat. Having lost Ruby they hold their gun on where they last saw
-    // her: the Lose beat. Nothing else reaches Searching (the table and BeginSearch), so anything else is a bug.
+    // going to check, seen or heard: the Notice beat. Having lost Ruby, after a hunt or a hold, they search at once
+    // (the user, 2026-12-08: no pause after a hold or a hunt). Nothing else reaches Searching (the table and
+    // BeginSearch), so anything else is a bug.
     private void StartEntryBeat(bool afterLostFight)
     {
-        if (afterLostFight)
-        {
-            // The newest place they know of her, which is also where the search is centred (AggroState.Exit): where
-            // they last saw her, unless a mate's word is newer. One who knew nothing of her (an unarmed officer
-            // handed through Aggro by Rearm without a sighting) has no spot to hold on: their LastSeenPosition was
-            // stale or never set, and turned them to it.
-            if (Enemy.Awareness.TryGetNewestRed(out Vector3 known))
-                Enemy.Beat.Start(AnimBeat.Lose, known, Enemy.LoseTime);
-            else
-                DebugLog.Info($"{Enemy.name} lost a fight in which they knew nothing of Ruby: no spot to hold their gun on, so no Lose beat.", Enemy);
-            return;
-        }
+        if (afterLostFight) return;
         if (Enemy.PreviousState is IdleState or PatrolState)
         {
             Enemy.Beat.Start(AnimBeat.Notice, Job != null ? Job.Point : _target, Enemy.NoticeTime);
@@ -214,6 +227,11 @@ public class SearchingState : EnemyStateBase
         _stepTimer = 0f;
         _standDownStarted = false;
         _arrived = false;
+        _startHere = false;
+        _firstPickOnward = false;
+        _throughCall = false;
+        _saidThroughCall = false;
+        _arrivedInCall = false;
         _loggedBlocked = false;
         _hasOwnStart = false;   // found from where they stood then: a new search asks again
         _ownStartJob = null;
@@ -430,6 +448,17 @@ public class SearchingState : EnemyStateBase
         switch (job.Step)
         {
             case JobStep.Call:
+                if (_throughCall && job.Callee != Enemy)
+                {
+                    if (!_saidThroughCall)
+                    {
+                        _saidThroughCall = true;
+                        DebugLog.Info(job.Lead == Enemy
+                            ? $"{Enemy.name} calls officers in to {job} on the move: they lost Ruby and search on."
+                            : $"{Enemy.name} doesn't stop for {job}'s calls: they lost Ruby and search on.", Enemy);
+                    }
+                    break;
+                }
                 // The lead looks at the enemy they are calling, and that enemy, who has only just been
                 // added, turns to face the lead. Before any call, and for anyone else, it is the spot.
                 Enemy.Stop();
@@ -481,12 +510,17 @@ public class SearchingState : EnemyStateBase
 
         // False too when they were taken off the job (WalkToSpot): their Job is null and there is nothing to read.
         if (!_arrived && !WalkToSpot(job)) return;
+        if (_arrivedInCall && job.Step == JobStep.Go)
+        {
+            _arrivedInCall = false;
+            Enemy.Intel.NoteArrived(job, Enemy);
+        }
 
         // A Search's members roam its area from the moment they reach its source, so the first there doesn't
         // stand waiting for the rest (Go is only the search waiting for them). Roaming claims the unseen point
         // nearest them, so from the source the search spreads outward. A Check's look stays on
         // the spot instead.
-        if (job.Kind == JobKind.Search && job.Step is JobStep.Go or JobStep.Search or JobStep.Done)
+        if (job.Kind == JobKind.Search && job.Step is JobStep.Go or JobStep.Search or JobStep.Done or JobStep.Call)
         {
             Roam(job);
             return;
@@ -502,7 +536,7 @@ public class SearchingState : EnemyStateBase
 
         // The job's clock, not their own, so a late arrival joins the sweep where it is and every
         // member ends it facing the spot together.
-        Enemy.Movement.LookAround(_lookBaseYaw, job.StepElapsed, Enemy.Intel.StepDuration(job));
+        Enemy.Movement.LookAround(_lookBaseYaw, job.StepElapsed, job.StepLength);
     }
 
     // Walks to what they were sent to check, and look at it for Look Time (decision 4: the scout walk, per member).
@@ -613,7 +647,9 @@ public class SearchingState : EnemyStateBase
                     return;
                 }
                 _rechecking = false;
-                if (!coverage.TryClaimNearest(Enemy, out _roamSpot))
+                Vector3? onward = _firstPickOnward ? _onward : null;
+                _firstPickOnward = false;
+                if (!coverage.TryClaimNearest(Enemy, out _roamSpot, onward))
                 {
                     if (!coverage.TryClaimRecheck(Enemy, out _roamSpot))
                     {
@@ -774,21 +810,40 @@ public class SearchingState : EnemyStateBase
     // so several sent to one source stop where the first ones stand instead of pushing at them for good.
     // By the user's rule a member who can't reach it is taken off the job: no ground near the source they can
     // reach, or no path into the circle (after the warning). A stall short of the circle isn't "can't
-    // reach", so they keep trying (MoveToArea steers on every call and keep returning Blocked until they make
+    // reach", so they keep trying (WalkToArea steers on every call and keep returning Blocked until they make
     // progress), and Search Travel Limit (TickJob) bounds it.
     private bool WalkToSource(GroupJob job)
     {
         // Floors are independent, and the cells a flood reads are found by X and Z only, so a member on
         // another floor could read the place as reachable (or, once a start is stored, walk at it) from their
         // own floor. They can't reach it: checked first, on every walk-in step, not only for the first asker.
-        PathGrid ownFloor = PathGrid.At(Enemy.transform.position);
-        if (ownFloor == null || ownFloor != job.Area.Floor)
+        if (!job.Area.IsOnFloor(Enemy.transform.position, out PathGrid ownFloor))
         {
-            string where = ownFloor == null ? "they are on no PathGrid" : $"they are on {ownFloor.name}";
-            string floor = job.Area.Floor != null ? job.Area.Floor.name : "no PathGrid";
+            string where = $"they are on {PathGrid.NameOf(ownFloor)}";
+            string floor = PathGrid.NameOf(job.Area.Floor);
             Debug.LogWarning($"{Enemy.name} can't reach the source of {job}: {where} and its place is on {floor}; they are taken off it.", Enemy);
             Enemy.Intel.DropFromSearch(Enemy, $"they can't reach the source ({where}, and its place is on {floor})");
             return false;
+        }
+
+        if (_startHere)
+        {
+            _startHere = false;
+            Vector3 here = Enemy.transform.position;
+            // A serious thing has just moved the source (a gunshot, a body): nobody has reached it yet, and starting here
+            // would count as reaching it, so the team's search could end with nobody at the body (GroupJob.NoteArrived).
+            if (job.AwaitingSource)
+                DebugLog.Info($"{Enemy.name} doesn't start searching {job} where they stand: its source has just moved to {job.Point} and nobody has reached it; they walk there.", Enemy);
+            else if (job.Area.Contains(here))
+            {
+                _firstPickOnward = _onward.HasValue;
+                Arrive(_onward.HasValue
+                    ? $"{Enemy.name} starts searching {job} where they stand, after losing Ruby, heading {_onward.Value}"
+                    : $"{Enemy.name} starts searching {job} where they stand, after losing Ruby; nothing says which way they were going, so their first claim is the nearest", faceSource: false);
+                return true;
+            }
+            else
+                Debug.LogWarning($"{Enemy.name} can't start searching {job} where they stand ({here}): their spot couldn't join its area; they walk to the source.", Enemy);
         }
 
         Vector3 source;
@@ -813,7 +868,7 @@ public class SearchingState : EnemyStateBase
 
         float radius = Enemy.Intel.SearchStartRadius;
         Vector3 position = Enemy.transform.position;
-        if (PathGrid.FlatDistance(position, source) <= radius && Enemy.CanSeeSpot(source))
+        if (VelocityUtil.FlatDistance(position, source) <= radius && Enemy.CanSeeSpot(source))
         {
             Arrive($"{Enemy.name} reaches the source of {job}");
             return true;
@@ -834,7 +889,7 @@ public class SearchingState : EnemyStateBase
                 return false;
             default:
                 if (!_loggedBlocked)
-                    DebugLog.Info($"{Enemy.name} is blocked {PathGrid.FlatDistance(position, source):0.#} m from the source of {job}, outside Search Start Radius; they keep trying.", Enemy);
+                    DebugLog.Info($"{Enemy.name} is blocked {VelocityUtil.FlatDistance(position, source):0.#} m from the source of {job}, outside Search Start Radius; they keep trying.", Enemy);
                 _loggedBlocked = true;
                 return false;
         }
@@ -843,10 +898,13 @@ public class SearchingState : EnemyStateBase
     // They are as close as they will get. They face the spot, so the sweep they join is about it and ends
     // on it, and tell the squad: a Check's first arrival moves the job from Go to its look, a Search's
     // last one to its search. In a Search they go straight on to clearing: no stop at the edge to look.
-    private void Arrive(string why)
+    // faceSource false for a search started where they stand: FaceToward is an instant turn, and it would snap them
+    // round to where she vanished, the opposite of carrying on outward.
+    private void Arrive(string why, bool faceSource = true)
     {
         _arrived = true;
-        Enemy.Movement.FaceToward(Job.Point);
+        _arrivedInCall = Job.Step == JobStep.Call;
+        if (faceSource) Enemy.Movement.FaceToward(Job.Point);
         _lookBaseYaw = Enemy.transform.eulerAngles.y;
         if (Job.Kind == JobKind.Search) _roamPhase = RoamPhase.Pick;
         DebugLog.Info($"{why}.", Enemy);

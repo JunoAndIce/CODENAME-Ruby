@@ -83,8 +83,9 @@ public class ImpactDamage : MonoBehaviour
         _health.ApplyDamage(damage);
         // Whoever watches them die goes to where the killing thing came from, and only the thing knows that:
         // a character on their feet isn't stamped by a hit (Disturbance), and they aren't limp until a frame later.
-        if (_health.IsDead && other != null && Disturbance.TryGetOrigin(other, out Vector3 origin))
-            Disturbance.Stamp(_health.GetComponent<Rigidbody>(), origin);
+        // The killing is part of the throw that did it, so it carries that throw's id: one throw, counted once.
+        if (_health.IsDead && other != null && Disturbance.TryGetOrigin(other, out Vector3 origin, out int throwId))
+            Disturbance.Stamp(_health.GetComponent<Rigidbody>(), origin, throwId);
         _knockdown?.KnockDown();
     }
 }
