@@ -112,7 +112,7 @@ Material:
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
-    - _RimWidth: 0.3
+    - _RimWidth: 0
     - _ShadeSoftness: 0.02
     - _ShadeThreshold: 0.5
     - _Smoothness: 0

@@ -19,11 +19,6 @@ public static class ToonConverterMenu
 {
     private static readonly string[] MaterialFolders = { "Assets/Materials", "Assets/Scenes" };
     private const string ModelFolder = "Assets/Models";
-    private const string RubyModelFolder = "Assets/Models/School Girl";
-
-    // Rim on the bodies, for reading Ruby and the officers from above; walls and props keep it off.
-    private static readonly string[] RimMaterials = { "Assets/Materials/Player.mat", "Assets/Materials/Enemy.mat" };
-    private const float CharacterRimWidth = 0.3f;
 
     // Bullets glow above everything round them, so a bullet reads over any floor in any band.
     private const string BulletMaterial = "Assets/Materials/Bullet.mat";
@@ -71,11 +66,9 @@ public static class ToonConverterMenu
             }
         }
 
-        // Ruby's transparent material (the converter leaves it on Lit) gets no rim: only her toon materials do.
-        IEnumerable<string> rubyToon = paths.Where(p => p.StartsWith(RubyModelFolder)
-            && AssetDatabase.LoadAssetAtPath<Material>(p) is Material m && m.shader == toon);
-        foreach (string path in RimMaterials.Concat(rubyToon).Distinct())
-            Tune(path, toon, report, ref failures, m => m.SetFloat("_RimWidth", CharacterRimWidth), "rim on");
+        // No character gets a rim. Seen from above, bodies' hair, folds and pleats turn away from the camera almost
+        // everywhere, so a rim painted white streaks across them that read as gloss and as white outlines; the ink
+        // lines already part bodies from the floor.
         Tune(BulletMaterial, toon, report, ref failures, m =>
         {
             Color glow = m.GetColor("_BaseColor") * BulletGlow;

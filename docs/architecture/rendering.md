@@ -35,7 +35,10 @@ Each light's N·L, times its shadow, goes through a narrow smoothstep (the **ban
   clean rings out to its range. URP's own `distanceAttenuation` is inverse-square: stepped, it made one flat disc,
   and the main light's 0.5 threshold ended the pool at a grazing angle, where point-light shadow acne striped it.
   Shadowed room lights need no custom bias at the pipeline's defaults.
-- **Rim**: a band on 1 − N·V at 1 − Rim Width, added as Rim Color × alpha. It is off when Rim Width is 0.
+- **Rim**: a band on 1 − N·V at 1 − Rim Width, added as Rim Color × alpha. It is off when Rim Width is 0, and it is
+  off on every material in the game. From above, hair, folds and pleats turn away from the camera almost everywhere,
+  so on Ruby and the officers a rim (0.3, white at half strength) painted white streaks that read as gloss and as
+  white outlines. The ink lines already part bodies from the floor.
 - **Emission** is added last, through the map and the HDR colour.
 
 The camera and the sun both look straight down, so tops are fully lit and sides are in shade. From above, most of the
@@ -93,8 +96,7 @@ with no scene edits. It is safe to run again.
   slots first and repoints the ones that went missing. A scene can't be repointed that way, so a model whose
   embedded materials any scene references directly (`ToonConversion.HoldsReference`, a text search of the scene's
   YAML) isn't extracted at all: the run logs an error naming the scenes, and the model waits until they're reassigned.
-- **Afterwards:** rim 0.3 goes on `Player.mat`, `Enemy.mat` and Ruby's toon materials, for reading bodies from above.
-  `Bullet.mat` glows at its base colour × 2, so a bullet reads over any floor in any band.
+- **Afterwards:** `Bullet.mat` glows at its base colour × 2, so a bullet reads over any floor in any band.
 
 Models with no materials of their own (the props, walls and pistol render with URP's default Lit) have nothing to
 extract. The level builder gives those a toon `Prop.mat` as it places them, and makes its floor and outside materials
