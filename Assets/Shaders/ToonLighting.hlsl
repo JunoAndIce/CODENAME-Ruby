@@ -6,7 +6,7 @@
 //   - each light's N·L, times its shadow, goes through a narrow smoothstep (the band), not used as a gradient;
 //   - the main light mixes the shade colour and the lit colour by that band, then the pair is lit by the main light
 //     plus ambient, so a surface turned away from the sun is a mid-toned tint of itself, not dark;
-//   - additional lights add only their lit side, with distance falloff stepped into three, so a room light makes a
+//   - additional lights add only the side facing them, with falloff across their range stepped into three, so a room light makes a
 //     clean-edged pool on the floor rather than a soft blotch.
 // The camera and sun both look straight down, so tops sit fully lit and sides in shade; most of the look from above is
 // the band edge on bodies and props, and the outline pass.
@@ -36,10 +36,40 @@ half StepFalloff(half attenuation)
     return ceil(saturate(attenuation) * RUBY_TOON_FALLOFF_STEPS) / RUBY_TOON_FALLOFF_STEPS;
 }
 
-half3 ToonAdditionalLight(Light light, half3 normalWS, half3 albedo)
+// An additional light lights whatever faces it at all; the main light's shade threshold would end a room light's pool
+// on the floor wherever the light's angle got shallow, not at its range.
+#define RUBY_TOON_FACING_THRESHOLD 0.05
+
+// Falloff from 1 at the light to 0 at its range, so the three steps make rings across the whole pool. URP's own
+// distanceAttenuation is inverse-square, already under a third a few metres out, which stepped to one flat disc.
+// Directional additional lights have no range (attenuation.x is 0) and come out at 1.
+half RangeFalloff(uint lightIndex, float3 positionWS, Light light)
+{
+    #if USE_CLUSTER_LIGHT_LOOP
+        int index = lightIndex;
+    #else
+        int index = GetPerObjectLightIndex(lightIndex);
+    #endif
+    #if USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA
+        float4 position = _AdditionalLightsBuffer[index].position;
+        half4 attenuation = _AdditionalLightsBuffer[index].attenuation;
+    #else
+        float4 position = _AdditionalLightsPosition[index];
+        half4 attenuation = _AdditionalLightsAttenuation[index];
+    #endif
+    float3 toLight = position.xyz - positionWS * position.w;
+    float distanceSqr = max(dot(toLight, toLight), HALF_MIN);
+    half range = saturate(1.0h - half(distanceSqr * float(attenuation.x)));
+    // A spot's cone is the part of URP's attenuation the distance term doesn't explain.
+    half spot = light.distanceAttenuation / max(DistanceAttenuation(distanceSqr, attenuation.xy), HALF_MIN);
+    return range * saturate(spot);
+}
+
+half3 ToonAdditionalLight(uint lightIndex, float3 positionWS, Light light, half3 normalWS, half3 albedo)
 {
     half ndotl = saturate(dot(normalWS, light.direction)) * light.shadowAttenuation;
-    return albedo * light.color * StepFalloff(light.distanceAttenuation) * ToonRamp(ndotl);
+    half facing = ToonBand(ndotl, RUBY_TOON_FACING_THRESHOLD, _ShadeSoftness);
+    return albedo * light.color * StepFalloff(RangeFalloff(lightIndex, positionWS, light)) * facing;
 }
 
 // albedo and shadeAlbedo already carry the base map. occlusion only darkens the shade side: the lit side stays clean.
@@ -61,12 +91,12 @@ half3 ToonShade(InputData inputData, half3 albedo, half3 shadeAlbedo, half occlu
             {
                 CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
                 Light light = GetAdditionalLight(lightIndex, inputData.positionWS, shadowMask);
-                color += ToonAdditionalLight(light, normalWS, albedo);
+                color += ToonAdditionalLight(lightIndex, inputData.positionWS, light, normalWS, albedo);
             }
         #endif
         LIGHT_LOOP_BEGIN(pixelLightCount)
             Light light = GetAdditionalLight(lightIndex, inputData.positionWS, shadowMask);
-            color += ToonAdditionalLight(light, normalWS, albedo);
+            color += ToonAdditionalLight(lightIndex, inputData.positionWS, light, normalWS, albedo);
         LIGHT_LOOP_END
     #endif
 
