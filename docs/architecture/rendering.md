@@ -26,6 +26,10 @@ Each light's N·L, times its shadow, goes through a narrow smoothstep (the **ban
 - **The main light** mixes the **shade colour** and the lit colour by the band. The pair is then lit by the main
   light's colour plus ambient (`SampleSH`), so a surface turned away from the sun is a mid-toned tint of itself, not
   dark. Ambient multiplies the colour; there is no floor under it.
+- **SSAO** (the `ScreenSpaceAmbientOcclusion` feature on `PC_Renderer`) is honoured as URP's Lit honours it: fully on
+  the ambient, and on the main light only by the feature's Direct Lighting Strength (0.25). Props and bodies get a
+  soft contact shadow on the floor without the bands going muddy. The pass compiles `_SCREEN_SPACE_OCCLUSION`;
+  without it the feature ran and changed nothing.
 - **Additional lights** add only what faces them (their own facing threshold of 0.05, not the main light's). Their
   falloff across their range (1 − d²/r², with a spot's cone kept) is stepped into three, so a room light makes three
   clean rings out to its range. URP's own `distanceAttenuation` is inverse-square: stepped, it made one flat disc,
@@ -86,8 +90,9 @@ with no scene edits. It is safe to run again.
   its remaps gets back the toon materials it had.
 - **Prefabs that hold an embedded material directly** (Ruby's `Red.prefab` is an unpacked model) lose it on
   extraction, because `AssetDatabase.ExtractAsset` doesn't carry references across. The converter records those
-  slots first and repoints the ones that went missing. A scene holding an embedded material directly is named as an
-  error.
+  slots first and repoints the ones that went missing. A scene can't be repointed that way, so a model whose
+  embedded materials any scene references directly (`ToonConversion.HoldsReference`, a text search of the scene's
+  YAML) isn't extracted at all: the run logs an error naming the scenes, and the model waits until they're reassigned.
 - **Afterwards:** rim 0.3 goes on `Player.mat`, `Enemy.mat` and Ruby's toon materials, for reading bodies from above.
   `Bullet.mat` glows at its base colour × 2, so a bullet reads over any floor in any band.
 
@@ -98,3 +103,6 @@ toon too.
 ## Not verified
 
 The Mobile renderer carries the feature, but nothing has been checked on a mobile target.
+
+MSAA is off in both RP assets, and the outline pass has only been checked without it. Turning MSAA on means
+checking that the ink still lines up with the edges it traces.

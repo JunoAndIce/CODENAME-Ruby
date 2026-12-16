@@ -111,10 +111,18 @@ public static class ToonConverterMenu
                 .ToList();
             if (embedded.Count == 0) continue;
 
+            List<string> scenes = ScenesUsing(modelPath, embedded);
+            if (scenes.Count > 0)
+            {
+                Debug.LogError($"Toon conversion: {modelPath}'s materials weren't extracted, because {string.Join(", ", scenes)} "
+                    + "reference them directly and would lose them. Assign other materials in those scenes, then convert again.");
+                failures++;
+                continue;
+            }
+
             // A prefab that points straight at an embedded material (an unpacked model, as Ruby's Red prefab is) loses
             // it once it leaves the model: ExtractAsset doesn't carry references across. Note those slots first.
             List<PrefabSlots> slots = RecordEmbeddedSlots(modelPath, embedded);
-            ReportScenesUsing(modelPath, embedded, report, ref failures);
 
             Dictionary<string, Material> byName = new();
             foreach (Material material in embedded)
@@ -232,22 +240,22 @@ public static class ToonConverterMenu
         }
     }
 
-    /// <summary>A scene can hold an embedded material directly too; the converter doesn't open scenes to repoint them,
-    /// so it names each one rather than leave its references silently missing.</summary>
-    private static void ReportScenesUsing(string modelPath, List<Material> embedded, StringBuilder report, ref int failures)
+    /// <summary>The scenes that hold one of a model's embedded materials directly. The converter doesn't open scenes to
+    /// repoint them, so a model any scene names this way is left unextracted rather than turn those references magenta.</summary>
+    private static List<string> ScenesUsing(string modelPath, List<Material> embedded)
     {
         string guid = AssetDatabase.AssetPathToGUID(modelPath);
-        List<string> ids = new();
+        List<long> ids = new();
         foreach (Material material in embedded)
-            if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(material, out string _, out long id)) ids.Add($"fileID: {id}, guid: {guid}");
+            if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(material, out string _, out long id)) ids.Add(id);
+        List<string> scenes = new();
         foreach (string path in AssetDatabase.FindAssets("t:Scene", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath))
         {
             if (path.StartsWith("Assets/_Recovery")) continue;
             string text = File.ReadAllText(path);
-            if (!ids.Any(text.Contains)) continue;
-            Debug.LogError($"Toon conversion: {path} references {modelPath}'s embedded materials directly; they go missing as they're extracted. Reassign them in the scene.");
-            failures++;
+            if (ids.Any(id => ToonConversion.HoldsReference(text, id, guid))) scenes.Add(path);
         }
+        return scenes;
     }
 
     private static void Tune(string path, Shader toon, StringBuilder report, ref int failures, System.Action<Material> tune, string what)

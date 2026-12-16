@@ -79,4 +79,10 @@ public static class ToonConversion
         material.SetFloat("_UseOcclusionMap", occluded ? 1f : 0f);
         if (occluded) material.EnableKeyword("_OCCLUSIONMAP");
     }
+
+    /// <summary>Whether a scene or prefab's YAML holds a reference to the object with this local id in the asset with
+    /// this guid, as Unity writes one ({fileID: id, guid: guid, type: n}). The ", guid" after the id keeps a shorter id
+    /// that shares its digits from matching.</summary>
+    public static bool HoldsReference(string yaml, long localId, string guid) =>
+        yaml.Contains($"fileID: {localId}, guid: {guid}");
 }

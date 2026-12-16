@@ -82,7 +82,11 @@ half3 ToonShade(InputData inputData, half3 albedo, half3 shadeAlbedo, half occlu
     shadeAlbedo *= occlusion;
     half mainNdotL = saturate(dot(normalWS, mainLight.direction)) * mainLight.shadowAttenuation;
     half3 ambient = SampleSH(normalWS);
-    half3 color = lerp(shadeAlbedo, albedo, ToonRamp(mainNdotL)) * (mainLight.color + ambient);
+    // SSAO as URP's own Lit applies it: fully on the ambient, and on the main light only by the feature's Direct
+    // Lighting Strength, so contact shadows ground props without flattening the bands. 1 when SSAO is off.
+    AmbientOcclusionFactor ao = GetScreenSpaceAmbientOcclusion(inputData.normalizedScreenSpaceUV);
+    half3 color = lerp(shadeAlbedo, albedo, ToonRamp(mainNdotL))
+        * (mainLight.color * ao.directAmbientOcclusion + ambient * ao.indirectAmbientOcclusion);
 
     #if defined(_ADDITIONAL_LIGHTS)
         uint pixelLightCount = GetAdditionalLightsCount();
