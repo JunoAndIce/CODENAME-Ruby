@@ -9,7 +9,8 @@ using UnityEngine;
 /// Tools/Ruby/Convert Materials To Toon: switches the project's URP Lit materials to Ruby/Toon, in place, so every
 /// scene and prefab that uses them changes with no scene edits. Models' materials are embedded in their FBX files, so
 /// each is first extracted to a Materials folder beside its model and remapped through the importer; placed instances
-/// pick the extracted one up on reimport. Models with no materials of their own (the props, walls and pistol render
+/// pick the extracted one up on reimport, and prefabs that held an embedded material directly are repointed at it.
+/// Models with no materials of their own (the props, walls and pistol render
 /// with URP's default Lit) have nothing to extract; the level builder gives those a toon prop material as it places
 /// them. Safe to run again: what is already toon is skipped and reported.
 /// Nothing under Assets/Kevin Iglesias is touched (the officers wear Assets/Materials/Enemy.mat, not the pack's).
@@ -105,30 +106,148 @@ public static class ToonConverterMenu
             Dictionary<AssetImporter.SourceAssetIdentifier, Object> remapped = importer.GetExternalObjectMap();
             extracted.AddRange(remapped.Values.OfType<Material>().Select(AssetDatabase.GetAssetPath));
             string folder = Path.Combine(Path.GetDirectoryName(modelPath)!, "Materials").Replace('\\', '/');
-            bool changed = false;
-            foreach (Material embedded in AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<Material>())
+            List<Material> embedded = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<Material>()
+                .Where(m => !(remapped.TryGetValue(new AssetImporter.SourceAssetIdentifier(m), out Object e) && e != null))
+                .ToList();
+            if (embedded.Count == 0) continue;
+
+            // A prefab that points straight at an embedded material (an unpacked model, as Ruby's Red prefab is) loses
+            // it once it leaves the model: ExtractAsset doesn't carry references across. Note those slots first.
+            List<PrefabSlots> slots = RecordEmbeddedSlots(modelPath, embedded);
+            ReportScenesUsing(modelPath, embedded, report, ref failures);
+
+            Dictionary<string, Material> byName = new();
+            foreach (Material material in embedded)
             {
-                AssetImporter.SourceAssetIdentifier id = new(embedded);
-                if (remapped.TryGetValue(id, out Object existing) && existing != null) continue;
                 if (!AssetDatabase.IsValidFolder(folder))
                     AssetDatabase.CreateFolder(Path.GetDirectoryName(folder)!.Replace('\\', '/'), "Materials");
-                string target = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{Sanitise(embedded.name)}.mat");
-                string error = AssetDatabase.ExtractAsset(embedded, target);
-                if (!string.IsNullOrEmpty(error))
+                string target = $"{folder}/{Sanitise(material.name)}.mat";
+                string name = material.name;
+
+                // Extracted on an earlier run whose remap was since lost (a reverted .meta): remap to that file, which
+                // keeps its toon settings, rather than extract a second copy beside it.
+                if (AssetDatabase.LoadMainAssetAtPath(target) is Object occupant)
                 {
-                    Debug.LogError($"Toon conversion: couldn't extract {embedded.name} from {modelPath}: {error}");
-                    failures++;
-                    continue;
+                    if (occupant is not Material existing)
+                    {
+                        Debug.LogError($"Toon conversion: {target} exists and isn't a material, so {name} from {modelPath} wasn't extracted.");
+                        failures++;
+                        continue;
+                    }
+                    importer.AddRemap(new AssetImporter.SourceAssetIdentifier(material), existing);
+                    EditorUtility.SetDirty(importer);
+                    report.AppendLine($"  remapped to the existing {target}: {modelPath} {name}");
                 }
-                report.AppendLine($"  extracted: {modelPath} → {target}");
+                else
+                {
+                    string error = AssetDatabase.ExtractAsset(material, target);
+                    if (!string.IsNullOrEmpty(error))
+                    {
+                        Debug.LogError($"Toon conversion: couldn't extract {name} from {modelPath}: {error}");
+                        failures++;
+                        continue;
+                    }
+                    report.AppendLine($"  extracted: {modelPath} → {target}");
+                }
                 extracted.Add(target);
-                changed = true;
+                byName[name] = null;
             }
-            if (!changed) continue;
             AssetDatabase.WriteImportSettingsIfDirty(modelPath);
             AssetDatabase.ImportAsset(modelPath, ImportAssetOptions.ForceUpdate);
+
+            foreach (KeyValuePair<AssetImporter.SourceAssetIdentifier, Object> pair in importer.GetExternalObjectMap())
+                if (pair.Value is Material m && byName.ContainsKey(pair.Key.name)) byName[pair.Key.name] = m;
+            RepointSlots(slots, byName, report, ref failures);
         }
         return extracted;
+    }
+
+    /// <summary>One prefab's renderer slots that hold one of a model's embedded materials, by the material's name.</summary>
+    private sealed class PrefabSlots
+    {
+        public string Path;
+        public readonly List<(int renderer, int slot, string material)> Slots = new();
+    }
+
+    private static List<PrefabSlots> RecordEmbeddedSlots(string modelPath, List<Material> embedded)
+    {
+        HashSet<Material> set = new(embedded);
+        List<PrefabSlots> found = new();
+        foreach (string path in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath))
+        {
+            if (!AssetDatabase.GetDependencies(path, false).Contains(modelPath)) continue;
+            GameObject root = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (root == null) continue;
+            PrefabSlots record = new() { Path = path };
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                Material[] materials = renderers[r].sharedMaterials;
+                for (int s = 0; s < materials.Length; s++)
+                    if (materials[s] != null && set.Contains(materials[s])) record.Slots.Add((r, s, materials[s].name));
+            }
+            if (record.Slots.Count > 0) found.Add(record);
+        }
+        return found;
+    }
+
+    /// <summary>Points the recorded slots that went missing at the extracted materials. Slots a prefab only inherits from
+    /// the model resolve through the remap by themselves and are left alone, so no needless overrides appear.</summary>
+    private static void RepointSlots(List<PrefabSlots> prefabs, Dictionary<string, Material> byName, StringBuilder report, ref int failures)
+    {
+        foreach (PrefabSlots prefab in prefabs)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(prefab.Path);
+            try
+            {
+                Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+                int repointed = 0, unresolved = 0;
+                foreach (IGrouping<int, (int renderer, int slot, string material)> group in prefab.Slots.GroupBy(s => s.renderer))
+                {
+                    if (group.Key >= renderers.Length) { unresolved += group.Count(); continue; }
+                    Material[] materials = renderers[group.Key].sharedMaterials;
+                    bool dirty = false;
+                    foreach ((int _, int slot, string name) in group)
+                    {
+                        if (slot >= materials.Length || materials[slot] != null) continue;
+                        if (byName.TryGetValue(name, out Material replacement) && replacement != null)
+                        {
+                            materials[slot] = replacement;
+                            dirty = true;
+                            repointed++;
+                        }
+                        else unresolved++;
+                    }
+                    if (dirty) renderers[group.Key].sharedMaterials = materials;
+                }
+                if (repointed > 0) PrefabUtility.SaveAsPrefabAsset(root, prefab.Path);
+                report.AppendLine($"  repointed {repointed} material slots in {prefab.Path}");
+                if (unresolved > 0)
+                {
+                    Debug.LogError($"Toon conversion: {unresolved} material slots in {prefab.Path} lost their embedded material and couldn't be repointed; they render magenta until assigned.");
+                    failures++;
+                }
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+    }
+
+    /// <summary>A scene can hold an embedded material directly too; the converter doesn't open scenes to repoint them,
+    /// so it names each one rather than leave its references silently missing.</summary>
+    private static void ReportScenesUsing(string modelPath, List<Material> embedded, StringBuilder report, ref int failures)
+    {
+        string guid = AssetDatabase.AssetPathToGUID(modelPath);
+        List<string> ids = new();
+        foreach (Material material in embedded)
+            if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(material, out string _, out long id)) ids.Add($"fileID: {id}, guid: {guid}");
+        foreach (string path in AssetDatabase.FindAssets("t:Scene", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath))
+        {
+            if (path.StartsWith("Assets/_Recovery")) continue;
+            string text = File.ReadAllText(path);
+            if (!ids.Any(text.Contains)) continue;
+            Debug.LogError($"Toon conversion: {path} references {modelPath}'s embedded materials directly; they go missing as they're extracted. Reassign them in the scene.");
+            failures++;
+        }
     }
 
     private static void Tune(string path, Shader toon, StringBuilder report, ref int failures, System.Action<Material> tune, string what)
