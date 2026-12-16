@@ -10,7 +10,8 @@
         "Ruby.Pathing",
         "Ruby.Grapple",
         "Ruby.Weapons",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Ruby.Rendering.Editor"
     ],
     "includePlatforms": [
         "Editor"

@@ -3,7 +3,27 @@ guid: 5624964347eb4f0419b6ad77a463b35b
 ModelImporter:
   serializedVersion: 24501
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CGirl_Pose2_lambert2
+    second: {fileID: 2100000, guid: eb14cf76a0630724faa35980df72884a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CGirl_Pose2_model_Body1
+    second: {fileID: 2100000, guid: f908c5a81c724bd4695a7290716a1a4a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CGirl_Pose2_model_Head
+    second: {fileID: 2100000, guid: 3d14a4f6c80ba4a41a66debb56a0697c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: standardSurface1
+    second: {fileID: 2100000, guid: 2568d51ec675b1d4fa27dde08ce3a257, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
