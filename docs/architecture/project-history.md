@@ -139,3 +139,5 @@ What stays is the pocket (`HidingPocket`, held or too far, hid or ran on, found 
 `EnemyHold`: close in slowly to their gun's Min Distance with spacing, guns up and never firing at the pocket; at Hold Time the nearest
 leads a check; any sighting of her ends the hold. `EnemyCover`, `CoverRoles`, `CoverSpots` and `FlankPlan` are gone. The entries above
 describe what was built then, not what runs now. Awaiting the user's play-test.
+
+**2026-12-15: the toon shader** (`docs/superpowers/specs/2026-12-15-toon-shader-design.md`, `docs/superpowers/plans/2026-12-15-toon-shader.md`), the first of three lighting pieces aimed at a colourful, Zenless Zone Zero look. `Ruby/Toon` (bands, a tinted shade, stepped room lights, rim, emission) replaces URP Lit on every opaque material through the converter, which also extracts Ruby's model materials and repoints her unpacked prefab. `ToonOutlineFeature` draws ink lines on both renderers. See [rendering.md](rendering.md). Next: (2) room palettes and emissive dressing, (3) accent lights and colour grading. Awaiting the user's play-test.

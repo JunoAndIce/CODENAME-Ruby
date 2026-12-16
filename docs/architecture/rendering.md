@@ -1,0 +1,100 @@
+# Rendering
+
+Read this before changing the toon shader, the outline pass or the material converter, and keep it current when you
+do. The design is `docs/superpowers/specs/2026-12-15-toon-shader-design.md`; the plan that built it is
+`docs/superpowers/plans/2026-12-15-toon-shader.md`.
+
+The look aims at Zenless Zone Zero: flat colour bands, a tinted shade instead of a fall to black, and ink lines. It is
+the first of three lighting pieces. The other two are still to come: (2) room palettes and emissive dressing, so rooms
+feel different, and (3) accent lights and colour grading.
+
+## The pieces
+
+| Piece | Where | Assembly |
+| --- | --- | --- |
+| `Ruby/Toon`, the shader every opaque material uses | `Assets/Shaders/Toon.shader`, `ToonInput.hlsl`, `ToonLighting.hlsl` | none |
+| `ToonOutlineFeature`, the ink lines | `Assets/Scripts/Rendering/ToonOutlineFeature.cs`, `Assets/Shaders/ToonOutline.shader` and `.mat` | `Ruby.Rendering` (runtime, references URP and Core) |
+| `ToonConversion` and the **Tools/Ruby/Convert Materials To Toon** menu | `Assets/Scripts/Rendering/Editor/` | `Ruby.Rendering.Editor` (editor only, no references) |
+
+Both assemblies know nothing about the game. The level builder (`Ruby.Game.Editor`) references
+`Ruby.Rendering.Editor` only for the shader's name.
+
+## Ruby/Toon
+
+Each light's N·L, times its shadow, goes through a narrow smoothstep (the **band**), never used as a gradient:
+
+- **The main light** mixes the **shade colour** and the lit colour by the band. The pair is then lit by the main
+  light's colour plus ambient (`SampleSH`), so a surface turned away from the sun is a mid-toned tint of itself, not
+  dark. Ambient multiplies the colour; there is no floor under it.
+- **Additional lights** add only what faces them (their own facing threshold of 0.05, not the main light's). Their
+  falloff across their range (1 − d²/r², with a spot's cone kept) is stepped into three, so a room light makes three
+  clean rings out to its range. URP's own `distanceAttenuation` is inverse-square: stepped, it made one flat disc,
+  and the main light's 0.5 threshold ended the pool at a grazing angle, where point-light shadow acne striped it.
+  Shadowed room lights need no custom bias at the pipeline's defaults.
+- **Rim**: a band on 1 − N·V at 1 − Rim Width, added as Rim Color × alpha. It is off when Rim Width is 0.
+- **Emission** is added last, through the map and the HDR colour.
+
+The camera and the sun both look straight down, so tops are fully lit and sides are in shade. From above, most of the
+look comes from the band edge on bodies and props, and from the outlines.
+
+| Property | Default | What it does |
+| --- | --- | --- |
+| Base Map / Base Color | white | the lit colour |
+| Shade Color | (0.6, 0.6, 0.68) | multiplies the base map on the shade side; the converter derives it per material |
+| Shade Threshold | 0.5 | where the band sits on N·L |
+| Shade Softness | 0.02 | half-width of the band's smoothstep; also used by the rim and room-light bands |
+| Mid Band, Mid Threshold | off, 0.75 | a third level halfway between shade and lit |
+| Rim Color, Rim Width | (1, 1, 1, 0.5), 0 | the silhouette rim |
+| Emission Color / Map | black | glow, HDR |
+| Normal Map, Occlusion Map | off | toggled by `_NORMALMAP` / `_OCCLUSIONMAP`; occlusion darkens only the shade side |
+
+There is one `UnityPerMaterial` buffer in `ToonInput.hlsl` (SRP Batcher). The ShadowCaster, DepthOnly and DepthNormals
+passes are URP's own. Alpha clip isn't supported, and the shader has no fallback.
+
+## The outlines
+
+`ToonOutlineFeature` is on both `PC_Renderer` and `Mobile_Renderer`. At `AfterRenderingOpaques` it copies the scene
+colour, then draws it back through `Hidden/Ruby/ToonOutline`. That pass runs a Roberts cross over the depth and normals
+textures (declared with `ConfigureInput`). An edge is a depth jump over **Depth Threshold** (0.1 m), or a turn of more
+than **Normal Threshold** (30°). The **ink** is the scene's own colour × (1 − **Ink Strength**) (0.75), never black,
+so a crimson crate gets a deep crimson line.
+
+- **Thickness** (1.5) is in pixels at 1080p and scales with the screen height.
+- Thresholds ease in over a pixel instead of stepping, so lines don't flicker as the camera glides.
+- Glass and anything transparent are drawn later and get no ink. Preview and reflection cameras are skipped.
+- The values live on the feature. The material only carries the shader, and the feature writes to it only when a
+  value changes.
+- A missing material, a shader with errors, or a camera without depth and normals logs one error and draws the scene
+  without ink.
+
+It is a custom raster pass rather than `AddBlitPass` because it has to declare its reads of depth and normals.
+
+## The converter
+
+**Tools/Ruby/Convert Materials To Toon** switches URP Lit materials to Ruby/Toon in place, so scenes and prefabs follow
+with no scene edits. It is safe to run again.
+
+- **Scope:** `Assets/Materials`, `Assets/Scenes`, and models under `Assets/Models`. Nothing under
+  `Assets/Kevin Iglesias` is touched; the officers wear `Assets/Materials/Enemy.mat`.
+- **Verdicts** (`ToonConversion.Judge`): Convert, AlreadyToon, Transparent (stays on Lit, such as glass and Ruby's
+  `standardSurface1`), NotLit.
+- **Conversion** carries the base map, its scale and offset, and the base colour. Shade Color comes from
+  `ShadeColorFor` (value × 0.65, saturation × 1.2, clamped). Emission is carried only if Lit had `_EMISSION` on. A
+  normal map is kept but turned off. An occlusion map is carried and turned on.
+- **Models:** embedded materials are extracted to a `Materials/` folder beside the model and remapped through the
+  importer. If a file already sits at the extraction path, the model is remapped to it instead, so a `.meta` that lost
+  its remaps gets back the toon materials it had.
+- **Prefabs that hold an embedded material directly** (Ruby's `Red.prefab` is an unpacked model) lose it on
+  extraction, because `AssetDatabase.ExtractAsset` doesn't carry references across. The converter records those
+  slots first and repoints the ones that went missing. A scene holding an embedded material directly is named as an
+  error.
+- **Afterwards:** rim 0.3 goes on `Player.mat`, `Enemy.mat` and Ruby's toon materials, for reading bodies from above.
+  `Bullet.mat` glows at its base colour × 2, so a bullet reads over any floor in any band.
+
+Models with no materials of their own (the props, walls and pistol render with URP's default Lit) have nothing to
+extract. The level builder gives those a toon `Prop.mat` as it places them, and makes its floor and outside materials
+toon too.
+
+## Not verified
+
+The Mobile renderer carries the feature, but nothing has been checked on a mobile target.
