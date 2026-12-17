@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -22,6 +23,12 @@ using UnityEngine;
 /// Built once when a job is made and again only when a Check moves (GroupJob.Area: a Search's move keeps
 /// its area and moves the source within it), and each patch floods once when it is added, so a search
 /// never floods per step or per member. A plain class.
+///
+/// **One spot** (the other constructor, spec 2026-12-16-searches-without-jobs, "What a room search covers"): one patch
+/// that never grows. A spot in a room holding no rooms searches that room whole and nothing outside it. Anywhere else
+/// it searches the ground within the radius, and the flood stops at the doorway of every room holding no rooms: walking
+/// through one would send a corridor's searcher through every office along it. A room a wall splits in two is
+/// searched in the part the spot is in, since the flood never crosses a wall.
 /// </summary>
 public class SearchArea
 {
@@ -48,6 +55,55 @@ public class SearchArea
     private List<Vector3> _current;                   // the list FloodPatch is filling
     private readonly PathGrid _floor;
     private int _source;                              // the patch that is the current source (Place)
+    // Set only for one spot: the room lookup Contains reads, and the room the spot is in (null outside rooms).
+    private readonly Func<Vector3, Room> _leafRoomAt;
+    private readonly Room _room;
+
+    /// <summary>
+    /// One spot's area (see the class comment): its room holding no rooms whole, or the ground within `radius` of it up
+    /// to the doorways of such rooms. `leafRoomAt` gives the room holding no rooms at a point on its own floor, or null
+    /// (Intel.LeafRoomAt). On no grid, or with no open ground, it has no ground, and the coverage built on it warns.
+    /// </summary>
+    public SearchArea(Vector3 spot, float radius, Func<Vector3, Room> leafRoomAt)
+    {
+        _leafRoomAt = leafRoomAt;
+        _places.Add(spot);
+        _radii.Add(radius);
+        // One patch, so the source's ground is the whole area's.
+        _patchGround.Add(_ground);
+        _floor = PathGrid.At(spot);
+        if (_floor == null) return;
+
+        _room = leafRoomAt(spot);
+        if (_room != null) _rooms.Add(_room);
+        FloodSpot(spot, radius);
+    }
+
+    // The one spot's flood. The start is the open cell nearest the spot, as for a patch: one in a room must be inside
+    // it, or the flood would hold the room's walls between it and every cell it is meant to reach.
+    private void FloodSpot(Vector3 spot, float radius)
+    {
+        GridArea circle = GridArea.Circle(spot, radius);
+        if (!_floor.ResolveArea(circle, spot, PropRule.Careful, out _, out Vector3 start)) return;
+        if (_room != null && !_room.Contains(start))
+        {
+            Debug.LogWarning($"A search of {_room.Name} at {spot} has no open ground in the room near the spot: the nearest, {start}, is outside it. The search has no ground to clear.", _room);
+            return;
+        }
+
+        Func<Vector3, bool> inside = _room != null ? _room.Contains : p => circle.Contains(p) && _leafRoomAt(p) == null;
+        if (!_floor.CollectGround(start, _floor.CellSize, inside, PropRule.Careful, Reached)) return;
+
+        Kept.Clear();
+        _current = null;   // one patch: Ground is the source's ground already
+        int stride = _floor.StrideFor(PointSpacing);
+        foreach (Vector3 cellPoint in Reached) Keep(cellPoint, stride);
+
+        // A small room whose open ground misses the points' lattice (a strip one cell wide) would be searched with
+        // nothing in it to clear. Where the flood started stands in, so someone has to see into it.
+        if (_ground.Count == 0 && _floor.WorldToCell(start, out Vector2Int keep) && Kept.Add(keep)) _ground.Add(start);
+        Reached.Clear();
+    }
 
     public SearchArea(Vector3 place, float radius, Intel intel)
     {
@@ -305,7 +361,7 @@ public class SearchArea
     {
         if (!_floor.WorldToCell(cellPoint, out Vector2Int cell)) return;
         if (cell.x % stride != 0 || cell.y % stride != 0) return;
-        if (PatchKept.Add(cell)) _current.Add(cellPoint);
+        if (_current != null && PatchKept.Add(cell)) _current.Add(cellPoint);
         if (Kept.Add(cell)) _ground.Add(cellPoint);
     }
 
@@ -359,6 +415,13 @@ public class SearchArea
         if (_floor == null) return false;
         PathGrid floor = PathGrid.At(point);
         if (floor == null) return false;
+        // One spot: its room, or its circle less the rooms holding no rooms, which the flood stopped at.
+        if (_leafRoomAt != null)
+        {
+            if (floor != _floor) return false;
+            if (_room != null) return _room.Contains(point);
+            return VelocityUtil.FlatDistance(point, _places[0]) <= _radii[0] && _leafRoomAt(point) == null;
+        }
         if (floor == _floor)
             for (int i = 0; i < _places.Count; i++)
                 if (VelocityUtil.FlatDistance(point, _places[i]) <= _radii[i]) return true;
@@ -370,12 +433,17 @@ public class SearchArea
     /// is being in the area, however far from any place; the circles' open ground beyond the rooms is not
     /// (Contains covers both). False on no grid.
     /// </summary>
-    public bool InRoom(Vector3 point) => _floor != null && InRoom(point, PathGrid.At(point));
+    public bool InRoom(Vector3 point) => RoomOf(point) != null;
 
     private bool InRoom(Vector3 point, PathGrid floor) => RoomOf(point, floor) != null;
 
     /// <summary>The marked room holding the point, on its own floor, or null (open ground in a circle, outside the area, or on no grid).</summary>
-    public Room RoomOf(Vector3 point) => _floor != null ? RoomOf(point, PathGrid.At(point)) : null;
+    public Room RoomOf(Vector3 point)
+    {
+        // One spot: its room is on the spot's floor already (Intel.LeafRoomAt reads each point's own floor).
+        if (_leafRoomAt != null) return _room != null && Contains(point) ? _room : null;
+        return _floor != null ? RoomOf(point, PathGrid.At(point)) : null;
+    }
 
     private Room RoomOf(Vector3 point, PathGrid floor)
     {

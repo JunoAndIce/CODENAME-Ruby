@@ -88,6 +88,35 @@ public sealed class TestFloor : IDisposable
     /// <summary>Bakes the grid after the walls are placed, as Start does in play.</summary>
     public void Bake() => Grid.Bake();
 
+    /// <summary>
+    /// A 6 by 6 m room centred on the floor's centre, walled on all four edges, with a 1.5 m doorway in the middle of its
+    /// south wall. The open floor south of the doorway is the corridor. Baked; the room is destroyed on Dispose.
+    /// </summary>
+    public Room RoomWithCorridor()
+    {
+        var go = new GameObject("Test Room");
+        _made.Add(go);
+        go.transform.position = At(0f, 0f);
+        Room room = go.AddComponent<Room>();
+        var settings = new SerializedObject(room);
+        SerializedProperty rects = settings.FindProperty("_rects");
+        rects.arraySize = 1;
+        SerializedProperty rect = rects.GetArrayElementAtIndex(0);
+        rect.FindPropertyRelative("Offset").vector3Value = Vector3.zero;
+        rect.FindPropertyRelative("Size").vector2Value = new Vector2(6f, 6f);
+        settings.ApplyModifiedPropertiesWithoutUndo();
+
+        const float thick = 0.3f, span = 6f + thick, door = 1.5f;
+        float side = (span - door) * 0.5f;             // each south wall piece, either side of the doorway
+        Wall(0f, 3f, span, thick);
+        Wall(3f, 0f, thick, span);
+        Wall(-3f, 0f, thick, span);
+        Wall(-(door + side) * 0.5f, -3f, side, thick);
+        Wall((door + side) * 0.5f, -3f, side, thick);
+        Bake();
+        return room;
+    }
+
     /// <summary>Whether the cell at x, z metres from the floor's centre is walkable under the Careful rule.</summary>
     public bool IsWalkableAt(float x, float z) => Grid.WorldToCell(At(x, z), out Vector2Int cell) && Grid.IsWalkable(cell, PropRule.Careful);
 
