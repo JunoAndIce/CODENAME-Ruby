@@ -100,9 +100,9 @@ public readonly struct SearchRequest
     public Incident Incident { get; }
     public bool WalkThere { get; }
     /// <summary>
-    /// They are searching because they lost Ruby in a fight (AggroState.Exit sets it): on entering Searching they
-    /// join or start a job there (Intel.JoinFromAggro). A flag and not a test for priority 6, so the
-    /// job's priority can be whatever the board decides without this changing meaning.
+    /// They are searching because they lost Ruby in a fight (AggroState.Exit sets it): their room search is built round
+    /// where they guess she went, they start where they stand when inside it, and no beat opens it (SearchingState).
+    /// A flag and not a test for priority 6, so the priority can change without this changing meaning.
     /// </summary>
     public bool AfterLostFight { get; }
     /// <summary>

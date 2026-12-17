@@ -132,7 +132,6 @@ public partial class JobBoard
         if (!job.Recruiting)
         {
             string why = WhyNotRecruiting(job);
-            who.Searching.Dismiss($"{job} can't take them ({why}{(job.IsFull ? ", and everyone on it but the lead came from the fight too" : "")}), so they go back to patrol, aggressively");
             return;
         }
         // Refused (JoinMember has said why): nothing more to do. They are on no job, and keep their own search.
@@ -153,7 +152,6 @@ public partial class JobBoard
         if (bumped == null) return null;
         DebugLog.Info($"{job} is full, but {fighter.name} has just lost Ruby and {bumped.name} only came over a noise: {bumped.name} makes room.", fighter);
         Leave(bumped);
-        bumped.Searching.Dismiss($"{fighter.name}, who has just lost Ruby, takes their place on {job}");
         return bumped;
     }
 

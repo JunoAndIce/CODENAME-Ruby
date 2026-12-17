@@ -380,7 +380,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         // left the hunt like any other route out, so nothing they leave behind reads as provoked.
         ProvokedUnseen = false;
         if (Intel == null) return;
-        Intel.Leave(this);
+        Intel.LeaveRoomSearch(this);
         Intel.Unregister(this);
     }
 

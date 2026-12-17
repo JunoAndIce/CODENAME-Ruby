@@ -90,6 +90,8 @@ public class Intel : MonoBehaviour
     private FightBoard _fights;
     // The placed rooms, found once in Awake: they don't move at runtime.
     private RoomIndex _roomIndex;
+    // The room searches going on now, shared by place (RoomSearches). Built in Start with the room index it reads.
+    private RoomSearches _roomSearches;
     private readonly List<EnemyController> _listeners = new();
     private bool _telling;   // Hear is walking _listeners: a nested Hear must use a list of its own
     private readonly List<EnemyController> _hearers = new();
@@ -188,7 +190,11 @@ public class Intel : MonoBehaviour
 
     // The room index asks each floor's grid what it covers, which a grid answers only once baked. The grids bake in
     // their Start, at an earlier order (-40) than Intel's, and the enemies, who read rooms, start after Intel.
-    private void Start() => _roomIndex = new RoomIndex(this);
+    private void Start()
+    {
+        _roomIndex = new RoomIndex(this);
+        _roomSearches = new RoomSearches(LeafRoomAt, this);
+    }
 
     /// <summary>Whether Awake has built the room index, so a Room enabled later can tell it was missed.</summary>
     public bool HasRoomIndex => _roomIndex != null;
@@ -411,6 +417,12 @@ public class Intel : MonoBehaviour
     /// <summary>Forwards to JobBoard.Leave, where the rule is written.</summary>
     public void Leave(EnemyController who) => _board.Leave(who);
 
+    /// <summary>They search a room from `spot`: the live search whose area holds it, or a new one round it (see RoomSearches.Join).</summary>
+    public RoomSearch JoinRoomSearch(EnemyController who, Vector3 spot) => _roomSearches.Join(who, spot, _searchAreaRadius);
+
+    /// <summary>They are off their room search, if they were on one; it goes with its last searcher (see RoomSearches.Leave).</summary>
+    public void LeaveRoomSearch(EnemyController who) => _roomSearches.Leave(who);
+
     /// <summary>They have gone to Aggro: they join the fight on their floor or start one (see FightBoard.Join).</summary>
     public Fight Join(EnemyController who) => _fights.Join(who);
 
@@ -530,6 +542,7 @@ public class Intel : MonoBehaviour
         }
 
         DrawFights();
+        DrawRoomSearches();
 
         foreach (GroupJob job in _board.Jobs)
         {
@@ -564,6 +577,23 @@ public class Intel : MonoBehaviour
             }
 #if UNITY_EDITOR
             UnityEditor.Handles.Label(job.Point + Vector3.up * 1.4f, $"#{job.Id} {job.Kind} · {job.Step} · {job.Count}/{job.Cap}\n{job.Reason}, priority {job.Priority}{(job.Checker != null ? $"\nchecker {job.Checker.name}" : "")}");
+#endif
+        }
+    }
+
+    // Each live room search: its room outlined, or for a spot outside every room its circle, faint (the flood stops at
+    // doorways inside it), what is left unseen as dots, and how many search it.
+    private void DrawRoomSearches()
+    {
+        foreach (RoomSearch search in _roomSearches.Live)
+        {
+            Gizmos.color = SearchJobColor;
+            SearchArea area = search.Area;
+            if (area.Rooms.Count > 0) DrawSearchRooms(area);
+            else DrawSearchPatches(area, Gizmos.color);
+            foreach (Vector3 point in search.Coverage.Unseen) Gizmos.DrawSphere(point + Vector3.up * 0.1f, 0.08f);
+#if UNITY_EDITOR
+            UnityEditor.Handles.Label(area.Place + Vector3.up * 1.4f, $"Room search · {search.UserCount} searching · {search.Coverage.Unseen.Count} unseen");
 #endif
         }
     }

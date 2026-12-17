@@ -180,7 +180,6 @@ public partial class JobBoard
         // Recorded first: the job's fill and call-in skip them, or they would be called straight back.
         job.NoteDropped(who);
         Leave(who);
-        who.Searching.Dismiss(why);
     }
 
     // A job always starts this one way: a sound's first listener (Handle), an extra a merge sent

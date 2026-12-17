@@ -264,18 +264,10 @@ public class EnemySenses
             Vector3 at = enemy.transform.position;
             if (!_enemy.Vision.InCone(at) || !_enemy.Vision.HasClearSight(at, enemy.transform)) continue;
 
-            // Known to the squad but not to them: they stop and look at it where they stand, and are wary
-            // from then on, but doesn't go to it: someone has already been. Unknown to both: it goes
-            // on the squad's books and they search where it lies. The pool is read as published, a
-            // little stale, like everything else they read from it.
-            bool squadKnows = _enemy.Intel.Published.KnowsBody(enemy);
-            _enemy.Intel.ReportBody(enemy);
+            // New to them is new: what the squad knows isn't read (spec "Bodies, guns and what a search knows"), so a
+            // body someone else already searched round still has them search where it lies. Remembered first, so it is
+            // noticed once.
             _enemy.Memory.RememberBody(enemy);
-            if (squadKnows)
-            {
-                Glance(at, StimulusKind.Body, $"the body of {enemy.name}, already on the squad's books");
-                continue;
-            }
             Notice(at, StimulusKind.Body, $"the body of {enemy.name}", enemy.transform);
         }
     }
@@ -297,31 +289,10 @@ public class EnemySenses
             if (_enemy.Intel.TryGetRow(at, StimulusKind.LooseGun, false, out BehaviourMap.Row gunRow) && gunRow.Response == StimulusResponse.Ignore) continue;
             if (!_enemy.Vision.InCone(at) || !_enemy.Vision.HasClearSight(at, gun.transform)) continue;
 
-            bool squadKnows = _enemy.Intel.Published.KnowsGun(gun);
-            _enemy.Intel.ReportGun(gun);
+            // New to them is new, as for a body: remembered first, then searched.
             _enemy.Memory.RememberGun(gun);
-            if (squadKnows)
-            {
-                DebugLog.Info($"{_enemy.name} sees {gun.name} on the floor, already on the squad's books; not searching.", _enemy);
-                continue;
-            }
             Notice(at, StimulusKind.LooseGun, $"the loose gun {gun.name}", gun.transform);
         }
-    }
-
-    // A look from where they stand at something the squad already knows about: it isn't worth a
-    // walk, but they mustn't pass it by, and it tells them she's about. Checked as a problem at the
-    // kind's own priority, so it can't pull them off anything that outranks it.
-    private void Glance(Vector3 at, StimulusKind kind, string what)
-    {
-        if (!_enemy.Intel.TryGetRow(at, kind, false, out BehaviourMap.Row row)) return;
-        // A map that says to ignore this kind (an armory's loose guns) means no glance either.
-        if (row.Response == StimulusResponse.Ignore) return;
-
-        // On a job at its place, the job goes wary for everyone, not just the one who looked.
-        _enemy.Reactions.BecomeWaryAt(at, $"{_enemy.name} glances at {what}");
-        DebugLog.Info($"{_enemy.name} sees {what}: they look at it from where they stand and are wary.", _enemy);
-        _enemy.Reactions.Investigate(new Incident(at, StimulusResponse.SearchForProblem, row.Priority, makesSearch: true, saysNothingOfRuby: true, kind: kind), walkThere: false);
     }
 
     // True when they took it. `source` is the thing itself (the body, the gun), so two members noticing it are one notice.

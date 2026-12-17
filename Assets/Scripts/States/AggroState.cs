@@ -268,8 +268,8 @@ public class AggroState : EnemyStateBase
     // death landing on the very tick they lost her still leaves one pending. It can't start a wrong
     // search: every way into Searching asks afresh first (BeginSearch, and this), overwriting it, and
     // they come back through Aggro before either, but until then the guard can't see a missing request.
-    // The request is marked AfterLostFight, so SearchingState.Enter has them join or start a job at the
-    // spot (Intel.JoinFromAggro) instead of searching alone.
+    // The request is marked AfterLostFight, so SearchingState builds its room search round the guess and starts them
+    // where they stand when they are inside it.
     public override void Exit()
     {
         Firing = false;

@@ -134,13 +134,11 @@ public partial class JobBoard
             EnemyController who = _extras[i];
             if (older.Reason != StimulusResponse.SearchForAttack)
             {
-                who.Searching.Dismiss($"{older} has no room for them and it is only a problem");
                 continue;
             }
 
             if (!TryFindExtraSpot(older, out Vector3 spot, out SearchArea searchArea))
             {
-                who.Searching.Dismiss($"{older} has no room for them and no open spot {ExtraSpotNear:0.#} to {ExtraSpotFar:0.#} m from {older.Point} was found in {ExtraSpotTries} tries that no other job covers or shares a room with (or the place is on no grid), so they go back to patrol");
                 continue;
             }
             DebugLog.Info($"{who.name} has no room on {older}: they search {spot} ({VelocityUtil.FlatDistance(older.Point, spot):0.#} m from it) instead.", who);
