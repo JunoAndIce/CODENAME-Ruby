@@ -79,10 +79,17 @@ behaviour map) is in `enemy-ai.md`. The design is spec `docs/superpowers/specs/2
 ## What a room search covers
 
 - **One spot, one patch, no growth** (`SearchArea`). A spot in a room holding no rooms (`Intel.LeafRoomAt`) searches that
-  room **whole**, out to its walls, and nothing outside it. Anywhere else (a corridor, a floor-sized room's open floor) it
-  searches the ground within Search Area Radius of the spot, and the flood **stops at every doorway** of a room holding no
-  rooms: walking through one sent a corridor's searcher through every office along it. A room a wall splits in two is
+  room **whole**, out to its walls. Anywhere else (a corridor, a floor-sized room's open floor) it searches the ground
+  within Search Area Radius of the spot. Either way the flood **stops at every doorway** of a room holding no rooms:
+  walking through each sent a corridor's searcher through every office along it. A room a wall splits in two is
   searched in the part the spot is in, since the flood never crosses a wall.
+- **Side rooms with a near doorway join.** A room whose doorway the flood met within Search Area Radius of the spot is
+  searched whole as well, flooded from that doorway and stopping at its own far doorways (no chains). Someone lost
+  by the cell doors may have ducked into a cell, and a searcher who walked the whole Cell Walk and gestured "all clear"
+  with Ruby one doorway away looked blind. The flood only asks about cells a walker can step to, so a refused cell in
+  another room is a doorway: no doorway data on `Room` is needed. Side rooms come after the spot's own in
+  `SearchArea.Rooms`, and `SearchCoverage` finishes the room a searcher is in before they leave it, as it does for any
+  room.
 - **The area is the ground the flood reached**, not the room or circle it was cut from. `SearchArea.Contains` asks for the
   room or circle and also for the point's nearest open cell (as a walker standing there would snap) to be one the flood
   reached. A corridor running beside the spot's, behind a wall but within the circle, or the other half of a split

@@ -154,6 +154,9 @@ A `SearchArea` built at the spot, with **one patch and no growth**:
   of the spot, **stopping at the doorways of rooms**. Today's flood walks through a doorway inside the
   circle and marks the room behind it. The new one doesn't, or a shot in a corridor would send the hearer
   through every office along it.
+- **Amended 2026-12-17, after play:** either way, a side room whose doorway the flood meets within Search Area
+  Radius of the spot is searched whole too, with no chains past it. Ruby lost at the end of Cell Walk hid in a
+  cell; the searcher cleared the whole walk and gave the all-clear one doorway from her.
 
 `RoomIndex` already warns at load about a room with no rooms inside it that covers more than half its floor.
 That warning is the guard against a "room" search that is really the whole floor.

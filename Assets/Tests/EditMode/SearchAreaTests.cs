@@ -38,14 +38,26 @@ public class SearchAreaTests
     }
 
     [Test]
-    public void SpotInACorridorStopsAtTheRoomsDoorway()
+    public void SpotInACorridorTakesInARoomWhoseDoorIsNear()
     {
         var area = new SearchArea(floor.At(0f, -5f), 6f, leafRoomAt);
+        Assert.That(area.Rooms, Is.EqualTo(new[] { room }));
+        Assert.That(area.HasGround, Is.True);
+        Assert.That(area.Ground.Any(p => VelocityUtil.FlatDistance(p, floor.At(2.5f, 2.5f)) < 1.5f), Is.True, "the room's far corner, past the circle");
+        Assert.That(area.Contains(floor.At(2.5f, 2.5f)), Is.True);
+        Assert.That(area.RoomOf(floor.At(2.5f, 2.5f)), Is.SameAs(room));
+        Assert.That(area.Contains(floor.At(0f, -8f)), Is.True, "the corridor");
+        Assert.That(area.RoomOf(floor.At(0f, -8f)), Is.Null, "the corridor is open ground");
+    }
+
+    [Test]
+    public void SpotInACorridorLeavesARoomWhoseDoorIsFar()
+    {
+        var area = new SearchArea(floor.At(0f, -10f), 6f, leafRoomAt);
         Assert.That(area.Rooms, Is.Empty);
         Assert.That(area.HasGround, Is.True);
         Assert.That(area.Ground.Any(p => room.Contains(p)), Is.False, "the flood didn't go through the door");
-        Assert.That(area.Contains(floor.At(0f, -1f)), Is.False, "inside the room, though within the circle");
-        Assert.That(area.Contains(floor.At(0f, -8f)), Is.True);
+        Assert.That(area.Contains(floor.At(0f, -1f)), Is.False, "inside the room");
     }
 
     [Test]

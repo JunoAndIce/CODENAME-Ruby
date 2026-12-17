@@ -70,7 +70,9 @@ public class RoomSearches
     private static string Describe(SearchArea area)
     {
         if (!area.HasGround) return "no ground (on no PathGrid, or nothing open there)";
-        if (area.Rooms.Count > 0) return $"{area.Rooms[0].Name} whole";
-        return $"the ground within {area.Radius:0.#} m, up to room doorways";
+        string main = area.SpotRoom != null ? $"{area.SpotRoom.Name} whole" : $"the ground within {area.Radius:0.#} m, up to room doorways";
+        var sides = new List<string>();
+        foreach (Room room in area.Rooms) if (room != area.SpotRoom) sides.Add(room.Name);
+        return sides.Count == 0 ? main : $"{main}, and {string.Join(", ", sides)} whole (a doorway within {area.Radius:0.#} m)";
     }
 }

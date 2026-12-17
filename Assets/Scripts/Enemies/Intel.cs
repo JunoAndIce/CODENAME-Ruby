@@ -462,7 +462,7 @@ public class Intel : MonoBehaviour
         DrawRoomSearches();
     }
 
-    // Each live room search: its room outlined, or for a spot outside every room its circle, faint (the flood stops at
+    // Each live room search: its rooms outlined, and for a spot outside every room its circle, faint (the flood stops at
     // doorways inside it), what is left unseen as dots, and how many search it.
     private void DrawRoomSearches()
     {
@@ -470,8 +470,8 @@ public class Intel : MonoBehaviour
         {
             Gizmos.color = SearchColor;
             SearchArea area = search.Area;
-            if (area.Rooms.Count > 0) DrawSearchRooms(area);
-            else DrawSearchCircle(area, Gizmos.color);
+            DrawSearchRooms(area);
+            if (area.SpotRoom == null) DrawSearchCircle(area, Gizmos.color);
             foreach (Vector3 point in search.Coverage.Unseen) Gizmos.DrawSphere(point + Vector3.up * 0.1f, 0.08f);
 #if UNITY_EDITOR
             UnityEditor.Handles.Label(area.Place + Vector3.up * 1.4f, $"Room search · {search.UserCount} searching · {search.Coverage.Unseen.Count} unseen");

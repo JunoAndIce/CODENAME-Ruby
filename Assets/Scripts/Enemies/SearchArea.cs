@@ -4,9 +4,10 @@ using UnityEngine;
 
 /// <summary>
 /// What one room search covers, built round one spot (spec 2026-12-16-searches-without-jobs, "What a room search
-/// covers"). A spot in a room holding no rooms searches that room whole and nothing outside it. Anywhere else it
-/// searches the ground within the radius, and the flood stops at the doorway of every room holding no rooms: walking
-/// through one would send a corridor's searcher through every office along it. A room a wall splits in two is
+/// covers"). A spot in a room holding no rooms searches that room whole. Anywhere else it searches the ground within
+/// the radius. Either way the flood stops at the doorway of every room holding no rooms, and a side room whose doorway
+/// lies within the radius of the spot is searched whole too: someone lost by a cell door may have ducked through it,
+/// while walking through every doorway would send a corridor's searcher through every office along it. A room a wall splits in two is
 /// searched in the part the spot is in, since the flood never crosses a wall, and only ground the flood reached is in the
 /// area: a parallel corridor behind a wall, though within the circle, is somewhere else.
 ///
@@ -20,6 +21,7 @@ public class SearchArea
     // Scratch for building, shared by every area: one is built at a time, on the main thread.
     private static readonly List<Vector3> Reached = new();          // every cell the flood reached
     private static readonly HashSet<Vector2Int> Kept = new();       // cells already made points, so each is kept once
+    private static readonly Dictionary<Room, Vector3> SideDoors = new(); // side rooms the flood met, at the door nearest the spot
 
     private readonly List<Room> _rooms = new();
     private readonly List<Vector3> _ground = new();
@@ -48,6 +50,11 @@ public class SearchArea
         Flood(spot, radius);
     }
 
+    // Inside the spot's own room, or, outside rooms, within the circle and in no room holding no rooms.
+    private bool InMainShape(Vector3 point) => _room != null
+        ? _room.Contains(point)
+        : VelocityUtil.FlatDistance(point, _place) <= _radius && _leafRoomAt(point) == null;
+
     // The start is the open cell nearest the spot: one in a room must be inside it, or the flood would hold the room's
     // walls between it and every cell it is meant to reach.
     private void Flood(Vector3 spot, float radius)
@@ -60,20 +67,51 @@ public class SearchArea
             return;
         }
 
-        Func<Vector3, bool> inside = _room != null ? _room.Contains : p => circle.Contains(p) && _leafRoomAt(p) == null;
-        if (!_floor.CollectGround(start, _floor.CellSize, inside, PropRule.Careful, Reached)) return;
+        // The flood only asks about cells a walker can step to, so a refused one in another room is its doorway.
+        SideDoors.Clear();
+        bool Inside(Vector3 p)
+        {
+            if (InMainShape(p)) return true;
+            Room side = _leafRoomAt(p);
+            float distance = VelocityUtil.FlatDistance(p, _place);
+            if (side != null && side != _room && distance <= _radius
+                && (!SideDoors.TryGetValue(side, out Vector3 door) || distance < VelocityUtil.FlatDistance(door, _place)))
+                SideDoors[side] = p;
+            return false;
+        }
 
         Kept.Clear();
         int stride = _floor.StrideFor(PointSpacing);
-        foreach (Vector3 cellPoint in Reached)
+        if (!_floor.CollectGround(start, _floor.CellSize, Inside, PropRule.Careful, Reached)) return;
+        TakeReached(stride);
+
+        // Collected first, flooded after: one scratch flood at a time. Each side room is searched whole from its door.
+        var sides = new List<KeyValuePair<Room, Vector3>>(SideDoors);
+        SideDoors.Clear();
+        foreach (KeyValuePair<Room, Vector3> side in sides)
         {
-            if (_floor.WorldToCell(cellPoint, out Vector2Int cell)) _reached.Add(cell);
-            Keep(cellPoint, stride);
+            if (!_floor.CollectGround(side.Value, _floor.CellSize, side.Key.Contains, PropRule.Careful, Reached))
+            {
+                Debug.LogWarning($"A search at {spot} met the doorway of {side.Key.Name} at {side.Value} but couldn't flood the room from there: it isn't searched.", side.Key);
+                continue;
+            }
+            _rooms.Add(side.Key);
+            TakeReached(stride);
         }
 
         // A small room whose open ground misses the points' lattice (a strip one cell wide) would be searched with
         // nothing in it to clear. Where the flood started stands in, so someone has to see into it.
         if (_ground.Count == 0 && _floor.WorldToCell(start, out Vector2Int keep) && Kept.Add(keep)) _ground.Add(start);
+    }
+
+    // The scratch flood's cells into the area: every one reached, and those on the lattice as points to clear.
+    private void TakeReached(int stride)
+    {
+        foreach (Vector3 cellPoint in Reached)
+        {
+            if (_floor.WorldToCell(cellPoint, out Vector2Int cell)) _reached.Add(cell);
+            Keep(cellPoint, stride);
+        }
         Reached.Clear();
     }
 
@@ -89,6 +127,8 @@ public class SearchArea
     public Vector3 Place => _place;
     /// <summary>The circle's radius, Search Area Radius when it was flooded. Only bounds the search outside rooms.</summary>
     public float Radius => _radius;
+    /// <summary>The room holding no rooms that the spot is in, or null outside rooms (the area is then a circle).</summary>
+    public Room SpotRoom => _room;
     /// <summary>The floor the spot is on, or null when it is on no grid.</summary>
     public PathGrid Floor => _floor;
 
@@ -103,7 +143,10 @@ public class SearchArea
         return floor != null && floor == _floor;
     }
 
-    /// <summary>The room searched whole, alone in the list, or none when the spot is outside every room holding no rooms.</summary>
+    /// <summary>
+    /// The rooms searched whole: the spot's own first when it is in one, then each side room whose doorway lies within the
+    /// radius of the spot. Empty when the spot is outside rooms and no doorway is that near.
+    /// </summary>
     public IReadOnlyList<Room> Rooms => _rooms;
 
     /// <summary>The points to clear, about a metre apart.</summary>
@@ -113,18 +156,15 @@ public class SearchArea
     public bool HasGround => _ground.Count > 0;
 
     /// <summary>
-    /// Inside the spot's room, or, outside rooms, within the circle and in no room holding no rooms, which the flood
-    /// stopped at; and on ground the flood reached, judged by the open cell nearest the point, as a walker standing
+    /// Inside the spot's room, or, outside rooms, within the circle and in no room holding no rooms; or inside a side
+    /// room searched whole; and on ground the flood reached, judged by the open cell nearest the point, as a walker standing
     /// there would snap. Floors are independent, so a point on another floor is never in the area, and with the spot on
     /// no grid nothing is. With no ground reached, nothing is either.
     /// </summary>
     public bool Contains(Vector3 point)
     {
         if (_floor == null || PathGrid.At(point) != _floor) return false;
-        bool inShape = _room != null
-            ? _room.Contains(point)
-            : VelocityUtil.FlatDistance(point, _place) <= _radius && _leafRoomAt(point) == null;
-        return inShape && WasReached(point);
+        return (InMainShape(point) || SideRoomOf(point) != null) && WasReached(point);
     }
 
     // A point hugging a wall stands in a cell the margin blocks, so it is judged by the open cell it would snap to.
@@ -133,9 +173,22 @@ public class SearchArea
         && _floor.NearestWalkable(raw, PathGrid.SnapRadius, PropRule.Careful, out Vector2Int cell)
         && _reached.Contains(cell);
 
-    /// <summary>Inside the room searched whole. False outside rooms, off the area's floor, or on no grid.</summary>
+    /// <summary>Inside a room searched whole. False on open ground, off the area's floor, or on no grid.</summary>
     public bool InRoom(Vector3 point) => RoomOf(point) != null;
 
-    /// <summary>The room searched whole when it holds the point, or null (open ground, outside the area, or on no grid).</summary>
-    public Room RoomOf(Vector3 point) => _room != null && Contains(point) ? _room : null;
+    /// <summary>The room searched whole that holds the point, or null (open ground, outside the area, or on no grid).</summary>
+    public Room RoomOf(Vector3 point)
+    {
+        if (!Contains(point)) return null;
+        if (_room != null && _room.Contains(point)) return _room;
+        return SideRoomOf(point);
+    }
+
+    // The side room holding the point, or null. The spot's own room is first in the list and never a side room.
+    private Room SideRoomOf(Vector3 point)
+    {
+        for (int i = _room != null ? 1 : 0; i < _rooms.Count; i++)
+            if (_rooms[i].Contains(point)) return _rooms[i];
+        return null;
+    }
 }
