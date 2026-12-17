@@ -45,6 +45,8 @@ public class SearchingState : EnemyStateBase
     // A lost fight's search starts where they stand when they are inside its area and carries on outward (spec
     // 2026-12-11-search-onward-after-hunt): they reached their place in the hunt, and a walk back read as robotic.
     private bool _startHere;
+    private bool _checksSpot;           // sent to where Ruby went down (SearchRequest.ChecksSpot): walks to the spot itself
+    private bool _walkedIn;             // took a step of their walk in: only one who came to look stands puzzled on arrival
     private Vector3? _onward;          // the way on from where they stand: their first claim lies that way (SearchCoverage.LiesOnward)
     private bool _firstPickOnward;
 
@@ -96,7 +98,7 @@ public class SearchingState : EnemyStateBase
         _reason = request.Incident.Reason;
         _priority = request.Incident.Priority;
         _walk = request.WalkThere;
-        _roomSearch = request.Incident.MakesSearch || _reason == StimulusResponse.SearchForAttack;
+        _roomSearch = request.Incident.MakesSearch || _reason == StimulusResponse.SearchForAttack || request.ChecksSpot;
     }
 
     /// <summary>Moves a search already in progress to a new spot and reason. It starts over from the walk, so the new spot gets its full look on arrival.</summary>
@@ -175,6 +177,8 @@ public class SearchingState : EnemyStateBase
         _loggedBlocked = false;
         _hasOwnStart = false;   // found from where they stood then: a new search asks again
         _startHere = false;
+        _checksSpot = request.ChecksSpot;
+        _walkedIn = false;
         _onward = null;
         _firstPickOnward = false;
         _roamPhase = RoamPhase.Pick;
@@ -201,7 +205,8 @@ public class SearchingState : EnemyStateBase
             return;
         }
 
-        if (request.AfterLostFight)
+        // The one sent to where she went down searches round that spot, the pocket's room, and walks all the way to it.
+        if (request.AfterLostFight && !_checksSpot)
         {
             _target = AreaSpotAfterLostFight(request);
             _startHere = true;
@@ -319,7 +324,7 @@ public class SearchingState : EnemyStateBase
         switch (_step)
         {
             case SearchStep.Walk:
-                if (_roomSearch) WalkToSource();
+                if (_roomSearch && !_checksSpot) WalkToSource();
                 else WalkToSpot();
                 break;
 
@@ -342,16 +347,18 @@ public class SearchingState : EnemyStateBase
         }
     }
 
-    // A short look's walk. An area move, not a point: enemies of equal weight block each other (the push rule), so two
-    // sent to one spot used to leave the second pushing at the first until the travel limit. The navigator arrives once
-    // progress stalls inside the area, which is how they end up beside the first enemy and look from there. A stall
-    // outside it is as close as they get, and they look from there, as a short look always has.
+    // A short look's walk, and the walk of the one sent to where Ruby went down (who then clears round it). An area move,
+    // not a point: enemies of equal weight block each other (the push rule), so two sent to one spot used to leave the
+    // second pushing at the first until the travel limit. The navigator arrives once progress stalls inside the area,
+    // which is how they end up beside the first enemy and look from there. A stall outside it is as close as they get,
+    // and they look from there, as a short look always has.
     private void WalkToSpot()
     {
         NavResult result = Enemy.Movement.WalkTo(_target, Enemy.SearchReach, Enemy.SearchSpeed);
         switch (result)
         {
             case NavResult.Moving:
+                _walkedIn = true;
                 return;
             case NavResult.Arrived:
                 Arrive($"{Enemy.name} reaches the spot they came to check, {_target}");
@@ -423,6 +430,7 @@ public class SearchingState : EnemyStateBase
         switch (result)
         {
             case NavResult.Moving:
+                _walkedIn = true;
                 return;
             case NavResult.Arrived:
                 Arrive($"{Enemy.name} reaches the source of their room search, {source}");
@@ -440,12 +448,21 @@ public class SearchingState : EnemyStateBase
 
     // They are as close as they will get: they stand puzzled facing the spot (the Confused beat turns them, so there is no
     // snap), and the search waits behind it. Then a short look looks about, and a room search starts clearing, with their
-    // own minimum counting from now.
+    // own minimum counting from now. One who arrived without a step of walking never came anywhere to look, and goes
+    // straight on: standing puzzled there, the holders round an empty pocket all played the beat with the one sent to
+    // where Ruby went down, on the same frame, and hid the one moment meant to show someone checking her spot. The one
+    // sent there always plays it.
     private void Arrive(string why)
     {
-        Enemy.Beat.Start(AnimBeat.Confused, _target, Enemy.ConfusedTime);
-        if (_roomSearch) StartClearing($"{why}, and stands puzzled for {Enemy.ConfusedTime:0.#}s");
-        else BeginLook($"{why}, and stands puzzled for {Enemy.ConfusedTime:0.#}s", Enemy.LookTime);
+        string then;
+        if (_walkedIn || _checksSpot)
+        {
+            Enemy.Beat.Start(AnimBeat.Confused, _target, Enemy.ConfusedTime);
+            then = $"{why}, and stands puzzled for {Enemy.ConfusedTime:0.#}s";
+        }
+        else then = $"{why} without walking in: no puzzled beat, they go straight on";
+        if (_roomSearch) StartClearing(then);
+        else BeginLook(then, Enemy.LookTime);
     }
 
     // The walk in ended short: no path, another floor, no ground near the source (warned), Search Travel Limit or a short

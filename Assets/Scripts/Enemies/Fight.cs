@@ -202,6 +202,14 @@ public class Fight
     public bool PocketFoundEmpty { get; private set; }
 
     /// <summary>
+    /// The one holder who walks to where Ruby went down once the pocket is found empty, so the player sees someone go and
+    /// stand there puzzled (AggroState.Exit's ChecksSpot request); the rest search from where they stand. Null when nobody
+    /// can walk there (warned by the board). Outlives EndCheck: the board ends the check in the same advance that finds the
+    /// pocket empty, before any holder has left Aggro to read this.
+    /// </summary>
+    public EnemyController EmptyPocketLead { get; private set; }
+
+    /// <summary>
     /// Holds a pocket: a new one, or one re-flooded near the last (she vanished again near it). A re-flood keeps the
     /// hold's start (HidingPocket.HoldSince), so a holder still on an earlier fact of the same hold keeps knowing it. The
     /// board clears first for a new place, so only a re-flood finds a pocket here. A new pocket isn't known empty, and
@@ -212,6 +220,7 @@ public class Fight
         if (Pocket != null) pocket.ContinueHold(Pocket);
         Pocket = pocket;
         PocketFoundEmpty = false;
+        EmptyPocketLead = null;
         // A fresh sighting is fresher than a noise heard before it: a stale wish must not start a check at once.
         NoiseStart = null;
         _barred.Clear();
@@ -226,12 +235,18 @@ public class Fight
     {
         Pocket = null;
         PocketFoundEmpty = false;
+        EmptyPocketLead = null;
         NoiseStart = null;
         EndCheck();
         _barred.Clear();
     }
 
-    public void MarkPocketEmpty() => PocketFoundEmpty = true;
+    /// <summary>The pocket is empty, and lead (or nobody, null) walks to where she went down: see EmptyPocketLead.</summary>
+    public void MarkPocketEmpty(EnemyController lead)
+    {
+        PocketFoundEmpty = true;
+        EmptyPocketLead = lead;
+    }
 
     /// <summary>
     /// The lead of the check (spec 2026-12-15-simple-hold): Hold Time ran out with ground still hidden, and the holder with the

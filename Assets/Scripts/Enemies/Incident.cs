@@ -88,13 +88,14 @@ public readonly struct Incident
 /// </summary>
 public readonly struct SearchRequest
 {
-    public SearchRequest(Incident incident, bool walkThere = true, bool afterLostFight = false, Vector3? guess = null, Vector3? onward = null)
+    public SearchRequest(Incident incident, bool walkThere = true, bool afterLostFight = false, Vector3? guess = null, Vector3? onward = null, bool checksSpot = false)
     {
         Incident = incident;
         WalkThere = walkThere;
         AfterLostFight = afterLostFight;
         Guess = guess;
         Onward = onward;
+        ChecksSpot = checksSpot;
     }
 
     public Incident Incident { get; }
@@ -116,4 +117,10 @@ public readonly struct SearchRequest
     /// nothing says which way.
     /// </summary>
     public Vector3? Onward { get; }
+    /// <summary>
+    /// A lost fight's request for the one holder sent to where Ruby went down when the pocket was found empty
+    /// (Fight.EmptyPocketLead): they walk to the spot within Search Reach and stand there puzzled before clearing, and never
+    /// start where they stand, so the player sees someone go and look. The area is built round the spot itself.
+    /// </summary>
+    public bool ChecksSpot { get; }
 }

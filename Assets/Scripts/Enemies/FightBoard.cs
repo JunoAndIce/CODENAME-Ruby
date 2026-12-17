@@ -197,8 +197,8 @@ public class FightBoard
             pocket.Refresh(fight.Members);
             if (pocket.SeenWhole && !fight.PocketFoundEmpty)
             {
-                fight.MarkPocketEmpty();
                 DebugLog.Info($"{fight}: no ground within {reach:0.#} m of where Ruby went down, {pocket.Fact.Position}, is hidden from them any more, and she isn't on it: it's empty, and its holders search, each after their own pause.", _intel);
+                fight.MarkPocketEmpty(LeadForEmptyPocket(fight, pocket));
             }
         }
 
@@ -244,7 +244,8 @@ public class FightBoard
                     DebugLog.Info($"{fight}: {who} looked where she went down, {pocket.Fact.Position}: nothing. The pocket counts as empty, and its holders search, each after their own pause.", _intel);
                     // What was still hidden then, for the play-test of a pocket larger than one look covers. Compiles away with the line.
                     DebugLog.Info($"{fight}'s pocket at {pocket.Fact.Position} when the check ended: {pocket.DescribeHidden(fight.Members)}.", _intel);
-                    fight.MarkPocketEmpty();
+                    // They are standing there already: theirs is the walk to the spot, and it is over.
+                    fight.MarkPocketEmpty(lead);
                     fight.EndCheck();
                     return;
                 case HoldRules.CheckEnd.NewLead:
@@ -283,7 +284,7 @@ public class FightBoard
         if (replacing || AnyHolding(fight))
         {
             Debug.LogWarning($"{fight}: nobody can check the pocket at {pocket.Fact.Position} ({(replacing ? "the lead was lost and no other holder can take over" : "every holder's walk there has failed")}): nobody looked, so it counts as empty and they search, each after their own pause.", _intel);
-            fight.MarkPocketEmpty();
+            fight.MarkPocketEmpty(null);
             return;
         }
         if (AnyPending(fight))
@@ -511,6 +512,26 @@ public class FightBoard
     private readonly List<EnemyController> _leadCandidates = new();
     private readonly List<float> _leadWalks = new();
     private readonly List<bool> _leadAble = new();
+
+    // Who walks to where she went down once the squad's eyes find the pocket empty: the check's lead if one is on their way
+    // and can go on (RunCheck's own test), so nobody new sets off past them; otherwise the holder with the shortest walk.
+    // Without one, nobody is seen to go and look, which is the readable part of the hold ending: warned.
+    private EnemyController LeadForEmptyPocket(Fight fight, HidingPocket pocket)
+    {
+        EnemyController lead = fight.Checker;
+        if (lead != null && fight.MemberList.Contains(lead) && InAggro(lead) && lead.Hold.HoldsPocket && !lead.Hold.LeadFailed)
+        {
+            DebugLog.Info($"{fight}: {lead.name}, already on their way to check, walks on to where Ruby went down, {pocket.Fact.Position}.", _intel);
+            return lead;
+        }
+        if (TryPickChecker(fight, pocket, out EnemyController picked))
+        {
+            DebugLog.Info($"{fight}: {picked.name}, the holder with the shortest walk, goes to where Ruby went down, {pocket.Fact.Position}, to see for themselves.", _intel);
+            return picked;
+        }
+        Debug.LogWarning($"{fight}: the pocket at {pocket.Fact.Position} is empty, but no holder can walk to where Ruby went down (none in Aggro holding it, or each barred after a failed walk): nobody goes to look, and they all search from where they stand.", _intel);
+        return null;
+    }
 
     // The lead of a check (HoldRules.PickLead): the shortest walk to the pocket by its own reach, among members in Aggro who
     // hold it and haven't been barred from leading it. Off the reach (cut off, or no reach at all, which PocketReach warns

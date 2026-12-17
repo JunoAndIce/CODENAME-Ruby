@@ -282,6 +282,12 @@ public class AggroState : EnemyStateBase
         bool lost = LostPlayer;
         bool foundEmpty = Enemy.Hold.Searching;
         HidingPocket heldPocket = Enemy.Hold.Pocket;
+        // The one sent to where she went down (Fight.EmptyPocketLead), and the spot: theirs as the check's lead, else the
+        // pocket's own. Read before the reset, which forgets the check spot.
+        bool leadsCheck = foundEmpty && Enemy.Fight != null && Enemy.Fight.EmptyPocketLead == Enemy;
+        Vector3 checkSpot = foundEmpty
+            ? (Enemy.Hold.TryGetCheckSpot(out Vector3 spot) ? spot : heldPocket.Fact.Position)
+            : Vector3.zero;
         Enemy.Hold.Reset();
         if (lost)
         {
@@ -297,10 +303,13 @@ public class AggroState : EnemyStateBase
             // They have been after her, whether or not they ever got a clear look. One who joined by word of
             // mouth and never saw her would otherwise lose the fight and go back to a Normal patrol.
             Enemy.Reactions.BecomeWary();
-            Vector3 known = Enemy.Awareness.TryGetNewestRed(out Vector3 newest) ? newest : Enemy.transform.position;
+            // A pocket found empty is searched round where she went down, by every holder: she hid there, so a guess of
+            // where she was heading says nothing more.
+            Vector3 known = foundEmpty ? heldPocket.Fact.Position
+                : Enemy.Awareness.TryGetNewestRed(out Vector3 newest) ? newest : Enemy.transform.position;
             // Where they guessed she went, so the search covers it as well as where she vanished. Null when the guess
             // is the vanish point itself (no heading, nothing ahead): there is nothing more to take in.
-            Vector3? guess = Enemy.Awareness.TryGetGuess(out Vector3 guessed) && VelocityUtil.FlatDistance(guessed, known) > GuessMove ? guessed : (Vector3?)null;
+            Vector3? guess = !foundEmpty && Enemy.Awareness.TryGetGuess(out Vector3 guessed) && VelocityUtil.FlatDistance(guessed, known) > GuessMove ? guessed : (Vector3?)null;
             // A spot with no way in would take everyone off the job for not reaching it, so the search
             // starts from the ground nearest it. Its area still takes in where she was.
             if (Enemy.Navigator.TryNearestReachable(known, out Vector3 reachable) && reachable != known)
@@ -308,7 +317,17 @@ public class AggroState : EnemyStateBase
                 DebugLog.Info($"{Enemy.name} can't reach {known}, where they lost Ruby: the search starts from {reachable}, the nearest they can get.", Enemy);
                 known = reachable;
             }
-            Enemy.RequestSearch(new SearchRequest(new Incident(known, StimulusResponse.SearchForAttack, BehaviourMap.FromAggroPriority), afterLostFight: true, guess: guess, onward: OnwardHeading(known)));
+            if (leadsCheck)
+            {
+                DebugLog.Info($"{Enemy.name} is the one sent to where Ruby went down: they walk to {checkSpot}, stand there puzzled, then search round it.", Enemy);
+                Enemy.RequestSearch(new SearchRequest(new Incident(checkSpot, StimulusResponse.SearchForAttack, BehaviourMap.FromAggroPriority), afterLostFight: true, checksSpot: true));
+            }
+            else
+            {
+                if (foundEmpty)
+                    DebugLog.Info($"{Enemy.name} isn't the one sent to where Ruby went down ({(Enemy.Fight?.EmptyPocketLead != null ? Enemy.Fight.EmptyPocketLead.name + " is" : "nobody is")}): they search round {known} from where they stand.", Enemy);
+                Enemy.RequestSearch(new SearchRequest(new Incident(known, StimulusResponse.SearchForAttack, BehaviourMap.FromAggroPriority), afterLostFight: true, guess: guess, onward: OnwardHeading(known)));
+            }
         }
         if (Enemy.IsArmed) Enemy.Arms.Lower();
     }
