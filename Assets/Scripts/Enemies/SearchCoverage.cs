@@ -2,21 +2,20 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// What a Search's team hasn't looked at yet: the points of its area (SearchArea), about a metre apart.
-/// Any member seeing a point clears it for all of them, and each heads for the nearest point nobody else
+/// What a room search's searchers haven't looked at yet: the points of its area (SearchArea), about a metre apart.
+/// A point seen by anyone on the search is seen for all of them, and each heads for the nearest point nobody else
 /// has claimed, so they spread out and go round behind things instead of pacing random spots. A point
 /// nobody can clear (no path there, or reached without being seen) is dropped with a warning, because the
 /// search only ends once every point is gone and one held for good would keep its searchers there for good. A
 /// blocked walk only defers its point, until it has been blocked MaxBlocks times.
-/// Held by the search's record (RoomSearch.Coverage), because every searcher on it shares it, and built the first time
-/// someone asks. The area has already flooded, so building this only copies its points, and when the area
-/// grows afterwards its new points are copied in (AddGround). A plain class
-/// that reads nothing but what it's given.
+/// Held by the search's record (RoomSearch.Coverage), because every searcher on it shares it. The area has already
+/// flooded and never grows, so building this only copies its points. A plain class that reads nothing but what it's
+/// given.
 /// </summary>
 public class SearchCoverage
 {
-    private const int MaxRaysPerLook = 32;      // sight rays one member may spend per scan, so a big open room can't spike a frame
-    private const float ClaimSpacing = 2f;      // two members don't head for points this close together
+    private const int MaxRaysPerLook = 32;      // sight rays one searcher may spend per scan, so a big open room can't spike a frame
+    private const float ClaimSpacing = 2f;      // two searchers don't head for points this close together
     private const int RecheckTries = 6;         // random points a re-check draws, keeping the farthest that qualifies
     private const float MinRecheckDistance = 1f; // a re-check never picks a spot this near them, so a tiny area can't have them re-picking where they stand every step
     private const int MaxBlocks = 3;            // walks to one point blocked this many times in all, by anyone, and it is dropped
@@ -26,60 +25,28 @@ public class SearchCoverage
     private readonly Dictionary<EnemyController, Vector3> _claims = new();
     // Times a walk to each unseen point has been blocked. Points come from one list and are compared exactly.
     private readonly Dictionary<Vector3, int> _blocks = new();
-    // The point each member was last blocked on, kept for their next pick only: handed straight back to them, the
+    // The point each searcher was last blocked on, kept for their next pick only: handed straight back to them, the
     // obstacle that blocked them is still there, and a run of instant blocks would drop it after one real one.
     private readonly Dictionary<EnemyController, Vector3> _lastBlocked = new();
-    // The marked room of each member's last claim, so they finish it before the nearest point elsewhere draws them out.
+    // The marked room of each searcher's last claim, so they finish it before the nearest point elsewhere draws them out.
     private readonly Dictionary<EnemyController, Room> _clearing = new();
     private float _span;
     private readonly HashSet<EnemyController> _warnedNoGrid = new();
     private int _nextToTest;
 
-    /// <summary>
-    /// Time.time when this was built (when the first member reached the search's source, or they began looking
-    /// again after a gunshot), when the area last grew into it (AddGround), or when the first member reached a
-    /// source a serious thing moved the job to (RestartMinimum). Search Minimum Time counts from
-    /// here, so new ground gets the minimum's look too (spec: "Search Minimum Time starts over from when they
-    /// are added").
-    /// </summary>
-    public float StartedAt { get; private set; } = Time.time;
-
-    /// <summary>Everything in the area. With no ground there it warns, and the team looks about for Search Minimum Time and then stands down.</summary>
+    /// <summary>Everything in the area. With no ground there it warns, and its searchers look about for Search Minimum Time and then stand down.</summary>
     public SearchCoverage(SearchArea area, Object context)
     {
         _area = area;
         if (!area.HasGround)
         {
-            Debug.LogWarning($"A search at {area.Place} has no ground to clear (on no PathGrid, or nothing open within {area.Radius:0.#} m): its team looks about where they are for Search Minimum Time and then stand down.", context);
+            Debug.LogWarning($"A search at {area.Place} has no ground to clear (on no PathGrid, or nothing open within {area.Radius:0.#} m): its searchers look about where they are for Search Minimum Time and then stand down.", context);
             return;
         }
 
         _unseen.AddRange(area.Ground);
         _span = SpanOf(area.Ground);
     }
-
-    /// <summary>
-    /// The area has grown (SearchArea.Absorb): its new points join what is left
-    /// to clear, and Search Minimum Time starts over, so the search runs on until they are seen and the new
-    /// ground gets its look. A point already unseen isn't added twice. Nothing new to clear restarts nothing.
-    /// The points must be the area's own (they are added to it first); this only copies them.
-    /// </summary>
-    public void AddGround(IReadOnlyList<Vector3> points)
-    {
-        int before = _unseen.Count;
-        for (int i = 0; i < points.Count; i++)
-            if (!_unseen.Contains(points[i])) _unseen.Add(points[i]);
-        if (_unseen.Count == before) return;
-
-        StartedAt = Time.time;
-        _span = SpanOf(_area.Ground);
-    }
-
-    /// <summary>
-    /// Search Minimum Time starts over from now, with nothing seen thrown away: the search's source has moved
-    /// (SearchArea.MoveSourceTo), and spreading out from it gets the minimum's look as any source does.
-    /// </summary>
-    public void RestartMinimum() => StartedAt = Time.time;
 
     /// <summary>
     /// Every point of the area is unseen again: a gunshot in it while it is searched means anywhere already looked at
@@ -117,7 +84,7 @@ public class SearchCoverage
     /// <summary>False when the area has nothing to clear: the search then only waits out its minimum.</summary>
     public bool HasGround => _area.HasGround;
 
-    /// <summary>The team has looked at all of it, or dropped what it couldn't. False for an area with no ground, which has nothing to finish.</summary>
+    /// <summary>The searchers have looked at all of it, or dropped what it couldn't. False for an area with no ground, which has nothing to finish.</summary>
     public bool AllSeen => HasGround && _unseen.Count == 0;
 
     /// <summary>The points left, for the debug gizmo.</summary>
@@ -191,7 +158,7 @@ public class SearchCoverage
         // cleared from afar, so they pick again from wherever they stand, and from near the door the nearest
         // unseen point was often the corridor's, while the room's far corners waited for the walk back.
         // The room is that of their last claim, so a walk ending in the doorway still counts as inside it,
-        // or else the one they stand in. Nothing free in it (all seen, or claimed by teammates): the nearest anywhere.
+        // or else the one they stand in. Nothing free in it (all seen, or claimed by other searchers): the nearest anywhere.
         Room room = null;
         if (_clearing.TryGetValue(who, out Room last) && HasFreeIn(who, last)) room = last;
         else
@@ -302,7 +269,7 @@ public class SearchCoverage
     }
 
     // One flood from them over the whole area, to rank points by their walk. Paths wind, so it runs well past the
-    // area's span. Null on no grid, which warns once per member: they can't walk anyway, and the walk's own failure
+    // area's span. Null on no grid, which warns once per searcher: they can't walk anyway, and the walk's own failure
     // drops the point, so points are ranked by the crow as before.
     private FlowField FloodWalk(EnemyController who, Vector3 from, out float bound)
     {
@@ -317,8 +284,8 @@ public class SearchCoverage
     /// <summary>
     /// A spot to walk to and sweep while the search waits out its minimum with nothing free to clear, re-checking
     /// what was seen (spec: "emulate confusion or double checking"). A random point of the area's ground at least
-    /// a quarter of its span from them, the farthest of a few draws, and not near another member's claim, so the
-    /// team doesn't bunch up and they never pick where they stand. False when no draw qualifies: they look about
+    /// a quarter of its span from them, the farthest of a few draws, and not near another searcher's claim, so the
+    /// searchers don't bunch up and they never pick where they stand. False when no draw qualifies: they look about
     /// where they are instead.
     /// </summary>
     public bool TryClaimRecheck(EnemyController who, out Vector3 point)
@@ -353,7 +320,7 @@ public class SearchCoverage
     }
 
     /// <summary>
-    /// A point nobody can clear: a member had no path there, ran out of time walking there, got there and
+    /// A point nobody can clear: a searcher had no path there, ran out of time walking there, got there and
     /// still couldn't see it, or was blocked on the way MaxBlocks times. It goes, with a warning naming the
     /// point and why, and nobody tries it again. Nothing is said for a point someone has seen meanwhile,
     /// which is cleared and not dropped.
@@ -366,7 +333,7 @@ public class SearchCoverage
     }
 
     /// <summary>
-    /// Their walk to a point was blocked: something stood in the way (a crate being pushed, a teammate), which
+    /// Their walk to a point was blocked: something stood in the way (a crate being pushed, another searcher), which
     /// says nothing about whether the point can be cleared, so it isn't dropped. Their claim goes and the point
     /// waits behind the unblocked ones (TryClaimNearest), so they move on to others and someone tries it later.
     /// Blocked MaxBlocks times in all, by anyone, it is dropped with a warning saying so, because a block that
@@ -387,7 +354,7 @@ public class SearchCoverage
         return true;
     }
 
-    /// <summary>They have left the job: others may head near where they were going.</summary>
+    /// <summary>They have left the search: others may head near where they were going.</summary>
     public void Release(EnemyController who)
     {
         _claims.Remove(who);

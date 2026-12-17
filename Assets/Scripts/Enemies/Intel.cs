@@ -471,7 +471,7 @@ public class Intel : MonoBehaviour
             Gizmos.color = SearchColor;
             SearchArea area = search.Area;
             if (area.Rooms.Count > 0) DrawSearchRooms(area);
-            else DrawSearchPatches(area, Gizmos.color);
+            else DrawSearchCircle(area, Gizmos.color);
             foreach (Vector3 point in search.Coverage.Unseen) Gizmos.DrawSphere(point + Vector3.up * 0.1f, 0.08f);
 #if UNITY_EDITOR
             UnityEditor.Handles.Label(area.Place + Vector3.up * 1.4f, $"Room search · {search.UserCount} searching · {search.Coverage.Unseen.Count} unseen");
@@ -479,11 +479,11 @@ public class Intel : MonoBehaviour
         }
     }
 
-    // Every patch's circle, faint, so a grown search shows each spot it took in; the colour is put back after.
-    private static void DrawSearchPatches(SearchArea area, Color color)
+    // The search's circle, faint, for one outside rooms; the colour is put back after.
+    private static void DrawSearchCircle(SearchArea area, Color color)
     {
         Gizmos.color = new Color(color.r, color.g, color.b, 0.25f);
-        for (int i = 0; i < area.Places.Count; i++) DrawCircle(area.Places[i], area.RadiusOf(i));
+        DrawCircle(area.Place, area.Radius);
         Gizmos.color = color;
     }
 
