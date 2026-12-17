@@ -56,3 +56,33 @@ public class SearchAreaTests
         Assert.That(area.Contains(new Vector3(-9000f, 0f, -9000f)), Is.False);
     }
 }
+
+/// <summary>
+/// An area holds only ground its flood reached (spec 2026-12-16-searches-without-jobs, "Sharing by place"): a spot in a
+/// parallel corridor, within the circle but behind a wall, is somewhere else, so a search there isn't handed to a record
+/// whose searchers would clear the wrong corridor.
+/// </summary>
+public class SearchAreaAcrossWallTests
+{
+    private TestFloor floor;
+
+    [SetUp]
+    public void SetUp()
+    {
+        floor = new TestFloor(size: 30f);
+        floor.Wall(0f, 0f, 0.3f, 20f);
+        floor.Bake();
+    }
+
+    [TearDown]
+    public void TearDown() => floor.Dispose();
+
+    [Test]
+    public void PointBehindAWallWithinTheCircleIsNotContained()
+    {
+        var area = new SearchArea(floor.At(-2f, 0f), 6f, _ => null);
+        Assert.That(area.Contains(floor.At(-2f, 4f)), Is.True, "the spot's own corridor");
+        Assert.That(area.Contains(floor.At(2f, 0f)), Is.False, "the corridor behind the wall");
+        Assert.That(area.Contains(floor.At(0.4f, 0f)), Is.False, "hugging the far side of the wall");
+    }
+}

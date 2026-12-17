@@ -63,7 +63,7 @@ public class PathGrid : MonoBehaviour
     private static readonly RaycastHit[] ShapeHits = new RaycastHit[32];
     internal const int StraightCost = 10;
     internal const int DiagonalCost = 14;   // √2 × 10: integer costs keep the heap cheap
-    internal const int SnapRadius = 2;      // anything hugging a wall stands in a blocked cell a ring or two from open floor
+    public const int SnapRadius = 2;        // anything hugging a wall stands in a blocked cell a ring or two from open floor
     private const float SolidProbe = 0.01f;
     private const float BelowFloorTolerance = 0.5f;
     // The bake tests this many cells square with one query before testing them one by one: most of a floor is open, and

@@ -83,6 +83,10 @@ behaviour map) is in `enemy-ai.md`. The design is spec `docs/superpowers/specs/2
   searches the ground within Search Area Radius of the spot, and the flood **stops at every doorway** of a room holding no
   rooms: walking through one sent a corridor's searcher through every office along it. A room a wall splits in two is
   searched in the part the spot is in, since the flood never crosses a wall.
+- **The area is the ground the flood reached**, not the room or circle it was cut from. `SearchArea.Contains` asks for the
+  room or circle and also for the point's nearest open cell (as a walker standing there would snap) to be one the flood
+  reached. A corridor running beside the spot's, behind a wall but within the circle, or the other half of a split
+  room, is somewhere else: a spot there starts its own record, and an incident there isn't "inside" a searcher's area.
 - The area floods **once**, when the record is made, never per step or per searcher (`PathGrid.CollectGround`, with the
   test passed in, so Pathing knows nothing of rooms). Its points are about a metre apart; a small room whose ground
   misses that lattice keeps where the flood started, so someone has to see into it.
@@ -96,7 +100,7 @@ behaviour map) is in `enemy-ai.md`. The design is spec `docs/superpowers/specs/2
 ## Sharing by place
 
 - **The record** (`RoomSearch`, kept by `RoomSearches` on `Intel`): an area, its `SearchCoverage`, and who is using it. A
-  searcher whose spot lies inside a live record's area (`SearchArea.Contains`) uses that record; otherwise their spot
+  searcher whose spot lies inside a live record's area (`SearchArea.Contains`, ground its flood reached) uses that record; otherwise their spot
   starts a new one. It is dropped when its last user leaves, so someone who comes 30 s later searches the room afresh,
   which is what a person would do.
 - **It shares only what has been seen.** It holds no steps, no clock and no lead, never moves anyone, and nobody joins

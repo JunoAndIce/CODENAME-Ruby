@@ -7,7 +7,8 @@ using UnityEngine;
 /// covers"). A spot in a room holding no rooms searches that room whole and nothing outside it. Anywhere else it
 /// searches the ground within the radius, and the flood stops at the doorway of every room holding no rooms: walking
 /// through one would send a corridor's searcher through every office along it. A room a wall splits in two is
-/// searched in the part the spot is in, since the flood never crosses a wall.
+/// searched in the part the spot is in, since the flood never crosses a wall, and only ground the flood reached is in the
+/// area: a parallel corridor behind a wall, though within the circle, is somewhere else.
 ///
 /// Built once when the search starts and never grows, so a search floods once, never per step or per searcher. A
 /// plain class.
@@ -22,6 +23,7 @@ public class SearchArea
 
     private readonly List<Room> _rooms = new();
     private readonly List<Vector3> _ground = new();
+    private readonly HashSet<Vector2Int> _reached = new();   // every cell the flood reached, which Contains reads
     private readonly Vector3 _place;
     private readonly float _radius;
     private readonly PathGrid _floor;
@@ -63,7 +65,11 @@ public class SearchArea
 
         Kept.Clear();
         int stride = _floor.StrideFor(PointSpacing);
-        foreach (Vector3 cellPoint in Reached) Keep(cellPoint, stride);
+        foreach (Vector3 cellPoint in Reached)
+        {
+            if (_floor.WorldToCell(cellPoint, out Vector2Int cell)) _reached.Add(cell);
+            Keep(cellPoint, stride);
+        }
 
         // A small room whose open ground misses the points' lattice (a strip one cell wide) would be searched with
         // nothing in it to clear. Where the flood started stands in, so someone has to see into it.
@@ -108,15 +114,24 @@ public class SearchArea
 
     /// <summary>
     /// Inside the spot's room, or, outside rooms, within the circle and in no room holding no rooms, which the flood
-    /// stopped at. Floors are independent, so a point on another floor is never in the area, and with the spot on no
-    /// grid nothing is.
+    /// stopped at; and on ground the flood reached, judged by the open cell nearest the point, as a walker standing
+    /// there would snap. Floors are independent, so a point on another floor is never in the area, and with the spot on
+    /// no grid nothing is. With no ground reached, nothing is either.
     /// </summary>
     public bool Contains(Vector3 point)
     {
         if (_floor == null || PathGrid.At(point) != _floor) return false;
-        if (_room != null) return _room.Contains(point);
-        return VelocityUtil.FlatDistance(point, _place) <= _radius && _leafRoomAt(point) == null;
+        bool inShape = _room != null
+            ? _room.Contains(point)
+            : VelocityUtil.FlatDistance(point, _place) <= _radius && _leafRoomAt(point) == null;
+        return inShape && WasReached(point);
     }
+
+    // A point hugging a wall stands in a cell the margin blocks, so it is judged by the open cell it would snap to.
+    private bool WasReached(Vector3 point) =>
+        _floor.WorldToCell(point, out Vector2Int raw)
+        && _floor.NearestWalkable(raw, PathGrid.SnapRadius, PropRule.Careful, out Vector2Int cell)
+        && _reached.Contains(cell);
 
     /// <summary>Inside the room searched whole. False outside rooms, off the area's floor, or on no grid.</summary>
     public bool InRoom(Vector3 point) => RoomOf(point) != null;
