@@ -45,7 +45,8 @@ public class SearchingState : EnemyStateBase
     // 2026-12-11-search-onward-after-hunt): they reached their place in the hunt, and a walk back read as robotic.
     private bool _startHere;
     private bool _checksSpot;           // sent to where Ruby went down (SearchRequest.ChecksSpot): walks to the spot itself
-    private bool _walkedIn;             // took a step of their walk in: only one who came to look stands puzzled on arrival
+    private bool _walkedIn;             // took a step of their walk in (PlaysConfusedOnArrival)
+    private bool _afterLostFight;       // searching because a fight lost Ruby (SearchRequest.AfterLostFight)
     private Vector3? _onward;          // the way on from where they stand: their first claim lies that way (SearchCoverage.LiesOnward)
     private bool _firstPickOnward;
 
@@ -177,6 +178,7 @@ public class SearchingState : EnemyStateBase
         _startHere = false;
         _checksSpot = request.ChecksSpot;
         _walkedIn = false;
+        _afterLostFight = request.AfterLostFight;
         _onward = null;
         _firstPickOnward = false;
         _roamPhase = RoamPhase.Pick;
@@ -440,22 +442,29 @@ public class SearchingState : EnemyStateBase
 
     // They are as close as they will get: they stand puzzled facing the spot (the Confused beat turns them, so there is no
     // snap), and the search waits behind it. Then a short look looks about, and a room search starts clearing, with their
-    // own minimum counting from now. One who arrived without a step of walking never came anywhere to look, and goes
-    // straight on: standing puzzled there, the holders round an empty pocket all played the beat with the one sent to
-    // where Ruby went down, on the same frame, and hid the one moment meant to show someone checking her spot. The one
-    // sent there always plays it.
+    // own minimum counting from now. Who skips it: PlaysConfusedOnArrival.
     private void Arrive(string why)
     {
         string then;
-        if (_walkedIn || _checksSpot)
+        if (PlaysConfusedOnArrival(_walkedIn, _checksSpot, _afterLostFight))
         {
             Enemy.Beat.Start(AnimBeat.Confused, _target, Enemy.ConfusedTime);
             then = $"{why}, and stands puzzled for {Enemy.ConfusedTime:0.#}s";
         }
-        else then = $"{why} without walking in: no puzzled beat, they go straight on";
+        else then = $"{why} without walking in, after losing Ruby: no puzzled beat, they go straight on";
         if (_roomSearch) StartClearing(then);
         else BeginLook(then, Enemy.LookTime);
     }
+
+    /// <summary>
+    /// Whether one arriving at what they came to search stands puzzled there. Only a holder who lost the fight and arrived
+    /// without a step goes straight on: the holders round an empty pocket all played the beat with the one sent to where
+    /// Ruby went down, on one frame, and hid the one moment meant to show someone checking her spot. The one sent there
+    /// always plays it, and anyone else came to check something, even from a step away, so they show it; a crowd who
+    /// heard one shot from beside its source starts apart, each after their own Reaction Time (PendingReaction).
+    /// </summary>
+    public static bool PlaysConfusedOnArrival(bool walkedIn, bool checksSpot, bool afterLostFight) =>
+        walkedIn || checksSpot || !afterLostFight;
 
     // The walk in ended short: no path, another floor, no ground near the source (warned), Search Travel Limit or a short
     // look's stall (logged). They still stand puzzled where they stopped, facing the spot, so the player sees them come to

@@ -65,9 +65,12 @@ behaviour map) is in `enemy-ai.md`. The design is spec `docs/superpowers/specs/2
 - **On arrival they play the Confused beat** (`AnimBeat.Confused`, Confused Time, 1 s, on `EnemyController`): they stop,
   face the spot and stand there puzzled. This is what makes a check readable: without it they reached the spot and
   carried straight on, and the player couldn't tell they had come to look.
-- **Only one who walked in stands puzzled** (`_walkedIn`, or the empty pocket's lead, who always does). One already
-  standing inside the source circle when the search began goes straight on, logged: a crowd of searchers who all heard
-  one shot from the same room played the beat together on one frame, and that read as robotic.
+- **Only a holder who lost the fight and arrived without a step skips it** (`SearchingState.PlaysConfusedOnArrival`),
+  logged: the holders round an empty pocket all played it with the one sent to where Ruby went down, on one frame, and
+  hid the one moment meant to show someone checking her spot. The one sent there always plays it. Anyone else came to
+  check something, even from a step away (a gun dropped beside them), and stands puzzled to show it. A crowd who heard
+  one shot from inside the room no longer plays it on one frame, because each waits their own Reaction Time before the
+  search starts.
 - **When the walk in fails** (no path, another floor, or no ground near the source, which warn; Search Travel Limit,
   which is logged), they still play the Confused beat where they stopped, so the player sees them come to look. Then a
   short look looks from there. A room search they stopped **inside** the area clears from there. One they stopped
