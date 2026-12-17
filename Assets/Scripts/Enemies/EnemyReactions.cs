@@ -87,8 +87,10 @@ public class EnemyReactions
 
         if (incident.Priority > searching.Priority)
         {
+            // Read before Retarget, which replaces it with the incident's own.
+            int outranked = searching.Priority;
             searching.Retarget(new SearchRequest(incident));
-            DebugLog.Info($"{_enemy.name} moves their search to {incident.Point}: {incident.Reason} at priority {incident.Priority} outranks their search's {searching.Priority} ({tally}).", _enemy);
+            DebugLog.Info($"{_enemy.name} moves their search to {incident.Point}: {incident.Reason} at priority {incident.Priority} outranks their search's {outranked} ({tally}).", _enemy);
             return true;
         }
 
