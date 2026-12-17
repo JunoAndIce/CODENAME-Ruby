@@ -1,6 +1,6 @@
 # Paired group jobs: design
 
-Date: 2026-12-11. Status: design, awaiting approval.
+Date: 2026-12-11. Status: Superseded by 2026-12-16-searches-without-jobs-design.md (never built).
 
 ## Intent
 

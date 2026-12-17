@@ -233,14 +233,13 @@ a { color: var(--accent); }
     <tr><td>Lose Sight Time (nobody in the fight sees Ruby for this long while an officer stands still, and it's lost for them; reaching their place in the hunt with nobody on her ends it at once)</td><td class="where">EnemyController</td><td class="num">2.5 s</td></tr>
     <tr><td>Glimpse Grace (a flicker of lost sight that doesn't count)</td><td class="where">EnemyAwareness (fixed)</td><td class="num">0.25 s</td></tr>
     <tr><td>Draw / Notice / Stand Down Time (the beats)</td><td class="where">EnemyController</td><td class="num">0.5 / 0.6 / 1 s</td></tr>
+    <tr><td>Confused Time (standing puzzled where they came to look)</td><td class="where">EnemyController</td><td class="num">1 s</td></tr>
     <tr><td>Speak Interval (calling out Ruby while they see her)</td><td class="where">EnemyController</td><td class="num">2 s</td></tr>
     <tr><td>Guess Distance (how far along the floor the ways out are looked for)</td><td class="where">EnemyController</td><td class="num">8 m</td></tr>
     <tr><td>Spot Spacing (between firing spots, and between hunters covering the ways out)</td><td class="where">EnemyController</td><td class="num">2 m</td></tr>
     <tr><td>Attack Near Radius / Time (a thud near a recent report of Ruby is an attack)</td><td class="where">EnemyController</td><td class="num">20 m / 15 s</td></tr>
-    <tr><td>Sent To Look Threshold (from this job on, every job is a Search for an attack)</td><td class="where">EnemyController</td><td class="num">3</td></tr>
-    <tr><td>Search Duration (searching alone) / Search Travel Limit</td><td class="where">EnemyController</td><td class="num">15 s / 30 s</td></tr>
+    <tr><td>Search Travel Limit (the longest walk to where they search)</td><td class="where">EnemyController</td><td class="num">30 s</td></tr>
     <tr><td>Search Reach (how close they get to a spot)</td><td class="where">EnemyController</td><td class="num">1.5 m</td></tr>
-    <tr><td>Follow Distance (behind a Check's checker)</td><td class="where">EnemyController</td><td class="num">5 m</td></tr>
     <tr><td>Look Time (checking a problem)</td><td class="where">EnemyController</td><td class="num">2 s</td></tr>
     <tr><td>Look Sweep Angle / Period (their body turns side to side)</td><td class="where">EnemyController</td><td class="num">70° / 2 s</td></tr>
     <tr><td>Distraction Time / Gap (how long a lesser disturbance has their eye, and how close two count as one)</td><td class="where">EnemyController</td><td class="num">1.5 s / 1.5 s</td></tr>
@@ -260,7 +259,7 @@ a { color: var(--accent); }
     <tr><td>Carry Point (gun held low, not aiming)</td><td class="where">officer model · CharacterAnimator</td><td class="num">0.2, 1, 0.35 m</td></tr>
     <tr><td>Settle Speed / Settle Time (getting up)</td><td class="where">officer · SkeletonRagdollBody</td><td class="num">0.4 m/s / 0.75 s</td></tr>
     <tr class="group"><td colspan="3">What officers hear and know</td></tr>
-    <tr><td>Intel Interval (how stale the squad's shared picture is; also how often jobs fill and merge)</td><td class="where">Intel</td><td class="num">0.7 s</td></tr>
+    <tr><td>Intel Interval (how stale the squad's shared picture is)</td><td class="where">Intel</td><td class="num">0.7 s</td></tr>
     <tr><td>Speech Range (along the floor, not through walls)</td><td class="where">Intel</td><td class="num">9 m</td></tr>
     <tr><td>Notice Speed / Alarm Speed (a moving body is worth a glance / cause for alarm)</td><td class="where">StimulusRules asset</td><td class="num">7 / 25 m/s</td></tr>
     <tr><td>Origin Lifetime (a thrown body leads back to its thrower)</td><td class="where">StimulusRules asset</td><td class="num">5 s</td></tr>
@@ -273,13 +272,10 @@ a { color: var(--accent); }
     <tr><td>Run On Angle (heading within this of hidden ground running on: she ran on, not hid)</td><td class="where">Intel</td><td class="num">45°</td></tr>
     <tr><td>Hold Time (the longest they wait with no sign of Ruby before one of them goes in to look where she went down; the hold waits on them)</td><td class="where">Intel</td><td class="num">5 s</td></tr>
     <tr><td>Close In Beat (after the last of them stops closing in, this long and the check goes in)</td><td class="where">Intel</td><td class="num">1 s</td></tr>
-    <tr class="group"><td colspan="3">Group jobs</td></tr>
-    <tr><td>Job Cap (officers on one job)</td><td class="where">Intel</td><td class="num">6</td></tr>
-    <tr><td>Job Match Radius (a disturbance this near a job goes to it)</td><td class="where">Intel</td><td class="num">5 m</td></tr>
-    <tr><td>Gather / React / Call Time (a job's start: the team gathers, the lead reacts, then calls the rest one by one)</td><td class="where">Intel</td><td class="num">0.75 / 0.68 / 0.8 s</td></tr>
-    <tr><td>Search Area Radius (rooms reached within this of the source are searched whole)</td><td class="where">Intel</td><td class="num">15 m</td></tr>
-    <tr><td>Search Start Radius (how near the source the team arrives)</td><td class="where">Intel</td><td class="num">5 m</td></tr>
-    <tr><td>Search Minimum Time</td><td class="where">Intel</td><td class="num">7 s</td></tr>
+    <tr class="group"><td colspan="3">Room searches</td></tr>
+    <tr><td>Search Area Radius (outside rooms only: the stretch of corridor or open floor searched, up to room doorways; a search in a room covers that room whole)</td><td class="where">Intel</td><td class="num">6.9 m</td></tr>
+    <tr><td>Search Start Radius (how near the source a searcher arrives)</td><td class="where">Intel</td><td class="num">5 m</td></tr>
+    <tr><td>Search Minimum Time (each searcher's own, from when they arrive)</td><td class="where">Intel</td><td class="num">7 s</td></tr>
     <tr class="group"><td colspan="3">Weight table</td></tr>
     <tr><td>Tiny / Small / Medium</td><td class="where">WeightTable asset</td><td class="num">10 / 20 / 30 kg</td></tr>
     <tr><td>Large / Huge</td><td class="where">WeightTable asset</td><td class="num">40 / 50 kg</td></tr>
@@ -859,31 +855,30 @@ a { color: var(--accent); }
 <ul>
   <li><strong>A thud can be an attack.</strong> A problem is searched for as an attack instead when the officer knows Ruby is about, or when the newest news of her is under 15 seconds old and within 20 m of it.</li>
   <li><strong>Moving bodies.</strong> Only a body on the chain or tumbling counts, never an officer standing or walking. Each one is reacted to once every 5 seconds.</li>
-  <li><strong>Bodies and guns the squad knows about.</strong> One the squad has never reported goes on its books and is checked. One it already knows about only gets a <strong>glance</strong>: the officer faces it and looks for a moment from where they stand, and is wary from then on.</li>
-  <li><strong>What sends someone straight to a fight:</strong> seeing Ruby, seeing her drag or throw an officer, seeing a squadmate on a job go down, and being told she's here by someone who sees her.</li>
+  <li><strong>Bodies and guns they find themselves.</strong> A body or loose gun an officer hasn't seen before sends them to search round it, whoever else has already found it. One they have seen before gets nothing more. A gun on a rack where the room's behaviour map ignores loose guns (an armory) isn't a find.</li>
+  <li><strong>What sends someone straight to a fight:</strong> seeing Ruby, seeing her drag or throw an officer, and being told she's here by someone who sees her.</li>
 </ul>
 
 <h4>What they know</h4>
 <ul>
   <li><strong>What they know beats what's true.</strong> Each officer remembers the newest thing they know of Ruby: what they saw, heard or were told, or the squad's shared picture, whichever is newer. Out of sight, nobody ever knows her real position.</li>
-  <li><strong>The squad's shared picture</strong> updates every 0.7 s (Intel Interval), so it lags a little behind what anyone saw. It also holds the bodies and loose guns the squad has reported.</li>
+  <li><strong>The squad's shared picture</strong> updates every 0.7 s (Intel Interval), so it lags a little behind what anyone saw. Searches don't read it: an officer searches on what they know themselves.</li>
   <li><strong>They call out what they see.</strong> While they see Ruby, an officer shouts her position at once and then every 2 s. Officers within 9 m along the floor learn it immediately, as far as a sound would carry. A shout doesn't carry through a wall. <strong>Everyone who hears joins the fight.</strong></li>
   <li><strong>They call out the vanish.</strong> When Ruby slips out of sight, the officer says once where she vanished and which way she was heading.</li>
-  <li><strong>They never forget her face.</strong> Once an officer has seen Ruby, or been told she's about by someone who has, they know she's in the building, for good. From then on they patrol aggressively.</li>
+  <li><strong>They never forget her face.</strong> Once an officer has seen Ruby, they know she's in the building, for good. From then on they patrol aggressively, and every thud is an attack to them.</li>
 </ul>
 
 <h3 id="working-together">Working together</h3>
-<h4>Group jobs: checking things as a team</h4>
-<p>One disturbance becomes one <strong>job</strong>, and up to 6 officers work it together. A sound or sight within 5 m (Job Match Radius) of a job's places goes to that job instead of starting another, and two jobs about the same place merge. Free officers nearby are called in to fill an open job.</p>
+<h4>Searching by place</h4>
+<p>Only an officer who saw or heard something goes to look, each on their own. Nobody is sent, called in or followed, so the officers who didn't notice stay where they are, and Ruby can work round a search.</p>
 <ul>
-  <li><strong>A Check</strong> is for a problem. The lead reacts first (0.68 s), then calls the others in one at a time (0.8 s apart). One officer, the checker, goes to the spot and looks; the rest follow 5 m behind. Then they stand down together.</li>
-  <li><strong>A Search</strong> is for an attack. The team walks to the source first, stopping within 5 m of it, then spreads out to clear the area. The area is every room the floor reaches within 15 m of the source, searched whole out to its walls, plus open ground in no room.</li>
-  <li><strong>Clearing by sight.</strong> The area is split into points about a metre apart, and a point is cleared when anyone sees it. Each member walks to the nearest unseen point nobody else has claimed, nearest on foot rather than in a straight line, sweeping their view as they go at a slow creep, and moves on as soon as it's seen. They finish the room they are clearing before they leave it: only when nothing in it is left unclaimed do they head for the nearest point elsewhere. The search ends once every point is seen and at least 7 s (Search Minimum Time) have passed. A point nobody can reach is dropped with a warning.</li>
-  <li><strong>A search grows.</strong> Something new near the area adds the rooms round it to the search. A gunshot inside it throws away what was seen, so they look again.</li>
-  <li><strong>Telling.</strong> A member who has seen Ruby tells the rest of the job she's about. Being told isn't seeing: only an officer who has seen her can tell others.</li>
-  <li><strong>Distractions on a search.</strong> An ordinary disturbance sends one member to check it. A serious one (a gunshot, an unreported body, an officer seen flying) brings the whole job there, keeping its search.</li>
-  <li><strong>The third look is an attack.</strong> From the third job an officer is put on, every job they join is a Search for an attack.</li>
-  <li><strong>A job mate going down</strong> in their sight sends the others after Ruby.</li>
+  <li><strong>Two sizes.</strong> A problem (a thud, a crate landing, the whip) gets a <strong>short look</strong>: they walk to the spot, stand puzzled for 1 s (Confused Time), look round for 2 s and stand down. Anything that makes a search (a body, a loose gun, an officer seen flying, something fast) and any attack gets a <strong>room search</strong>.</li>
+  <li><strong>What a room search covers.</strong> A spot in a room searches that room whole, out to its walls, and nothing outside it. A spot in a corridor or open floor searches the ground within 6.9 m of it (Search Area Radius), stopping at every room's doorway.</li>
+  <li><strong>Going to look.</strong> They walk to the spot, stopping within 5 m of it (Search Start Radius), and stand puzzled for a second, so the player can see they came to look. One who can't get there stands puzzled where they stopped, then searches from there.</li>
+  <li><strong>Clearing by sight.</strong> The area is split into points about a metre apart, and a point is cleared when anyone searching it sees it. Each searcher walks to the nearest unseen point nobody else has claimed, nearest on foot rather than in a straight line, sweeping their view as they go at a slow creep, and moves on as soon as it's seen. They finish the room they are clearing before they leave it. A point nobody can reach is dropped with a warning.</li>
+  <li><strong>Sharing by place.</strong> Officers searching the same room share what has been seen, so two who heard one shot clear one office between them. Nothing else is shared: nobody leads and nobody waits for anyone.</li>
+  <li><strong>Each stands down on their own,</strong> once nothing is left unseen and at least 7 s (Search Minimum Time) have passed since they themselves arrived. A late arrival still gets their own look. An officer who comes after the last one left searches the room afresh.</li>
+  <li><strong>Something new mid-search.</strong> A serious thing (a gunshot, an officer seen killed or flying, a body new to them) moves their search there. A gunshot inside the room they are searching makes them look again instead. Anything worth more than their search moves them too; anything else only turns them for a moment.</li>
 </ul>
 
 <h4>Fights</h4>
@@ -893,7 +888,7 @@ a { color: var(--accent); }
   <li><strong>The glimpse grace.</strong> Sight flickers at a crate's edge, so Ruby counts as gone only after a quarter second without it. Meanwhile they hold their spot and keep the gun on where she was, without firing.</li>
   <li><strong>Covering the ways out.</strong> Out of sight, the fight finds the ways out of where Ruby vanished: doorways, corridor ends, directions across an open room, out to 8 m of floor. The way she was heading goes to the nearest officer, and its spot is the first ground along her heading that nobody in the fight can see, where she would have dropped out of view: right behind the crate she ducked behind, not the wall beyond it. Only when everything ahead is in sight do they take the far end of her heading. Then every other opening gets an officer before any gets a second, and no route takes more than two. Everyone else spreads round the area at least 2 m apart. On arrival they face outward, down their route. A route holder keeps their route when a new call-out moves the plan a little.</li>
   <li><strong>Converging on her.</strong> When the fight knows where Ruby is right now but nobody hunting can see her (they hear her gunshot or whip, see her grab someone, or a mate has her in sight), the same routes become ways in. Each officer sets off at once, at full chase, to their way in and straight on to her, so they come at her from two or three sides at once. Nobody waits for the others. If she's gone when they get there, they look round and the hunt carries on as usual.</li>
-  <li><strong>Losing her.</strong> An officer who reaches their place in the hunt (their way out, their guess, or her spot) with nobody in the fight seeing Ruby has lost her, there and then: no standing about. Each arrives in their own time, so the fight doesn't give up all at once. Where they stand still for another reason (a mate still had her when they got there, they can't get to their place), the fight is lost once nobody has seen her for 2.5 s (Lose Sight Time). Each at once starts or joins a Search job where they lost her, grown toward where she was heading and to where they stand, and they start searching right there, carrying on the way they were going (down their way out, or on past her spot) rather than walking back. An officer who lost her doesn't stop while the lead calls others in: the lead makes the calls on the move. Officers past the job's cap patrol aggressively instead.</li>
+  <li><strong>Losing her.</strong> An officer who reaches their place in the hunt (their way out, their guess, or her spot) with nobody in the fight seeing Ruby has lost her, there and then: no standing about. Each arrives in their own time, so the fight doesn't give up all at once. Where they stand still for another reason (a mate still had her when they got there, they can't get to their place), the fight is lost once nobody has seen her for 2.5 s (Lose Sight Time). Each at once searches round where they guess she went, and starts right there when they are inside that area, carrying on the way they were going (down their way out, or on past her spot) rather than walking back.</li>
   <li><strong>Provoked.</strong> An officer on a search who is disturbed 3 times within 15 s (two within 1.5 s count as one, and one throw counts once however often it thuds or they see it; a body lying still doesn't count) has had enough of Ruby and goes after her, to where the last disturbance came from. They see her only with their own eyes, in their cone, until a hit gives their fighting sight back.</li>
 </ul>
 
@@ -959,10 +954,10 @@ a { color: var(--accent); }
 
 <h4>Searching</h4>
 <ul>
-  <li>Searches at 3 m/s, after a Notice beat when they were idle or patrolling. Most searches are group jobs (see <a href="#working-together">Working together</a>).</li>
-  <li><strong>A problem</strong> gets a quick look: 2 s of looking round, then the Stand Down beat, then back to their post or route.</li>
-  <li><strong>An attack</strong> gets a Search job that clears the area room by room. An officer searching alone (a glance, or a scene with no Intel object) looks round for 15 s.</li>
-  <li>A spot they can't reach within 30 s is searched from where they stand.</li>
+  <li>Searches at 3 m/s, after a Notice beat when they were idle or patrolling. Each officer searches on their own (see <a href="#working-together">Working together</a>).</li>
+  <li><strong>A problem</strong> gets a short look: they stand puzzled for 1 s, look round for 2 s, then the Stand Down beat, then back to their post or route.</li>
+  <li><strong>An attack</strong> gets a room search that clears the room, or the stretch of corridor, by sight.</li>
+  <li>A spot they can't reach within 30 s is searched from where they stop.</li>
   <li><strong>A search gives way only to something worth more.</strong> A higher-priority disturbance sends them there instead. A lesser one distracts them: they turn toward it for 1.5 s, then carry on, and it counts toward being provoked (see <a href="#working-together">Fights</a>).</li>
 </ul>
 

@@ -1,6 +1,6 @@
 # Enemy AI
 
-Split out of `CLAUDE.md` to keep the per-prompt context small. Read it before changing this system, and keep it current when you do. Searching, group jobs and distraction are in `enemy-searching-and-jobs.md`; bullets here that say "see **Group jobs**", "**Searching**" or "**Distraction**" point there.
+Split out of `CLAUDE.md` to keep the per-prompt context small. Read it before changing this system, and keep it current when you do. Searching and distraction are in `enemy-searching.md`; bullets here that say "see **Searching**" or "**Distraction**" point there.
 
 #### The state machine
 
@@ -27,7 +27,7 @@ Two ways in:
   ticks the state after, inside `Update`.
 - **External `SetState`.** Things done *to* an actor can't be polled for, so they bypass the table:
   `EnemyController.Alert(why)` (damaged, or told by word of mouth), `BeginSearch(request, why)` (starts a search
-  from Idle or Patrol: reached through `Investigate` and `FollowJob`, see [enemy-searching-and-jobs.md](enemy-searching-and-jobs.md)),
+  from Idle or Patrol: reached through `Investigate`, see [enemy-searching.md](enemy-searching.md)),
   the chain's `IGrabbable.Grabbed()` and `Released(thrown)` (thrown or flung from a spin it flies on, dropped it
   crumples), `KnockDown()` (a hit at Knockdown Speed). These guard on current state
   themselves. `SetState` itself stays on `EnemyController`: the decisions behind it live in
@@ -73,14 +73,14 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   newest thing they know), `EnemyBodyState` (their record of the chain, and the gun and corpse handling
   that goes with it), `EnemyBeat` (the beat they roll through between states, see **Beats**), `EnemyHold` (their part in holding the place Ruby went down, see **The crate fight**) and `EnemyGizmos` (what they draw in the Scene view, a static class the
   controller's two gizmo messages forward to). `Intel` is the scene's one hub and owns
-  `KnowledgePool` (the shared picture), `JobBoard` (group jobs, with the `FloorReach` calling uses)
-  and the `FloorReach`es that speech and sound use. The plain classes read the controller's tuning
+  `KnowledgePool` (the shared picture), `FightBoard` (fights, see **Fights**), `RoomSearches` (the live
+  room-search records, see [enemy-searching.md](enemy-searching.md)) and the `FloorReach`es that speech and sound use. The plain classes read the controller's tuning
   on every call, so retuning in the Inspector during Play still works, and **no serialized field
   moves into them**: the scene holds route overrides and per-enemy tuning on `EnemyController` and
   `Intel`, and `FormerlySerializedAs` can't carry a value to another component. A new decision goes
   in the class that owns its subject, not back in the controller.
-- **Order.** `Intel` runs at execution order -20, before the enemies (0): it advances every job's
-  clock and publishes the pool first, so every member reads a job's new step on the same frame.
+- **Order.** `Intel` runs at execution order -20, before the enemies (0): it ticks the fight board and
+  publishes the pool first, so every member of a fight reads the board's decisions on the same frame.
   Then each enemy's `Update` runs the machine (transitions, then the state's `Tick`) and
   `EnemyAwareness.Update`; their `FixedUpdate` runs the state's `FixedTick`, then, alive and not overridden, `EnemyBeat.FixedTick` (after the
   state, which waits while a beat runs, so the beat has the last word on facing and feet) and `EnemySenses.Scan`.
@@ -106,7 +106,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   any AI state. Short of seeing her, only two things send them to Aggro from a sense: seeing the
   chain drag or throw an enemy (see **Senses**), and a searcher provoked to their limit
   (`EnemyReactions.GoAfterRed`, see **Distraction**), who goes blind to her until she is in their view.
-  A grabbed enemy standing still, a knockdown, a death, a job mate lost: they search, and go to Aggro
+  A grabbed enemy standing still, a knockdown, a death: they search, and go to Aggro
   only if Ruby then comes into view.
 - **Aggro** hunts Ruby. Built to `docs/specs/2026-11-18-enemy-path-tracking.md`. **In sight**, unarmed,
   they chase her along the shared chase field; armed (a `GunHolder` with a `Gun`), they walk to a firing spot of
@@ -252,8 +252,8 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   - **Reaching their place with nobody on her ends the hunt at once** (`AggroState._arrivedClear`; spec
     `docs/superpowers/specs/2026-12-11-search-onward-after-hunt-design.md`, the user, 2026-12-11). Arriving at their way
     out, their guess or her spot at the end of a converge, with nobody in the fight in contact with her, `LostPlayer`
-    is true and they search on from where they stand (see **Joining from Aggro** in
-    [enemy-searching-and-jobs.md](enemy-searching-and-jobs.md)). In fight #7 an officer stood turning on the spot for
+    is true and they search on from where they stand (see **After a lost fight** in
+    [enemy-searching.md](enemy-searching.md)). In fight #7 an officer stood turning on the spot for
     the whole Lose Sight Time, then walked back to the vanish point: robotic, though it worked as designed. Lose Sight
     Time now counts only where they stand still for another reason: a mate had her when they arrived (they face her
     from their slot, and the countdown runs once she is lost, so the fight's grace, call-out and pocket decision come
@@ -273,8 +273,8 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   The search starts from where the hunt was leading, or where they stand when they knew nothing:
   `AggroState.Exit` requests it (see **Searching**), and only when `LostPlayer` is what's sending
   them there, since Exit also runs on the way to Rearm, Grabbed, Ragdoll and Dead. A spot with no way in starts
-  the search from the ground they can reach nearest it (`TryGetNearestReachable`), because a Search member who
-  can't reach their spot is taken off the job.
+  the search from the ground they can reach nearest it (`TryGetNearestReachable`), because a searcher who
+  can't reach their spot only looks about from where they stopped.
   In sight, the chase is a **hunt** (`GridNavigator`'s `getClose`): tight behind a crate, Ruby's cell can have no
   way in on the grid, and they walk to the ground they can reach nearest her, within 5 m, and warn once; no ground
   in reach still stops and says so.
@@ -320,7 +320,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     Rearm or a fall or on a glimpse mid-fight. The Aggro-to-Rearm row waits for it, so an unarmed officer still
     flinches and turns before going for a gun. Draw Time 0 is no window: the beat ends on its first step.
 - **Fights** (`FightBoard` and `Fight`, in `Enemies/`). Everyone in Aggro belongs to one fight per floor,
-  all equal. `FightBoard` is a plain class `Intel` owns and ticks beside the job board, forwarding `Join`
+  all equal. `FightBoard` is a plain class `Intel` owns and ticks, forwarding `Join`
   and `AnyInContact`; it never moves anyone. `AggroState.Enter` calls `Join`: they take the fight
   on their floor (`PathGrid.At`) that has the member nearest them, however far, or starts one. Rearm hands
   back through Aggro, so a re-join is a no-op. **Membership is polled, not hooked:** `Advance` drops a
@@ -378,8 +378,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     the fight shares**: the newest of the facts its members in Aggro hold, seen with their own eyes, told by a
     call-out or published by the pool, and the pool's published report itself. A sound, Heard, is where she was when
     heard, not where she went down, so it is left out. Call-outs and the pool carry sightings (`Intel.Say` is fed only
-    by them); a job's telling (`JobBoard.TellOfRed`) passes on a seer's newest fact as Told even when it was heard, so
-    a Told fact is nearly always, not always, a sighting. The pool's report is a candidate of its own because memory
+    by them), so a Told fact is a sighting. The pool's report is a candidate of its own because memory
     keeps only the newest fact: a sound everyone hears (her whip landing on the thrown witness) hid the sighting from
     every member's newest, and no hold formed. Decided when nobody in the fight has her in contact, that sighting is
     newer than the last one decided, the glimpse grace on it is over and, when it is a member's own, their vanish
@@ -622,7 +621,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
 - **Idle** (`IdleState`). Where an officer starts is their **post** (`PostPosition`, `PostYaw`,
   recorded in `Start`). After a search, a fall or a shove, farther than Post Tolerance (1 m, fixed) from it,
   they walk back at the current patrol speed and turn the way they started, so an idle officer is
-  never left wherever their last job ended. The walk gives up after Search Travel Limit with a log
+  never left wherever their last search ended. The walk gives up after Search Travel Limit with a log
   line and starts again the next time they're at their post, so a post another officer stands on can't
   have them pushing at it for good. Idle activities (a desk, a TV) are a later piece.
 - **Firing range** (`RangeSpot`, in `Enemies/`). Set an enemy's Post Spot to a `RangeSpot` and their post is
@@ -646,11 +645,10 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   new per frame.
 - **Patrol Normal and Aggressive.** These are modes of Patrol, not states. `IsAggressive` is
   **derived on every read, never stored**: they have been after Ruby (`EnemyMemory.Wary`, set by any
-  search for an attack, including the one after a lost fight, and by a glance at a known body) or knows she is about (`KnowsRed`: they have seen her, or a job mate who had told them). Neither is
+  search for an attack, including the one after a lost fight) or have seen her (`HasSeenRed`). Neither is
   ever cleared, so they never go back. **`EnemyReactions.BecomeWary()` is the one writer of `Wary`**,
   so there is one place to change or log it and no enemy can latch wary by a route nobody can find.
-  `BecomeWaryAt(at, why)` is for something sensed at a spot: when that is their own job's place it goes
-  through the job first, so the whole team goes wary together (see **Group jobs**). Only what an
+  Only what an
   officer themselves has been through makes them aggressive: a **level-wide alert** (the first Aggro flipping every patroller) was removed for now
   and is to be explored later. `ActiveRoute` is the Aggressive route when they're aggressive and have
   one, else the Safe
@@ -665,11 +663,9 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
 - **Knowledge** (`Enemies/`). An officer's memory (`EnemyMemory`) holds the newest fact about Ruby
   (`RubyFact`: position, time and a `Knowledge` source, Seen, Heard, Told or Pool), whether they have
   **ever seen her** (`HasSeenRed`, never cleared), and the bodies and loose guns they have already
-  taken in. Two more records are their alone and never expire within a level:
-  `TimesSentToLook` (how many jobs they have been put on, against Sent To Look Threshold) and
-  `WasToldOfRed` (a job mate who had seen her told them she is about). `KnowsRed` is
-  `HasSeenRed || WasToldOfRed`, and it is what `IsAggressive` and the problem-to-attack upgrade
-  read. Being told is not seeing: only `HasSeenRed` lets them tell others in turn (see **Group jobs**). Between two things they know, **the newer by time wins**, and on a tie their own beats the
+  taken in, each their own: what another enemy has seen is no part of it (see **Bodies, guns and what a search knows** in
+  [enemy-searching.md](enemy-searching.md)). `HasSeenRed` is what `IsAggressive` and the problem-to-attack upgrade
+  read. Between two things they know, **the newer by time wins**, and on a tie their own beats the
   pool's, because it needed no publish to reach them. `EnemyAwareness.TryGetNewestRed` combines their
   memory with the pool's published snapshot. Out of sight, Aggro hunts the guess made from the newest fact
   (`TryGetGuess`); a fact carries her heading (`RubyFact.Velocity`) along with where and when.
@@ -707,8 +703,8 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   **`FloorReach`**: `Begin` floods, `Measure` reads one enemy off the field, `End` checks that
   nothing flooded in between (`FlowField.Generation`, bumped by every flood) and logs an **error**
   if something did. That error is a guard, not a fallback: the callers **collect first and tell
-  afterwards** (`Say`, `Hear` and `JobBoard.FindCallees` gather their hearers into a list while the
-  field is intact, then act on them), because acting can flood: a reaction recruits, and recruiting
+  afterwards** (`Say` and `Hear` gather their hearers into a list while the
+  field is intact, then act on them), because acting can flood: a reaction starts a search, and a search
   floods. Each use owns its own `FloorReach`, so each keeps its own warn-once sets (no grid, nothing
   walkable in reach, a listener off the grid). A sound from Ruby teaches the hearer where **she**
   was (Heard), never the whip's anchor, and only when the map has a row for it there that applies and
@@ -740,7 +736,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   Investigate can upgrade a Problem to an Attack. **`BehaviourMap.Severity`** ranks a response for
   every "is this more serious" test: Ignore 0, problem 1, attack 2, written out, because the enum's
   numbers are saved by assets and a value added later takes the next number whatever its place in the
-  order. `GroupJob.Elevate` compares by it, never by the enum. A value with no
+  order. Compare by it, never by the enum. A value with no
   place in `Severity` logs an error (and is ranked by its enum number meanwhile). What a row
   produced travels as an **`Incident`** (point, reason, priority, whether it makes a Search and whether it says nothing of
   Ruby, built once where the stimulus is judged and passed on whole, so a new value can't be added to one call and missed in another).
@@ -783,21 +779,18 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   and `EnemyReactions.GoAfterRed` (a provoked searcher, see **Distraction**, who alone goes in blind to her until she is in their view) are the only ways to Aggro through the senses. **Seeing an enemy killed** (`ScanDeaths`, any enemy, in view with a clear line to the spot they died, within a scan of it) always sends them to check where what killed them came from, as a gunshot does (`Incident.Mobilises`), or where they died if nothing shows it. `ImpactDamage` stamps a body with its killer's origin, since a hit doesn't otherwise. One knocked down, or a flying enemy whose
   throw they didn't see, is a Search at the throw's origin (or where they lie), with no Aggro. They notice **corpses** in the cone
   with clear sight once they have come to rest (`DeadState.AtRest`): one still flying or tumbling is a moving body
-  until then, so it goes on the books, and is searched, where it lies, not where it was first glimpsed, and **loose guns** in the cone and sight if they are armed. A body or gun they
-  haven't seen goes on the squad's books and they investigate it. A body the squad already knows they
-  **glances** at: they face it and look from where they stand without walking to it, and are wary
-  from then on. A gun the squad already knows gets a log line and nothing more. A booked body or gun counts as seen even when they're too busy to investigate it
-  (Aggro, Rearm, or a search at equal or higher priority). Ruby is never a moving body: she's the
+  until then, so it is searched where it lies, not where it was first glimpsed, and **loose guns** in the cone and sight if they are armed. A body or gun
+  they haven't seen themselves goes into their own memory and they investigate it, whoever else has seen it; one they
+  have seen gets nothing more. A gun lying where the room's behaviour map ignores loose guns (an armory's rack) is
+  skipped before that, so it isn't remembered and still counts once Ruby moves it. A remembered body or gun counts as
+  seen even when they're too busy to investigate it (Aggro, Rearm, or a search at equal or higher priority). Ruby is never a moving body: she's the
   one being hunted, and sight of her is Aggro.
 
 - **Debug overlays**, only in the editor, and the heavy ones off by default: `PathGrid`'s Always
   Show Grid and Show Open Cells draw the whole floor, and `Intel`'s Show Sound Range draws each
   recent sound's reach (the cells its flood covered, shaded by distance, beside the circle the same
   loudness would cover in open air). Draw cost grows with the grid's cell count, so leave them off unless
-  you're looking at them. With `Intel` selected in Play, each open job shows as a ring at its place
-  (cyan for a Check, orange for a Search), a line from the lead to
-  every member and from each member to the spot, the checker ringed, each member out checking a distraction ringed too with a ring where they were sent and a line to it, and a label with the job's id,
-  kind, step, members over cap, reason, priority and checker. `Intel` also marks, in Play whenever
-  Gizmos are on (no toggle), each open job's Job Match Radius round every one of its places, as `Covers` matches (a grown search has one per patch; in edit mode, with `Intel` selected, the same ring round `Intel`, for sizing it), where Ruby was last reported ("reported Xs ago") and the bodies and
-  loose guns the squad has on its books. A selected enemy with recent news of Ruby draws Attack Near Radius round where she was last reported, orange, with a label (only when selected: drawn on every enemy, the rings piled up), and in edit mode it draws round them, for sizing it. In Play it also draws the path it hunts: the vanish point, her heading and the guess. Every officer's routes show
+  you're looking at them. With `Intel` selected in Play, each live room search shows its room outlined (or its
+  circle, faint, outside rooms), its unseen points as dots, and a label with how many search it. `Intel` also marks, in
+  Play whenever Gizmos are on (no toggle), where Ruby was last reported ("reported Xs ago"). A selected enemy with recent news of Ruby draws Attack Near Radius round where she was last reported, orange, with a label (only when selected: drawn on every enemy, the rings piled up), and in edit mode it draws round them, for sizing it. In Play it also draws the path it hunts: the vanish point, her heading and the guess. Every officer's routes show
   faintly, cyan for Safe and orange for Aggressive.

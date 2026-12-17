@@ -197,7 +197,7 @@ belong here.
 | [grapple.md](docs/architecture/grapple.md) | marking, the whip, the tether and its walk limit, corners, pull, the parked spin, the charged throw and letting go, grabbing enemies, standing down; the clothesline kept as the spec for later |
 | [movement-and-weight.md](docs/architecture/movement-and-weight.md) | `VelocityUtil`, knockback, `Weight` and `WeightTable`, `PushLimit`, props that block enemies |
 | [enemy-ai.md](docs/architecture/enemy-ai.md) | who owns what, update order, sight and detection, Aggro, fights and firing spots, Rearm, Patrol, rooms, Idle, firing range, knowledge and the pool, speech, stimuli and origins, the behaviour map, senses, debug overlays |
-| [enemy-searching-and-jobs.md](docs/architecture/enemy-searching-and-jobs.md) | `SearchingState`, group jobs (matching, steps, search areas and coverage, merging, telling, serious things, sending one to check, invariants), distraction and the provoked enemy |
+| [enemy-searching.md](docs/architecture/enemy-searching.md) | `SearchingState`: who searches, short looks and room searches, the walk in and the Confused beat, search areas, sharing by place, clearing and the per-searcher end, mid-search rules, after a lost fight, the hold's hand-over, own knowledge, distraction and the provoked enemy |
 | [pathing.md](docs/architecture/pathing.md) | `PathGrid`'s bake and its order, tight cells, clearance and Corner Margin, props and prop rules, flow fields and scratch floods, areas and patrol routes, `GridNavigator` (chase, approach, walks, ground searches), `Steering` |
 | [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md) | `ImpactDamage`, knockdowns and getting up, corpses, Ruby's knockdown and the restart on her death, the ragdoll seam and `SkeletonRagdollBody` |
 | [weapons.md](docs/architecture/weapons.md) | guns, bullets, held vs loose, `GunHolder`, drops, Ruby's revolver, pooling |
@@ -224,7 +224,7 @@ belong here.
 - **No serialized field moves** out of `EnemyController` or `Intel` into the plain classes:
   `FormerlySerializedAs` can't carry a value to another component.
 - **One scratch flood at a time:** floods are read through `FloorReach`, and callers collect first and
-  act afterwards. **A job never moves anyone;** each member's state does. `EnemyReactions.BecomeWary` is
+  act afterwards. **A room-search record never moves anyone;** each searcher's state does. `EnemyReactions.BecomeWary` is
   the only writer of `Wary`.
 - **Dead enemies are corpses, never destroyed,** and enemies aren't pooled.
 - **Animation clips are data:** a new clip is an edit to the `CharacterAnimationSet` and a rebuild,

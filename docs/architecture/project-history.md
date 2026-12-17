@@ -141,3 +141,16 @@ leads a check; any sighting of her ends the hold. `EnemyCover`, `CoverRoles`, `C
 describe what was built then, not what runs now. Awaiting the user's play-test.
 
 **2026-12-15: the toon shader** (`docs/superpowers/specs/2026-12-15-toon-shader-design.md`, `docs/superpowers/plans/2026-12-15-toon-shader.md`), the first of three lighting pieces aimed at a colourful, Zenless Zone Zero look. `Ruby/Toon` (bands, a tinted shade, stepped room lights, rim, emission) replaces URP Lit on every opaque material through the converter, which also extracts Ruby's model materials and repoints her unpacked prefab. `ToonOutlineFeature` draws ink lines on both renderers. See [rendering.md](rendering.md). Next: (2) room palettes and emissive dressing, (3) accent lights and colour grading. Awaiting the user's play-test.
+
+**2026-12-16: searches without jobs** (`docs/superpowers/specs/2026-12-16-searches-without-jobs-design.md`,
+`docs/superpowers/plans/2026-12-16-searches-without-jobs.md`). Group jobs were removed: `JobBoard`, its six partial files
+and `GroupJob`, with their tuning, the squad's shared books of bodies and guns, and being told of Ruby. On a small floor
+a pooled team cleared a search long before the player could play round it. Now only those who saw or heard something
+search, each on their own, as a short look or a room search (one room whole, or a corridor stretch that stops at
+doorways), sharing what has been seen through a live record by place and each ending on their own clock. Searchers who
+walk in stand puzzled on arrival (the Confused beat), and when a hold's pocket is found empty one holder always walks to
+where Ruby went down. This also fixed searches ending at once and never starting again for later bodies and gunshots.
+The paired-group-jobs spec of 2026-12-11 was never built and is superseded. See [enemy-searching.md](enemy-searching.md).
+Still open from its play-test: searchers who arrive on one frame also stand down on one frame. Next, from the same list
+of issues: glass (paths and fire that ignore glass walls, with breakable and bulletproof glass in mind), then
+corridors and crowding on search walks, then the grabbed enemy's bound pose.
