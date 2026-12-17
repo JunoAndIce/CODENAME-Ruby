@@ -83,6 +83,20 @@ public class SearchCoverage
     /// </summary>
     public void RestartMinimum() => StartedAt = Time.time;
 
+    /// <summary>
+    /// Every point of the area is unseen again: a gunshot in it while it is searched means anywhere already looked at
+    /// may hide the shooter now (RoomSearch.TryLookAgain). What blocked a walk is forgotten with it, since the ground
+    /// is looked at afresh, and the scan starts from the first point. Claims stand, so nobody's walk changes under them.
+    /// </summary>
+    public void LookAgain()
+    {
+        _unseen.Clear();
+        _unseen.AddRange(_area.Ground);
+        _blocks.Clear();
+        _lastBlocked.Clear();
+        _nextToTest = 0;
+    }
+
     // How far across the area is, for spreading re-checks out: the longer side of its points' bounds.
     private static float SpanOf(IReadOnlyList<Vector3> ground)
     {
