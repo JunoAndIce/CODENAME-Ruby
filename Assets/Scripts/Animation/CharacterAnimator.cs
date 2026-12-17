@@ -46,6 +46,7 @@ public class CharacterAnimator : MonoBehaviour
         AnimBeat.Notice => "Notice",
         AnimBeat.Lose => "Lose",
         AnimBeat.StandDown => "Stand Down",
+        AnimBeat.Confused => "Confused",
         _ => null,
     };
 

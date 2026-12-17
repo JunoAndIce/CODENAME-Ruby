@@ -109,6 +109,7 @@ MonoBehaviour:
   _notice: {fileID: -2009470540334106424, guid: cc2f7ce0097d7254f965e77b2d1124a9, type: 3}
   _lose: {fileID: -8952071985365111961, guid: 4026af04b116d1d478aff2545dd70b31, type: 3}
   _standDown: {fileID: 720713466639960245, guid: a8912819c9bdf7e4e8b7f41881b45dbc, type: 3}
+  _confused: {fileID: 600523866274876122, guid: 61c02aa4d54dd6149bfddf64b6a141fe, type: 3}
   _upperBodyMask: {fileID: 31900000, guid: 142a22760aae7114f82e9cfc781709d0, type: 2}
   _grip: {fileID: 3094330708855449807, guid: a92ad04671c1e2c42ab2feb0e9ac684c, type: 3}
   _gripMask: {fileID: 31900000, guid: 742dda8cea256e347a5e36860b12ce91, type: 2}

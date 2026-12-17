@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public static class BeatSlots
 {
-    private static readonly AnimBeat[] All = { AnimBeat.Draw, AnimBeat.Notice, AnimBeat.Lose, AnimBeat.StandDown };
+    private static readonly AnimBeat[] All = { AnimBeat.Draw, AnimBeat.Notice, AnimBeat.Lose, AnimBeat.StandDown, AnimBeat.Confused };
 
     /// <summary>The beats whose slot in the set is empty.</summary>
     public static List<AnimBeat> EmptyIn(CharacterAnimationSet set)

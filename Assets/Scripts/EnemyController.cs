@@ -92,6 +92,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0f)] private float _standDownTime = 1f;
     [Tooltip("Seconds they stop and turn toward something before going to check it, coming in from calm. The Notice slot's clip is stretched to fit.")]
     [SerializeField, Min(0f)] private float _noticeTime = 0.6f;
+    [Tooltip("Seconds they stand puzzled where they arrive to check something and find nothing, so the player can read that they came to look. The Confused slot's clip is stretched to fit.")]
+    [SerializeField, Min(0f)] private float _confusedTime = 1f;
     [Tooltip("How far, in degrees, their body turns to each side of where they were facing while they look around.")]
     [SerializeField, Range(0f, 180f)] private float _lookSweepAngle = 70f;
     [Tooltip("Seconds for one full sweep, left to right and back.")]
@@ -177,6 +179,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     internal float ReactionTimeMin => _reactionTimeMin;
     internal float ReactionTimeMax => _reactionTimeMax;
     public float NoticeTime => _noticeTime;
+    public float ConfusedTime => _confusedTime;
     public float StandDownTime => _standDownTime;
     public float FollowDistance => _followDistance;
     public float DistractionTime => _distractionTime;

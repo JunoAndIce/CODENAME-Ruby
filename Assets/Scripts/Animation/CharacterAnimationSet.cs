@@ -74,6 +74,8 @@ public class CharacterAnimationSet : ScriptableObject
     [SerializeField] private AnimationClip _lose;
     [Tooltip("The gesture at the end of a search that found nothing. Scrubbed across the tuned Stand Down Time. Empty: they hold their stance.")]
     [SerializeField] private AnimationClip _standDown;
+    [Tooltip("Standing puzzled on arriving where something happened and finding nothing there, before searching or standing down. Scrubbed across the tuned Confused Time. Empty: they hold their stance.")]
+    [SerializeField] private AnimationClip _confused;
     [Tooltip("Limits the Draw to the upper body (spine up), so the legs keep moving under it. Without it a Draw clip is left out of the controller, with a warning.")]
     [SerializeField] private AvatarMask _upperBodyMask;
 
@@ -129,6 +131,7 @@ public class CharacterAnimationSet : ScriptableObject
     public AnimationClip Notice => _notice;
     public AnimationClip Lose => _lose;
     public AnimationClip StandDown => _standDown;
+    public AnimationClip Confused => _confused;
     public AvatarMask UpperBodyMask => _upperBodyMask;
 
     /// <summary>The slot for a beat, null when it is empty or the beat is None.</summary>
@@ -138,6 +141,7 @@ public class CharacterAnimationSet : ScriptableObject
         AnimBeat.Notice => _notice,
         AnimBeat.Lose => _lose,
         AnimBeat.StandDown => _standDown,
+        AnimBeat.Confused => _confused,
         _ => null,
     };
 }
