@@ -8,13 +8,13 @@ using UnityEngine;
 /// is stale by design: between publishes it lags the truth by up to a second, so a fight Ruby has
 /// left doesn't end the instant she is out of sight. Speech is the opposite: immediate, but it
 /// travels the floor, not through walls. Sounds are heard here too: each one is flooded once, and
-/// every enemy inside it reacts through the behaviour map. A reaction becomes a group job (GroupJob),
-/// which the JobBoard that Intel owns starts, matches, upgrades and advances, calling members in and
-/// taking them off; Intel ticks the board, forwards to it and holds the numbers it reads. Intel also
+/// every enemy inside it reacts through the behaviour map. Only those who saw or heard a thing go to it; searchers
+/// whose spots share an area share what is left of it to see (RoomSearches), and the fights are kept by the
+/// FightBoard, which Intel ticks and forwards to, holding the numbers both read. Intel also
 /// configures the stimulus bus with the stimulus rules while active. Without an active Intel, shots and hits go
 /// nowhere and the bus warns once.
 /// </summary>
-// Runs before the enemies (order 0), so every member reads a job's new step on the same frame.
+// Runs before the enemies (order 0), so every member of a fight reads the board's decisions on the same frame.
 [DefaultExecutionOrder(-20)]
 public class Intel : MonoBehaviour
 {
@@ -27,22 +27,12 @@ public class Intel : MonoBehaviour
     [Tooltip("Which stimuli the squad reacts to and how. Without it enemies react to no stimulus.")]
     [SerializeField] private BehaviourMap _defaultMap;
 
-    [Header("Group jobs")]
-    [Tooltip("The most enemies on one check or search, the lead included. The spec's number is three.")]
-    [SerializeField, Range(1, 6)] private int _jobCap = 3;
-    [Tooltip("A new disturbance this close, in metres, to any of an open job's places (its place, and every spot a grown search has taken in) is that job's business and doesn't start another, and a job whose place is this close to another's places merges into it. For a Search, so is one inside a room its search area marks, however far, and two Searches whose areas mark a room in common merge too. A Check searches no room, so it matches by this distance only.")]
-    [SerializeField, Min(0f)] private float _jobMatchRadius = 10f;
-    [Tooltip("How long a team of two or three turns toward the spot before anyone goes, in seconds. A check of one skips it.")]
-    [SerializeField, Min(0f)] private float _gatherTime = 0.75f;
-    [Tooltip("How long the enemy who heard something looks at it before they call anyone, in seconds. Nobody else is on the job until they have reacted.")]
-    [SerializeField, Min(0f)] private float _reactTime = 0.5f;
-    [Tooltip("How long each call takes, in seconds: they turn to the nearest enemy and call them, and that enemy turns to face them. Then the next nearest, and so on.")]
-    [SerializeField, Min(0f)] private float _callTime = 0.6f;
-    [Tooltip("The circle that marks what a search covers, in metres round its place: the open ground it reaches, and every room holding no rooms that it reaches over open ground, searched whole. Members first walk to the place (Search Start Radius) and spread out from there.")]
+    [Header("Searches")]
+    [Tooltip("The circle a room search covers round its spot, in metres, when the spot is in no room: the open ground it reaches, stopping at room doorways. A spot inside a room covers that room whole instead. Searchers first walk to the spot (Search Start Radius) and spread out from there.")]
     [SerializeField, Min(1f)] private float _searchAreaRadius = 6f;
-    [Tooltip("How near, in metres, a Search's member must come to its place (or, when the place has no way in, to the ground they can reach nearest it) before they start searching. Everyone walks to the source and spreads out from there, so a search reads as going to the problem and then working outward. The search proper starts when the last member has arrived. Several members arriving together count once they stall inside it, so they don't push at each other.")]
+    [Tooltip("How near, in metres, a searcher must come to their search's spot (or, when it has no way in, to the ground they can reach nearest it) before they start clearing. Each walks to the source and spreads out from there, so a search reads as going to the problem and then working outward. Several arriving together count once they stall inside it, so they don't push at each other.")]
     [SerializeField, Min(0.5f)] private float _searchStartRadius = 2f;
-    [Tooltip("The least time a search lasts, in seconds, from when the first member reached its place. It ends once everything is cleared and this has passed; until then a member with nothing left to clear walks to spots across the area and sweeps them again. No time cap cuts a search short. A gunshot in the area starts it over.")]
+    [Tooltip("The least time each searcher searches, in seconds, from when they reached the spot. They stand down once everything in the area has been seen and this has passed; until then one with nothing left to clear walks to spots across the area and sweeps them again. No time cap cuts a search short. A gunshot in the area makes all of it unseen again and starts their time over.")]
     [SerializeField, Min(0f)] private float _searchMinimumTime = 5f;
 
     [Header("Fights")]
@@ -84,8 +74,6 @@ public class Intel : MonoBehaviour
     private readonly FloorReach _speech = new();
     private readonly FloorReach _sound = new();
 
-    // The group jobs: the board owns the list and the clock, Intel ticks it and forwards to it.
-    private JobBoard _board;
     // The fights: the board owns them, Intel ticks it and forwards to it.
     private FightBoard _fights;
     // The placed rooms, found once in Awake: they don't move at runtime.
@@ -102,11 +90,6 @@ public class Intel : MonoBehaviour
 
     public float IntelInterval => _intelInterval;
     public float SpeechRange => _speechRange;
-    public int JobCap => _jobCap;
-    public float JobMatchRadius => _jobMatchRadius;
-    public float GatherTime => _gatherTime;
-    public float ReactTime => _reactTime;
-    public float CallTime => _callTime;
     public float SearchAreaRadius => _searchAreaRadius;
     public float SearchStartRadius => _searchStartRadius;
     public float SearchMinimumTime => _searchMinimumTime;
@@ -176,15 +159,14 @@ public class Intel : MonoBehaviour
     private void OnValidate()
     {
         if (_searchStartRadius >= _searchAreaRadius)
-            Debug.LogWarning($"{name}: Search Start Radius ({_searchStartRadius:0.#} m) is at least Search Area Radius ({_searchAreaRadius:0.#} m), so members would count as arrived anywhere in the area instead of walking to the source and spreading out from there. Keep it well under the area's radius (about 2 m).", this);
+            Debug.LogWarning($"{name}: Search Start Radius ({_searchStartRadius:0.#} m) is at least Search Area Radius ({_searchAreaRadius:0.#} m), so searchers would count as arrived anywhere in the area instead of walking to the source and spreading out from there. Keep it well under the area's radius (about 2 m).", this);
     }
 
-    // Built here and not in a field initialiser, because the board needs this Intel. Awake runs
+    // Built here and not in a field initialiser, because the fight board needs this Intel. Awake runs
     // before anything can reach it: the enemies find Intel in Start, Update and the bus's Hear
     // (subscribed in OnEnable) both follow Awake, and Intel's order of -20 puts its Awake first anyway.
     private void Awake()
     {
-        _board = new JobBoard(this);
         _fights = new FightBoard(this);
     }
 
@@ -249,16 +231,9 @@ public class Intel : MonoBehaviour
 
     private void Update()
     {
-        _board.Advance(Time.deltaTime);
         _fights.Advance();
         _pool.Tick(_intelInterval, this);
     }
-
-    /// <summary>Forwards to JobBoard.NoteArrived, where the rule is written.</summary>
-    public void NoteArrived(GroupJob job, EnemyController who) => _board.NoteArrived(job, who);
-
-    /// <summary>Forwards to JobBoard.CheckerOf, where the rule is written.</summary>
-    public EnemyController CheckerOf(GroupJob job) => _board.CheckerOf(job);
 
     public void Register(EnemyController enemy)
     {
@@ -272,12 +247,6 @@ public class Intel : MonoBehaviour
 
     /// <summary>Drops a sighting in the inbox. It reaches everyone at the next publish; the newest report wins.</summary>
     public void Report(RubyFact fact, EnemyController reporter) => _pool.Report(fact, reporter);
-
-    /// <summary>The squad has a dead enemy on its books. True only the first time anyone reports them.</summary>
-    public bool ReportBody(EnemyController body) => _pool.ReportBody(body);
-
-    /// <summary>The squad has a loose gun on its books. True only the first time anyone reports it.</summary>
-    public bool ReportGun(Gun gun) => _pool.ReportGun(gun);
 
     /// <summary>
     /// A spoken report: every other living enemy within Speech Range along the floor learns it at
@@ -309,7 +278,7 @@ public class Intel : MonoBehaviour
         RubyFact told = fact.WithSource(Knowledge.Told);
         // Collected first, while the scratch field is intact, and told afterwards, as Hear does:
         // Alert is safe today only because nothing on its path floods, and a later change that made it
-        // (a recruit, a job) would otherwise overwrite the field mid-read and silently drop hearers.
+        // (a recruit, say) would otherwise overwrite the field mid-read and silently drop hearers.
         bool nested = _saying;
         List<EnemyController> hearers = nested ? new List<EnemyController>() : _hearers;
         hearers.Clear();
@@ -411,12 +380,6 @@ public class Intel : MonoBehaviour
         }
     }
 
-    /// <summary>Forwards to JobBoard.Handle, where the rule is written.</summary>
-    public GroupJob Handle(EnemyController who, Incident incident) => _board.Handle(who, incident);
-
-    /// <summary>Forwards to JobBoard.Leave, where the rule is written.</summary>
-    public void Leave(EnemyController who) => _board.Leave(who);
-
     /// <summary>They search a room from `spot`: the live search whose area holds it, or a new one round it (see RoomSearches.Join).</summary>
     public RoomSearch JoinRoomSearch(EnemyController who, Vector3 spot) => _roomSearches.Join(who, spot, _searchAreaRadius);
 
@@ -429,42 +392,6 @@ public class Intel : MonoBehaviour
 
     /// <summary>Whether anyone in the fight but them has Ruby in contact (see FightBoard.AnyInContact).</summary>
     public bool AnyInContact(Fight fight, EnemyController except) => _fights.AnyInContact(fight, except);
-
-    /// <summary>Forwards to JobBoard.JoinFromAggro, where the rule is written.</summary>
-    public void JoinFromAggro(EnemyController who, Vector3 point, Vector3? guess) => _board.JoinFromAggro(who, point, guess);
-
-    /// <summary>Forwards to JobBoard.DropFromSearch, where the rule is written.</summary>
-    public void DropFromSearch(EnemyController who, string why) => _board.DropFromSearch(who, why);
-
-    /// <summary>Forwards to JobBoard.Covers, where the rule is written.</summary>
-    public bool Covers(GroupJob job, Vector3 point) => _board.Covers(job, point);
-
-    /// <summary>Forwards to JobBoard.TryGetSearchStart, where the rule is written.</summary>
-    public bool TryGetSearchStart(GroupJob job, EnemyController who, out Vector3 start, out bool forTeam, out string why) => _board.TryGetSearchStart(job, who, out start, out forTeam, out why);
-
-    /// <summary>Forwards to JobBoard.Serious, where the rule is written.</summary>
-    public bool Serious(Incident thing) => _board.Serious(thing);
-
-    /// <summary>Forwards to JobBoard.Mobilise, where the rule is written.</summary>
-    public bool Mobilise(EnemyController who, Incident thing) => _board.Mobilise(who, thing);
-
-    /// <summary>Forwards to JobBoard.Noticed, where the rule is written.</summary>
-    public bool Noticed(EnemyController who, Incident thing) => _board.Noticed(who, thing);
-
-    /// <summary>Forwards to JobBoard.AnotherJobHas, where the rule is written.</summary>
-    public bool AnotherJobHas(GroupJob own, Vector3 point) => _board.AnotherJobHas(own, point);
-
-    /// <summary>Forwards to JobBoard.CoverageOf, where the rule is written.</summary>
-    public SearchCoverage CoverageOf(GroupJob job) => _board.CoverageOf(job);
-
-    /// <summary>Forwards to JobBoard.CheckDone, where the rule is written.</summary>
-    public void CheckDone(GroupJob job, EnemyController who) => _board.CheckDone(job, who);
-
-    /// <summary>Forwards to JobBoard.HandleAtOwnJob, where the rule is written.</summary>
-    public bool HandleAtOwnJob(EnemyController who, SearchRequest request) => _board.HandleAtOwnJob(who, request);
-
-    /// <summary>Forwards to JobBoard.RaiseJobAt, where the rule is written.</summary>
-    public bool RaiseJobAt(EnemyController who, Vector3 point, string why) => _board.RaiseJobAt(who, point, why);
 
     private void RecordSound(Stimulus stimulus, FlowField reach)
     {
@@ -526,59 +453,13 @@ public class Intel : MonoBehaviour
         }
     }
 
-    // Each open job: a ring at its place, a line from its lead to every member, and a label with its
-    // kind, step and member count. Only while Intel is selected, so a crowded level isn't cluttered.
-    // In edit mode there are no jobs, so Job Match Radius is drawn round Intel itself, to judge its size against the level.
+    // The fights and the room searches going on. Only while Intel is selected, so a crowded level isn't cluttered.
     private void OnDrawGizmosSelected()
     {
-        if (!Application.isPlaying)
-        {
-            Gizmos.color = SearchJobColor;
-            DrawCircle(transform.position, _jobMatchRadius);
-#if UNITY_EDITOR
-            UnityEditor.Handles.Label(transform.position + Vector3.right * _jobMatchRadius, $"Job Match Radius {_jobMatchRadius:0.#} m");
-#endif
-            return;
-        }
+        if (!Application.isPlaying) return;
 
         DrawFights();
         DrawRoomSearches();
-
-        foreach (GroupJob job in _board.Jobs)
-        {
-            Gizmos.color = JobColor(job);
-            DrawCircle(job.Point, 0.6f);
-            EnemyController lead = job.Lead;
-            foreach (EnemyController member in job.Members)
-            {
-                if (member == null || lead == null) continue;
-                Gizmos.DrawLine(lead.transform.position + Vector3.up * 0.2f, member.transform.position + Vector3.up * 0.2f);
-                Gizmos.DrawLine(member.transform.position + Vector3.up * 0.2f, job.Point);
-            }
-            // The checker is ringed: they're the one who goes, and the rest trail them.
-            if (job.Checker != null) DrawCircle(job.Checker.transform.position, 0.9f);
-            // A Search's patches, each circle faint (they mark what is searched, they aren't it), and its marked
-            // rooms outlined in its colour, each searched whole.
-            if (job.Kind == JobKind.Search && job.Area != null)
-            {
-                DrawSearchPatches(job.Area, Gizmos.color);
-                DrawSearchRooms(job.Area);
-            }
-            // What the team hasn't looked at yet, as dots.
-            if (job.Coverage != null)
-                foreach (Vector3 point in job.Coverage.Unseen) Gizmos.DrawSphere(point + Vector3.up * 0.1f, 0.08f);
-            // Every member out checking a distraction, ringed, with a ring where they have gone and a line to it.
-            foreach (KeyValuePair<EnemyController, Vector3> check in job.Checks)
-            {
-                if (check.Key == null) continue;
-                DrawCircle(check.Key.transform.position, 0.9f);
-                DrawCircle(check.Value, 0.6f);
-                Gizmos.DrawLine(check.Key.transform.position + Vector3.up * 0.2f, check.Value);
-            }
-#if UNITY_EDITOR
-            UnityEditor.Handles.Label(job.Point + Vector3.up * 1.4f, $"#{job.Id} {job.Kind} · {job.Step} · {job.Count}/{job.Cap}\n{job.Reason}, priority {job.Priority}{(job.Checker != null ? $"\nchecker {job.Checker.name}" : "")}");
-#endif
-        }
     }
 
     // Each live room search: its room outlined, or for a spot outside every room its circle, faint (the flood stops at
@@ -587,7 +468,7 @@ public class Intel : MonoBehaviour
     {
         foreach (RoomSearch search in _roomSearches.Live)
         {
-            Gizmos.color = SearchJobColor;
+            Gizmos.color = SearchColor;
             SearchArea area = search.Area;
             if (area.Rooms.Count > 0) DrawSearchRooms(area);
             else DrawSearchPatches(area, Gizmos.color);
@@ -606,7 +487,7 @@ public class Intel : MonoBehaviour
         Gizmos.color = color;
     }
 
-    // Raised a little and drawn inside the room's own outline, so it reads as the job's mark and not the room's gizmo.
+    // Raised a little and drawn inside the room's own outline, so it reads as the search's mark and not the room's gizmo.
     private static void DrawSearchRooms(SearchArea area)
     {
         const float inset = 0.15f;
@@ -725,29 +606,14 @@ public class Intel : MonoBehaviour
         }
     }
 
-    private static readonly Color SearchJobColor = new(1f, 0.45f, 0.1f);
-    private static readonly Color CheckJobColor = new(0.2f, 0.9f, 0.9f);
-    private static Color JobColor(GroupJob job) => job.Kind == JobKind.Search ? SearchJobColor : CheckJobColor;
+    private static readonly Color SearchColor = new(1f, 0.45f, 0.1f);
 
-    // Ruby's last reported spot and how stale it is: the picture the squad is working from. Bodies
-    // and loose guns the squad has on its books are marked too. So is each job's Job Match Radius,
-    // without Intel selected, because a sound or a sight in the ring goes to that job instead of starting
-    // one, and that decides what you see the squad do. It is drawn round every one of the job's places, as
-    // Covers matches (a grown search has one per patch, and Point is one of them), so a ring round Point
-    // alone hid why a thing far from it went to the job. A Done job's isn't: it no longer takes anything.
+    // Ruby's last reported spot and how stale it is: the picture the squad is working from.
     private void OnDrawGizmos()
     {
         if (!Application.isPlaying) return;
 
         if (_showSoundRange) DrawSounds();
-
-        foreach (GroupJob job in _board.Jobs)
-        {
-            if (job.Step == JobStep.Done) continue;
-            Gizmos.color = JobColor(job);
-            IReadOnlyList<Vector3> places = job.Area.Places;
-            for (int i = 0; i < places.Count; i++) DrawCircle(places[i], _jobMatchRadius);
-        }
 
         if (Published.RedReported)
         {
@@ -757,13 +623,5 @@ public class Intel : MonoBehaviour
             UnityEditor.Handles.Label(Published.Red.Position + Vector3.up * 0.8f, $"Ruby reported {Time.time - Published.Red.Time:0.0}s ago");
 #endif
         }
-
-        Gizmos.color = new Color(0.6f, 0.2f, 1f);
-        foreach (EnemyController body in Published.Bodies)
-            if (body != null) Gizmos.DrawWireCube(body.transform.position + Vector3.up * 0.2f, Vector3.one * 0.5f);
-
-        Gizmos.color = Color.cyan;
-        foreach (Gun gun in Published.Guns)
-            if (gun != null) Gizmos.DrawWireSphere(gun.transform.position, 0.3f);
     }
 }

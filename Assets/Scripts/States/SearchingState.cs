@@ -35,7 +35,6 @@ public class SearchingState : EnemyStateBase
     // The look's base is read when it starts moving them, not when it is set: a Confused beat in front of it turns them
     // first, and a base read before that turn swung them back to where they faced before it.
     private bool _lookBaseSet;
-    private bool _walk = true;     // false: look from where they stand
     // The line about a stall short of the source is said once per walk, not every step.
     private bool _loggedBlocked;
     // A walk-in point found from their own reachable ground (RoomSearch.TryGetSearchStart's last resort), which the record
@@ -97,7 +96,6 @@ public class SearchingState : EnemyStateBase
         _target = request.Incident.Point;
         _reason = request.Incident.Reason;
         _priority = request.Incident.Priority;
-        _walk = request.WalkThere;
         _roomSearch = request.Incident.MakesSearch || _reason == StimulusResponse.SearchForAttack || request.ChecksSpot;
     }
 
@@ -115,7 +113,7 @@ public class SearchingState : EnemyStateBase
             // Every way in asks first (EnemyController.RequestSearch), so this is a bug in whoever sent them.
             // They search where they stand at the lowest priority, so anything real outranks it.
             Debug.LogError($"{Enemy.name} entered Searching with nothing asked for: no one called RequestSearch first. They search where they stand, at the lowest priority.", Enemy);
-            request = new SearchRequest(new Incident(Enemy.transform.position, StimulusResponse.SearchForProblem, BehaviourMap.MinPriority), false);
+            request = new SearchRequest(new Incident(Enemy.transform.position, StimulusResponse.SearchForProblem, BehaviourMap.MinPriority));
         }
         Apply(request);
         Begin(request);
@@ -195,13 +193,7 @@ public class SearchingState : EnemyStateBase
 
         if (!_roomSearch)
         {
-            if (_walk)
-            {
-                _step = SearchStep.Walk;
-                return;
-            }
-            Enemy.Movement.FaceToward(_target);
-            BeginLook($"{Enemy.name} looks from where they stand", Enemy.LookTime);
+            _step = SearchStep.Walk;
             return;
         }
 

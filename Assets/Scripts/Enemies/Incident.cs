@@ -29,9 +29,8 @@ public readonly struct Incident
     public StimulusResponse Reason { get; }
     public int Priority { get; }
     /// <summary>
-    /// There is no need to send one enemy to see: a job about this is a Search, and it turns a Check at
-    /// its place into one whatever its priority. A body or gun lying found, anything at Alarm Speed, and an enemy seen flying or on
-    /// the chain.
+    /// Worth a room search whatever its priority, not a short look: a body or gun lying found, anything at Alarm Speed,
+    /// and an enemy seen flying or on the chain (SearchingState).
     /// </summary>
     public bool MakesSearch { get; }
     /// <summary>
@@ -42,23 +41,23 @@ public readonly struct Incident
     public bool SaysNothingOfRed { get; }
 
     /// <summary>
-    /// A gunshot, or an enemy seen killed: whoever is searching responds whatever its priority (JobBoard.Mobilise). Priority can't
-    /// say this: a shot could only ever distract a search at its level or above, which is how a team
+    /// A gunshot, or an enemy seen killed: whoever is searching responds whatever its priority (EnemyReactions.IsSerious).
+    /// Priority can't say this: a shot could only ever distract a search at its level or above, which is how searchers
     /// about to finish heard one and walked off as if nothing had happened.
     /// </summary>
     public bool Mobilises { get; }
 
     /// <summary>
     /// The stimulus it was judged as (for a moving thing, the speed kind, MovingObject or FastObject), or null
-    /// for one no stimulus made (a lost fight's search, a job's own upgrade). Part of what makes two members'
-    /// noticing "the same thing" (JobBoard.Noticed): the same object seen moving and heard thudding is two.
+    /// for one no stimulus made (a lost fight's search). A searcher reads it to tell a serious thing (a thrown object,
+    /// a dead body: EnemyReactions.IsSerious) and a gunshot in their own area (SearchingState.LookAgainForGunshot).
     /// </summary>
     public StimulusKind? Kind { get; }
 
     /// <summary>
     /// The object that made it (the crate, the gun, the body), or null for a sound with none. Lives here and
-    /// not beside the incident in a call, so a sense site that builds one can't forget it and still compile:
-    /// with the kind it is what makes two members' noticing "the same thing" (JobBoard.Noticed).
+    /// not beside the incident in a call, so a sense site that builds one can't forget it and still compile: whether
+    /// it is an enemy, and a dead one, is what makes it serious (EnemyReactions.IsSerious).
     /// </summary>
     public Object Source { get; }
     /// <summary>
@@ -81,17 +80,15 @@ public readonly struct Incident
 }
 
 /// <summary>
-/// An incident and how to act on it: whether they walk to the point, or look from where they stand
-/// (a glance at something the squad already knows), and whether they are searching because they lost a
-/// fight. Travels together because only the search itself cares about the second half, and it must not
-/// be lost on the way there.
+/// An incident and how to act on it: whether they are searching because they lost a fight, and if so where they
+/// guessed she went, which way they were heading, and whether they are the one sent to where she went down. Travels
+/// together because only the search itself cares about the second half, and it must not be lost on the way there.
 /// </summary>
 public readonly struct SearchRequest
 {
-    public SearchRequest(Incident incident, bool walkThere = true, bool afterLostFight = false, Vector3? guess = null, Vector3? onward = null, bool checksSpot = false)
+    public SearchRequest(Incident incident, bool afterLostFight = false, Vector3? guess = null, Vector3? onward = null, bool checksSpot = false)
     {
         Incident = incident;
-        WalkThere = walkThere;
         AfterLostFight = afterLostFight;
         Guess = guess;
         Onward = onward;
@@ -99,7 +96,6 @@ public readonly struct SearchRequest
     }
 
     public Incident Incident { get; }
-    public bool WalkThere { get; }
     /// <summary>
     /// They are searching because they lost Ruby in a fight (AggroState.Exit sets it): their room search is built round
     /// where they guess she went, they start where they stand when inside it, and no beat opens it (SearchingState).
@@ -108,7 +104,8 @@ public readonly struct SearchRequest
     public bool AfterLostFight { get; }
     /// <summary>
     /// After a lost fight, where they guessed Ruby was heading (EnemyAwareness.TryGetGuess), when that isn't the
-    /// vanish point itself: the job they join grows to take it in, so the search covers where she went too.
+    /// vanish point itself: their room search is built round it instead (SearchingState.AreaSpotAfterLostFight), since
+    /// after a hunt they have run on toward it.
     /// </summary>
     public Vector3? Guess { get; }
     /// <summary>

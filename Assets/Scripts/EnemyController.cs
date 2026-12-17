@@ -70,23 +70,17 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0f)] private float _attackNearRadius = 20f;
     [Tooltip("How old the newest report of Ruby may be, in seconds, for a disturbance near it to count as an attack. Older and it's just a problem again. An enemy who has seen her ignores this and treats everything as an attack.")]
     [SerializeField, Min(0f)] private float _attackNearTime = 15f;
-    [Tooltip("From this look on, every job they are put on becomes a Search for an attack, for the whole team, so a team goes aggressive together. Counted per enemy for good: each time they are put on a job they weren't on (started, joined, called in). Distractions and glances don't count.")]
-    [SerializeField, Min(1)] private int _sentToLookThreshold = 3;
 
     [Header("Searching")]
-    [Tooltip("How long a search of their own for an attack lasts once they have reached the spot, in seconds: a glance at something already known, or any search in a scene with no Intel. The walk there doesn't count. A group Search has no time cap: it ends once its area is cleared and Intel's Search Minimum Time has passed.")]
-    [SerializeField, Min(0f)] private float _searchDuration = 5f;
     [Tooltip("How close they get to a search spot, in metres. If something blocks the way once they're this near (another enemy already standing on the spot, say), they look from where they stand instead of pushing at it.")]
     [SerializeField, Min(0.5f)] private float _searchReach = 1.5f;
     [Tooltip("The longest they walk to a search spot before searching wherever they have got to, in seconds. Keeps one they can't reach (blocked, or a crowded doorway) from walking forever. Also how long a provoked enemy runs at where they were told Ruby is before Lose Sight Time counts down again.")]
     [SerializeField, Min(1f)] private float _searchTravelLimit = 20f;
-    [Tooltip("How far, in degrees, their body sweeps to each side of their way while they clear a Search's area. They keep walking their way, and their view goes with their body.")]
+    [Tooltip("How far, in degrees, their body sweeps to each side of their way while they clear a room search's area. They keep walking their way, and their view goes with their body.")]
     [SerializeField, Range(0f, 90f)] private float _walkSweepAngle = 45f;
-    [Tooltip("How close a follower keeps behind the enemy who goes to check, in metres. They stop here and hold, facing the spot, so the team trails the checker and never crowds them.")]
-    [SerializeField, Min(1f)] private float _followDistance = 3f;
 
     [Header("Looking")]
-    [Tooltip("How long they look around a spot they went to check, in seconds, before standing down. A search for an attack looks for Search Duration instead.")]
+    [Tooltip("How long they look around a spot they went to check, in seconds, before standing down.")]
     [SerializeField, Min(0.1f)] private float _lookTime = 1.5f;
     [Tooltip("How long they hold the stand-down beat after finding nothing, in seconds. Its clip is stretched to fit.")]
     [SerializeField, Min(0f)] private float _standDownTime = 1f;
@@ -170,7 +164,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public float SearchCreepSpeed => _searchSpeed * _searchCreepFactor;
     internal float WalkSweepAngle => _walkSweepAngle;
     public float LoseSightTime => _loseSightTime;
-    public float SearchDuration => _searchDuration;
     public float SearchTravelLimit => _searchTravelLimit;
     public float SearchReach => _searchReach;
     public float LookTime => _lookTime;
@@ -181,7 +174,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public float NoticeTime => _noticeTime;
     public float ConfusedTime => _confusedTime;
     public float StandDownTime => _standDownTime;
-    public float FollowDistance => _followDistance;
     public float DistractionTime => _distractionTime;
     internal int DistractionThreshold => _distractionThreshold;
     internal float DistractionMemory => _distractionMemory;
@@ -191,17 +183,15 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     internal float GuessDistance => _guessDistance;
     internal float AggressiveSpeedFactor => _aggressiveSpeedFactor;
     internal float AttackNearRadius => _attackNearRadius;
-    internal int SentToLookThreshold => _sentToLookThreshold;
     public PatrolRoute SafeRoute => _safeRoute;
     public PatrolRoute AggressiveRoute => _aggressiveRoute;
     public bool HasAggressiveRoute => _aggressiveRoute != null && _aggressiveRoute.Count > 0;
 
     /// <summary>
-    /// Whether they patrol aggressively: they have been after Ruby (an attack search, or a glance at a
-    /// body), have seen her, or have been told of her by a teammate who had (on a job). Derived on every
-    /// read and never stored, and none is ever cleared, so they never go back.
+    /// Whether they patrol aggressively: they have been after Ruby (an attack search, or a lost fight) or have seen
+    /// her. Derived on every read and never stored, and neither is ever cleared, so they never go back.
     /// </summary>
-    public bool IsAggressive => Memory.Wary || Memory.KnowsRed;
+    public bool IsAggressive => Memory.Wary || Memory.HasSeenRed;
 
     /// <summary>
     /// The route they walk now: the Aggressive one when they're aggressive and have one, else the Safe
@@ -555,12 +545,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public bool IsHeld => BodyState.IsHeld;
 
     /// <summary>
-    /// The job they are on, or null: a handful of enemies dealing with one thing together (GroupJob).
-    /// Only the job board sets it, as it adds and removes members, and SearchingState gives them up on exit.
-    /// </summary>
-    public GroupJob Job { get; internal set; }
-
-    /// <summary>
     /// The fight they are in, or null: the enemies after Ruby together on their floor (Fight). Only the fight
     /// board sets it, as it joins and drops members by polling their state.
     /// </summary>
@@ -651,28 +635,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     private SearchRequest? _pendingSearch;
 
     /// <summary>
-    /// Sends them to a job's place for its reason, as a search: requested from Idle or Patrol, a
-    /// retarget if they are already searching (which includes SearchingState.Enter itself: the machine has
-    /// made Searching current before calling it, so a job joined from there retargets and never calls
-    /// SetState). The job board has already put them on the job's member list.
-    /// A search for an attack makes them wary, as any other does.
-    /// </summary>
-    internal void FollowJob(GroupJob job)
-    {
-        if (job.Reason == StimulusResponse.SearchForAttack) Reactions.BecomeWary();
-        // Built here rather than kept on the job: a job doesn't remember whether its latest trigger was
-        // a find, and the search doesn't read it, so it carries none.
-        var request = new SearchRequest(new Incident(job.Point, job.Reason, job.Priority));
-        if (_state.Current is SearchingState)
-        {
-            Searching.Retarget(request);
-            return;
-        }
-
-        BeginSearch(request, $"sent on {job}");
-    }
-
-    /// <summary>
     /// Starts a search from Idle or Patrol. Ask before the transition: SearchingState.Enter takes the
     /// request, and entering with none is an error. Aggro's exit asks alone (RequestSearch), because
     /// the table makes that transition.
@@ -685,7 +647,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     /// <summary>
     /// Asks for the search the next entry into Searching will begin: the one way in. Whoever moves them
-    /// there asks first (Investigate, FollowJob), or Aggro on its way out after a lost fight. A search
+    /// there asks first (EnemyReactions.Investigate), or Aggro on its way out after a lost fight. A search
     /// already running takes Retarget instead, which has no Enter.
     /// </summary>
     internal void RequestSearch(SearchRequest request) => _pendingSearch = request;
@@ -730,9 +692,6 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     /// didn't watch happen. A fight's hold needs a witness who was up when she went down (FightBoard.DecidePocket).
     /// </summary>
     public float BackUpAt { get; private set; } = float.NegativeInfinity;
-
-    /// <summary>In the Searching state right now. The job board reads it to check that a member of a job is searching.</summary>
-    public bool IsSearching => _state.Current is SearchingState;
 
     /// <summary>The state they are in, for EnemyReactions and EnemyAwareness to read. Reaching the machine itself stays with the controller.</summary>
     internal IState CurrentState => _state.Current;

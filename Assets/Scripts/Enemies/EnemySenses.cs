@@ -144,7 +144,7 @@ public class EnemySenses
     }
 
     // An enemy killed in their view with a clear line: they always go to check where what killed them came from,
-    // on a job together or not, as a gunshot takes anyone searching. A partner dying beside them and them only
+    // as a gunshot takes anyone searching. A partner dying beside them and them only
     // searching the body read as not caring. No Aggro: they haven't seen who did it. No origin means nothing
     // shows where it came from, so they check where the enemy died. A knockdown doesn't do this: it stays
     // Consider's Search, which keeps a step between a fall and a death. One scan's window, tested at the
@@ -207,8 +207,8 @@ public class EnemySenses
                 return;
             }
             // Marked only when taken: one they couldn't act on (in a fight, fetching a gun) may still send them.
-            // A living one standing on the chain shows exactly where Ruby is, so it says something of her (a job
-            // member goes to check it, and it counts toward their limit); a held corpse is still only a find.
+            // A living one standing on the chain shows exactly where Ruby is, so it says something of her (it counts
+            // toward a searcher's limit); a held corpse is still only a find.
             // The chain restamps its host every step with its hold's throw, so seeing them held and then thrown is one throw.
             Disturbance.TryGetOrigin(other.Body, out _, out int throwId);
             if (!TooBusy && !_noticedHeld.Contains(other) && Notice(at, StimulusKind.Body, $"{other.name} on the chain", other.transform, showsRuby: !other.Health.IsDead, throwId: throwId))

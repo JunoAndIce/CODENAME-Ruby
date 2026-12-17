@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Every open fight and who is in it. A plain class that Intel owns and ticks, like JobBoard; Intel
+/// Every open fight and who is in it. A plain class that Intel owns and ticks; Intel
 /// forwards what the enemies call. It never moves anyone: each enemy's AggroState reads their fight. Membership is polled in Advance rather than
 /// hooked into state exits, because an exit can't tell where they are going and Rearm, which hands back
 /// to Aggro, must keep their place.
@@ -309,7 +309,7 @@ public class FightBoard
     {
         // The newest sighting any member in Aggro knows of: by their newest fact, their own (Seen), a mate's call-out
         // (Told) or the pool's (Pool), and the pool's published report itself. A call-out and the pool carry sightings
-        // (Intel.Say is fed only by them); a job's telling (JobBoard.TellOfRed) passes on a seer's newest fact as Told
+        // (Intel.Say is fed only by them); seeing a mate fire (EnemySenses.JoinSeenMate) passes on their newest fact as Told
         // even when it was heard, so a Told fact is nearly always, not always, a sighting. Only their own Seen used to
         // count, so when the one officer who had her was grabbed or thrown, everyone left knew her only by call-out,
         // nothing was decided, nothing said so, and Lose Sight Time sent them to search round the crate she was still

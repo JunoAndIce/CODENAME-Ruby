@@ -191,20 +191,6 @@ public class EnemyReactions
         Debug.LogWarning($"{_enemy.name} has had enough of being provoked, but can't go after Ruby from {_enemy.CurrentState?.GetType().Name}: they stay where they are.", _enemy);
     }
 
-    /// <summary>
-    /// Whether the squad may call them onto a job at this priority: they are idle or patrolling, or they are
-    /// searching alone (no job, or a job of one) at a lower priority than this. Never in a fight, down,
-    /// dead or fetching a gun, and never off a team that has two or more.
-    /// </summary>
-    public bool CanJoinJob(int priority)
-    {
-        if (_enemy.Health.IsDead) return false;
-        if (_enemy.CurrentState is IdleState or PatrolState) return true;
-        return _enemy.CurrentState is SearchingState
-            && _enemy.Searching.Priority < priority
-            && (_enemy.Job == null || _enemy.Job.Count == 1);
-    }
-
     // A disturbance is an attack, not just a problem, to someone who knows she's about from what they know themselves
     // (spec "Bodies, guns and what a search knows"): they have seen her, or their own newest news of her is recent and
     // close to it. The squad's pool isn't read: a thud is an attack only to someone who has a reason of their own. The age

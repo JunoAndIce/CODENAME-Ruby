@@ -20,9 +20,8 @@ using UnityEngine;
 /// still searched. Every patch is on the first one's floor: floors are independent and a job never moves
 /// between them, so a spot on another floor is refused with a warning.
 ///
-/// Built once when a job is made and again only when a Check moves (GroupJob.Area: a Search's move keeps
-/// its area and moves the source within it), and each patch floods once when it is added, so a search
-/// never floods per step or per member. A plain class.
+/// Built once when a search starts, and each patch floods once when it is added, so a search never floods per
+/// step or per searcher. A plain class.
 ///
 /// **One spot** (the other constructor, spec 2026-12-16-searches-without-jobs, "What a room search covers"): one patch
 /// that never grows. A spot in a room holding no rooms searches that room whole and nothing outside it. Anywhere else
@@ -123,7 +122,7 @@ public class SearchArea
     {
         /// <summary>It added rooms or ground, and the spot is a new patch.</summary>
         Added,
-        /// <summary>Its circle added no room and no point, but the spot is kept as a patch, so it still counts as one of the job's places (JobBoard.Covers).</summary>
+        /// <summary>Its circle added no room and no point, but the spot is kept as a patch, so it still counts as one of the area's places.</summary>
         PatchOnly,
         /// <summary>The spot is within a metre of a patch already there: the same patch, so nothing was flooded or recorded.</summary>
         AlreadyThere,
@@ -221,7 +220,7 @@ public class SearchArea
 
     /// <summary>
     /// Makes one of the patches the source, the place the team walks to, keeping everything the area has:
-    /// a serious thing moves a job's source to its spot without throwing anything away (GroupJob.MoveSourceTo).
+    /// the source moves to one of its spots without throwing anything away.
     /// The place must be one of Places, compared exactly (TryGetPatchAt finds it for a spot); anything else
     /// is the caller's bug and is refused with an error.
     /// </summary>

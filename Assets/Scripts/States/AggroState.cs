@@ -310,7 +310,7 @@ public class AggroState : EnemyStateBase
             // Where they guessed she went, so the search covers it as well as where she vanished. Null when the guess
             // is the vanish point itself (no heading, nothing ahead): there is nothing more to take in.
             Vector3? guess = !foundEmpty && Enemy.Awareness.TryGetGuess(out Vector3 guessed) && VelocityUtil.FlatDistance(guessed, known) > GuessMove ? guessed : (Vector3?)null;
-            // A spot with no way in would take everyone off the job for not reaching it, so the search
+            // A spot with no way in would end the search in a failed walk before it began, so the search
             // starts from the ground nearest it. Its area still takes in where she was.
             if (Enemy.Navigator.TryNearestReachable(known, out Vector3 reachable) && reachable != known)
             {

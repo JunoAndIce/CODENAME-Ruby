@@ -97,14 +97,14 @@ public class RoomSearch
     ///    behind a wall.
     /// Only 1 and 2 are kept, per place, so they flood once per place and not per step or per searcher: both are
     /// joined to the place, so anyone who can reach the place can reach them. 3 is worked out from their own reachable
-    /// ground, which another searcher's may not share, so it is theirs alone: `forTeam` is false and the caller keeps
+    /// ground, which another searcher's may not share, so it is theirs alone: `shared` is false and the caller keeps
     /// it for them (SearchingState), and the next searcher asks again.
     /// False, with `why` saying so, when none of those holds: nothing is kept, and the caller treats it as no way in.
     /// </summary>
-    public bool TryGetSearchStart(EnemyController who, Vector3 place, out Vector3 start, out bool forTeam, out string why)
+    public bool TryGetSearchStart(EnemyController who, Vector3 place, out Vector3 start, out bool shared, out string why)
     {
         why = null;
-        forTeam = true;
+        shared = true;
         if (_starts.TryGetValue(place, out start)) return true;
 
         GroundFound found = who.Navigator.FindGroundNear(place, Area.Ground, out start);
@@ -123,7 +123,7 @@ public class RoomSearch
         // would be sent to ground they can't reach, so it isn't kept for the others.
         if (found == GroundFound.Nearest)
         {
-            forTeam = false;
+            shared = false;
             DebugLog.Info($"The search place {place} has no way in that {who.name} can reach, on its side or otherwise, so they walk to the nearest ground in sight of it they can reach, {start} ({VelocityUtil.FlatDistance(place, start):0.#} m off), and spread out from there. It is theirs alone, not kept for the others.", who);
             return true;
         }

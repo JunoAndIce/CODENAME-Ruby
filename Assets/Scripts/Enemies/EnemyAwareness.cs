@@ -74,7 +74,7 @@ public class EnemyAwareness
         bool aggressive = _enemy.IsAggressive;
         if (aggressive && !_wasAggressive)
         {
-            string why = _enemy.Memory.HasSeenRed ? "they have seen Ruby" : _enemy.Memory.WasToldOfRed ? "they have been told of Ruby" : "they have been sent after her";
+            string why = _enemy.Memory.HasSeenRed ? "they have seen Ruby" : "they have been after her";
             string route = _enemy.HasAggressiveRoute ? "their Aggressive route" : _enemy.HasActiveRoute ? "their Safe route (they have no Aggressive one)" : "no route: they stay at their post, alert";
             DebugLog.Info($"{_enemy.name} is now aggressive: {why}. From here they patrol at {_enemy.AggressiveSpeedFactor:0.##}x ({_enemy.CurrentPatrolSpeed:0.##} m/s, from {_enemy.PatrolSpeed:0.##}) on {route}, looking around at each point.", _enemy);
         }

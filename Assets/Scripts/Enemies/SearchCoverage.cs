@@ -6,9 +6,9 @@ using UnityEngine;
 /// Any member seeing a point clears it for all of them, and each heads for the nearest point nobody else
 /// has claimed, so they spread out and go round behind things instead of pacing random spots. A point
 /// nobody can clear (no path there, or reached without being seen) is dropped with a warning, because the
-/// search only ends once every point is gone and one held for good would keep the team there for good. A
+/// search only ends once every point is gone and one held for good would keep its searchers there for good. A
 /// blocked walk only defers its point, until it has been blocked MaxBlocks times.
-/// Held by the job (GroupJob.Coverage), because the whole team shares it, and built the first time
+/// Held by the search's record (RoomSearch.Coverage), because every searcher on it shares it, and built the first time
 /// someone asks. The area has already flooded, so building this only copies its points, and when the area
 /// grows afterwards its new points are copied in (AddGround). A plain class
 /// that reads nothing but what it's given.
@@ -59,7 +59,7 @@ public class SearchCoverage
     }
 
     /// <summary>
-    /// The area has grown (GroupJob.GrowAt, or a merge keeping both areas): its new points join what is left
+    /// The area has grown (SearchArea.Absorb): its new points join what is left
     /// to clear, and Search Minimum Time starts over, so the search runs on until they are seen and the new
     /// ground gets its look. A point already unseen isn't added twice. Nothing new to clear restarts nothing.
     /// The points must be the area's own (they are added to it first); this only copies them.
@@ -76,10 +76,8 @@ public class SearchCoverage
     }
 
     /// <summary>
-    /// Search Minimum Time starts over from now, with nothing seen thrown away: the first member has reached a
-    /// new source a serious thing moved the job to (GroupJob.NoteArrived), and spreading out from it gets the
-    /// minimum's look as any source does. Without it a team whose area was all seen finished the moment the
-    /// first of them reached the body they had been called to.
+    /// Search Minimum Time starts over from now, with nothing seen thrown away: the search's source has moved
+    /// (SearchArea.MoveSourceTo), and spreading out from it gets the minimum's look as any source does.
     /// </summary>
     public void RestartMinimum() => StartedAt = Time.time;
 
