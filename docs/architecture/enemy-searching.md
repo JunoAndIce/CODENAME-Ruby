@@ -11,8 +11,13 @@ behaviour map) is in `enemy-ai.md`. The design is spec `docs/superpowers/specs/2
   small floor a team pooled onto one search cleared it long before the player could play round it, and everyone pulled
   in lost the clear role of the ones who had actually noticed something. Those who didn't notice stay where they are,
   which is what leaves room to sneak past a search.
-- From Idle or Patrol, `Investigate` is `BeginSearch` with the incident, every time. Already searching, it goes to
-  **Something new mid-search** below. Aggro, Rearm and the overridden states (Grabbed, Ragdoll, Dead) ignore it.
+- From Idle or Patrol, `Investigate` holds the incident for their own **Reaction Time** (Min to Max, 0.2 to 0.8 s,
+  rolled each time; `PendingReaction`), and `EnemyReactions.Tick` makes it `BeginSearch` when it runs out. Meanwhile
+  they carry on as they were. Without it, everyone who heard one gunshot started the search and its Notice beat on
+  the same frame. Something stronger sensed in the wait (serious over not, then a strictly higher priority) takes the
+  waiting one's place and is acted on when the first was due: hearing more never makes them slower. If a fight or the
+  chain has taken them by then, the reaction is dropped, logged. Already searching, it goes to
+  **Something new mid-search** below, at once. Aggro, Rearm and the overridden states (Grabbed, Ragdoll, Dead) ignore it.
 - **Problem or attack.** A SearchForProblem becomes a **SearchForAttack** when they know Ruby is about
   (`ShouldSearchForAttack`): they have seen her (`EnemyMemory.HasSeenRed`), or their own newest news of her is at most
   Attack Near Time (15 s) old and within Attack Near Radius (20 m) of the point, on the same floor (floors are

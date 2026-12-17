@@ -51,9 +51,9 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0f)] private float _drawTime = 0.5f;
     [Tooltip("Seconds they must stand still before each shot: a shot that comes due while they move stops them, gun up on her, until it has passed. Their fire then always comes from a planted enemy, a tell the player can read and step away from. One who has already stood that long (holding their band, on their spot, at cover) fires at once. 0 = they fire on the move.")]
     [SerializeField, Min(0f)] private float _plantTime = 0.25f;
-    [Tooltip("The least pause, in seconds, before they take up their fight's hold on where Ruby hid. Each officer rolls their own pause between Min and Max for every new hold, so a fight doesn't stop in lockstep. A hold ending (back to the hunt, or found empty and they search) is acted on at once, and firing at her when they see her is never delayed.")]
+    [Tooltip("The least pause, in seconds, before they act on something: before they take up their fight's hold on where Ruby hid, and before they start searching something they saw or heard. Each enemy rolls their own pause between Min and Max every time, so a squad doesn't move in lockstep; until it runs out they carry on as they were. A hold ending (back to the hunt, or found empty and they search) is acted on at once, and firing at her when they see her is never delayed.")]
     [SerializeField, Min(0f)] private float _reactionTimeMin = 0.2f;
-    [Tooltip("The longest pause, in seconds, before they take up their fight's hold (see Reaction Time Min). Until it runs out they carry on as they were.")]
+    [Tooltip("The longest pause, in seconds, before they act on something (see Reaction Time Min). Until it runs out they carry on as they were.")]
     [SerializeField, Min(0f)] private float _reactionTimeMax = 0.8f;
     [Tooltip("While they see Ruby, they call out her position this often, in seconds (and at once on first sight). Speech reaches others immediately; the shared pool takes longer.")]
     [SerializeField, Min(0.1f)] private float _speakInterval = 1f;
@@ -396,6 +396,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     private void Update()
     {
+        // Before the state, so a search that starts now runs its first step this frame.
+        Reactions.Tick();
         _state.Tick();
         _stateMark.Show((_state.Current as EnemyStateBase)?.Mark, transform.position, MarkColour());
         Awareness.Update();

@@ -11,6 +11,7 @@ using UnityEngine;
 public class EnemyReactions
 {
     private readonly EnemyController _enemy;
+    private readonly PendingReaction _pending = new();
 
     public EnemyReactions(EnemyController enemy)
     {
@@ -46,9 +47,34 @@ public class EnemyReactions
 
         if (_enemy.CurrentState is SearchingState) return WhileSearching(incident);
 
+        // Each waits their own Reaction Time, carrying on as they were (Tick), so a squad that heard one sound doesn't
+        // turn to it on one frame.
+        bool waiting = _pending.IsWaiting;
+        float pause = Random.Range(_enemy.ReactionTimeMin, _enemy.ReactionTimeMax);
+        if (_pending.Offer(incident, IsSerious(incident), Time.time, pause))
+            DebugLog.Info(waiting
+                ? $"{_enemy.name} will react to {incident} instead, priority {incident.Priority}: it outranks what they were about to react to, and comes as soon ({_pending.DueAt - Time.time:0.##}s)."
+                : $"{_enemy.name} notices {incident}, priority {incident.Priority}: they react in {pause:0.##}s (Reaction Time), carrying on meanwhile.", _enemy);
+        else
+            DebugLog.Info($"{_enemy.name} also notices {incident}, priority {incident.Priority}: they are about to react to {_pending.Incident} (priority {_pending.Incident.Priority}), which it doesn't outrank.", _enemy);
+        return true;
+    }
+
+    /// <summary>
+    /// Every frame, before the state: a reaction whose Reaction Time has run out starts their search, if they are still
+    /// where a search starts from (Idle or Patrol, able to act). Anything that took them elsewhere in the wait (a fight,
+    /// the chain) has already decided for them, and the reaction is dropped with a line saying so.
+    /// </summary>
+    public void Tick()
+    {
+        if (!_pending.TryTakeDue(Time.time, out Incident incident)) return;
+        if (_enemy.IsOverridden || _enemy.CurrentState is not (IdleState or PatrolState))
+        {
+            DebugLog.Info($"{_enemy.name} drops their reaction to {incident}: they are in {_enemy.CurrentState?.GetType().Name} by now.", _enemy);
+            return;
+        }
         _enemy.BeginSearch(new SearchRequest(incident), $"checks {incident.Reason} at {incident.Point}");
         DebugLog.Info($"{_enemy.name} starts a search at {incident.Point}: {incident.Reason} at priority {incident.Priority}.", _enemy);
-        return true;
     }
 
     // Something new while they search (spec "Something new mid-search"). Their own count takes it first, whatever it is:
