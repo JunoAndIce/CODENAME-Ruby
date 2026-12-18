@@ -30,42 +30,52 @@ public sealed class TetherRig : IDisposable
     /// <summary>
     /// Ruby at the origin and a 1 m box of `hostKg` `distance` metres along +x, hooked on its top with a rope of
     /// `length` (its distance when not given). With `staticNode` the node stands alone at that point, on no body.
+    /// `prepareHost` adds to the host before its node binds, so a component it adds (an IGrabbable) is found.
     /// </summary>
     public TetherRig(float hostKg, float distance, float? length = null, bool staticNode = false,
-                     float minChainLength = 1f, float maxChainLength = 9f)
+                     float minChainLength = 1f, float maxChainLength = 9f, Action<GameObject> prepareHost = null)
     {
         _simulationMode = Physics.simulationMode;
         Physics.simulationMode = SimulationMode.Script;
-
-        _rubyObject = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        _rubyObject.name = "Rig Ruby";
-        _rubyObject.transform.position = Origin;
-        _rubyObject.transform.localScale = new Vector3(0.7f, 1f, 0.7f);
-        Ruby = _rubyObject.AddComponent<Rigidbody>();
-        Ruby.mass = RubyKg;
-        Ruby.useGravity = false;
-        Ruby.constraints = RigidbodyConstraints.FreezeRotation;
-
-        Vector3 at = Origin + Vector3.right * distance;
-        if (staticNode)
+        // A setup that throws never reaches Dispose: left in Script mode, physics stops stepping in Play.
+        try
         {
-            _hostObject = new GameObject("Rig static node");
-            _hostObject.transform.position = at;
-        }
-        else
-        {
-            _hostObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            _hostObject.name = "Rig host";
-            _hostObject.transform.position = at;
-            Host = _hostObject.AddComponent<Rigidbody>();
-            Host.mass = hostKg;
-            Host.useGravity = false;
-        }
-        Node = _hostObject.AddComponent<GrappleNode>();
-        Node.Bind();
-        Physics.SyncTransforms();
+            _rubyObject = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            _rubyObject.name = "Rig Ruby";
+            _rubyObject.transform.position = Origin;
+            _rubyObject.transform.localScale = new Vector3(0.7f, 1f, 0.7f);
+            Ruby = _rubyObject.AddComponent<Rigidbody>();
+            Ruby.mass = RubyKg;
+            Ruby.useGravity = false;
+            Ruby.constraints = RigidbodyConstraints.FreezeRotation;
 
-        Tether = new Tether(Ruby, Node, length ?? distance, minChainLength, maxChainLength, Spin);
+            Vector3 at = Origin + Vector3.right * distance;
+            if (staticNode)
+            {
+                _hostObject = new GameObject("Rig static node");
+                _hostObject.transform.position = at;
+            }
+            else
+            {
+                _hostObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                _hostObject.name = "Rig host";
+                _hostObject.transform.position = at;
+                Host = _hostObject.AddComponent<Rigidbody>();
+                Host.mass = hostKg;
+                Host.useGravity = false;
+            }
+            prepareHost?.Invoke(_hostObject);
+            Node = _hostObject.AddComponent<GrappleNode>();
+            Node.Bind();
+            Physics.SyncTransforms();
+
+            Tether = new Tether(Ruby, Node, length ?? distance, minChainLength, maxChainLength, Spin);
+        }
+        catch
+        {
+            Release();
+            throw;
+        }
     }
 
     /// <summary>Moves Ruby by `offset` at once, as a teleport or a shove would.</summary>
@@ -101,6 +111,11 @@ public sealed class TetherRig : IDisposable
     public void Dispose()
     {
         Tether.Dispose();
+        Release();
+    }
+
+    private void Release()
+    {
         if (_hostObject != null) Object.DestroyImmediate(_hostObject);
         if (_rubyObject != null) Object.DestroyImmediate(_rubyObject);
         Physics.simulationMode = _simulationMode;
