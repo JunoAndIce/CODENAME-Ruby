@@ -117,7 +117,9 @@ public sealed class Tether : IDisposable
 
         if (_hasHost)
         {
-            DragFraction = PushLimit.Share(_host.mass, player.mass);
+            // Weighed whole: a downed or dead enemy's capsule carries a sliver of their weight while their bones carry
+            // the rest, and the grab that hangs them back on it comes after this.
+            DragFraction = PushLimit.Share(Weight.MassOf(_host), player.mass);
             // A host hauled at the servo cap would tunnel through thin walls under discrete detection.
             _hostCollisionMode = _host.collisionDetectionMode;
             _host.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;

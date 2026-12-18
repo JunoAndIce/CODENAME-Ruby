@@ -74,7 +74,9 @@ max(0, (limit − path length) / dt  +  dragFraction × her outward walking spee
 ```
 
 where the limit is the length when held and Max Chain Length when loose, and `dragFraction = PushLimit.Share(host kg,
-her kg)`, the walking push rule (0 for static world). With slack she walks freely; at the limit she drags the host at
+her kg)`, the walking push rule (0 for static world). The host is weighed whole (`Weight.MassOf`), not by its
+Rigidbody: a downed or dead enemy's capsule carries 2% of their weight until the grab hangs them on it, and weighed by
+it the chain dragged them as if they weighed under a kilo. With slack she walks freely; at the limit she drags the host at
 her drag fraction and the servo pulls it after her. A host that can't follow (fixed, wedged, as heavy as her) leaves
 the rope stretched, the negative slack eats the drag, and she stops within centimetres, with no separate "stuck" test.
 The sideways part of her walk is untouched, so she circles at full speed.
