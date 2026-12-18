@@ -268,6 +268,7 @@ public class EnemyHold
         Order was = _acted;
         HidingPocket left = _pocket;
         _acted = wanted;
+        if (was == Order.Hold && wanted == Order.Hunt) _enemy.Movement.BreakIntoRun();
         _pocket = wanted == Order.Hunt ? null : fightPocket;
         _pending = false;
         // Where they stood for the hold they have just let go of or replaced: its claim goes now.

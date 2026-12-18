@@ -192,7 +192,7 @@ MonoBehaviour:
   _muzzle: {fileID: 3412596131734603948}
   _damage: 30
   _knockback: 200
-  _bulletSpeed: 15
+  _bulletSpeed: 24
   _fireCooldown: 0.6
   _magazineSize: 6
   _reloadTime: 2

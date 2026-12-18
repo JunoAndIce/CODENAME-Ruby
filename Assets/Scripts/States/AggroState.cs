@@ -39,6 +39,7 @@ public class AggroState : EnemyStateBase
     // Their firing spot (see FiringSpots). The claim lives in the fight; this is their own side of it, and when they pick again.
     private readonly HeldSpot _spot = new();
     private readonly PickCadence _picks = new();
+    private bool _runningHerDown;   // she is fleeing them: no spot, they chase on the move (FiringSpots.IsFleeing)
 
     // Looking round where they guessed she went (HuntGuess).
     private bool _looking;
@@ -225,6 +226,7 @@ public class AggroState : EnemyStateBase
         _stoodFor = 0f;
         _spot.Clear();
         _picks.Reset(ask: false);
+        _runningHerDown = false;
         _looking = false;
         _arrivedClear = false;
         _heading = Vector3.zero;
@@ -494,8 +496,9 @@ public class AggroState : EnemyStateBase
             _picks.Failed(_spot.Spot);
             _spot.Release(Enemy);
         }
+        RunHerDown(armed, her);
         // True while they have a spot, walking to it or standing on it: the spot decides their move, not the band.
-        bool spotDecides = move != Move.BackAway && armed && Enemy.Fight != null && MoveToSpot(inSight, her);
+        bool spotDecides = move != Move.BackAway && !_runningHerDown && armed && Enemy.Fight != null && MoveToSpot(inSight, her);
         switch (spotDecides ? Move.None : move)
         {
             case Move.None:
@@ -825,6 +828,34 @@ public class AggroState : EnemyStateBase
 
     private void ReleaseSpot() => _spot.Release(Enemy);
 
+    // While she runs from them they drop their spot and chase, the band closing them in and the gun firing on the move:
+    // a spot is picked round where she is, so it fell behind her and they stood on it watching her go. In the grace
+    // this reads the velocity she was last seen at, so they keep after where she was heading. Once she stops running a
+    // spot is picked at once, as for any spot that stopped making sense.
+    private void RunHerDown(bool armed, Vector3 her)
+    {
+        // Unarmed they chase anyway and hold no spot: nothing to switch, nothing to say.
+        if (!armed)
+        {
+            _runningHerDown = false;
+            return;
+        }
+        bool fleeing = FiringSpots.IsFleeing(Enemy.transform.position, her, Enemy.Awareness.LastSeenVelocity, Enemy.FleeSpeed);
+        if (fleeing == _runningHerDown) return;
+        _runningHerDown = fleeing;
+        float opening = Vector3.Dot(VelocityUtil.Flatten(Enemy.Awareness.LastSeenVelocity), VelocityUtil.Flatten(her - Enemy.transform.position).normalized);
+        if (fleeing)
+        {
+            ReleaseSpot();
+            DebugLog.Info($"{Enemy.name} sees Ruby running from them ({opening:0.#} m/s away, Flee Speed {Enemy.FleeSpeed:0.#}): they drop their firing spot and run her down.", Enemy);
+        }
+        else
+        {
+            _picks.Ask();
+            DebugLog.Info($"{Enemy.name} sees Ruby stop running from them ({opening:0.#} m/s away): they take a firing spot again.", Enemy);
+        }
+    }
+
     private enum Move { None, Chase, Hold, BackAway }
 
     // Called in sight or in the grace only. Unarmed, or out of the gun's band, they close in; armed and in it, the
@@ -912,7 +943,7 @@ public class AggroState : EnemyStateBase
         if (!Firing) return false;
 
         Enemy.Arms.AimAt(player);
-        if (Planted) Enemy.Arms.TryFireAt(player);
+        if (Planted && Enemy.Arms.TryFireAt(player)) Enemy.Movement.SteadyForShot();
         return true;
     }
 

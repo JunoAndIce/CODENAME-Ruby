@@ -23,6 +23,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0f)] private float _speedUpTime = 0.25f;
     [Tooltip("Seconds from full Chase Speed to standing: their braking, the same at every speed. Walking to a point they brake into it and stop on it; stopping anywhere else (to fire, a beat, a call) they slide this long. 0 is instant.")]
     [SerializeField, Min(0f)] private float _slowDownTime = 0.2f;
+    [Tooltip("Seconds from standing to full Chase Speed while they break out of a hold, having seen Ruby again: slower than Speed Up Time, so going from the hold's creep to a chase reads as breaking into a run, not a snap. Lasts this long from the hold's end. 0 uses Speed Up Time.")]
+    [SerializeField, Min(0f)] private float _breakIntoRunTime = 0.6f;
     [Tooltip("The room they keep round other enemies, in metres from centre to centre. Walking any path they curve away from anyone inside this, harder the closer they are, and they don't choose a roaming or wandering spot inside it. Capsules touch at about 0.7 m, so below that it does nothing. 0 turns it off.")]
     [SerializeField, Min(0f)] private float _personalSpace = 1.5f;
     [Tooltip("Seconds without getting closer before a patrol move counts as blocked (another enemy on the spot, a prop, a jammed doorway).")]
@@ -51,6 +53,10 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField, Min(0f)] private float _drawTime = 0.5f;
     [Tooltip("Seconds they must stand still before each shot: a shot that comes due while they move stops them, gun up on her, until it has passed. Their fire then always comes from a planted enemy, a tell the player can read and step away from. One who has already stood that long (holding their band, on their spot, at cover) fires at once. 0 = they fire on the move.")]
     [SerializeField, Min(0f)] private float _plantTime = 0.25f;
+    [Tooltip("The share of their speed they keep for Shot Slow Time after each shot at Ruby, steadying the gun as they run: Ruby gains ground every time they fire, so a long chase can open up. 1 = no slowdown.")]
+    [SerializeField, Range(0.1f, 1f)] private float _shotSlowFactor = 0.7f;
+    [Tooltip("Seconds each shot at Ruby slows them to Shot Slow Factor. Reaching it and leaving it go through Speed Up and Slow Down Time, so it never snaps. 0 = no slowdown.")]
+    [SerializeField, Min(0f)] private float _shotSlowTime = 0.25f;
     [Tooltip("The least pause, in seconds, before they act on something: before they take up their fight's hold on where Ruby hid, and before they start searching something they saw or heard. Each enemy rolls their own pause between Min and Max every time, so a squad doesn't move in lockstep; until it runs out they carry on as they were. A hold ending (back to the hunt, or found empty and they search) is acted on at once, and firing at her when they see her is never delayed.")]
     [SerializeField, Min(0f)] private float _reactionTimeMin = 0.2f;
     [Tooltip("The longest pause, in seconds, before they act on something (see Reaction Time Min). Until it runs out they carry on as they were.")]
@@ -62,6 +68,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     [Tooltip("The least distance between two fighters' firing spots, in metres, measured flat. Each armed enemy in a fight claims a spot of their own round Ruby and nobody else takes one this close to it. Also how far past their band Ruby moves before they pick again (half of it).")]
     [FormerlySerializedAs("_squadSpacing")] [SerializeField, Min(0.5f)] private float _spotSpacing = 2f;
+    [Tooltip("How fast Ruby must be opening the gap on them, in m/s, before they stop taking firing spots and run her down, firing on the move. Only her speed straight away from them counts: circling or closing in is a fight, and they take spots for that. Below her running speed, or a spot picked round where she was is left behind as she runs.")]
+    [SerializeField, Min(0.1f)] private float _fleeSpeed = 4f;
     [Tooltip("How fast they move while they hold the place Ruby went down, as a share of Patrol Speed: closing in on it, and the lead's walk to check it. Slow, gun up on it, so she sees them coming. 1 is Patrol Speed itself.")]
     [SerializeField, Range(0.1f, 1f)] private float _coverMoveFactor = 0.6f;
 
@@ -230,6 +238,10 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     // In m/s²: from the times at Chase Speed, so the rate is one for every speed. A time of 0 is instant.
     internal float Acceleration => _speedUpTime > 0f ? _chaseSpeed / _speedUpTime : float.PositiveInfinity;
     internal float Deceleration => _slowDownTime > 0f ? _chaseSpeed / _slowDownTime : float.PositiveInfinity;
+    internal float BreakIntoRunTime => _breakIntoRunTime;
+    internal float ShotSlowFactor => _shotSlowFactor;
+    internal float ShotSlowTime => _shotSlowTime;
+    internal float BreakIntoRunAcceleration => _breakIntoRunTime > 0f ? _chaseSpeed / _breakIntoRunTime : Acceleration;
     internal float LookSweepAngle => _lookSweepAngle;
     internal float LookSweepPeriod => _lookSweepPeriod;
 
@@ -553,6 +565,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     public Fight Fight { get; internal set; }
 
     public float SpotSpacing => _spotSpacing;
+    public float FleeSpeed => _fleeSpeed;
     public float CoverMoveFactor => _coverMoveFactor;
 
     /// <summary>

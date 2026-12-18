@@ -136,6 +136,21 @@ public static class FiringSpots
     /// </summary>
     public static bool InKeepBand(float ring, float near, float far, float slack) => ring >= near && ring <= far + slack;
 
+    /// <summary>
+    /// Whether Ruby is running from them: opening the gap at fleeSpeed or faster, flat. A spot is picked round where she
+    /// is, so while she runs it falls behind her, and walking to it and standing there let her open the gap past their
+    /// sight. Only the speed straight away counts: circling them or closing in is a fight, which spots are for.
+    /// </summary>
+    public static bool IsFleeing(Vector3 them, Vector3 her, Vector3 herVelocity, float fleeSpeed)
+    {
+        Vector3 away = her - them;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.0001f) return false;
+        Vector3 velocity = herVelocity;
+        velocity.y = 0f;
+        return Vector3.Dot(velocity, away.normalized) >= fleeSpeed;
+    }
+
     /// <summary>Whether a straight line at eye height from a spot to the target crosses nothing solid but characters: the rule sight uses.</summary>
     public static bool HasClearShot(EnemyController who, Vector3 spot, Vector3 target)
     {

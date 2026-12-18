@@ -48,6 +48,10 @@ public class EnemyMovement
     // keeps only the speed that lies along it, so turning back on themselves starts from standing.
     private Vector3 _moveVelocity;
     private float _lastRampStep = float.NegativeInfinity;
+    // Breaking out of a hold they speed up at Break Into Run Time's gentler rate until this time: from the hold's creep
+    // to a chase at Speed Up Time's rate was a snap, several times their speed in a fraction of a second.
+    private float _breakIntoRunUntil = float.NegativeInfinity;
+    private float _steadyUntil = float.NegativeInfinity;   // a shot's slowdown runs until here (SteadyForShot)
 
     public EnemyMovement(EnemyController enemy, CapsuleCollider capsule)
     {
@@ -79,6 +83,22 @@ public class EnemyMovement
     /// <summary>The speed of the last move it was told to make, 0 once stopped: how fast it's trying to go.</summary>
     public float IntendedSpeed { get; private set; }
 
+    /// <summary>
+    /// A hold they were creeping in has ended and they hunt again: for Break Into Run Time they speed up at its gentler
+    /// rate, so the step from the creep to a chase reads as breaking into a run.
+    /// </summary>
+    public void BreakIntoRun() => _breakIntoRunUntil = Time.fixedTime + _enemy.BreakIntoRunTime;
+
+    /// <summary>
+    /// They fired: for Shot Slow Time every move goes at Shot Slow Factor of its speed, steadying the gun on the run.
+    /// Ruby gains ground on each shot, so a chaser who keeps firing loses touch and one who holds fire keeps up.
+    /// </summary>
+    public void SteadyForShot() => _steadyUntil = Time.fixedTime + _enemy.ShotSlowTime;
+
+    /// <summary>The speed a move asked for, slowed by the factor while a shot's steady runs (until steadyUntil).</summary>
+    public static float SteadiedSpeed(float speed, float now, float steadyUntil, float factor) =>
+        now < steadyUntil ? speed * factor : speed;
+
     /// <summary>The speed their legs are driving at, ramped (Acceleration, Deceleration): above 0 through a slide to a stop.</summary>
     public float Speed => _moveVelocity.magnitude;
 
@@ -97,8 +117,12 @@ public class EnemyMovement
     private void Drive(Vector3 heading, float speed)
     {
         float step = RampStep();
+        // Through the ramp like any change of speed: Slow Down Time into the steady and Speed Up Time out of it, no snap.
+        speed = SteadiedSpeed(speed, Time.fixedTime, _steadyUntil, _enemy.ShotSlowFactor);
         float carried = Mathf.Max(0f, Vector3.Dot(_moveVelocity, heading));
-        float rate = speed >= carried ? _enemy.Acceleration : _enemy.Deceleration;
+        float rate = speed < carried ? _enemy.Deceleration
+            : Time.fixedTime < _breakIntoRunUntil ? _enemy.BreakIntoRunAcceleration
+            : _enemy.Acceleration;
         _moveVelocity = heading * Mathf.MoveTowards(carried, speed, Change(rate, step));
         VelocityUtil.SetFlatVelocity(_enemy.Body, PushLimit.Limit(_capsule, _moveVelocity, _propStopsThem));
     }

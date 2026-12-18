@@ -131,7 +131,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3843596274935931329}
   serializedVersion: 5
-  m_Mass: 50
+  m_Mass: 40
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -162,8 +162,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c831a698db3d6ff49af932a190f63372, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyController
-  _chaseSpeed: 15
-  _huntSpeedFactor: 0.6
+  _chaseSpeed: 10.5
+  _huntSpeedFactor: 0.85
   _patrolSpeed: 4
   _aggressiveSpeedFactor: 0.62
   _searchSpeed: 3
@@ -171,40 +171,33 @@ MonoBehaviour:
   _turnSpeed: 720
   _speedUpTime: 0.25
   _slowDownTime: 0.2
+  _breakIntoRunTime: 0.6
   _personalSpace: 2
   _stuckTime: 1
-  _viewRange: 20
+  _viewRange: 15
   _viewAngle: 135
   _closeRadius: 2.5
   _motionRadius: 10
   _eyeHeight: 0.68
   _draggedDistance: 1
-  _loseSightTime: 1.5
+  _loseSightTime: 2
   _drawTime: 0.5
   _plantTime: 0
   _reactionTimeMin: 0.2
   _reactionTimeMax: 0.8
   _speakInterval: 2
   _guessDistance: 10
-  _spotSpacing: 2
+  _spotSpacing: 1
   _coverMoveFactor: 0.6
-  _peekStep: 1
-  _discipline: 1
-  _randomDiscipline: 0
-  _coverPatience: 8
-  _pinTime: 5
-  _peekDelay: 0.5
   _attackNearRadius: 20
   _attackNearTime: 15
-  _sentToLookThreshold: 3
-  _searchDuration: 15
   _searchReach: 3
   _searchTravelLimit: 30
   _walkSweepAngle: 45
-  _followDistance: 5
   _lookTime: 2
   _standDownTime: 1
   _noticeTime: 0.81
+  _confusedTime: 1
   _lookSweepAngle: 30
   _lookSweepPeriod: 2
   _distractionTime: 1.5
@@ -1803,10 +1796,6 @@ PrefabInstance:
     - target: {fileID: 4006947282758649360, guid: f354aaa5e5c53cb468fedd23750d8068, type: 3}
       propertyPath: m_Name
       value: Pistol
-      objectReference: {fileID: 0}
-    - target: {fileID: 4300750697352280589, guid: f354aaa5e5c53cb468fedd23750d8068, type: 3}
-      propertyPath: _bulletSpeed
-      value: 33
       objectReference: {fileID: 0}
     - target: {fileID: 6551856979550653786, guid: f354aaa5e5c53cb468fedd23750d8068, type: 3}
       propertyPath: m_LocalScale.x

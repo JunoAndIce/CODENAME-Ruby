@@ -121,7 +121,10 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   until they are planted, and then the band and the spot take over again. So a chasing officer runs, stops, fires and
   runs on, and the stop is the tell the player reads. One already standing (holding the band, on their spot) fires
   at once, and the draw counts as standing. Holding a pocket, EnemyHold owns their feet, so nothing stops them there:
-  they fire at her, never at the pocket, once they have stood Plant Time. Plant Time 0 fires on the move, and the officer prefab sets 0, so the stop is a lever kept for tuning rather than how officers play now. **Contact is seeing her** by fighting sight (`EnemyVision.InContactWithPlayer`,
+  they fire at her, never at the pocket, once they have stood Plant Time. Plant Time 0 fires on the move, and the officer prefab sets 0, so the stop is a lever kept for tuning rather than how officers play now.
+  Each shot at her instead slows every move they make to Shot Slow Factor for Shot Slow Time (`EnemyMovement.SteadyForShot`,
+  through the ramp like any change of speed, so it never snaps): with Ruby barely faster than their chase, it is what lets
+  her open a gap on a chaser who keeps firing. **Contact is seeing her** by fighting sight (`EnemyVision.InContactWithPlayer`,
   above); there is no separate give-up radius. One used to make two rules of one idea: sight past it still taught them
   where she was but counted as no contact. View Range is the one limit now, and both contact and tracking use it. The
   "lost sight" log names why: blocked, too far, out of view, out of their cone while holding the place she hid, or
@@ -156,7 +159,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     logged the same way. The plan's heading route is the same pick (`FightBoard.PlanEyes`), so the two can't disagree.
     Cached against the fact: collecting a flood walks the whole grid, so it runs once per new fact, never per frame.
     No heading (under 0.5 m/s, or a sound), no grid, or nothing reachable ahead guesses the fact's own spot, each
-    logged. Guess Distance is a field and not her speed times the timer: she runs 15 m/s, which put the guess 60 m
+    logged. Guess Distance is a field and not her speed times the timer: she ran 15 m/s then, which put the guess 60 m
     off. Selected in Play, an enemy draws the vanish point, her heading and the guess.
   - **Covering the ways out** (`HuntPlan`, `HuntAssigner`, `FightBoard.PlanHunt`; spec
     `docs/specs/2026-11-20-covering-the-ways-out.md`). Everyone told the same thing used to walk to the same guess,
@@ -357,7 +360,14 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   alone for 3 s); never sooner than 0.25 s after the last pick. The cadence and the avoid are `PickCadence`, and their side
   of the spot (within 0.5 m counts as there, shoved 1 m off they walk back) is `HeldSpot`: EnemyHold uses `HeldSpot` round
   a pocket, so a spot round Ruby and one round a pocket follow one set of rules. A blocked shot no longer re-picks: losing the shot is the glimpse grace, which holds the spot, and past it they hold none. While Ruby runs, her spot leaves their band often, so
-  re-picks then come about every 0.25 s rather than every second: bounded, and each costs an A\* re-plan. Backing away inside Min Distance is as
+  re-picks then come about every 0.25 s rather than every second: bounded, and each costs an A\* re-plan.
+  **While she runs from them they take no spot** (`AggroState.RunHerDown`, the rule `FiringSpots.IsFleeing`): when
+  the velocity they last saw her at opens the gap on them at Flee Speed or faster (on `EnemyController`; only her
+  speed straight away counts, so circling them or closing in is still a fight), they drop their spot and run her
+  down, the band closing them in and the gun firing on the move. A spot is picked round where she is, so while she
+  ran it fell behind her: they walked back to it (from close behind her to the band's middle) and stood there while
+  she opened the gap past their sight. Once she stops running they ask for a spot at once. Both turns are logged.
+  Backing away inside Min Distance is as
   before, and cornered they stand and fight. With no spot they keep the band behaviour, with a log line
   once per fight. Claims go when they leave Aggro (`AggroState.Exit`), loses their gun or knows nothing of
   her, and the board's prune is the guarantee that a claim never outlives its member. Selected, they draw
@@ -528,7 +538,8 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
       near the pocket, whatever the ground she stands on, a check under way ending with it (`Fight.ClearPocket`): the fight is back in Aggro with
       firing spots and the hunt. Her ducking out of sight again decides a new hold from that sighting (`DecidePocket`, as above), from closer in.
       So when she peeks and one holder sees her, holders who can't see her may break from the slow close-in into a Chase Speed
-      converge on her for under a second, then slow again once she ducks and the new hold is taken up (play-test case 8 watches for it). This replaced telling a
+      converge on her for under a second (each leaving the hold speeds up over Break Into Run Time, `EnemyMovement.BreakIntoRun`,
+      gentler than Speed Up Time: from the creep to a chase at the usual rate was a snap the user called jarring), then slow again once she ducks and the new hold is taken up (play-test case 8 watches for it). This replaced telling a
       peek from leaving by where she was seen: a peek kept the holders watching a crate while she shot the one who saw her. A pocket made
       from a sighting is never rebuilt from the same one once dropped (`Fight.NotePocketDecided`).
     - **Found empty.** See above: the squad's eyes cover all the ground, and everyone searches.

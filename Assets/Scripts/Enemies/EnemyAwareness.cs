@@ -134,6 +134,8 @@ public class EnemyAwareness
 
     /// <summary>Where they last actually saw her. Read in the glimpse grace, which only follows a sighting.</summary>
     public Vector3 LastSeenPosition => _lastSeenFact.Position;
+    /// <summary>Her flat velocity as they last saw her, read over the sighting's heading window: zero on a first glimpse.</summary>
+    public Vector3 LastSeenVelocity => _lastSeenFact.Velocity;
 
     /// <summary>The last guess worked out (TryGetGuess), for the gizmos: reading these never floods.</summary>
     public bool HasGuess { get; private set; }
