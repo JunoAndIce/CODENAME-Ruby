@@ -200,6 +200,11 @@ behaviour map) is in `enemy-ai.md`. The design is spec `docs/superpowers/specs/2
 - The lead is the current checker, when they are still a holder in Aggro whose check hasn't failed; else the board picks
   one the way it picks a checker (`TryPickChecker`: the shortest walk), logged. **No one can be picked** (nobody can
   reach the spot, everyone barred or still pausing) warns, and everyone searches from where they stand.
+- **A lead knocked out before setting off is replaced** (`FightBoard.HandOnEmptyPocketLead`, the rule
+  `HoldRules.HandsOnEmptyPocketLead`). Each holder leaves on their own pause, and those who have gone were told someone
+  else goes, so a lead grabbed, downed, killed or destroyed while still pausing would have left nobody to walk there.
+  When the fight drops them (`Prune`), the next nearest still holding it goes instead, logged; with none left it warns.
+  A lead who left to search keeps the walk, and is never replaced for what happens to them after.
 - The lead's request is a lost fight's in every way but one: it is marked `ChecksSpot`, so they walk all the way to the
   check spot (`EnemyHold.TryGetCheckSpot`, else the pocket's spot) and play the Confused beat there, even standing on it
   already. The spot is read before `Hold.Reset()` in `AggroState.Exit` and travels in the request, since the reset clears

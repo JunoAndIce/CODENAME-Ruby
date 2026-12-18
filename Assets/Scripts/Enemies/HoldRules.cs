@@ -77,4 +77,13 @@ public static class HoldRules
         if (leadAtSpot) return CheckEnd.Looked;
         return CheckEnd.Running;
     }
+
+    /// <summary>
+    /// Whether a member dropped from the fight takes the walk to where she went down with them, so it goes to another
+    /// holder: the pocket was found empty, they were the one sent, and they left grabbed, down, dead or destroyed rather
+    /// than to search. Each holder leaves on their own pause, and the rest were told someone else goes, so with no
+    /// hand-on nobody would.
+    /// </summary>
+    public static bool HandsOnEmptyPocketLead(bool foundEmpty, bool wasLead, bool destroyed, bool overridden) =>
+        foundEmpty && wasLead && (destroyed || overridden);
 }

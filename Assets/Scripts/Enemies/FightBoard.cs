@@ -761,10 +761,30 @@ public class FightBoard
             // destroyed). A destroyed key is still the same dictionary key.
             fight.Release(member);
             fight.ReleaseSlot(member);
+            HandOnEmptyPocketLead(fight, member);
             if (member == null) continue;   // destroyed: nothing more to clear
             member.Fight = null;
             DebugLog.Info($"{member.name} leaves {fight}.", _intel);
         }
+    }
+
+    // After they are off the member list, so the next lead is picked from those still holding it.
+    private void HandOnEmptyPocketLead(Fight fight, EnemyController gone)
+    {
+        // Not Unity's null: a destroyed lead is still the one who was sent.
+        bool destroyed = gone == null;
+        if (!HoldRules.HandsOnEmptyPocketLead(fight.PocketFoundEmpty, ReferenceEquals(gone, fight.EmptyPocketLead), destroyed, !destroyed && gone.IsOverridden))
+            return;
+        string who = destroyed ? "a lead since destroyed" : gone.name;
+        HidingPocket pocket = fight.Pocket;
+        if (pocket != null && TryPickChecker(fight, pocket, out EnemyController next))
+        {
+            DebugLog.Info($"{fight}: {who} was sent to where Ruby went down, {pocket.Fact.Position}, but is out of the fight before setting off (grabbed, down or dead): {next.name}, the holder with the next shortest walk, goes instead.", _intel);
+            fight.MarkPocketEmpty(next);
+            return;
+        }
+        Debug.LogWarning($"{fight}: {who} was sent to where Ruby went down{(pocket != null ? $", {pocket.Fact.Position}," : "")} but is out of the fight before setting off (grabbed, down or dead), and no holder is left who can walk there: nobody goes to look, and those still holding it search from where they stand.", _intel);
+        fight.MarkPocketEmpty(null);
     }
 
     /// <summary>Whether anyone in the fight other than them has Ruby in contact (in sight, at any distance). Contact is cached per frame, so this is cheap to ask.</summary>

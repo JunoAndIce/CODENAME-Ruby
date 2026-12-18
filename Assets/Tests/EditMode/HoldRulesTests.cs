@@ -25,6 +25,18 @@ public class HoldRulesTests
     [Test] public void OtherwiseTheCheckRuns() =>
         Assert.AreEqual(HoldRules.CheckEnd.Running, HoldRules.JudgeCheck(false, true, false, false));
 
+    // The one sent to where she went down, once the pocket is found empty, dropped from the fight before setting off.
+    [Test] public void AGrabbedLeadIsHandedOn() =>
+        Assert.IsTrue(HoldRules.HandsOnEmptyPocketLead(foundEmpty: true, wasLead: true, destroyed: false, overridden: true));
+    [Test] public void ADestroyedLeadIsHandedOn() =>
+        Assert.IsTrue(HoldRules.HandsOnEmptyPocketLead(foundEmpty: true, wasLead: true, destroyed: true, overridden: false));
+    [Test] public void ALeadWhoLeftToSearchKeepsTheWalk() =>
+        Assert.IsFalse(HoldRules.HandsOnEmptyPocketLead(foundEmpty: true, wasLead: true, destroyed: false, overridden: false));
+    [Test] public void AnyoneElseLeavingHandsNothingOn() =>
+        Assert.IsFalse(HoldRules.HandsOnEmptyPocketLead(foundEmpty: true, wasLead: false, destroyed: false, overridden: true));
+    [Test] public void BeforeThePocketIsFoundEmptyThereIsNoWalkToHandOn() =>
+        Assert.IsFalse(HoldRules.HandsOnEmptyPocketLead(foundEmpty: false, wasLead: true, destroyed: false, overridden: true));
+
     [Test] public void NoiseWithinReachIsNear() =>
         Assert.IsTrue(HoldRules.NoiseNearPocket(new Vector3(2, 0, 0), Vector3.zero, 3f, null, null));
     [Test] public void NoiseInTheSameRoomIsNearPastReach()
