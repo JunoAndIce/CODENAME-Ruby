@@ -690,7 +690,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
         RearmState => Movement.IntendedSpeed > 0f ? AnimStance.Run : AnimStance.Rest,
         GrabbedState => AnimStance.Restrained,
         RagdollState => Ragdoll.Standing ? AnimStance.GettingUp : AnimStance.Frozen,
-        // Tied upright on the chain, a corpse is restrained like the living; off it, it keeps its pose.
+        // On the chain, alive or dead, the body hangs limp with the Animator off, so Restrained shows nothing; off it, a corpse keeps its pose.
         DeadState => IsHeld ? AnimStance.Restrained : AnimStance.Frozen,
         IdleState => Idle.Practising ? AnimStance.Aim : AnimStance.Rest,
         _ => AnimStance.Rest,

@@ -43,7 +43,7 @@ public class DeadState : EnemyStateBase
         _body = Body.AtRest;
     }
 
-    /// <summary>The chain has it: stood up, tied upright in one piece, for the rope to move.</summary>
+    /// <summary>The chain has it: hung limp from its capsule, which the rope moves.</summary>
     public void Grab()
     {
         Enemy.RagdollBody.Hold();

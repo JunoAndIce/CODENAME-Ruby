@@ -18,7 +18,9 @@ Ruby ragdolls on her own rig, and officers' bullets knock her back, built to
 `docs/plans/2026-10-12-ruby-ragdoll.md`. Officers wear Kevin Iglesias's `HumanM_Model`
 (`officer.prefab`, the old `Enemy.prefab` renamed, same GUID), and both they and Ruby are animated
 through `Ruby.Animation`, built to `2026-10-20-enemy-animations.md`. Officers ragdoll limp on
-their skeletons too, and are tied upright on the chain, built to `2026-10-23-enemy-ragdolls.md`.
+their skeletons too, built to `2026-10-23-enemy-ragdolls.md`. On the chain they were tied upright
+until 2026-12-18, when they were hung limp from their capsule instead, arms at their sides (a spike
+play-tested and kept; the design is in `impact-and-ragdolls.md`).
 Melee and Ruby's revolver are still to come.
 
 Enemy States 0.2 (`2026-10-28-enemy-states-0.2.md`) is built piece by piece: pieces 1 (the view

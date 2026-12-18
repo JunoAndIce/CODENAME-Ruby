@@ -123,7 +123,7 @@ public sealed class Tether : IDisposable
             _host.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
             // Told first, so the host takes the shape it will be held in before it is measured: a corpse at rest has only
-            // trigger colliders, and a ragdolled enemy collides through their bones until the grab stands them up.
+            // trigger colliders, and a ragdolled enemy's capsule is off until the grab hangs them on it.
             _grabbable = node.Grabbable;
             _grabbable?.Grabbed();
 

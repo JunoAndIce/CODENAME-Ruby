@@ -50,8 +50,8 @@ body, which the chain can still grab, swing and throw . The state
 tracks the body: **held** while the rope has it (a death mid-swing stays on the chain, read from
 `EnemyController.IsHeld`), **loose** while it tumbles, and **at rest** once settled, frozen with
 trigger colliders (`IRagdollBody.Rest`), so Ruby and enemies walk over it and nothing collides with
-it. Grabbing stands it up, tied upright in the restrained pose like a living officer (`Hold`); a
-throw or drop tumbles it again, limp (`DeadState.LetGo`), and it hits like any body. A corpse takes
+it. Grabbing hangs it limp on the chain like a living enemy (`Hold`, below); a throw or drop lets it
+tumble on (`DeadState.LetGo`), and it hits like any body. A corpse takes
 no more damage. The tether reports `Grabbed` when it takes the host.
 
 `PlayerController.KnockDown` ragdolls Ruby (her `SkeletonRagdollBody`) and takes her control away,
@@ -76,8 +76,7 @@ at rest) keeps a living Ruby down; it's rare, and there's no time limit on getti
 `IRagdollBody` keeps how a body ragdolls out of the characters that use it. It reports
 `IsSettled` once the body has stayed slow for a while, and `Rest` lays a body to rest (frozen, its
 solid colliders made triggers). Every other call (`Ragdoll`, `Hold`, `Recover`) wakes it first, so
-a body can't be left frozen by accident. `Hold` is `Recover`: a body on the chain is tied upright,
-standing on its capsule. `ApplyHit` lands an impulse at a point on a ragdolling body (a bullet's
+a body can't be left frozen by accident. `Hold` hangs a body on the chain (see **Hung on the chain**). `ApplyHit` lands an impulse at a point on a ragdolling body (a bullet's
 knockback) and does nothing otherwise. The capsule backend, `CapsuleRagdollBody`, is gone: officers
 ragdoll on their skeletons too.
 
@@ -103,9 +102,35 @@ bone. The wizard's masses only set proportions.
 - **Ragdolling:** the Animator and capsule go off, and the bones go live (continuous detection)
   sharing 98% of `Weight.TotalMassKg` in the wizard's proportions. The root keeps 2% and rides the
   pelvis on a `ConfigurableJoint`, so the camera, the AI and the chain still follow her root.
-  - It's a joint rather than moving the root after the pelvis, from when a limp body was to hang
-    on the chain by its root. Nothing pulls a limp root now (a held officer is tied upright), but
-    the joint keeps the root moving with the body as a physical body.
+  - It's a joint rather than moving the root after the pelvis, so the root moves with the body as
+    a physical body. Held on the chain it lets go, and the root leads instead.
+- **Hung on the chain** (`Hold`), alive or dead: the body goes live, or stays live if it was down, but
+  the chain still moves one solid body, the root. Its capsule comes back on, stood where the body lies
+  at the body's full weight, and the bones hang from it.
+  - **Why not pull the limp body itself:** that was tried four ways on 2026-10-24 (`b60450b`). Limbs
+    dragged on the floor and ground the spin down, the legs hung to the floor however the body was
+    lifted, and driving the chest round fast enough to clear the floor stretched the model.
+  - **Hauled, not snapped:** a `ConfigurableJoint` (made in `Start`, while the body stands, so its rest
+    rotation is upright) pulls the chest to the capsule's chest height on a spring (Hang Frequency,
+    Hang Damping) and turns it upright (Hang Angular Spring and Damper). A body grabbed off the floor
+    is hauled up over a moment, not stood in one frame.
+  - **Light, sliding limbs:** the bones weigh Hang Bone Mass of their share, so they follow the
+    capsule without tugging it, and take the capsule's frictionless material, so the legs slide over
+    the floor instead of catching. They don't collide with the capsule.
+  - **No whip:** a limb moves no faster than Hang Limb Speed off the capsule's velocity, and turns
+    no faster than Hang Limb Spin (`TrailingVelocity`). Uncapped, the light limbs snapped round at two
+    or three times the body's speed: a forearm hit the floor at 54 m/s on the grab, and a shin knocked
+    an enemy down at 76 m/s.
+  - **No self-harm:** the bones' `ImpactDamage` is off while hung, so a limb striking something isn't
+    a hit on the body. The capsule's hits count, as for any held body.
+  - **Arms at attention:** each upper arm is pulled down along the body (hips from head) and each
+    forearm straight on from it (`TurnToward`, at Arm Bind Frequency). The Wizard's shoulder limits
+    are round the rig's T-pose and stopped a lowered arm about 36° short of the side, so while hung
+    the shoulders may swing 95°, and get their own limit back on release.
+  - **Off the chain:** `Ragdoll` (a throw or drop) and `Recover` end the hang; the body is already
+    limp and tumbles on at the chain's velocity. The Animator stays off throughout, so the Restrained
+    clip shows nothing on an enemy.
+  - The rope never wraps on a character's limbs (`RopeWraps` skips anything under an `IGrabbable`).
   - Both anchors are set to zero: Unity starts a new joint at (0, 1, 0), which held the root a
     metre under the pelvis, under the floor once she lay down.
   - Jointed neighbours don't collide with each other, which is Unity's joint default, but other

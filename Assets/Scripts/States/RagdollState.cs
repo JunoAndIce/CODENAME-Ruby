@@ -69,9 +69,9 @@ public class RagdollState : EnemyStateBase
         Enemy.RagdollBody.Ragdoll(velocity);
     }
 
-    // Left before it was stood up (grabbed mid-tumble, say): stand it up now, as before.
+    // Left before it was stood up: stand it up now. Grabbed mid-tumble, it stays limp and hangs on the chain instead.
     public override void Exit()
     {
-        if (!_recovered && !Enemy.Health.IsDead) Enemy.RagdollBody.Recover();
+        if (!_recovered && !Enemy.Health.IsDead && !Enemy.IsHeld) Enemy.RagdollBody.Recover();
     }
 }

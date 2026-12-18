@@ -310,7 +310,7 @@ a { color: var(--accent); }
   <li><strong>Any humanoid model works.</strong> Import it with a Humanoid rig and Optimize Game Objects off, run Unity's Ragdoll Wizard on the model prefab, and give each bone an Impact Damage. <code>SkeletonRagdollBody</code>, on Ruby's root beside her capsule, finds the rest itself; there's nothing to wire.</li>
   <li><strong>Her limbs take hits.</strong> While she's down, each limb is hurt by impacts like any body, at its own weight and once per contact, so a crate striking two limbs hits her twice. Her own limbs striking each other as she falls don't count.</li>
   <li><strong>The wizard strips colliders.</strong> Unity's Ragdoll Wizard deletes every collider, Rigidbody and joint under the bones it sets up, so a gun held in a hand loses its collider and later falls through the floor. After running it, restore the gun's collider.</li>
-  <li><strong>Officers fall limp</strong> when thrown, knocked down or killed, the same way. On the chain, though, an officer is tied upright in one piece (see <a href="#ragdoll">Grabbed</a>).</li>
+  <li><strong>Officers fall limp</strong> when thrown, knocked down or killed, the same way. On the chain, an officer hangs limp too, arms pinned at their sides (see <a href="#ragdoll">Grabbed</a>).</li>
 </ul>
 
 <h3 id="ruby-turning">How Ruby turns</h3>
@@ -781,7 +781,7 @@ a { color: var(--accent); }
     <tr><td>Noticing something before checking it</td><td>A start and a look</td><td>Standing still, turning to it</td></tr>
     <tr><td>Losing Ruby</td><td>Gun held on where she was last seen</td><td>Standing still, aiming at that spot</td></tr>
     <tr><td>Standing down at a search's end</td><td>An all-clear gesture</td><td>Standing still</td></tr>
-    <tr><td>Grabbed, alive or dead</td><td>Tied upright: pinned arms, wriggling (still, if dead)</td><td>Standing idle</td></tr>
+    <tr><td>Grabbed, alive or dead</td><td>Limp, hauled up off the floor, arms at their sides, legs sliding</td><td>Same</td></tr>
     <tr><td>Thrown, let go, knocked down, or dead</td><td>Limp, tumbling</td><td>Same</td></tr>
     <tr><td>Getting up after a fall</td><td>A get-up</td><td>Standing still for 1 s</td></tr>
     <tr><td>Unarmed</td><td>An ordinary walk and run</td><td>Same</td></tr>
@@ -973,7 +973,7 @@ a { color: var(--accent); }
 
 <h4>Grabbed</h4>
 <ul>
-  <li>Held by Ruby's chain, tied upright in one piece, even if they were already down or dead. Their pistol pops out of their hand, and they can't move on their own: they're dragged, reeled, spun and thrown like any object. While held they stop bullets, so Ruby can use them as a shield.</li>
+  <li>Held by Ruby's chain, hanging limp with their arms pinned at their sides, even if they were already down or dead: a body grabbed off the floor is hauled up, not snapped upright. Their pistol pops out of their hand, and they can't move on their own: they're dragged, reeled, spun and thrown like any object. While held they stop bullets, so Ruby can use them as a shield.</li>
   <li>Thrown, they go limp and hit whatever they fly into.</li>
   <li>Dropped with a quick right-click tap, they fall limp where they are. If Ruby was spinning them, they fly out limp along her aim instead.</li>
   <li>Officers who see a squadmate grabbed search round them, and go for Ruby when she drags one.</li>

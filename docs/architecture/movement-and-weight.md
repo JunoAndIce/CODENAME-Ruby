@@ -93,7 +93,7 @@ enemy steering into a corner there instead of letting them slide off it. Bones k
 a ragdoll should drag on the floor. A new character prefab takes the material on its root capsule too.
 
 **The one time a character doesn't author its velocity is on the chain**, so a held enemy (alive, or a
-corpse tied upright) gets its friction back in code: `EnemyMovement.DragFeet` slows their flat slide by
+corpse, hung on their capsule) gets its friction back in code: `EnemyMovement.DragFeet` slows their flat slide by
 Held Friction (10 m/s², on `EnemyController`) every physics step they're held, after the tether has solved.
 Frictionless, nothing slowed them: measured, a yanked enemy reached Ruby and coasted on at 0.67 m/s for good,
 sliding past her; with it they stop 2 m short of her within 0.8 s. A friction material on the capsule would

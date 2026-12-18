@@ -183,11 +183,14 @@ MonoBehaviour:
   _loseSightTime: 2
   _drawTime: 0.5
   _plantTime: 0
+  _shotSlowFactor: 0.7
+  _shotSlowTime: 0.25
   _reactionTimeMin: 0.2
   _reactionTimeMax: 0.8
   _speakInterval: 2
   _guessDistance: 10
   _spotSpacing: 1
+  _fleeSpeed: 4
   _coverMoveFactor: 0.6
   _attackNearRadius: 20
   _attackNearTime: 15
@@ -294,6 +297,15 @@ MonoBehaviour:
   _calmSpeed: 1
   _calmAngularDamping: 2
   _hitLocalShare: 0.3
+  _hangFrequency: 4
+  _hangDamping: 1
+  _hangAngularSpring: 40
+  _hangAngularDamper: 4
+  _hangBoneMass: 0.3
+  _hangLimbSpeed: 6
+  _hangLimbSpin: 15
+  _armBindFrequency: 3
+  _armBindDamping: 1
 --- !u!1 &9102003000000000001
 GameObject:
   m_ObjectHideFlags: 0

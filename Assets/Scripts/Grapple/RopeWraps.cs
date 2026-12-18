@@ -119,10 +119,12 @@ public sealed class RopeWraps
         {
             RaycastHit hit = _hits[i];
             Rigidbody body = hit.collider.attachedRigidbody;
-            if (body != null && (body == _player || body == _host)) continue;
-            // Characters never snag it, alive or dead, as they never hide one from another: the chain grabs them, so they
-            // report it (IGrabbable), and a crate doesn't. Caught on a body, the rope wrapped and unwrapped every step.
-            if (body != null && body.GetComponent<IGrabbable>() != null) continue;
+            // A hung body's limbs are bodies of their own, under its root.
+            if (body != null && (body == _player || body == _host
+                                 || _host != null && body.transform.IsChildOf(_host.transform))) continue;
+            // Characters never snag it, alive or dead, limbs and all, as they never hide one from another: the chain grabs
+            // them, so they report it (IGrabbable), and a crate doesn't. Caught on a body, the rope wrapped and unwrapped every step.
+            if (body != null && body.GetComponentInParent<IGrabbable>() != null) continue;
             if (_passMovingBodies && body != null && !body.isKinematic) continue;
             if (Mathf.Abs(hit.normal.y) > SideNormalLimit) continue;
             if ((hit.point - anchor).sqrMagnitude < GrappleNode.MountSkip * GrappleNode.MountSkip) continue;

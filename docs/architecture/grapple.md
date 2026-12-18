@@ -222,7 +222,7 @@ The chain moves an enemy as it moves any host. [IGrabbable](../../Assets/Scripts
 the host's owner when that starts and ends:
 - A node resolves its host's own `IGrabbable` when it binds (none for static world, or for a crate).
 - The `Tether` calls `Grabbed()` when it takes the host, before it measures the host's colliders, so a resting corpse
-  (trigger colliders) or a ragdolled enemy (bones) is stood up on their capsule first and measured as held, and `Released()` last in `Dispose`, after any throw or aimed
+  (trigger colliders) or a ragdolled enemy (bones) is hung on their capsule first and measured as held, and `Released()` last in `Dispose`, after any throw or aimed
   release has set the velocity. So one report covers a throw, a spin's release and a drop.
 - `Released(thrown)` says how it ended: `thrown` is true after a throw or a spin's aimed release, false for a plain
   drop, so the enemy flies on or crumples, and anyone watching counts only the first as a throw.
@@ -238,8 +238,8 @@ grapple only records; enemies decide how fresh counts (their Origin Lifetime), s
 to where she threw it from (see [enemies.md](enemies.md), **What they see**). The record is time-stamped on the physics
 clock (`Time.fixedTime`), the same clock enemies read, even when a throw lets go in `Update`.
 
-What the enemy does with the reports is in [enemy-ai.md](enemy-ai.md): grabbed, they drop their gun and are held
-upright; released, they ragdoll at the speed the chain gave them.
+What the enemy does with the reports is in [enemy-ai.md](enemy-ai.md): grabbed, they drop their gun and hang limp
+from their capsule, which the chain moves ([impact-and-ragdolls.md](impact-and-ragdolls.md)); released, they ragdoll at the speed the chain gave them.
 
 **When Ruby goes down,** `PlayerController` calls `GrappleController.StandDown()`: it lets go, hides the orb and the
 chain, and switches the grapple off. Getting up switches it back on.

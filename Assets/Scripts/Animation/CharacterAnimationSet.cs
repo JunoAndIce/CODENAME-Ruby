@@ -54,7 +54,7 @@ public class CharacterAnimationSet : ScriptableObject
     [Tooltip("Turning on the spot while aiming, once the upper body's twist runs out. Feet only: a clip that turns the body itself (a turn baked into the pose) adds its own turn on top of the model's, and snaps it away when the feet settle, so the legs jump. Leave empty rather than use one.")]
     [SerializeField] private AnimationClip _turnLeft;
     [SerializeField] private AnimationClip _turnRight;
-    [Tooltip("Held on the chain, tied upright: alive, or a corpse.")]
+    [Tooltip("Held on the chain. An enemy on the chain hangs limp with their Animator off, so this plays only for a character held standing.")]
     [SerializeField] private AnimationClip _restrained;
     [Tooltip("Getting up off the floor after a fall, from lying or sitting to standing. Each get-up plays one of these at random, so a room of officers knocked flat doesn't rise in one motion. Scrubbed across the character's tuned Get Up Time, so clips of different lengths all end as they move off. Empty: they stand in their stance for it.")]
     [SerializeField] private AnimationClip[] _getUps = Array.Empty<AnimationClip>();
