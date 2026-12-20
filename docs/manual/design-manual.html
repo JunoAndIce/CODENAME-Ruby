@@ -161,7 +161,7 @@ a { color: var(--accent); }
     <tr><td>Aim</td><td>Mouse cursor</td><td>Right stick</td></tr>
     <tr><td>Shoot (throw, while charging)</td><td>Left click or <kbd>E</kbd></td><td>Right trigger</td></tr>
     <tr><td>Grab · hold to charge a throw · tap to drop</td><td>Right click</td><td>Right bumper</td></tr>
-    <tr><td>Pull · tap to tug, hold to reel in and spin</td><td><kbd>Space</kbd> or <kbd>Q</kbd></td><td>Left bumper</td></tr>
+    <tr><td>Pull · tap to tug, hold to reel in and spin, double tap to swing</td><td><kbd>Space</kbd> or <kbd>Q</kbd></td><td>Left bumper</td></tr>
     <tr><td>Peek (look further toward the cursor)</td><td><kbd>Shift</kbd></td><td>Left trigger</td></tr>
   </tbody>
 </table>
@@ -193,6 +193,9 @@ a { color: var(--accent); }
     <tr><td>Max / Min Chain Length</td><td class="where">GrappleController</td><td class="num">7 m / 1 m</td></tr>
     <tr><td>Snap Radius</td><td class="where">GrappleController</td><td class="num">3 m</td></tr>
     <tr><td>Pull Impulse (reel speed)</td><td class="where">GrappleController</td><td class="num">8.5 m/s</td></tr>
+    <tr><td>Double Tap Window</td><td class="where">GrappleController</td><td class="num">0.25 s</td></tr>
+    <tr><td>Swing Speed</td><td class="where">GrappleController</td><td class="num">6.5 m/s</td></tr>
+    <tr><td>Swing Time</td><td class="where">GrappleController</td><td class="num">0.4 s</td></tr>
     <tr><td>Spin Speed</td><td class="where">GrappleController</td><td class="num">32 m/s</td></tr>
     <tr><td>Spin Up Time</td><td class="where">GrappleController</td><td class="num">1 s</td></tr>
     <tr><td>Spin Bounce</td><td class="where">GrappleController</td><td class="num">0.7</td></tr>
@@ -383,7 +386,7 @@ a { color: var(--accent); }
 <p>The first term is the slack left in the chain. When the object can't follow, the chain stays stretched past its limit, that term goes negative and cancels the second, and Ruby stops within a few centimetres. Walking sideways around the node is never limited.</p>
 
 <h4>Pulling</h4>
-<p><strong>Space</strong> or <strong>Q</strong> pulls. A tap tugs the object in once; holding reels it in. Pull does nothing on walls, Immovable objects or anything as heavy as Ruby, so it never drags her toward the node.</p>
+<p><strong>Space</strong> or <strong>Q</strong> pulls. A tap tugs the object in once; holding reels it in; a double tap swings it round. Pull does nothing on walls, Immovable objects or anything as heavy as Ruby, so it never drags her toward the node.</p>
 <div class="eq-name">Reel-in speed</div>
 <div class="eq">
 <math display="block">
@@ -431,6 +434,10 @@ a { color: var(--accent); }
 </div>
 <p>The throw replaces whatever speed the object had, so the same cursor position always sends it the same way, wherever it is in a swing.</p>
 
+<h4>Swinging</h4>
+<p>A double tap of Pull swings the object round Ruby at the distance it's at, toward the cursor's side. How far it goes is how long the second press is held: a quick tap moves it about half a metre, and letting go stops it there. Each further quick tap is another swing. This is the way to put things where they're wanted. Held past Swing Time, the swing winds up into a full spin.</p>
+<p>The second press counts within Double Tap Window of letting go of the first. The first tap tugs at once, so a slow double tap brings the object in a little before it swings. A swing that meets a wall rests against it.</p>
+
 <h4>Spinning</h4>
 <p>Holding Pull reels the object all the way in to the minimum length (1 m, or more for a big object so it clears Ruby). If it weighs <strong>60 kg or less</strong>, it then spins around her. Ruby is the pivot: she keeps walking freely and carries the spin with her, and the spinning object passes through her.</p>
 <div class="eq-name">Spin rev-up, every physics step</div>
@@ -438,7 +445,7 @@ a { color: var(--accent); }
 <math display="block"><mrow><mtext>New Spin</mtext><mo>=</mo> <mtext>Current Spin</mtext><mspace width="0.22em"/><mo lspace="0" rspace="0">+</mo><mspace width="0.22em"/><mo>(</mo><mtext>Spin Speed</mtext><mspace width="0.22em"/><mo lspace="0" rspace="0">−</mo><mspace width="0.22em"/><mtext>Current Spin</mtext><mo>)</mo><mspace width="0.22em"/><mo lspace="0" rspace="0">×</mo><mspace width="0.22em"/><mtext>Rev Share</mtext></mrow></math>
 <math display="block"><mrow><mtext>Rev Share</mtext><mo>=</mo> <mn>1</mn><mspace width="0.22em"/><mo lspace="0" rspace="0">−</mo><mspace width="0.22em"/><msup><mi>e</mi><mrow><mo>−</mo><mn>3</mn><mspace width="0.22em"/><mo lspace="0" rspace="0">×</mo><mspace width="0.22em"/><mtext>Physics Step</mtext><mspace width="0.22em"/><mo lspace="0" rspace="0">÷</mo><mspace width="0.22em"/><mtext>Spin Up Time</mtext></mrow></msup></mrow></math>
 </div>
-<p>The spin closes about 3% of the gap to Spin Speed every step and reaches 95% of 32 m/s after one second, like an arm winding up. At full speed on a 1 m chain, the object goes round about <strong>5.1 times a second</strong>. Spin speed doesn't depend on weight, and the spin ignores where Ruby aims.</p>
+<p>The spin closes about 3% of the gap to Spin Speed every step and reaches 95% of 32 m/s after one second, like an arm winding up. At full speed on a 1 m chain, the object goes round about <strong>5.1 times a second</strong>. Spin speed doesn't depend on weight. A spin starts the short way round toward the cursor, then ignores where Ruby aims.</p>
 <div class="eq-name">Holding the spin on its circle</div>
 <div class="eq">
 <math display="block">

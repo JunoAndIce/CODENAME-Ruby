@@ -31,6 +31,8 @@ public sealed class Tether : IDisposable
     private const float YankBite = 0.2f;
     // A yank stops hauling this near the rope's shortest, so it doesn't slam the host into her.
     private const float ParkMargin = 0.05f;
+    // A swing let go is at rest once slower than this over the ground.
+    private const float SettledSpeed = 0.3f;
     // A fan-out slower than this over the ground is done.
     private const float FanOutDoneSpeed = 0.5f;
 
@@ -53,8 +55,11 @@ public sealed class Tether : IDisposable
     private readonly PassThrough _passThrough = new();
     private readonly Collider[] _playerColliders;
     private readonly Collider[] _hostColliders;
-    // A double tap's spin: at the radius it's at, for as long as the hand holds.
+    // A double tap's swing and spin: at the radius it's at, for as long as the hand holds.
     private bool _spinHere;
+    // What is left of the shortest swing: until it has run, the rope is held for her even if the press is already over.
+    private float _swingOwed;
+    private bool _settling;
     // The charge's shake: how far it has the host off its own path now, how far round it is, and when it was last set.
     private Vector3 _jiggleOffset;
     private float _jigglePhase;
@@ -177,18 +182,27 @@ public sealed class Tether : IDisposable
         // Taken once, whatever this step does; a spin let go fans out instead of stopping.
         bool stop = _stopApproach && !wasParked;
         _stopApproach = false;
-        if (!Gripped) _spinHere = false;
-        bool runningOut = !Gripped && path > Length && Length < _maxChainLength;
+        bool held = Gripped || _swingOwed > 0f;
+        _swingOwed -= dt;
+        // Let go mid-swing, the host stops where it is, parked or waiting on a caught rope.
+        if (held) _settling = false;
+        else if (_spinHere && _spin.IsSwing)
+        {
+            _settling = true;
+            _yankLeft = 0f;
+        }
+        if (!held) _spinHere = false;
+        bool runningOut = !held && path > Length && Length < _maxChainLength;
 
         // A caught rope never parks. Fully reeled and held counts as held in however wide the host swings, or a
         // swinging host reeled in orbits out there faster than the plain cap can pull it tighter, and never parks.
         float parkedCap = TetherSpin.ParkedCap(_closeIn, MinLength, dt);
-        bool parkable = _hasHost && CanPull && Gripped && !wrapped && (FullyReeled || _spinHere);
-        PayOut(path, dt, parkable ? parkedCap : _servoCap);
+        bool parkable = _hasHost && CanPull && held && !wrapped && (FullyReeled || _spinHere);
+        PayOut(path, dt, held, parkable ? parkedCap : _servoCap);
         bool heldIn = parkable && (FullyReeled || path - Length <= parkedCap * dt);
-        IsParked = _hasHost && _spin.Park(Gripped, heldIn, _spinHere, dt, from, anchor, AimPoint, _host.linearVelocity);
-        if (wasParked && !IsParked && !Gripped) IsFanningOut = true;
-        else if (Gripped || wrapped) IsFanningOut = false;   // caught on a corner, the corner takes the run
+        IsParked = _hasHost && _spin.Park(held, heldIn, _spinHere, dt, from, anchor, AimPoint, _host.linearVelocity);
+        if (wasParked && !IsParked && !held && !_settling) IsFanningOut = true;
+        else if (held || wrapped || _settling) IsFanningOut = false;   // caught on a corner, the corner takes the run
         if (IsParked != wasParked)
         {
             if (IsParked) _passThrough.Ignore(_playerColliders, _hostColliders, 0f, 0f);
@@ -210,6 +224,7 @@ public sealed class Tether : IDisposable
             Vector3 pivotVelocity = wrapped ? Vector3.zero : _player.linearVelocity;
             Vector3 towardPivot = Flat(lastPivot - anchor).normalized;
             if (stop) StopApproach(towardPivot);
+            if (_settling) Settle(dt);
             if (path > Length)
                 hostCloses = PullHost(towardPivot, path - Length, pivotVelocity, dt);
             if (_yankLeft > 0f) YankStep(lastPivot - anchor, pivotVelocity, path, dt);
@@ -217,7 +232,7 @@ public sealed class Tether : IDisposable
         }
 
         if (onPivot) return default;
-        float limit = Gripped ? Length : _maxChainLength;
+        float limit = held ? Length : _maxChainLength;
         return new WalkLimit(outward, (limit - path) / dt + hostCloses, DragFraction);
     }
 
@@ -269,6 +284,7 @@ public sealed class Tether : IDisposable
     public void Yank(float impulse, float maxSpeed)
     {
         if (!CanPull || HostGone) return;
+        _settling = false;
         Length = Mathf.Max(MinLength, Taut);
         _yankSpeed = Mathf.Min(impulse / _host.mass, maxSpeed);
         _yankLeft = YankBite;
@@ -305,14 +321,25 @@ public sealed class Tether : IDisposable
         if (coming < _yankSpeed) _host.linearVelocity += inward * (_yankSpeed - coming);
     }
 
-    /// <summary>A double tap: spins the host at the radius it's at, for as long as the hand holds, at once and without
-    /// reeling in. Slack is taken up first. A rope caught on a corner waits, held, and spins once it comes clear. Does
-    /// nothing when she can't pull it.</summary>
+    /// <summary>A double tap: swings the host round at the radius it's at, at once and without reeling in, for as long as
+    /// the hand holds and never for less than the shortest swing. Held on, it winds up into a spin. Slack is taken up first.
+    /// A rope caught on a corner waits, held, and swings once it comes clear. Does nothing when she can't pull it.</summary>
     public void SpinHere()
     {
         if (!CanPull) return;
+        if (_wraps.Points.Count > 0) DebugLog.Info("Tether: the rope is caught on a corner, so the swing waits until it comes clear.");
         Length = Mathf.Max(MinLength, Taut);
         _spinHere = true;
+        _swingOwed = TetherSpin.ShortestSwing;
+        _spin.BeginSwing();
+    }
+
+    // A swing let go: eased to rest over the ground, not against her, so it stays where it was put while she walks on.
+    private void Settle(float dt)
+    {
+        Vector3 ground = Flat(_host.linearVelocity);
+        _host.linearVelocity -= ground * TetherSpin.SettleShare(dt);
+        if (ground.magnitude < SettledSpeed) _settling = false;
     }
 
     /// <summary>Sends the host along `aimDirection` (flattened). Its flat velocity is replaced, not added to, so a spinning
@@ -424,10 +451,10 @@ public sealed class Tether : IDisposable
     // Loose rope follows the ends apart. Held rope gives only to a pull `cap` couldn't absorb this step, and then
     // slowly, so a hard yank on a heavy host slips instead of standing like a rod, and a spin's own small outward drift
     // never creeps the rope longer.
-    private void PayOut(float distance, float dt, float cap)
+    private void PayOut(float distance, float dt, bool held, float cap)
     {
         if (distance <= Length || Length >= _maxChainLength) return;
-        if (!Gripped)
+        if (!held)
             Length = Mathf.Min(distance, _maxChainLength);
         else if (distance - Length > cap * dt)
             Length = Mathf.Min(distance, Length + YieldSpeed * dt, _maxChainLength);

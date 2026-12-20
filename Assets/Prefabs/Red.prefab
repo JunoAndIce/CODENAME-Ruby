@@ -5415,6 +5415,15 @@ MonoBehaviour:
   _calmSpeed: 1
   _calmAngularDamping: 2
   _hitLocalShare: 0.3
+  _hangFrequency: 4
+  _hangDamping: 1
+  _hangAngularSpring: 40
+  _hangAngularDamper: 4
+  _hangBoneMass: 0.3
+  _hangLimbSpeed: 6
+  _hangLimbSpin: 15
+  _armBindFrequency: 3
+  _armBindDamping: 1
 --- !u!114 &3258245533095552019
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5434,7 +5443,7 @@ MonoBehaviour:
   _yankMaxSpeed: 40
   _reelSpeed: 10
   _pullTapWindow: 0.2
-  _doubleTapWindow: 0.12
+  _doubleTapWindow: 0.25
   _spinSpeed: 32
   _spinSpeedFar: 40
   _spinSpeedHeld: 40
@@ -5442,6 +5451,8 @@ MonoBehaviour:
   _spinDelay: 0.25
   _releaseGrip: 2500
   _spinBounce: 0.7
+  _swingSpeed: 6.5
+  _swingTime: 0.4
   _throwImpulse: 120
   _tapThreshold: 0.3
   _fullChargeTime: 0.8

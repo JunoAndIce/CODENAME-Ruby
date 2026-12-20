@@ -20,7 +20,7 @@ rope's limit on her walk for the coming step.
 | `WhipChain` | the chain as drawn: a Verlet rope, the strike, the crack, the trail. Only the look |
 | `Tether` | the rope's physics once hooked: length, servo, walk limit, yank, reel, throw, jiggle |
 | `RopeWraps` | where the rope is caught on the level |
-| `TetherSpin` | the parked spin: speed, rev-up, direction, bounce (`SpinTuning` carries its values) |
+| `TetherSpin` | the swing and the parked spin: speed, rev-up, direction, bounce (`SpinTuning` carries its values) |
 | `PullReading` | the pull button read as a tap, a hold or a double tap |
 | `HostContacts` | the host's wall contacts while tethered, for the spin's bounce |
 | `PassThrough` | timed collision ignores between her colliders and a host's, restoring only what it set |
@@ -132,26 +132,48 @@ static world or anything as heavy as her, so the rope never zips her anywhere.
 - **A tap yanks** (`Tether.Yank`): for a 0.2 s bite the host is hauled toward her, or toward the corner the rope bends
   round, at Yank Impulse (230 N s) / its mass, no faster than Yank Max Speed (40 m/s). The haul runs along the rope's
   own line and is held for the bite, so a table whose feet catch the floor is hauled on through its middle. The bite
-  ends early once the host is in at the shortest length. A tap's bite lands only after its crack has reached the tail.
+  ends early once the host is in at the shortest length. A tap yanks the moment it's let go, or when its crack reaches
+  the tail if that is later.
 - **A hold reels** (`Tether.ReelIn`) at Reel Speed (10 m/s), never faster than the servo can pull this host, once the
   crack lands. **Letting go of a reel stops the host where it is** (`Tether.StopReel`): the next step takes off its
   flat speed toward her, measured against the ground (against her, walking toward the host would read as its approach
   and shove it away). The stop isn't applied after a spin, which fans out.
-- **A double tap spins the host where it is** (`Tether.SpinHere`): a second press inside Double Tap Window (0.12 s)
-  of a tap's release cancels the yank and spins the host at its distance, no reeling in, for as long as that press is
-  held. Missed, the tap yanks once the window has passed, so every tap's bite comes after the crack you see.
+- **A double tap swings the host where it is** (`Tether.SpinHere`, see "The swing"): a second press inside Double Tap
+  Window (0.25 s) of a tap's release, or while that tap's yank is still to land. Counted from the press too, so a first
+  press held a little long still starts one (up to 0.45 s after it went down), while a long reel let go and taken up
+  again reels on. A press soon after a swing is another swing. **No press is ever dropped:** the yank used to wait out
+  a 0.12 s window in case a second press came, and one landing as it went off did nothing at all. A press and release
+  inside one frame counts (`WasPressedThisFrame`), and one inside one physics step still swings. The price is that the
+  first tap's yank is already hauling when the second press comes: at 0.10 to 0.14 s between presses a 30 kg crate has
+  come in 0.5 to 1 m, a 50 kg one 0.3 to 0.6 m. Once swinging, further taps don't yank.
 
 **A pull starts from the taut length** (`Tether.Taut`, the shorter of the rope's length and how far it actually runs):
 a tap or a reel hauls in any slack first, so a coasting host doesn't spend the next tap on slack.
+
+## The swing
+
+**A double tap is how she puts things where she wants them**, so how long the press is held is how far the host goes
+(`TetherSpin.IsSwing`). It goes round her at its distance, toward the reticle's side, at Swing Speed (6.5 m/s) whatever
+the distance, so the same hold always covers the same ground.
+
+- **However quick the press, it swings for 0.1 s** (`ShortestSwing`), about half a metre.
+- **Let go, the host stops there** (`Tether.Settle`): its speed over the ground eases off in about 0.1 s, under half a
+  metre. Over the ground, not against her, or it would follow her as she walks off. Before, a 0.2 s hold left a crate
+  6 m out with 21 m/s, and it drifted about 12 m.
+- **Held past Swing Time (0.4 s) it winds up into the parked spin** and from then on lets go as a spin does, fanning out.
+- **Each press is a fresh swing**, its way chosen toward the reticle again.
+- **What it meets stops it, and it leans there.** Only a spin bounces.
+- A rope caught on a corner can't swing. The swing waits, held, with a debug line.
+- Swing Speed stays under the enemies' Notice Speed (7 m/s), so shifting a crate doesn't read as one flying.
 
 ## The parked spin
 
 **Reeled all the way in and held for Spin Delay (0.25 s), a host lighter than her parks**: she is the pivot, she walks
 freely carrying it, and it spins round her. The beat is what makes tap, hold-to-pull and hold-to-spin three moves on
 one button: without it, holding a reel a little long spun the host by accident. A double tap parks at once, at the
-radius it's at. Only the hand arms it, never a tap's bite, and once armed it stays armed until the hand lets go, so a
-bounce that stretches the rope for a step re-parks at once. A rope caught on a corner doesn't park; a double tap's spin
-waits, held, and spins again once the rope is clear.
+radius it's at, and swings before it spins. Only the hand arms it, never a tap's bite, and once armed it stays armed until the hand lets go, so a
+bounce that stretches the rope for a step re-parks at once. A rope caught on a corner doesn't park; a double tap
+waits, held, and goes round once the rope is clear.
 
 - **Speed.** Reeled in and held, the host spins at Spin Speed Held (40 m/s). A double tap's spin grows with the radius
   (`TetherSpin.SpinSpeedAt`): Spin Speed (32 m/s) at the shortest length, rising in a straight line to Spin Speed Far
@@ -214,7 +236,7 @@ and a new launch cuts it short.
 
 [GrappleTests.cs](../../Assets/Tests/EditMode/GrappleTests.cs) covers marking and sight, nodes on top of tipped
 bodies, the whip's landing, the walk limit and keep-pace, corners on boxes and tipped crates, the fifth corner, pull's
-reading, yank, reel and stop, the spin's speed, rev-up, direction, bounce, rod, parking, pass-through and fan-out, and
+reading, yank, reel and stop, the swing, the spin's speed, rev-up, direction, bounce, rod, parking, pass-through and fan-out, and
 the throw, aimed release and jiggle. `TetherRig` builds Ruby and a box far from the origin and steps physics by script.
 They check the numbers; how it feels is the play-test's.
 

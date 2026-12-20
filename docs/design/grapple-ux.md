@@ -14,7 +14,7 @@ not active.
 | ------ | ------------------------------ | -------------------- | ----------------------------------------------------------------------------- |
 | attach | right click / right bumper     | hooks a node         | — (n/a, already attached)                                                     |
 | throw  | right click / right bumper     | — (attaches instead) | on a host: tap drops it; hold charges, and letting go cancels. On a fixed anchor: lets go |
-| pull   | space / q / left bumper        | — (n/a)              | tap: a yank (one hard bite); double tap (strictly timed) and hold: spins it where it is; hold: a steady reel, and letting go stops the host where it is; keep holding 0.25 s once it's in and it spins. Does nothing on an immovable object |
+| pull   | space / q / left bumper        | — (n/a)              | tap: a yank (one hard bite); double tap: swings it round where it is, as far as you hold, and held on it winds up into the spin; hold: a steady reel, and letting go stops the host where it is; keep holding 0.25 s once it's in and it spins. Does nothing on an immovable object |
 | fire   | left click / e / right trigger | gun fires            | gun fires; while a throw charges, throws at the cursor instead, harder the longer charged |
 
 Move (WASD / left stick) and aim (mouse / right stick / arrows) stay live in
@@ -47,7 +47,11 @@ it never takes the gun either, apart from while a throw charges.
   Built as Spin Delay (0.25 s): reeled all the way in, the host holds there, and spins only if pull
   keeps holding that long. A tap never spins. Spin speed stays the same for every weight.
 - j-quote (2026-11-23): "At any width around the player, double tapping space bar lets them spin at the radius without pulling in." Single tap: yank; double tap: spin; hold: pull; keep holding: spin. Asked whether the first tap still yanks: "double tap has to be pressed with strict timing otherwise yank comes out." The double-tap spin lasts while the second press is held.
-  Built as Double Tap Window (0.18 s from the tap's release); a single tap's yank waits it out.
+  Built as Double Tap Window (0.18 s from the tap's release); a single tap's yank waits it out. *(superseded 2026-12-19)*
+- j-quote (2026-12-19): "double tapping is inconsistent. When the player double taps, a pull needs to always begin. … I want double tap swing to first be responsive. … And 2, it needs to be incremental. Like when you double tap, you can control how much you swing up until like if you keep holding the double tap, then it goes into the full swing and starts spinning it. … if they want to properly move things around their room, double tap and using the controls is the best way."
+  Built as a slow swing that goes as far as the press is held and stops where it's let go, winding up into the spin
+  after Swing Time (0.4 s). The window is 0.25 s, and a tap now yanks at once instead of waiting it out, so a slow double
+  tap drags the thing in a little first.
 - j-quote (2026-11-23): "Tap should work as many times until the object is at minimum chain length." Taps stopped after the first: a yanked host coasted inside the rope and later taps only took up slack. A pull now hauls slack in first.
 
 - j-quote (2026-10-03): "Allow the player to shoot while grabbed. Lets add space bar as the pull option and set right click to throw."

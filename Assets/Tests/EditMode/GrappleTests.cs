@@ -555,20 +555,16 @@ public class GrappleTests
 
     // ---- pull: tap, hold and the grip ----------------------------------------------------
 
-    private static PullReading Reading() => new(0.2f, 0.12f);
+    private static PullReading Reading() => new(0.2f, 0.25f);
 
     [Test]
-    public void QuickReleaseIsATap()
+    public void QuickReleaseYanksAtOnce()
     {
         var pull = Reading();
-        pull.Update(true, 0f, 0.15f);
-        pull.Update(false, 0.1f, 0.15f);
-        Assert.AreEqual(PullReading.Reading.Tapped, pull.Current);
-        Assert.IsFalse(pull.YankNow);
-
-        pull.Update(false, 0.23f, 0.15f);
-        Assert.IsTrue(pull.YankNow, "the yank should land once the double-tap window has passed");
-        pull.Update(false, 0.25f, 0.15f);
+        pull.Update(true, 0f, 0.1f);
+        pull.Update(false, 0.15f, 0.1f);
+        Assert.IsTrue(pull.YankNow, "the yank shouldn't wait to see whether a second press comes");
+        pull.Update(false, 0.17f, 0.1f);
         Assert.IsFalse(pull.YankNow, "a yank is read once");
         Assert.AreEqual(PullReading.Reading.None, pull.Current);
     }
@@ -610,7 +606,7 @@ public class GrappleTests
         pull.Update(true, 0.18f, 0.15f);
         Assert.AreEqual(PullReading.Reading.SpinHere, pull.Current);
         Assert.IsTrue(pull.Gripped);
-        Assert.IsTrue(pull.SpinNow, "the second press starts the spin");
+        Assert.IsTrue(pull.SpinNow, "the second press starts the swing");
         Assert.IsFalse(pull.CrackNow, "the second press doesn't crack again");
         pull.Update(true, 0.19f, 0.15f);
         Assert.IsFalse(pull.SpinNow, "the spin is started once");
@@ -627,12 +623,97 @@ public class GrappleTests
         var pull = Reading();
         pull.Update(true, 0f, 0.15f);
         pull.Update(false, 0.1f, 0.15f);
-        pull.Update(false, 0.23f, 0.15f);
-        Assert.IsTrue(pull.YankNow, "the first tap's yank by 0.23");
+        pull.Update(false, 0.15f, 0.15f);
+        Assert.IsTrue(pull.YankNow, "the first tap's yank");
 
-        pull.Update(true, 0.3f, 0.15f);
+        pull.Update(true, 0.36f, 0.15f);
         Assert.AreEqual(PullReading.Reading.Deciding, pull.Current);
         Assert.IsTrue(pull.CrackNow, "a new press cracks the whip");
+    }
+
+    // Every gap a double tap comes at, frame by frame. Some used to land on the frame the yank went off and did nothing.
+    [Test]
+    public void ASecondPressInTheWindowSwingsWhateverTheTiming()
+    {
+        foreach (float crack in new[] { 0.1f, 0.2f, 0.3f })
+        for (int hold = 3; hold <= 12; hold++)
+        for (int gap = 1; gap <= 14; gap++)
+        {
+            var pull = Reading();
+            int swings = 0;
+            for (int frame = 0; frame < 60; frame++)
+            {
+                bool held = frame < hold || (frame >= hold + gap && frame < hold + gap + 5);
+                pull.Update(held, frame / 60f, crack);
+                if (pull.SpinNow) swings++;
+            }
+            Assert.AreEqual(1, swings, $"first press {hold} frames, {gap} frames apart, crack landing at {crack} s");
+        }
+    }
+
+    [Test]
+    public void AFirstPressHeldALittleLongStillDoubleTaps()
+    {
+        var pull = Reading();
+        pull.Update(true, 0f, 0.1f);
+        pull.Update(true, 0.21f, 0.1f);
+        pull.Update(false, 0.28f, 0.1f);
+        pull.Update(true, 0.4f, 0.1f);
+        Assert.IsTrue(pull.SpinNow);
+    }
+
+    [Test]
+    public void AReelPressedAgainReelsOn()
+    {
+        var pull = Reading();
+        pull.Update(true, 0f, 0.1f);
+        pull.Update(true, 0.21f, 0.1f);
+        pull.Update(false, 1f, 0.1f);
+        pull.Update(true, 1.1f, 0.1f);
+        Assert.IsFalse(pull.SpinNow, "a hold isn't the first half of a double tap");
+        Assert.AreEqual(PullReading.Reading.Deciding, pull.Current);
+    }
+
+    [Test]
+    public void EachQuickPressAfterASwingSwingsAgain()
+    {
+        var pull = Reading();
+        pull.Update(true, 0f, 0.1f);
+        pull.Update(false, 0.1f, 0.1f);
+        for (float t = 0.2f; t < 2f; t += 0.5f)
+        {
+            pull.Update(true, t, 0.1f);
+            Assert.IsTrue(pull.SpinNow, $"pressed at {t}");
+            pull.Update(false, t + 0.3f, 0.1f);
+        }
+    }
+
+    // A slow frame can hold a whole press, or the gap between two.
+    [Test]
+    public void PressesInsideOneFrameAreNotLost()
+    {
+        var pull = Reading();
+        pull.Update(false, 0f, 0.1f, pressed: true);
+        Assert.IsTrue(pull.CrackNow, "pressed and let go inside one frame");
+        pull.Update(true, 0.1f, 0.1f);
+        Assert.IsTrue(pull.SpinNow);
+
+        pull = Reading();
+        pull.Update(true, 0f, 0.1f);
+        pull.Update(true, 0.1f, 0.1f, pressed: true);
+        Assert.IsTrue(pull.SpinNow, "let go and pressed again inside one frame");
+    }
+
+    // Caught on a corner a swing has to wait, so the first tap's haul must not be lost to it.
+    [Test]
+    public void ASecondPressBeforeTheYankLandsKeepsTheYank()
+    {
+        var pull = Reading();
+        pull.Update(true, 0f, 0.3f);
+        pull.Update(false, 0.05f, 0.3f);
+        pull.Update(true, 0.12f, 0.3f);
+        Assert.IsTrue(pull.SpinNow);
+        Assert.IsTrue(pull.YankNow);
     }
 
     [Test]
@@ -869,6 +950,116 @@ public class GrappleTests
         rig.Host.linearVelocity = outward * 0.3f;
         rig.Step();
         Assert.IsFalse(rig.Tether.IsFanningOut, "under 0.5 m/s it's done");
+    }
+
+    // ---- the swing -----------------------------------------------------------------------
+
+    // A 30 kg crate `distance` out and the reticle to her left of it (+z), so a swing goes that way.
+    private static TetherRig Swinging(float distance)
+    {
+        var rig = new TetherRig(30f, distance);
+        rig.Tether.AimPoint = rig.Ruby.position + Vector3.forward * 5f;
+        return rig;
+    }
+
+    // Swings for `seconds` of holding and lets it come to rest; how far round it went, in metres, + toward +z.
+    private static float SwingFor(TetherRig rig, float seconds)
+    {
+        Vector3 from = rig.Host.position;
+        rig.Tether.Gripped = true;
+        rig.Tether.SpinHere();
+        rig.Step(Mathf.RoundToInt(seconds / TetherRig.Dt));
+        rig.Tether.Gripped = false;
+        rig.Step(50);
+        return rig.Host.position.z - from.z;
+    }
+
+    private static float FlatSpeed(Rigidbody body) => new Vector2(body.linearVelocity.x, body.linearVelocity.z).magnitude;
+
+    [Test]
+    public void AQuickDoubleTapSwingsAShortStepAndStops()
+    {
+        using var rig = Swinging(6f);
+        // Pressed and let go between two physics steps: it must still move the host.
+        float moved = SwingFor(rig, 0f);
+        Assert.That(moved, Is.InRange(0.35f, 0.85f));
+        Assert.That(FlatSpeed(rig.Host), Is.LessThan(0.35f), "it stays where it was put");
+        Assert.That(rig.Distance, Is.EqualTo(6f).Within(0.15f), "it keeps its distance from her");
+    }
+
+    [Test]
+    public void ASwingHeldLongerGoesFurtherAndStopsWhereItIsLetGo()
+    {
+        float last = 0f;
+        foreach (float seconds in new[] { 0.1f, 0.2f, 0.3f, 0.38f })
+        {
+            using var rig = Swinging(6f);
+            float moved = SwingFor(rig, seconds);
+            Assert.That(moved, Is.GreaterThan(last + 0.3f), $"held {seconds} s");
+            Assert.That(moved, Is.LessThan(6.5f * seconds + 0.5f), $"held {seconds} s, it runs on after being let go");
+            Assert.That(FlatSpeed(rig.Host), Is.LessThan(0.35f));
+            last = moved;
+        }
+    }
+
+    [Test]
+    public void ASwingHeldOnWindsUpIntoASpinThatFansOut()
+    {
+        using var rig = Swinging(6f);
+        rig.Tether.Gripped = true;
+        rig.Tether.SpinHere();
+        rig.Step(20);
+        Assert.That(FlatSpeed(rig.Host), Is.LessThan(8f), "still a swing at 0.4 s");
+        rig.Step(35);
+        Assert.That(FlatSpeed(rig.Host), Is.GreaterThan(25f), "wound up by 1.1 s");
+        rig.Tether.Gripped = false;
+        rig.Step();
+        Assert.IsTrue(rig.Tether.IsFanningOut);
+    }
+
+    [Test]
+    public void EachSwingGoesTowardTheReticleAfresh()
+    {
+        using var rig = Swinging(6f);
+        float there = SwingFor(rig, 0.2f);
+        rig.Tether.AimPoint = rig.Ruby.position + Vector3.back * 5f;
+        float back = SwingFor(rig, 0.2f);
+        Assert.That(there, Is.GreaterThan(0.5f));
+        Assert.That(back, Is.LessThan(-0.5f));
+    }
+
+    [Test]
+    public void ASwingLetGoStopsOverTheGroundWhileSheWalks()
+    {
+        using var rig = Swinging(5f);
+        rig.RubyWalk = Vector3.left * 3f;
+        rig.Tether.Gripped = true;
+        rig.Tether.SpinHere();
+        rig.Step(10);
+        rig.Tether.Gripped = false;
+        rig.Step(40);
+        Assert.That(FlatSpeed(rig.Host), Is.LessThan(0.35f), "she walks off, and it stays");
+    }
+
+    [Test]
+    public void ASwingRestsAgainstAWallInsteadOfBouncing()
+    {
+        using var rig = Swinging(6f);
+        GameObject wall = Track(GameObject.CreatePrimitive(PrimitiveType.Cube));
+        wall.transform.position = rig.Host.position + Vector3.forward * 1.6f;
+        wall.transform.localScale = new Vector3(4f, 3f, 1f);
+        Physics.SyncTransforms();
+
+        rig.Tether.Gripped = true;
+        rig.Tether.SpinHere();
+        float furthest = 0f, start = rig.Host.position.z;
+        for (int i = 0; i < 19; i++)
+        {
+            rig.Step();
+            furthest = Mathf.Max(furthest, rig.Host.position.z - start);
+        }
+        Assert.That(furthest, Is.GreaterThan(0.4f), "it reached the wall");
+        Assert.That(rig.Host.position.z - start, Is.GreaterThan(furthest - 0.1f), "and stayed against it");
     }
 
     [Test]

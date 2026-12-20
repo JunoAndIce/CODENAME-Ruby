@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 /// the whip there. Flying, the whip strikes out. Attached, from the moment it lands, the Tether solves each physics
 /// step and hands her the walk limit. Pull, read by PullReading, cracks the whip and then yanks
 /// (a tap) or reels (a hold). It does nothing on what she can't move, and nothing until the whip lands. Reeled all the
-/// way in and held, the host spins round her (see TetherSpin); a double tap spins it where it is.
+/// way in and held, the host spins round her (see TetherSpin); a double tap swings it where it is, and spins it if held on.
 ///
 /// Grab held on a host charges a throw and Fire throws it along her aim; a quick Grab drops it, a longer one let go only
 /// cancels, and on static world a Grab press lets go. The throw lands on the click and the chain detaches at once, so
@@ -43,8 +43,8 @@ public class GrappleController : MonoBehaviour
     [SerializeField, Min(0f)] private float _reelSpeed = 10f;
     [Tooltip("A pull released within this many seconds is a tap (a yank); held longer, it reels.")]
     [SerializeField, Min(0.01f)] private float _pullTapWindow = 0.2f;
-    [Tooltip("A second pull pressed within this many seconds of a tap's release makes a double tap instead of a yank. The yank waits this long.")]
-    [SerializeField, Min(0f)] private float _doubleTapWindow = 0.12f;
+    [Tooltip("A pull pressed within this many seconds of letting go of a tap or a swing swings the host where it is. Longer, and quick repeat taps swing when they were meant as yanks.")]
+    [SerializeField, Min(0f)] private float _doubleTapWindow = 0.25f;
 
     [Header("Spin")]
     [Tooltip("A double tap's spin speed close in, at the rope's shortest, in metres per second. It rises to Spin Speed Far at Max Chain Length.")]
@@ -61,6 +61,10 @@ public class GrappleController : MonoBehaviour
     [SerializeField, Min(0f)] private float _releaseGrip = 2500f;
     [Tooltip("The share of its speed a spun host keeps when it bounces off a wall and reverses.")]
     [SerializeField, Range(0f, 1f)] private float _spinBounce = 0.7f;
+    [Tooltip("How fast a double tap swings a host round her before it winds up into a spin, in metres per second: the same at every distance, so how far it goes is how long it's held. Under the enemies' Notice Speed, moving things round a room draws no eyes.")]
+    [SerializeField, Min(0f)] private float _swingSpeed = 6.5f;
+    [Tooltip("Seconds a double tap can be held before its swing winds up into a full spin. Let go sooner, the host stops where it is.")]
+    [SerializeField, Min(0f)] private float _swingTime = 0.4f;
 
     [Header("Throw")]
     [Tooltip("Throw strength at full charge, split by mass with hers: light things fly faster.")]
@@ -258,7 +262,7 @@ public class GrappleController : MonoBehaviour
             _whip.Step(_chainHand.position, _target.AnchorPoint, _launchLength, null, dt);
             if (_whip.Arrived)
             {
-                var spin = new SpinTuning(_spinSpeed, _spinSpeedFar, _spinSpeedHeld, _spinUpTime, _spinDelay, _releaseGrip, _spinBounce);
+                var spin = new SpinTuning(_spinSpeed, _spinSpeedFar, _spinSpeedHeld, _spinUpTime, _spinDelay, _releaseGrip, _spinBounce, _swingSpeed, _swingTime);
                 _tether = new Tether(_body, _target, _launchLength, _minChainLength, _maxChainLength, spin);
                 _throwId = Disturbance.NewThrow();
                 _phase = Phase.Attached;
@@ -379,7 +383,7 @@ public class GrappleController : MonoBehaviour
         if (!_tether.CanPull) return;
         float now = Time.time;
         if (landing) _reading.Begin(_pull.IsPressed(), now);
-        else _reading.Update(_pull.IsPressed(), now, _crackEnds);
+        else _reading.Update(_pull.IsPressed(), now, _crackEnds, _pull.WasPressedThisFrame());
 
         if (_reading.CrackNow)
         {

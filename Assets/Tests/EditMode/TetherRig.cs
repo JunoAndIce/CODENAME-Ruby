@@ -13,7 +13,7 @@ public sealed class TetherRig : IDisposable
     public const float RubyKg = 60f;
     private static readonly Vector3 Origin = new(8000f, 1f, 8000f);
     /// <summary>The spin's tuning off the old Red prefab.</summary>
-    public static readonly SpinTuning Spin = new(32f, 40f, 40f, 0.7f, 0.25f, 2500f, 0.7f);
+    public static readonly SpinTuning Spin = new(32f, 40f, 40f, 0.7f, 0.25f, 2500f, 0.7f, 6.5f, 0.4f);
 
     private readonly SimulationMode _simulationMode;
     private readonly GameObject _rubyObject;

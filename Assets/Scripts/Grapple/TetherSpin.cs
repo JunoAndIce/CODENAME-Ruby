@@ -18,9 +18,13 @@ public readonly struct SpinTuning
     public readonly float ReleaseGrip;
     /// <summary>The share of its speed a bounce keeps.</summary>
     public readonly float SpinBounce;
+    /// <summary>A double tap's swing, before it winds up, in m/s: the same at every distance, so it can be judged.</summary>
+    public readonly float SwingSpeed;
+    /// <summary>Seconds a double tap swings before it winds up into a spin.</summary>
+    public readonly float SwingTime;
 
     public SpinTuning(float spinSpeed, float spinSpeedFar, float spinSpeedHeld, float spinUpTime, float spinDelay,
-                      float releaseGrip, float spinBounce)
+                      float releaseGrip, float spinBounce, float swingSpeed, float swingTime)
     {
         SpinSpeed = spinSpeed;
         SpinSpeedFar = spinSpeedFar;
@@ -29,6 +33,8 @@ public readonly struct SpinTuning
         SpinDelay = spinDelay;
         ReleaseGrip = releaseGrip;
         SpinBounce = spinBounce;
+        SwingSpeed = swingSpeed;
+        SwingTime = swingTime;
     }
 }
 
@@ -37,10 +43,13 @@ public readonly struct SpinTuning
 /// how it revs up, and when it bounces.
 ///
 /// A host parks once the hand has held it in for Spin Delay (at once on a double tap), so tap, hold to pull and hold
-/// to spin are three moves on one button. Its direction is chosen once per hold, when it arms, toward the reticle, and
-/// kept through bounces and re-parks, so the reticle never undoes a bounce. The speed is the spin's own and is never
-/// read back off the host: the host moves in straight steps round a circle, the rod takes some of its sideways speed
-/// each step, and a rev-up measured after that loss stalls far below full speed.
+/// to spin are three moves on one button. A double tap's starts as a swing, slow and the same speed all the way, so the
+/// player can measure out how far it goes by how long they hold; held on, it winds up into the spin.
+///
+/// Its direction is chosen once per hold, when it arms, toward the reticle, and kept through bounces and re-parks, so the
+/// reticle never undoes a bounce. The speed is the spin's own and is never read back off the host: the host moves in
+/// straight steps round a circle, the rod takes some of its sideways speed each step, and a rev-up measured after that
+/// loss stalls far below full speed.
 /// </summary>
 public sealed class TetherSpin
 {
@@ -50,6 +59,10 @@ public sealed class TetherSpin
     private const float MinBounceSpeed = 2f;
     // A step that keeps less than this share of what an unobstructed one keeps was stopped by something.
     private const float StoppedShare = 0.5f;
+    // How soon a swing is at its speed, and how soon one let go is at rest (about 95%): at once to the hand, with no snap.
+    private const float SwingEase = 0.1f;
+    /// <summary>The least a swing runs, however quick the press, so every double tap moves the host.</summary>
+    public const float ShortestSwing = 0.1f;
 
     private readonly SpinTuning _tuning;
     private float _heldInFor;
@@ -59,7 +72,11 @@ public sealed class TetherSpin
     private int _chosen;
 
     private float _speed;
+    private bool _swung;      // a double tap's, which swings before it spins
+    private float _swungFor;
     public SpinTuning Tuning => _tuning;
+    /// <summary>A double tap's, not yet wound up: let go, it stops where it is.</summary>
+    public bool IsSwing => _swung && _swungFor < _tuning.SwingTime;
 
     public TetherSpin(SpinTuning tuning) => _tuning = tuning;
 
@@ -72,6 +89,19 @@ public sealed class TetherSpin
     /// up.</summary>
     public static float RevShare(float dt, float spinUpTime) =>
         spinUpTime > 0f ? 1f - Mathf.Exp(-3f * dt / spinUpTime) : 1f;
+
+    /// <summary>The share of its speed a host let go of mid-swing loses over a step of `dt`.</summary>
+    public static float SettleShare(float dt) => RevShare(dt, SwingEase);
+
+    /// <summary>A double tap: the next park is a swing, from its start and toward the reticle as it is then, even one that
+    /// takes over from another.</summary>
+    public void BeginSwing()
+    {
+        _swung = true;
+        _swungFor = 0f;
+        _armed = false;
+        _started = false;
+    }
 
     /// <summary>
     /// +1 (counter-clockwise from above) or -1: the short way round toward `aim`, so the player picks which way it
@@ -118,7 +148,7 @@ public sealed class TetherSpin
                      Vector3 hostVelocity)
     {
         _heldInFor = heldIn ? _heldInFor + dt : 0f;
-        if (!gripped) _armed = false;
+        if (!gripped) _armed = _swung = false;
         else if (heldIn && !_armed && (spinHere || _heldInFor >= _tuning.SpinDelay))
         {
             _armed = true;
@@ -132,7 +162,7 @@ public sealed class TetherSpin
     /// <summary>
     /// One parked step: the velocity to add to the host so its sideways speed round her, along `outward`'s
     /// counter-clockwise tangent, is the spin's. `relative` is the host's velocity less hers, `wall` what it touched
-    /// since the last step (null for nothing), `full` the speed it revs toward.
+    /// since the last step (null for nothing), `full` the speed it revs toward once it's past being a swing.
     /// </summary>
     public Vector3 Step(Vector3 outward, Vector3 relative, Collider wall, float full, float radius, float dt)
     {
@@ -148,6 +178,8 @@ public sealed class TetherSpin
             _chosen = 0;
             _speed = Mathf.Max(0f, along * _direction);
         }
+        // A swing is for putting things down where they're wanted: what it meets stops it, and it leans there.
+        else if (IsSwing) _speed = Mathf.Min(_speed, Mathf.Max(0f, along * _direction));
         else if (IsBounce(along * _direction, ExpectedAfterStep(_speed, radius, dt), wall != null, _speed))
         {
             DebugLog.Info($"SPIN BOUNCE off {wall.name} at {_speed:0.0} m/s");
@@ -155,7 +187,9 @@ public sealed class TetherSpin
             _speed *= _tuning.SpinBounce;
         }
 
-        _speed += (full - _speed) * RevShare(dt, _tuning.SpinUpTime);
+        if (IsSwing) _speed += (_tuning.SwingSpeed - _speed) * RevShare(dt, SwingEase);
+        else _speed += (full - _speed) * RevShare(dt, _tuning.SpinUpTime);
+        _swungFor += dt;
         return counterClockwise * (_direction * (_speed - along * _direction));
     }
 
