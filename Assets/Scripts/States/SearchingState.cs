@@ -199,7 +199,10 @@ public class SearchingState : EnemyStateBase
             return;
         }
 
-        // The one sent to where she went down searches round that spot, the pocket's room, and walks all the way to it.
+        // The one sent to where she went down searches round that spot, the pocket's room, and walks all the way to it. Said
+        // here and not as they leave the fight: one grabbed or knocked down on that tick leaves it too, and goes nowhere.
+        if (_checksSpot)
+            DebugLog.Info($"{Enemy.name} is the one sent to where Ruby went down, {_target}: they stand there puzzled, then search round it.", Enemy);
         if (request.AfterLostFight && !_checksSpot)
         {
             _target = AreaSpotAfterLostFight(request);
@@ -239,12 +242,13 @@ public class SearchingState : EnemyStateBase
             return vanish;
         }
 
-        if (!Enemy.Navigator.TryNearestReachable(guess, out Vector3 spot))
+        GroundFound ground = Enemy.Navigator.FindGroundNear(guess, null, out Vector3 spot);
+        if (ground == GroundFound.None)
         {
             DebugLog.Info($"{Enemy.name}'s guess where Ruby went, {guess}, has no ground round it they can reach: they search round where she vanished, {vanish}, instead.", Enemy);
             return vanish;
         }
-        if (spot != guess)
+        if (ground == GroundFound.Nearest)
             DebugLog.Info($"{Enemy.name} can't reach {guess}, where they guess Ruby went: their search is built round {spot}, the nearest they can get.", Enemy);
         DebugLog.Info($"{Enemy.name} searches round where they guess Ruby went, {spot} ({VelocityUtil.FlatDistance(spot, vanish):0.#} m on from where she vanished).", Enemy);
         return spot;

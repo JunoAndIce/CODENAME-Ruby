@@ -71,9 +71,17 @@ public class EnemyMemory
     /// </summary>
     public bool Wary { get; private set; }
 
+    /// <summary>What turned them wary, for the log. The first reason stays: a later one didn't change anything.</summary>
+    public string WaryWhy { get; private set; }
+
     // EnemyReactions.BecomeWary is the only caller: one place to change or log it, so an enemy can't
     // latch wary by a route nobody can find.
-    public void BecomeWary() => Wary = true;
+    public void BecomeWary(string why)
+    {
+        if (Wary) return;
+        Wary = true;
+        WaryWhy = why;
+    }
 
     private readonly List<float> _distractions = new();
     private float _lastDisturbance = float.NegativeInfinity;

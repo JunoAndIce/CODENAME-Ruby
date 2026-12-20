@@ -38,7 +38,7 @@ public class EnemyReactions
             DebugLog.Info($"{_enemy.name} treats the problem at {incident.Point} as an attack: {why}.", _enemy);
             incident = incident.WithReason(StimulusResponse.SearchForAttack);
         }
-        if (incident.Reason == StimulusResponse.SearchForAttack) BecomeWary();
+        if (incident.Reason == StimulusResponse.SearchForAttack) BecomeWary($"they were sent after an attack ({incident})");
         if (_enemy.IsOverridden || _enemy.CurrentState is RearmState or AggroState)
         {
             DebugLog.Stimulus($"{_enemy.name} ignores {incident} (priority {incident.Priority}): they are in {_enemy.CurrentState.GetType().Name}.", _enemy);
@@ -144,7 +144,7 @@ public class EnemyReactions
     /// Latches them wary. The one place that writes EnemyMemory.Wary, so there is one place to change
     /// or log it, and an enemy can't latch wary by a route nobody can find.
     /// </summary>
-    public void BecomeWary() => _enemy.Memory.BecomeWary();
+    public void BecomeWary(string why) => _enemy.Memory.BecomeWary(why);
 
     /// <summary>
     /// They see the chain drag or throw an enemy: someone is plainly on the other end of it, so they go
@@ -158,7 +158,7 @@ public class EnemyReactions
         _enemy.Memory.Learn(new RubyFact(ruby, Time.time, Knowledge.Heard));
         // A holder's fact alone no longer ends their hold (HoldRules.ActsOnHold): the board judges this sign of her instead.
         _enemy.Hold?.OnSeenAttack(ruby, $"{victim.name} {how}");
-        BecomeWary();
+        BecomeWary($"they saw {victim.name} {how}");
         if (_enemy.Alert($"saw {victim.name} {how}"))
             DebugLog.Info($"{_enemy.name} sees {victim.name} {how}: they go for Ruby at {ruby}.", _enemy);
     }

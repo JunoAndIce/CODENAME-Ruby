@@ -304,7 +304,7 @@ public class AggroState : EnemyStateBase
                 : $"{Enemy.name} has lost Ruby: they know nothing of where she is.", Enemy);
             // They have been after her, whether or not they ever got a clear look. One who joined by word of
             // mouth and never saw her would otherwise lose the fight and go back to a Normal patrol.
-            Enemy.Reactions.BecomeWary();
+            Enemy.Reactions.BecomeWary("they lost her in a fight");
             // A pocket found empty is searched round where she went down, by every holder: she hid there, so a guess of
             // where she was heading says nothing more.
             Vector3 known = foundEmpty ? heldPocket.Fact.Position
@@ -314,14 +314,13 @@ public class AggroState : EnemyStateBase
             Vector3? guess = !foundEmpty && Enemy.Awareness.TryGetGuess(out Vector3 guessed) && VelocityUtil.FlatDistance(guessed, known) > GuessMove ? guessed : (Vector3?)null;
             // A spot with no way in would end the search in a failed walk before it began, so the search
             // starts from the ground nearest it. Its area still takes in where she was.
-            if (Enemy.Navigator.TryNearestReachable(known, out Vector3 reachable) && reachable != known)
+            if (Enemy.Navigator.FindGroundNear(known, null, out Vector3 reachable) == GroundFound.Nearest)
             {
                 DebugLog.Info($"{Enemy.name} can't reach {known}, where they lost Ruby: the search starts from {reachable}, the nearest they can get.", Enemy);
                 known = reachable;
             }
             if (leadsCheck)
             {
-                DebugLog.Info($"{Enemy.name} is the one sent to where Ruby went down: they walk to {checkSpot}, stand there puzzled, then search round it.", Enemy);
                 Enemy.RequestSearch(new SearchRequest(new Incident(checkSpot, StimulusResponse.SearchForAttack, BehaviourMap.FromAggroPriority), afterLostFight: true, checksSpot: true));
             }
             else
