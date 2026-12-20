@@ -168,7 +168,7 @@ the distance, so the same hold always covers the same ground.
 
 ## The parked spin
 
-**Reeled all the way in and held for Spin Delay (0.25 s), a host lighter than her parks**: she is the pivot, she walks
+**Reeled all the way in and held for Spin Delay (0.75 s), a host lighter than her parks**: she is the pivot, she walks
 freely carrying it, and it spins round her. The beat is what makes tap, hold-to-pull and hold-to-spin three moves on
 one button: without it, holding a reel a little long spun the host by accident. A double tap parks at once, at the
 radius it's at, and swings before it spins. Only the hand arms it, never a tap's bite, and once armed it stays armed until the hand lets go, so a
@@ -179,7 +179,7 @@ waits, held, and goes round once the rope is clear.
   (`TetherSpin.SpinSpeedAt`): Spin Speed (32 m/s) at the shortest length, rising in a straight line to Spin Speed Far
   (40 m/s) at Max Chain Length, so a wide spin doesn't turn lazily. The speeds are the same for every weight.
 - **Rev-up.** The spin's own speed closes a share of the gap to full each step, reaching 95% after Spin Up Time
-  (0.7 s), and the host's sideways speed is set to it every step. It isn't read back off the host, which loses some
+  (1.5 s), and the host's sideways speed is set to it every step. It isn't read back off the host, which loses some
   sideways speed every step to the rod and would stall the rev-up far below full.
 - **The rod.** Parked, the rope holds the radius both ways, and the cap grows by speed² / radius, the inward pull a
   circle needs, sized for the faster spin speed at the shortest length, which covers every radius. Without that a spin

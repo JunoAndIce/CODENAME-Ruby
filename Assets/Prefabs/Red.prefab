@@ -5447,8 +5447,8 @@ MonoBehaviour:
   _spinSpeed: 32
   _spinSpeedFar: 40
   _spinSpeedHeld: 40
-  _spinUpTime: 0.7
-  _spinDelay: 0.25
+  _spinUpTime: 1.5
+  _spinDelay: 0.75
   _releaseGrip: 2500
   _spinBounce: 0.7
   _swingSpeed: 6.5
