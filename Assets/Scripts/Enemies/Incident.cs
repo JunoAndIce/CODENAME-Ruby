@@ -67,6 +67,12 @@ public readonly struct Incident
     public int ThrowId { get; }
 
     /// <summary>
+    /// They saw it fly, and it leads back to a throw: Point is where it was thrown from. A sound of the same throw leads only
+    /// to where the thing landed.
+    /// </summary>
+    public bool SeenThrown => ThrowId != 0 && Kind is StimulusKind.MovingObject or StimulusKind.FastObject;
+
+    /// <summary>
     /// A squadmate's gunshot whose shooter they didn't see (EnemySenses.Hear): still an attack to search, but it never
     /// counts toward being provoked. Counted, the shots of two officers holding a crate provoked a searcher in a second,
     /// who ran off blind after where Ruby was, away from the fight (play-test 2026-12-14; the user's pick).

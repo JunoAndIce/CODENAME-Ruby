@@ -48,11 +48,17 @@ public class EnemyBodyState
         return Time.time - _diedAt <= within;
     }
 
+    /// <summary>The throw that was moving them when they died (Disturbance.NewThrow), or 0. Kept, since the body's own record
+    /// is gone soon after it lands: it tells whoever saw them thrown that the corpse they come across is that one.</summary>
+    public int KilledByThrow { get; private set; }
+
     /// <summary>They have just died.</summary>
     public void NoteDied()
     {
         _diedAtSpot = _enemy.transform.position;
         _diedAt = Time.time;
+        Disturbance.TryGetOrigin(_enemy.Body, out _, out int throwId);
+        KilledByThrow = throwId;
     }
 
     /// <summary>The chain has them: records where they were grabbed and that they are held.</summary>

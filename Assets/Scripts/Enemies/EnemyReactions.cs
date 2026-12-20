@@ -73,6 +73,7 @@ public class EnemyReactions
             DebugLog.Info($"{_enemy.name} drops their reaction to {incident}: they are in {_enemy.CurrentState?.GetType().Name} by now.", _enemy);
             return;
         }
+        NoteFollowed(incident);
         _enemy.BeginSearch(new SearchRequest(incident), $"checks {incident.Reason} at {incident.Point}");
         DebugLog.Info($"{_enemy.name} starts a search at {incident.Point}: {incident.Reason} at priority {incident.Priority}.", _enemy);
     }
@@ -82,7 +83,8 @@ public class EnemyReactions
     // inside the area they already search (a gunshot there has the area looked at again; anything else serious only turns
     // them, they are already searching that room) and within Distraction Gap of the last serious move (a firefight's shots
     // would yank them back and forth). Else a strictly higher priority moves them, and anything else only turns them while
-    // the search waits behind it. Nobody is sent to check anything for anyone else.
+    // the search waits behind it. The thud of a throw they saw, and are searching the origin of, only turns them whatever
+    // its priority. Nobody is sent to check anything for anyone else.
     private bool WhileSearching(Incident incident)
     {
         bool fresh = CountDistraction(incident, out bool hadEnough, out string tally);
@@ -93,6 +95,7 @@ public class EnemyReactions
         {
             if (searching.InOwnArea(incident.Point))
             {
+                NoteFollowed(incident);
                 if (incident.Kind == StimulusKind.Gunshot) searching.LookAgainForGunshot(incident.Point);
                 searching.Distract(incident.Point, fresh);
                 DebugLog.Info($"{_enemy.name} {(fresh ? "turns to" : "glances again at")} {incident} (serious, inside the area they already search): {tally}.", _enemy);
@@ -106,8 +109,19 @@ public class EnemyReactions
                 return true;
             }
             _lastSeriousRetargetAt = Time.time;
+            NoteFollowed(incident);
             searching.Retarget(new SearchRequest(incident));
             DebugLog.Info($"{_enemy.name} moves their search to {incident.Point}: {incident} is serious, whatever its priority ({tally}).", _enemy);
+            return true;
+        }
+
+        // They know where that came from: they are searching there. Its thud outranks the sight of a crate, and drew them off
+        // to where it landed.
+        if (incident.Kind == StimulusKind.Impact && Stimuli.Rules != null
+            && _enemy.Memory.IsFollowingThrow(incident.ThrowId, Time.time, Stimuli.Rules.OriginLifetime))
+        {
+            searching.Distract(incident.Point, fresh);
+            DebugLog.Info($"{_enemy.name} {(fresh ? "turns to" : "glances again at")} {incident} (the thud of a throw they saw, and are searching where it came from): {tally}.", _enemy);
             return true;
         }
 
@@ -128,16 +142,31 @@ public class EnemyReactions
     // When their search last moved for a serious thing: within Distraction Gap of it, the next serious thing only turns them.
     private float _lastSeriousRetargetAt = float.NegativeInfinity;
 
-    // Serious enough to move a search whatever its priority: a gunshot or a killing (Mobilises), an enemy seen flying (a
-    // moving or fast enemy), or a body of the dead. A body only reaches here when it is new to them: ScanCorpses
-    // remembers it first, so one they already know never comes back as serious.
-    private static bool IsSerious(Incident thing)
+    /// <summary>
+    /// Serious enough to move a search whatever its priority: a gunshot or a killing (Mobilises), anything seen flying that
+    /// shows where it was thrown from, an enemy seen flying even when nothing does, or a body of the dead. A body only
+    /// reaches here when it is new to them: ScanCorpses remembers it first, so one they already know never comes back as
+    /// serious.
+    /// </summary>
+    public static bool IsSerious(Incident thing)
     {
-        if (thing.Mobilises) return true;
+        if (thing.Mobilises || thing.SeenThrown) return true;
         EnemyController enemy = thing.Source is Component c && c != null ? c.GetComponentInParent<EnemyController>() : null;
         if (enemy == null) return false;
         if (thing.Kind is StimulusKind.MovingObject or StimulusKind.FastObject) return true;
         return thing.Kind == StimulusKind.Body && enemy.Health.IsDead;
+    }
+
+    // They are acting on this: going to its point, or already searching there. When they saw what was thrown or killed, the
+    // rest of it is no news to them (EnemyMemory.NoteThrowFollowed). Only here, not where it is sensed: one they couldn't act
+    // on (in a fight, or just after another serious thing) leaves the body to be found.
+    private void NoteFollowed(Incident incident)
+    {
+        bool sawKilled = incident.Mobilises && incident.Kind == StimulusKind.Body;
+        if (!incident.SeenThrown && !sawKilled) return;
+        EnemyController body = incident.Source is Component c && c != null ? c.GetComponentInParent<EnemyController>() : null;
+        _enemy.Memory.NoteThrowFollowed(incident.ThrowId, body, Time.time);
+        if (body != null && body.Health.IsDead) _enemy.Memory.RememberBody(body);
     }
 
     /// <summary>

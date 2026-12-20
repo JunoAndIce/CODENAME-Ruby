@@ -731,6 +731,8 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   record lasts Origin Lifetime (5 s), and a character that stands up is cleared, because one on
   their feet is sensed by sight and a stale record would make them thud at every wall they bump.
   **What they see moving leads back to its origin; what they hear doesn't.** A body in motion shows them which way it came from, so they go to where it was thrown from. A sound can't, so they go to where it happened: an impact is checked where it landed, never at the thrower (`EnemySenses.Hear`). The origin still travels with the sound, so a knock-on they then see moving leads back to the throw.
+  **The root also keeps its path**, every physics step of the last half second it went at Notice Speed or faster
+  (`Disturbance.FlightOf`), because a hard throw crosses a room between two of an enemy's scans (below).
 - **The behaviour map** (`BehaviourMap`, an asset assigned to `Intel`'s Default Map). One row per
   `StimulusKind`: a **priority**, 1 to 5, and a **response**: Ignore, SearchForProblem or
   SearchForAttack. Defaults: body, fast object and gunshot 5 (attack); impact and whip landing 3,
@@ -776,7 +778,10 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   a moving body, only one held on the chain or tumbling, and a **tumbling enemy in their view counts at
   any speed**, since one knocked down or killed may hardly move. The sweep reaches View Range, and its buffer is shared and
   **grows** when a sweep fills it (walls and bodies share the Default layer, so no mask can leave
-  the walls out, and a full buffer used to drop bodies with a warning). The motion scan is skipped
+  the walls out, and a full buffer used to drop bodies with a warning). **A thrown body is seen anywhere on its path since
+  their last scan**, judged by the fastest they saw it go (`EnemySenses.TrySee`), and one already out the far side is
+  still considered. Tested only where it was at the scan, a body at 72 m/s (14 m a scan) landed in a room nobody had seen
+  it enter, and was searched there as a body found (Briefing, play-test of 2026-12-18). The motion scan is skipped
   while they are in Aggro or Rearm: `Investigate` would refuse whatever it found, and a refused body
   isn't marked taken, so it was swept, judged and refused again every scan.
   **Enemies on the chain** (`ScanHeld`, first in each scan): another enemy held on the chain, in the
@@ -790,7 +795,10 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   and `EnemyReactions.GoAfterRed` (a provoked searcher, see **Distraction**, who alone goes in blind to her until she is in their view) are the only ways to Aggro through the senses. **Seeing an enemy killed** (`ScanDeaths`, any enemy, in view with a clear line to the spot they died, within a scan of it) always sends them to check where what killed them came from, as a gunshot does (`Incident.Mobilises`), or where they died if nothing shows it. `ImpactDamage` stamps a body with its killer's origin, since a hit doesn't otherwise. One knocked down, or a flying enemy whose
   throw they didn't see, is a Search at the throw's origin (or where they lie), with no Aggro. They notice **corpses** in the cone
   with clear sight once they have come to rest (`DeadState.AtRest`): one still flying or tumbling is a moving body
-  until then, so it is searched where it lies, not where it was first glimpsed, and **loose guns** in the cone and sight if they are armed. A body or gun
+  until then, so it is searched where it lies, not where it was first glimpsed. **One they saw thrown or killed, and went
+  to search the origin of, is no new find** (`EnemyMemory.KnowsBody`, by the throw that killed it,
+  `EnemyBodyState.KilledByThrow`): noticed as one, it called them back from the origin to where it lay. Someone else that
+  throw killed is, and so is one who got up and died later. They notice **loose guns** in the cone and sight if they are armed. A body or gun
   they haven't seen themselves goes into their own memory and they investigate it, whoever else has seen it; one they
   have seen gets nothing more. A gun lying where the room's behaviour map ignores loose guns (an armory's rack) is
   skipped before that, so it isn't remembered and still counts once Ruby moves it. A remembered body or gun counts as

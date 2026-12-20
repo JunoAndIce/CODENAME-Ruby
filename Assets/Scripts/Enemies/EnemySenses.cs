@@ -13,6 +13,9 @@ public class EnemySenses
     private readonly EnemyController _enemy;
     private readonly Dictionary<Rigidbody, float> _reactedAt = new();
     private readonly List<Rigidbody> _bodies = new();
+    private readonly List<Rigidbody> _flown = new();
+    private readonly System.Predicate<Vector3> _seesFlight;   // made once, or every look at a flying body would allocate
+    private Transform _flying;                                // whose path _seesFlight is asked about
     private readonly List<Rigidbody> _expired = new();
     private readonly HashSet<EnemyController> _noticedHeld = new();
     private readonly HashSet<EnemyController> _sawDie = new();
@@ -26,6 +29,7 @@ public class EnemySenses
         // time, and the sweep is the costly part. Each enemy's first sweep is at a random offset so
         // a squad doesn't scan on the same physics step.
         _nextScan = Time.time + Random.Range(0f, enemy.ScanInterval);
+        _seesFlight = point => (_enemy.Vision.InCone(point) || _enemy.Vision.InMotionRing(point)) && _enemy.Vision.HasClearSight(point, _flying);
     }
 
     /// <summary>
@@ -119,8 +123,9 @@ public class EnemySenses
     /// Every Scan Interval: looks for enemies on the chain, for bodies moving (a fast one is FastObject, a
     /// slower one MovingObject), for corpses and for loose guns. Every one of them only in the cone out to View
     /// Range with a clear line (EnemyVision.InCone): what's behind them they don't see, though they may hear it
-    /// land. The one exception is a body at Notice Speed or faster inside Motion Radius, seen all round. The map decides what each is worth. A moving body is reacted to once per Origin Lifetime, so a
-    /// settled thrown body doesn't keep them searching.
+    /// land. The one exception is a body at Notice Speed or faster inside Motion Radius, seen all round. A thrown body is
+    /// seen anywhere on its path since their last scan, not only where it is now. The map decides what each is worth. A
+    /// moving body is reacted to once per Origin Lifetime, so a settled thrown body doesn't keep them searching.
     /// </summary>
     public void Scan()
     {
@@ -243,6 +248,16 @@ public class EnemySenses
             _bodies.Add(key);
             Consider(key, now, lifetime);
         }
+
+        // One thrown through their view and out the far side is past the sweep by now.
+        Disturbance.CollectFlown(_flown);
+        foreach (Rigidbody flown in _flown)
+        {
+            Rigidbody key = BodyOf(flown);
+            if (key == null || _bodies.Contains(key)) continue;
+            _bodies.Add(key);
+            Consider(key, now, lifetime);
+        }
     }
 
     // Corpses come from the squad's registered enemies, not a physics sweep: a body at rest has
@@ -255,7 +270,9 @@ public class EnemySenses
         {
             EnemyController enemy = enemies[i];
             if (enemy == null || enemy == _enemy || !enemy.Health.IsDead) continue;
-            if (_enemy.Memory.KnowsBody(enemy)) continue;
+            // One they saw thrown, or killed, and went to search the origin of: the body is how that ended, not a new find.
+            // Noticed as one, it called them back from the origin to where it lay.
+            if (_enemy.Memory.KnowsBody(enemy, enemy.BodyState.KilledByThrow)) continue;
             // Found only where it lies. Booked while still flying, the squad's search went to the throw's origin, 23 m from
             // where it came down, and everyone who later found it there only glanced, taking it as searched (play-test
             // 2026-12-11). A tumbling corpse is a moving body in Consider meanwhile; a held one is ScanHeld's.
@@ -325,27 +342,17 @@ public class EnemySenses
         EnemyController enemy = body.GetComponentInParent<EnemyController>();
         if (enemy != null && !enemy.IsHeld && !IsTumbling(body)) return;
 
-        // What is in front of them, or close all round (Motion Radius): a body thrown past behind them, farther
-        // out, is heard when it lands, not seen.
-        bool inCone = _enemy.Vision.InCone(body.position);
-        if (!inCone && !_enemy.Vision.InMotionRing(body.position)) return;
-
-        // A body too slow to catch the eye still counts when it is an enemy down in front of them: one
-        // knocked down or killed may hardly move. Held and slow is ScanHeld's, which walks them over. Behind
-        // them, only the ring sees it, and the ring is for things moving at Notice Speed or faster.
-        float speed = body.linearVelocity.magnitude;
-        if (speed < Stimuli.Rules.NoticeSpeed && (!inCone || enemy == null || enemy.IsHeld)) return;
-        if (!_enemy.Vision.HasClearSight(body.worldCenterOfMass, body.transform)) return;
         if (_reactedAt.TryGetValue(body, out float reactedAt) && now - reactedAt < lifetime) return;
+        if (!TrySee(body, enemy, now, out Vector3 seenAt, out float speed)) return;
 
         var kind = speed >= Stimuli.Rules.AlarmSpeed ? StimulusKind.FastObject : StimulusKind.MovingObject;
         bool hasOrigin = Disturbance.TryGetOrigin(body, out Vector3 thrownFrom, out int throwId);
-        Vector3 origin = hasOrigin ? thrownFrom : body.position;
+        Vector3 origin = hasOrigin ? thrownFrom : seenAt;
 
         // The map is that of where they see it, so the rows are read at the body's own position: judged at
         // the origin, a crate thrown out of a room that ignores moving objects would be ignored in the
         // corridor too. The origin stays the point they investigate and what it teaches of Ruby.
-        Vector3 judgedAt = body.position;
+        Vector3 judgedAt = seenAt;
         // A flying pistol or enemy is judged by what it is as well as how fast it moves: speed alone
         // would call a flung pistol a mere moving object, and a thrown enemy (a body) one too. Anything
         // else (a crate) has no second row and keeps the speed row alone.
@@ -415,6 +422,52 @@ public class EnemySenses
         bool secondHigher = second.Priority > first.Priority;
         priority = secondHigher ? second.Priority : first.Priority;
         priorityFrom = secondHigher ? secondKind : firstKind;
+    }
+
+    // Where they see a moving body, and how fast it went there: in front of them, or close all round (Motion Radius), with
+    // a clear line. One thrown past behind them, farther out, is heard when it lands, not seen.
+    private bool TrySee(Rigidbody body, EnemyController enemy, float now, out Vector3 at, out float speed)
+    {
+        // A throw, by the fastest they saw it go since their last scan (a physics step more, so no step falls between two).
+        // Where it is now is the last point of its path. Only there, it crossed a room between two scans, or lay still at
+        // their feet by the time they looked, and was found as a body nobody had seen thrown.
+        _flying = body.transform;
+        if (TryFastestSeen(Disturbance.FlightOf(body), now - _enemy.ScanInterval - Time.fixedDeltaTime, _seesFlight, out FlightPoint seen))
+        {
+            at = seen.Position;
+            speed = seen.Speed;
+            return true;
+        }
+
+        at = body.position;
+        speed = body.linearVelocity.magnitude;
+        bool inCone = _enemy.Vision.InCone(at);
+        if (!inCone && !_enemy.Vision.InMotionRing(at)) return false;
+
+        // A body too slow to catch the eye still counts when it is an enemy down in front of them: one
+        // knocked down or killed may hardly move. Held and slow is ScanHeld's, which walks them over. Behind
+        // them, only the ring sees it, and the ring is for things moving at Notice Speed or faster.
+        if (speed < Stimuli.Rules.NoticeSpeed && (!inCone || enemy == null || enemy.IsHeld)) return false;
+        return _enemy.Vision.HasClearSight(body.worldCenterOfMass, body.transform);
+    }
+
+    /// <summary>
+    /// The fastest point of a body's path since `since` that `sees` can see. The fastest, because that is what they would
+    /// remember of it: judged by how it ended, a crate thrown hard enough to kill is one that rolled to a stop.
+    /// </summary>
+    public static bool TryFastestSeen(IReadOnlyList<FlightPoint> flight, float since, System.Predicate<Vector3> sees, out FlightPoint seen)
+    {
+        seen = default;
+        bool any = false;
+        for (int i = flight.Count - 1; i >= 0; i--)
+        {
+            FlightPoint point = flight[i];
+            if (point.Time < since) break;
+            if ((any && point.Speed <= seen.Speed) || !sees(point.Position)) continue;
+            seen = point;
+            any = true;
+        }
+        return any;
     }
 
     private static bool IsTumbling(Rigidbody body)

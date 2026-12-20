@@ -162,7 +162,8 @@ behaviour map) is in `enemy-ai.md`. The design is spec `docs/superpowers/specs/2
 - **Their own count takes it first**, whatever it is (`EnemyReactions.CountDistraction`, see **Distraction**). At the
   threshold they go after Ruby and nothing else happens.
 - **A serious thing moves their search there, whatever its priority** (`EnemyReactions.IsSerious`): a gunshot or a
-  killing (`Incident.Mobilises`), an enemy seen flying, alive or dead, or a body new to them. Priority alone let a
+  killing (`Incident.Mobilises`), anything seen flying that leads back to a throw, crate or body (`Incident.SeenThrown`),
+  an enemy seen flying even when nothing shows where from, or a body new to them. Priority alone let a
   gunshot pass as a distraction, and a searcher about to finish walked off from it. They search there afresh, walking,
   with a Confused beat on arrival. Two exceptions:
   - **Inside the area they already search,** a gunshot makes the record look again (`RoomSearch.TryLookAgain`: every
@@ -171,6 +172,9 @@ behaviour map) is in `enemy-ai.md`. The design is spec `docs/superpowers/specs/2
     Anything else serious there only turns them: they are already searching that room.
   - **Within Distraction Gap of their last serious move** it only turns them, so a firefight's shots don't yank them back
     and forth.
+- **The thud of a throw they saw** only turns them (`EnemyMemory.IsFollowingThrow`, for Origin Lifetime after they set
+  off): they are searching where it came from, and a crate's thud outranks the sight of it, so the sound drew them off to
+  where it landed. A thud of a throw they only heard is checked where it landed, as ever.
 - **Anything else at a strictly higher priority** moves their search there. An equal or lower one never does, which is
   what stops flicker. A search from Aggro has priority 6 (`BehaviourMap.FromAggroPriority`, above every map row), so
   only a serious thing moves a lost-fight searcher.

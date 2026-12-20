@@ -151,7 +151,35 @@ public class EnemyMemory
         _lastCounted = float.NegativeInfinity;
     }
 
-    public bool KnowsBody(EnemyController body) => _bodies.Contains(body);
+    // The throws whose origin they went to search, and when; and the last throw they saw each enemy fly from.
+    private readonly Dictionary<int, float> _followedThrows = new();
+    private readonly Dictionary<EnemyController, int> _sawThrown = new();
+
+    /// <summary>
+    /// They are off to search where this throw came from, having seen what it threw: `body` when that is an enemy, null for
+    /// anything else. What follows from it (its thuds, that body lying where it landed) tells them nothing new. Ignores 0.
+    /// </summary>
+    public void NoteThrowFollowed(int throwId, EnemyController body, float now)
+    {
+        if (throwId == 0) return;
+        _followedThrows[throwId] = now;
+        if (body != null) _sawThrown[body] = throwId;
+    }
+
+    /// <summary>
+    /// Whether they went to search where this throw came from within `within` seconds. Not for good: one hold on the chain is
+    /// one throw however long it lasts, and what she throws half a minute on is news.
+    /// </summary>
+    public bool IsFollowingThrow(int throwId, float now, float within) =>
+        throwId != 0 && _followedThrows.TryGetValue(throwId, out float at) && now - at <= within;
+
+    /// <summary>
+    /// Whether a corpse is no new find: they have found it before, or saw it thrown and searched where from, and that throw
+    /// is what killed it (`killedByThrow`, EnemyBodyState.KilledByThrow). One who got up from the throw and was killed later
+    /// is a new find.
+    /// </summary>
+    public bool KnowsBody(EnemyController body, int killedByThrow) =>
+        _bodies.Contains(body) || (killedByThrow != 0 && _sawThrown.TryGetValue(body, out int saw) && saw == killedByThrow);
     public void RememberBody(EnemyController body) => _bodies.Add(body);
 
     public bool KnowsGun(Gun gun) => _guns.Contains(gun);
