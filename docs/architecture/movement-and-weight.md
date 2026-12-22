@@ -51,7 +51,11 @@ damage will be computed from mass and speed. A body gets its mass from a **`Weig
 (`Core/`): it picks a `WeightClass` (Tiny 10, Small 20, Medium 30, Large 40, Huge 50, Immovable 60, Player,
 Enemy, or Custom kg) and
 writes that class's kg from the shared **`WeightTable`** asset into `Rigidbody.mass` at Awake.
-Retune the table, not individual Rigidbodies. **Two masses, two uses.** `Rigidbody.mass` is what
+Retune the table, not individual Rigidbodies. **A crate's colour is its weight**, so the player reads how hard it will
+hit before grabbing it: one material a class (`Assets/Materials/Crate*.mat`, on the `Crate*` prefabs), a rainbow from
+purple for Tiny through blue, green, yellow and orange to red for Immovable, each shade derived by
+`ToonConversion.ShadeColorFor`. A crate given another class takes that class's material with it. The Table has its own
+material and isn't on the ramp. **Two masses, two uses.** `Rigidbody.mass` is what
 collisions see, and what impact damage reads off the body that hit. The character's whole weight is
 `Weight.TotalMassKg`, or `Weight.MassOf(body)` for any Rigidbody (its own mass when it has no
 `Weight`). They differ only while a character is ragdolled (Ruby, or an officer): its root then
