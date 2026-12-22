@@ -114,6 +114,12 @@ bone. The wizard's masses only set proportions.
     rotation is upright) pulls the chest to the capsule's chest height on a spring (Hang Frequency,
     Hang Damping) and turns it upright (Hang Angular Spring and Damper). A body grabbed off the floor
     is hauled up over a moment, not stood in one frame.
+  - **Stood on the ground, not on themselves:** the capsule stands on the highest thing under the pelvis
+    that isn't part of the body. By the grab the limbs are solid, and taken for the ground they stood a
+    grabbed enemy a metre up on their own thighs.
+  - **Over a counter:** pulled at something the chain lies over (the front desk), they are lifted over its
+    top and come down on the far side (`Tether.HaulOver`, under The tether in [grapple.md](grapple.md)).
+    Something that stops the chain, a crate or a cabinet, stops them too.
   - **Light, sliding limbs:** the bones weigh Hang Bone Mass of their share, so they follow the
     capsule without tugging it, and take the capsule's frictionless material, so the legs slide over
     the floor instead of catching. They don't collide with the capsule.
@@ -130,7 +136,7 @@ bone. The wizard's masses only set proportions.
   - **Off the chain:** `Ragdoll` (a throw or drop) and `Recover` end the hang; the body is already
     limp and tumbles on at the chain's velocity. The Animator stays off throughout, so the Restrained
     clip shows nothing on an enemy.
-  - The rope never wraps on a character's limbs (`RopeWraps` skips anything under an `IGrabbable`).
+  - The rope never wraps on a character's limbs (`ChainStops` lets through anything under an `IGrabbable`).
   - Both anchors are set to zero: Unity starts a new joint at (0, 1, 0), which held the root a
     metre under the pelvis, under the floor once she lay down.
   - Jointed neighbours don't collide with each other, which is Unity's joint default, but other

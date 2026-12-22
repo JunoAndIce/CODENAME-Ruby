@@ -374,6 +374,11 @@ public class GrappleController : MonoBehaviour
             _phase = Phase.Ready;
             return;
         }
+        // It gives out at its longest, or when a wall comes between: still fixed to a body thrown hard, it was drawn the
+        // length of the building and through its walls.
+        if (VelocityUtil.FlatDistance(_body.worldCenterOfMass, _trailNode.AnchorPoint) > _maxChainLength
+            || !GrappleNode.InSight(_body.worldCenterOfMass, _trailNode, _body))
+            _whip.LetTailGo();
         _whip.Step(_chainHand.position, _trailNode.AnchorPoint, _trailLength, null, dt);
     }
 

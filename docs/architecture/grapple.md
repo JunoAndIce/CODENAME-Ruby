@@ -17,9 +17,10 @@ rope's limit on her walk for the coming step.
 | --- | --- |
 | `GrappleController` | the phases (Ready, Flying, Attached, Trailing), input, every tuning value, the charge and throw |
 | `GrappleNode` | a hookable point and its host; `FindBest` marks the node to hook; the record of where Ruby last held it from |
-| `WhipChain` | the chain as drawn: a Verlet rope, the strike, the crack, the trail. Only the look |
+| `WhipChain` | the chain as drawn: a Verlet rope, the strike, the crack, the trail. Only the look, drawn along the rope |
 | `Tether` | the rope's physics once hooked: length, servo, walk limit, yank, reel, throw, jiggle |
 | `RopeWraps` | where the rope is caught on the level |
+| `ChainStops` | what the chain can't pass: the one rule sight, catching and drawing all ask |
 | `TetherSpin` | the swing and the parked spin: speed, rev-up, direction, bounce (`SpinTuning` carries its values) |
 | `PullReading` | the pull button read as a tap, a hold or a double tap |
 | `HostContacts` | the host's wall contacts while tethered, for the spin's bounce |
@@ -33,8 +34,10 @@ disables itself.
 ## Marking and the whip
 
 Ready, `GrappleNode.FindBest` marks the free node **nearest the cursor**, within Snap Radius (2 m) of it and Max Chain
-Length (9 m) of her, flat. The node must be **in her sight**, where only static geometry blocks: crates don't, and the
-rope catches on them once hooked. Sight ignores hits within 0.35 m of the anchor, the surface it's mounted on. The
+Length (9 m) of her, flat. The node must be **in her sight** (`GrappleNode.InSight`), blocked only by what stops the
+chain (`ChainStops`, under Corners below): a wall, a big crate or a cabinet does, a counter, a small box or a person
+doesn't. Sight blocked by less, the whip went through a cabinet and landed already caught on it. Ruby, the node's own
+host and hits within 0.35 m of the anchor (the surface it's mounted on) never block. The
 marked node keeps the mark until another is 0.3 m nearer the cursor, so it doesn't flicker, and sight is tested
 nearest first, so usually one raycast runs. A Grab press hooks the marked node. Max Chain Length also sizes the pad's
 aim circle, which `PlayerController` reads from the grapple.
@@ -49,16 +52,23 @@ inside the box. A node with no collider of its own, or with it switched off, sit
 nearest Rigidbody above it; a kinematic host or none makes it static world. A hooked node is occupied, so no second
 whip takes it.
 
+**Walls carry no node, so the whip never hooks one.** The Wall prefab must stay without one: the level builder makes
+every wall from it, so a node there makes the whole building grabbable. `WallPrefabCarriesNoNode` checks it. A static
+thing meant as an anchor gets a node of its own, as the bullpen's pillars do (`PoliceStationBuilder.Pillar`).
+
 The whip (`WhipChain`) is coiled at the Chain Hand at launch, a serialized Transform. The tail strikes at the node,
 read live so a moving host turns it, and the rope unfurls behind it. Once the tail lands it is pinned there and a
 `Tether` takes over (Attached). A Grab press while Flying does nothing; the whip lands within a quarter second. Only
 the drawing starts at the hand: the rope's length, corners, pull, spin and walk limit all work from her centre of mass,
-so the hand's sway never reaches the physics. The chain's segments resist stretch only, so slack drapes, and its points
-are pinned at the rope's corners. It pushes out of a collider only within the heights that collider covers, out through
-a box's nearest side or up onto its top when that is nearer: a floor built as one big box would otherwise throw the
-points by a node on the ground (a loose gun) out to its edge, against the outer wall. It never pushes out of the body
-it's hooked on, so the tail lies on a crate's node instead of being pushed off its side. Spheres and capsules keep it out of their `Footprint.Radius` circle; a mesh
-has no simple footprint and the drawn rope passes through it.
+so the hand's sway never reaches the physics. The chain's segments resist stretch only, so slack drapes.
+
+**Landed, the chain is drawn where the rope is and nowhere else.** It has no collisions of its own: with them, it stayed
+hooked behind a counter that the rope and the enemy on it had already crossed. Its points are pinned at the rope's
+pivots, and each free point is held near its own place on the straight run between the two pins it hangs from: no
+more than 1 m off it (so a crack or a jerk still shows), up on top of what the chain lies over, and short of anything
+that stops the chain between the run and the point. A run that goes on through something it already lies across
+(below) doesn't hold its points back. Slack past a 0.5 m sag counts as gathered in her hand, so a short rope never
+drapes a long loop behind a desk. It never touches the body it's hooked on, so the tail lies on a crate's node.
 
 ## The tether
 
@@ -95,26 +105,52 @@ which is full of such ramps). Falling is left alone. The one lift allowed is a y
 bite, so a host below her still comes up the rope: zeroed each step, the yank's top-up along the rope put back only a
 sliver of it. A host already thrown off the chain flies by physics as before.
 
+**A person is hauled over what the chain goes over** (`Tether.HaulOver`). Pulled toward the rope's last pivot (or her)
+by a yank or a taut rope, a held enemy, alive, downed or dead, is checked for a box just ahead of their standing body:
+if everything there that stops them is low enough for the chain to lie across (a counter, a desk), they get the
+lift to clear its top, at no more than 8 m/s up, and `KeepDown` takes it back at the next step so they come down on the
+far side. Before, the chain crossed the front desk and the enemy on it jammed at the desk's face. Anything there that
+stops the chain (a crate, a cabinet, a wall) means no lift: they stay against it. Small things in the way are shoved
+aside, not climbed, and Ruby is never counted. Only people are hauled: a crate jams against a counter, as a crate
+would. While they are lifted, the yank's bite isn't used up.
+
 **Loose and held.** The pull button is the hand on the chain (`Tether.Gripped`). Held, the rope keeps its length,
 yielding slowly only under a pull the host can't follow. Loose, it pays out as the ends separate, up to Max Chain
 Length, and never takes slack back in by itself. **The rope's shortest** is Min Chain Length (1 m) or the length that
 keeps the host's colliders clear of hers, whichever is longer.
 
-**Corners** (`RopeWraps`). Each step linecasts from her end keep the rope's pivots. A blocked first span catches a new
-pivot; a pivot whose neighbours see each other again unwraps. Only her end catches, because the rope sweeps from her
-side. The rope catches **only on sides** (contact normals within 45 degrees of flat): striking a top or an underside it
-passes over or under, so the floor and a low crate's lid never catch it. A box catches it at the corner it bends round,
-or both corners of the side it goes round; a tipped crate's corners are those of the face it rests on. Round shapes,
-other colliders and a box still tumbling catch it where it struck. A pivot sits just off the surface at the rope's
-height. Wrapped, her walk limit runs along the first span and the host is pulled toward the last pivot, so a crate
-dragged round a corner comes round it. The rope holds four corners; a fifth logs one warning per hook and the rope
-passes through that newest corner. **Characters never catch it** (the user, 2026-12-03), alive or dead: anything the chain grabs
-(`IGrabbable`) is passed, as sight passes characters; caught on an enemy, the rope wrapped and unwrapped every step. **Nor
-within 0.75 m (flat) of what it holds** (the user, 2026-12-03): a gun reeled in against a wall kinked the rope at the
-wall's corner with the gun in plain view; now it is pulled straight at her and slides along the wall itself. Real
-corners farther from the host still wrap.
-Behind `RUBY_DEBUG_LOGS`, each catch logs what it struck, where, the corners it took and both ends of the rope, and each
-unwrap logs too.
+**What the chain can't pass** (`ChainStops`, the one rule that sight, catching and the drawn chain all ask, so they
+never disagree). It goes **through people**, alive or dead (anything the chain grabs carries an `IGrabbable`; caught on an
+enemy, the rope wrapped and unwrapped every step), and **through small things**: a free body under 25 kg (`Weight.MassOf`),
+a bin or a monitor, shoved aside. It goes **over anything low**: a top no more than 0.25 m above her centre of mass, so a
+counter, a desk or the floor. **Everything else stops it**: walls, fixed things, crates and cabinets.
+
+**Corners** (`RopeWraps`). Each physics step, linecasts along every span of the rope, from her centre of mass through
+the pivots to the anchor, keep its pivots. A span that something stopping the chain comes between bends round it,
+through the **shortest way past**, at one corner or two; a box's corners are those of its footprint (a tipped crate's,
+of the face it rests on), and a round or other shape is gone round by the square that holds it. A corner walled in by
+its neighbour, between two touching cabinets or where one wall runs into another, is no way past: the rope can't lie in
+that crack. The rope catches **only on sides** (hit normals within 45 degrees of flat): striking a top or an underside
+it passes over or under. A pivot sits just off the corner at the rope's height and **rides the thing it's on**, so a
+pushed cabinet carries its pivot instead of leaving it in the air to be caught and dropped every step. It **comes off**
+once its own corner no longer sits inside the rope's bend there (whatever else stands between its neighbours, or the
+rope stayed hooked on a wall it had left), when what it's on stops stopping the chain or is gone, or when what the
+chain holds is right by it. Wrapped, her walk limit runs along the first span and the host is pulled toward the last
+pivot, so a crate dragged round a corner comes round it. The rope holds four corners; a fifth logs one warning per hook
+and the rope passes through that newest corner.
+
+**The rope only catches on what it is swept onto.** A way round that takes more than about 1.6 m of extra rope (twice
+Host Clearance plus the surface offsets) is not one a step's movement could have swept it onto: it is already lying
+across that thing, say just after a spin carried it through a crate, or with a cabinet pushed into it. Then it goes on
+**through** until it has come clear of it once, instead of jumping round a wall nobody moved it past. Things touching
+what it lies across count as the same thing: a rope sliding along a row of cabinets latched round the next one's end.
+Only what stops the chain counts, so a counter against a crate it lies across doesn't make the wall beside the counter
+one more thing to go through, and only the rope itself marks what it lies across, never a way round it didn't take.
+**Nor does it catch within 0.75 m (flat) of what it holds** (the user, 2026-12-03): a gun reeled in against a wall
+kinked the rope at the wall's corner with the gun in plain view; now it is pulled straight at her and slides along the
+wall itself. It catches there once what she holds is clear of it.
+Behind `RUBY_DEBUG_LOGS`, each catch logs what it struck, where, the corners it took and both ends of the rope; each
+pivot that comes off logs why, and a rope that goes through something it lies across says so.
 
 A node or host destroyed or switched off ends the tether, with a debug line saying so. `Tether.HostGone` is read live
 and checked in `Update` as well as at the physics step, so a frame with no step since the host went never yanks or
@@ -230,14 +266,26 @@ hands back the parked spin's own ignores, and set before, its pairs would read a
 
 **The throw lands on the click and the chain detaches at once**, so the next hook can follow. For 0.4 s the whip
 rides the thrown host's node and plays its crack (Trailing) as a visual only; the grapple is Ready during the trail,
-and a new launch cuts it short.
+and a new launch cuts it short. The tail **lets go** of the node (`WhipChain.LetTailGo`) once the body is past Max Chain
+Length or out of her sight, and trails from her hand at the length it was drawn: fixed to a body thrown hard, it was
+drawn the length of the building and through its walls.
 
 ## Tests
 
 [GrappleTests.cs](../../Assets/Tests/EditMode/GrappleTests.cs) covers marking and sight, nodes on top of tipped
 bodies, the whip's landing, the walk limit and keep-pace, corners on boxes and tipped crates, the fifth corner, pull's
 reading, yank, reel and stop, the swing, the spin's speed, rev-up, direction, bounce, rod, parking, pass-through and fan-out, and
-the throw, aimed release and jiggle. `TetherRig` builds Ruby and a box far from the origin and steps physics by script.
+the throw, aimed release and jiggle, what blocks sight, and who is hauled over a counter (a person over waist-high,
+not over a crate, not up a small box, and never a crate). `TetherRig` builds Ruby and a box far from the origin and steps
+physics by script.
+[ChainTests.cs](../../Assets/Tests/EditMode/ChainTests.cs) covers `ChainStops`, `RopeWraps` and the drawn chain on
+built props: small things and people let the rope through and a counter lets it over, a row of cabinets bends it only
+at its end, a corner moves with its prop and comes off once the rope runs clear, the far end catches too, a wall or crate
+it already lies across (a row of them included) is passed through until it comes clear, and the drawn chain takes up its
+slack, comes over a counter, goes round a wall and straight through people, and keeps its length when let go.
+[GrabbedBodyTests.cs](../../Assets/Tests/EditMode/GrabbedBodyTests.cs) hooks the real officer prefab: a grab leaves them
+standing where they are, and pulled at a counter by a tap, a reel or her walking away, they come over it with the
+chain drawn over it too.
 They check the numbers; how it feels is the play-test's.
 
 ## Grabbing enemies

@@ -15,6 +15,7 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
     // How high above the pelvis the ground search starts, so a pelvis resting on the floor still finds it.
     private const float GroundProbeLift = 0.2f;
     private const float GroundProbeDepth = 3f;
+    private static readonly RaycastHit[] GroundHits = new RaycastHit[32];
     // How far a hung arm's shoulder may swing from the rig's pose, in degrees. The Wizard's limits are round a T-pose
     // and stopped a lowered arm well short of the side, where a hung body's arms are held at attention.
     private const float AttentionSwing = 95f;
@@ -474,10 +475,15 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
 
     private Vector3 StandingPointOver(Vector3 over)
     {
-        float ground = Physics.Raycast(over + Vector3.up * GroundProbeLift, Vector3.down, out RaycastHit hit,
-                                       GroundProbeLift + GroundProbeDepth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-            ? hit.point.y
-            : over.y;
+        int count = Physics.RaycastNonAlloc(over + Vector3.up * GroundProbeLift, Vector3.down, GroundHits,
+                                            GroundProbeLift + GroundProbeDepth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        if (count == GroundHits.Length)
+            Debug.LogWarning($"{name}: {count} or more colliders lie under their pelvis, so they may be stood on the wrong one.", this);
+        // Their own limbs are solid by now, and taken for the ground they stood a grabbed enemy a metre up on their own thighs.
+        float ground = float.NegativeInfinity;
+        for (int i = 0; i < count; i++)
+            if (!GroundHits[i].transform.IsChildOf(transform)) ground = Mathf.Max(ground, GroundHits[i].point.y);
+        if (float.IsNegativeInfinity(ground)) ground = over.y;
         return new Vector3(over.x, ground + _rootAboveFeet, over.z);
     }
 

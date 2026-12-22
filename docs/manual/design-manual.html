@@ -366,8 +366,9 @@ a { color: var(--accent); }
 <ul>
   <li><strong>Right click</strong> launches the whip at the node marked by the white aim orb.</li>
   <li>The orb marks the free node <strong>nearest the cursor</strong>, within 3 m of it (Snap Radius) and within 7 m of Ruby. Clicking far from every node grabs nothing.</li>
-  <li><strong>The whip can't grab through walls.</strong> Only walls and Immovable objects block it. Crates and enemies don't, though the chain catches on them once attached.</li>
-  <li>The chain wraps around corners. Ruby's limit is measured along the wrapped chain.</li>
+  <li><strong>The whip can't grab through what the chain can't pass.</strong> Walls, fixed things, big crates and cabinets block it. People, small things (under 25 kg) and anything about waist-high on Ruby, such as a counter, don't.</li>
+  <li><strong>The chain behaves like a real chain.</strong> It goes through people and small things, lies over counters and desks, and wraps around everything else by the shortest way. A wrap rides a pushed crate, and comes off once the chain no longer bends round that corner. It never latches onto a wall it is already lying across: it passes through until it comes clear. Ruby's limit is measured along the wrapped chain.</li>
+  <li><strong>A held officer comes over a counter.</strong> Pulled against something the chain lies over, they are lifted over it and land on Ruby's side. A crate or a cabinet stops them.</li>
 </ul>
 
 <h4>Walking on the chain</h4>

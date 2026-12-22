@@ -77,8 +77,13 @@ it never takes the gun either, apart from while a throw charges.
   whip-crack emerges from the sim.
 - Corner catching is REAL: linecasts find wrap pivots each landed step, chain
   nodes pin to them, and Tether.Solve reroutes each end-span to its adjacent
-  wrap — walk a tethered rope around a pillar and it holds you; unwrap when
-  line of sight clears. A throw trails the thrown host for a beat (animate out,
+  wrap — walk a tethered rope around a pillar and it holds you. Since
+  2026-12-19 it reads like a real chain: it bends round what it is swept onto by
+  the shortest way, never latches onto a wall it is already across, rides a
+  pushed prop, comes off a corner once it no longer bends round it, passes
+  through people and small things and over a counter, and a held enemy comes
+  over the counter with it. The drawn chain follows the rope and nothing else,
+  and never drapes long. A throw trails the thrown host for a beat (animate out,
   not vanish). **Since 2026-10-08 the throw lands on the click** and the chain
   detaches at once: it sends the host at the cursor from wherever it is, and
   replaces its velocity, so a spinning host still goes where you aimed. The
@@ -88,6 +93,7 @@ it never takes the gun either, apart from while a throw charges.
   trail short. Before, the throw waited for the wavefront to reach the tail,
   and launching waited for the trail. Pull bites still land with their crack.
 - j-quote (2026-10-08): "when we throw with left click, the chain should detach immediately so the player can grab something else instead of waiting for the throw to end."
+- j-quote (2026-12-19): "the chain needs to read like a real chain around everything. Like if it's getting caught on a wall, it needs to read like a real chain. It can't extend super long. It can't latch onto a part of the wall. [...] it should move through enemies and should move through small objects that it gets caught on, but it shouldn't move through big objects like a crate, an immovable wall."
 - j-quote (2026-10-08): "When we throw, the thrown object should always go in the direction of the cursor. This also includes when we hold with space bar. When we right click to release from hold, it should shoot out in the direction we right clicked. This way, the player has more control on where things go."
   Throws and spin releases both fly along Ruby's aim (her line through the
   cursor), not from the host to the cursor point, so the same cursor always
@@ -205,9 +211,11 @@ it never takes the gun either, apart from while a throw charges.
   Snap Radius (3 m) of it and max chain length of Ruby. Clicking further from
   every node hooks nothing, so a stray click never grabs something you weren't
   on. The aim cone around Ruby is retired.
-- The node must be in Ruby's sight. Only static geometry blocks it (walls,
-  immovable objects); crates and enemies don't, and the rope catches on them once
-  hooked. Hits within 0.35 m of the anchor (its mount surface) don't count.
+- The node must be in Ruby's sight. Since 2026-12-19 only what stops the chain
+  blocks it (walls, fixed things, big crates, cabinets); people, small things and
+  anything about waist-high on her (a counter) don't. With crates let through,
+  the whip went through a cabinet and landed already caught on it. Hits within
+  0.35 m of the anchor (its mount surface) don't count.
   Candidates are sorted nearest the cursor and tested in order, so usually one
   raycast runs a frame.
 - The marked node keeps the mark until another is 0.3 m nearer the cursor, so

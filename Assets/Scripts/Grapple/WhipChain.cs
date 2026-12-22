@@ -7,8 +7,12 @@ using UnityEngine;
 ///
 /// At launch the chain is coiled at the hand. The tail strikes toward the node and the rope unfurls behind it. Once the
 /// tail lands it is pinned to the node, and the rope hangs slack or pulls straight with the length it is given.
-/// Segments resist stretch only: free slack is what lets the coil unfurl and the rope drape. Points are pinned at the
-/// rope's pivots, so the chain hugs the corners it's caught on.
+/// Segments resist stretch only: free slack is what lets the coil unfurl and the rope drape.
+///
+/// Landed, it is drawn where the rope is and nowhere else. Points are pinned at the rope's pivots; the rest hang by the
+/// straight runs between them, on the same side of everything the chain can't pass (ChainStops) and lying over what it
+/// goes over. It decides nothing for itself: with collisions of its own it stayed hooked behind a counter the rope and
+/// the body on it had already crossed. Slack past a shallow sag is taken to be in her hand.
 /// </summary>
 public sealed class WhipChain
 {
@@ -22,6 +26,9 @@ public sealed class WhipChain
     // Air drag on the free points.
     private const float Damping = 0.88f;
     private const float RopeThickness = 0.1f;
+    // How far slack hangs off the rope's own line (m), and the furthest a crack or a jerk may throw a point off it.
+    private const float Sag = 0.5f;
+    private const float MaxStray = 1f;
     // How fast a crack's wave runs down the chain, in m/s: sets how long a crack lasts.
     private const float CrackWaveSpeed = 80f;
     // The crack's hump: its peak sideways speed, and its width as a share of the chain.
@@ -33,14 +40,18 @@ public sealed class WhipChain
     private readonly Rigidbody _holder;
     private readonly Rigidbody _hookedBody;
     private readonly Collider _hookedMount;
-    private readonly Collider[] _colliders = new Collider[32];
+    private readonly Collider[] _found = new Collider[64];
+    private readonly List<(Collider thing, Bounds bounds)> _stops = new();
+    private readonly List<(Collider thing, Bounds bounds)> _goesOver = new();
     private readonly int[] _pins = new int[RopeWraps.MaxPivots];
     private readonly float _strikeSpeed;
 
     private Vector3 _tail;
-    private int _colliderCount;
     private int _pinCount;
     private bool _warnedFull;
+    // Let go of at the tail, it keeps the length it was drawn at.
+    private bool _tailLoose;
+    private float _looseLength;
     // The crack's wavefront, 0 at the hand to 1 at the tail; at or past 1 no crack is running.
     private float _crackFront = 1f;
     private float _crackSeconds;
@@ -88,6 +99,16 @@ public sealed class WhipChain
         _crackStrength = Random.Range(0.7f, 1.4f);
     }
 
+    /// <summary>The tail comes off what it was on, and the chain trails from her hand as long as it is.</summary>
+    public void LetTailGo()
+    {
+        if (_tailLoose) return;
+        _tailLoose = true;
+        _looseLength = 0f;
+        for (int i = 0; i < Segments; i++) _looseLength += Vector3.Distance(_points[i], _points[i + 1]);
+        _previous[Segments] = _points[Segments];   // it drops rather than flying on after what it held
+    }
+
     /// <summary>
     /// One physics step. `target` is read live, so a moving host turns the flying tail and drags the landed one.
     /// `ropeLength` is the rope's length: shorter than the path through `wraps` (the pivots, nearest the head first;
@@ -106,9 +127,9 @@ public sealed class WhipChain
         }
 
         Pin(0, head);
-        Pin(Segments, Arrived ? target : _tail);
+        if (!_tailLoose) Pin(Segments, Arrived ? target : _tail);
 
-        for (int i = 1; i < Segments; i++)
+        for (int i = 1; i < (_tailLoose ? Segments + 1 : Segments); i++)
         {
             Vector3 was = _points[i];
             _points[i] += (_points[i] - _previous[i]) * Damping;
@@ -116,12 +137,16 @@ public sealed class WhipChain
         }
         Crack(dt);
 
-        FindColliders();
-        float rest = Mathf.Max(ropeLength, PinWraps(wraps)) / Segments;
+        float path = PinWraps(wraps);
+        float length = _tailLoose ? _looseLength : Mathf.Max(ropeLength, path);
+        // A chain this much longer than the run it hangs over sags this far off it.
+        if (Arrived && !_tailLoose) length = Mathf.Min(length, Mathf.Sqrt(path * path + 4f * Sag * Sag));
+        float rest = length / Segments;
+        if (!_tailLoose) FindThings(_holder != null ? _holder.worldCenterOfMass.y : head.y);
         for (int pass = 0; pass < Iterations; pass++)
         {
             for (int i = 0; i < Segments; i++) Resolve(i, rest);
-            PushOutOfColliders();
+            if (!_tailLoose) KeepWithTheRope();
         }
     }
 
@@ -164,7 +189,8 @@ public sealed class WhipChain
         {
             along += Vector3.Distance(previous, wraps[i]);
             previous = wraps[i];
-            int index = Mathf.Clamp(Mathf.RoundToInt(along / path * Segments), 1, Segments - 1);
+            // Each pivot a point of its own, in order: two close together on one point cut the corner off between them.
+            int index = Mathf.Clamp(Mathf.RoundToInt(along / path * Segments), _pinCount > 0 ? _pins[_pinCount - 1] + 1 : 1, Segments - count + i);
             _pins[_pinCount++] = index;
             Pin(index, wraps[i]);
         }
@@ -173,7 +199,7 @@ public sealed class WhipChain
 
     private bool IsPinned(int index)
     {
-        if (index == 0 || index == Segments) return true;
+        if (index == 0 || index == Segments && !_tailLoose) return true;
         for (int i = 0; i < _pinCount; i++)
             if (_pins[i] == index) return true;
         return false;
@@ -198,100 +224,77 @@ public sealed class WhipChain
         }
     }
 
-    // Colliders are found once a step, over the rope's bounds: they don't move between passes.
-    private void FindColliders()
+    // Found once a step, over the rope's bounds: they don't move between passes.
+    private void FindThings(float herHeight)
     {
+        _stops.Clear();
+        _goesOver.Clear();
         var bounds = new Bounds(_points[0], Vector3.zero);
         for (int i = 1; i <= Segments; i++) bounds.Encapsulate(_points[i]);
         bounds.Expand(0.6f + RopeThickness * 2f);
 
-        _colliderCount = Physics.OverlapBoxNonAlloc(bounds.center, bounds.extents, _colliders, Quaternion.identity,
-                                                    ~0, QueryTriggerInteraction.Ignore);
-        if (_colliderCount == _colliders.Length && !_warnedFull)
+        int count = Physics.OverlapBoxNonAlloc(bounds.center, bounds.extents, _found, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+        if (count == _found.Length && !_warnedFull)
         {
             _warnedFull = true;
-            Debug.LogWarning($"WhipChain: the rope overlaps {_colliders.Length} or more colliders, so it may draw through some of them.");
+            Debug.LogWarning($"WhipChain: the rope overlaps {_found.Length} or more colliders, so it may draw through some of them.");
         }
-
-        for (int i = _colliderCount - 1; i >= 0; i--)
+        for (int i = 0; i < count; i++)
         {
-            Collider collider = _colliders[i];
-            Rigidbody body = collider.attachedRigidbody;
-            bool ownEnd = collider == _hookedMount || (body != null && (body == _holder || body == _hookedBody));
-            if (ownEnd) _colliders[i] = _colliders[--_colliderCount];
+            Collider thing = _found[i];
+            Rigidbody body = thing.attachedRigidbody;
+            bool ownEnd = thing == _hookedMount || (body != null && (body == _holder || body == _hookedBody));
+            if (ownEnd || ChainStops.LetsThrough(thing)) continue;
+            (ChainStops.GoesOver(thing, herHeight) ? _goesOver : _stops).Add((thing, thing.bounds));
         }
     }
 
-    // On the floor plane, since this is a top-down game, and only for points within a collider's height. Round shapes
-    // keep it out of the circle the tether measures them by; a mesh has no simple footprint and the drawn rope passes
-    // through it.
-    private void PushOutOfColliders()
+    // Each free point is held to its own place along the rope's line between the two pins it hangs from: no further off
+    // than Max Stray, above what the chain lies over, and never past something that stops it.
+    private void KeepWithTheRope()
     {
-        for (int c = 0; c < _colliderCount; c++)
+        int from = 0;
+        for (int pin = 0; pin <= _pinCount; pin++)
         {
-            Collider collider = _colliders[c];
-            if (collider == null) continue;
-            Bounds bounds = collider.bounds;
-            switch (collider)
+            int to = pin < _pinCount ? _pins[pin] : Segments;
+            for (int i = from + 1; i < to; i++)
             {
-                case BoxCollider box:
-                    PushOutOfBox(box, bounds);
-                    break;
-                case SphereCollider:
-                case CapsuleCollider:
-                    PushOutOfCircle(bounds.center, Footprint.Radius(collider), bounds);
-                    break;
+                Vector3 onRope = Vector3.Lerp(_points[from], _points[to], (float)(i - from) / (to - from));
+                Vector3 point = _points[i];
+                // Still flying, the coil is meant to be off its line.
+                if (Arrived) point = onRope + Vector3.ClampMagnitude(point - onRope, MaxStray);
+                foreach ((Collider thing, Bounds bounds) in _goesOver) LieOver(thing, bounds, ref point);
+                foreach ((Collider thing, Bounds bounds) in _stops) StopShort(thing, bounds, onRope, ref point);
+                _points[i] = point;
             }
+            from = to;
         }
     }
 
-    private static bool WithinHeight(Vector3 point, Bounds bounds) =>
-        point.y >= bounds.min.y - RopeThickness && point.y <= bounds.max.y + RopeThickness;
-
-    // Out through the nearest side of the face the box rests on, or up onto its top when that is nearer: the floor is a
-    // box under the whole level, and a rope lying on it pushed out sideways is thrown to its edge, against the outer
-    // wall. A box mid-tumble has no such face, and the rope draws through it until it settles.
-    private void PushOutOfBox(BoxCollider box, Bounds bounds)
+    // Up onto its top, never out at its side. A box mid-tumble has no top to lie on, and the chain draws through it until
+    // it lands.
+    private static void LieOver(Collider thing, Bounds bounds, ref Vector3 point)
     {
-        if (!Footprint.BoxFootprint(box, out Vector3 centre, out Vector3 halfA, out Vector3 halfB)) return;
-        float lengthA = halfA.magnitude, lengthB = halfB.magnitude;
-        if (lengthA < 1e-6f || lengthB < 1e-6f) return;
-        Vector3 alongA = halfA / lengthA, alongB = halfB / lengthB;
-        for (int i = 1; i < Segments; i++)
+        float top = bounds.max.y + RopeThickness * 0.5f;
+        if (point.y >= top || point.x < bounds.min.x || point.x > bounds.max.x || point.z < bounds.min.z || point.z > bounds.max.z) return;
+        if (thing is BoxCollider box)
         {
-            if (!WithinHeight(_points[i], bounds)) continue;
-            Vector3 offset = _points[i] - centre;
-            float a = Vector3.Dot(offset, alongA), b = Vector3.Dot(offset, alongB);
-            float insideA = lengthA - Mathf.Abs(a), insideB = lengthB - Mathf.Abs(b);
-            if (insideA <= 0f || insideB <= 0f) continue;
-
-            // Rest on the surface, not in it.
-            float top = bounds.max.y + RopeThickness * 0.5f, insideTop = top - _points[i].y;
-            if (insideTop <= 0f) continue;
-            if (insideTop < insideA && insideTop < insideB)
-            {
-                _points[i].y = top;
-                continue;
-            }
-            if (insideA < insideB) a = Mathf.Sign(a) * (lengthA + RopeThickness * 0.5f);
-            else b = Mathf.Sign(b) * (lengthB + RopeThickness * 0.5f);
-            Vector3 pushed = centre + alongA * a + alongB * b;
-            _points[i] = new Vector3(pushed.x, _points[i].y, pushed.z);
+            if (!Footprint.BoxFootprint(box, out Vector3 centre, out Vector3 halfA, out Vector3 halfB)) return;
+            Vector3 offset = point - centre;
+            if (Mathf.Abs(Vector3.Dot(offset, halfA)) > halfA.sqrMagnitude || Mathf.Abs(Vector3.Dot(offset, halfB)) > halfB.sqrMagnitude) return;
         }
+        point.y = top;
     }
 
-    private void PushOutOfCircle(Vector3 centre, float radius, Bounds bounds)
+    // Short of what lies between the rope's line and the point. Something the line itself runs through, as the rope goes
+    // on through what it was already across, doesn't hold the point back.
+    private static void StopShort(Collider thing, Bounds bounds, Vector3 onRope, ref Vector3 point)
     {
-        float reach = radius + RopeThickness;
-        for (int i = 1; i < Segments; i++)
-        {
-            if (!WithinHeight(_points[i], bounds)) continue;
-            Vector3 offset = _points[i] - centre;
-            offset.y = 0f;
-            float distance = offset.magnitude;
-            if (distance >= reach || distance < 1e-6f) continue;
-            Vector3 pushed = centre + offset / distance * reach;
-            _points[i] = new Vector3(pushed.x, _points[i].y, pushed.z);
-        }
+        if (Mathf.Max(onRope.x, point.x) < bounds.min.x || Mathf.Min(onRope.x, point.x) > bounds.max.x
+            || Mathf.Max(onRope.z, point.z) < bounds.min.z || Mathf.Min(onRope.z, point.z) > bounds.max.z) return;
+        Vector3 off = point - onRope;
+        float distance = off.magnitude;
+        if (distance < 1e-4f || !thing.Raycast(new Ray(onRope, off / distance), out RaycastHit hit, distance + RopeThickness * 0.5f)) return;
+        point = onRope + off / distance * Mathf.Max(0f, hit.distance - RopeThickness * 0.5f);
     }
 }

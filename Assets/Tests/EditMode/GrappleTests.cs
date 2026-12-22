@@ -209,23 +209,28 @@ public class GrappleTests
         }
     }
 
-    [Test]
-    public void WallsBlockSightButCratesDont()
+    // What the chain can't go through, the whip can't be thrown through.
+    [TestCase(0f, 3f, false)]     // a wall
+    [TestCase(40f, 2f, false)]    // a big crate
+    [TestCase(20f, 2f, true)]     // something small, however tall
+    [TestCase(0f, 0.7f, true)]    // a counter, waist-high on her
+    public void OnlyWhatStopsTheChainBlocksSight(float kg, float height, bool seen)
     {
-        using (var floor = new TestFloor())
-        {
-            Rigidbody ruby = Ruby(floor);
-            GrappleNode node = Node(floor, 4f, 0f);
-            floor.Wall(2f, 0f, 0.5f, 4f);
-            Assert.IsNull(Best(ruby, floor.At(4f, 0f), null, node), "a wall between them should hide the node");
-        }
-        using (var floor = new TestFloor())
-        {
-            Rigidbody ruby = Ruby(floor);
-            GrappleNode node = Node(floor, 4f, 0f);
-            floor.Crate(2f, 0f, 1f, kinematic: false);
-            Assert.AreSame(node, Best(ruby, floor.At(4f, 0f), null, node), "a crate between them shouldn't hide the node");
-        }
+        using var floor = new TestFloor();
+        Rigidbody ruby = Ruby(floor);
+        GrappleNode node = Node(floor, 4f, 0f);
+        if (kg > 0f) floor.Prop(2f, 0f, 1f, 4f, kg, height);
+        else floor.Block(2f, 0f, 0.5f, 4f, 0f, height);
+        Assert.AreEqual(seen, Best(ruby, floor.At(4f, 0f), null, node) == node);
+    }
+
+    // The level builder makes every wall from this prefab, so one node on it makes the whole building grabbable.
+    [Test]
+    public void WallPrefabCarriesNoNode()
+    {
+        GameObject wall = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Wall.prefab");
+        Assert.IsNotNull(wall, "no Wall prefab");
+        Assert.IsEmpty(wall.GetComponentsInChildren<GrappleNode>(true));
     }
 
     [Test]
@@ -424,7 +429,7 @@ public class GrappleTests
     public void MovingBodiesCatchUnlessPassing()
     {
         using var floor = new TestFloor();
-        floor.Crate(1.5f, 0f, 1f, kinematic: false);
+        floor.Prop(1.5f, 0f, 1f, 1f, 30f);
         Rigidbody ruby = Ruby(floor);
         GrappleNode node = Node(floor, 3f, 0f);
         Physics.SyncTransforms();
@@ -912,6 +917,131 @@ public class GrappleTests
         rig.Tether.Yank(230f, 40f);
         rig.Step(3);
         Assert.That(rig.Host.linearVelocity.y, Is.GreaterThan(1f));
+    }
+
+    private class Person : MonoBehaviour, IGrabbable
+    {
+        public void Grabbed() { }
+        public void Released(bool thrown) { }
+    }
+
+    private const string NoFriction = "Assets/Materials/No Friction.physicMaterial";
+
+    // Yanked at a block standing on the floor between her and what she holds, which she stands 1 m above.
+    private static Vector3 YankedAcross(float blockHeight, bool person, float blockKg = 0f)
+    {
+        using var rig = new TetherRig(40f, 6f, prepareHost: host => { if (person) host.AddComponent<Person>(); });
+        GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        try
+        {
+            Vector3 start = rig.Host.position;
+            block.transform.localScale = new Vector3(1.2f, blockHeight, 8f);
+            block.transform.position = rig.Ruby.position + new Vector3(3.5f, blockHeight * 0.5f - 1f, 0f);
+            if (blockKg > 0f)
+            {
+                var body = block.AddComponent<Rigidbody>();
+                body.mass = blockKg;
+                body.useGravity = false;
+            }
+            rig.Host.constraints = RigidbodyConstraints.FreezeRotation;
+            // As every character's capsule has.
+            rig.Host.GetComponent<Collider>().sharedMaterial =
+                UnityEditor.AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(NoFriction);
+            Physics.SyncTransforms();
+            rig.Tether.Yank(400f, 40f);
+            float highest = 0f;
+            for (int i = 0; i < 30; i++)
+            {
+                rig.Step();
+                highest = Mathf.Max(highest, rig.Host.position.y - start.y);
+            }
+            return new Vector3(rig.Host.position.x - rig.Ruby.position.x, highest, 0f);
+        }
+        finally
+        {
+            Object.DestroyImmediate(block);
+        }
+    }
+
+    [Test]
+    public void SomeoneIsHauledOverWhatTheChainGoesOver()
+    {
+        Vector3 ended = YankedAcross(1.1f, person: true);
+        Assert.That(ended.x, Is.LessThan(2.9f), "still behind it");
+        Assert.That(ended.y, Is.InRange(0.55f, 0.9f), "their feet, half a metre up in this rig, clear the top by little");
+    }
+
+    [Test]
+    public void NobodyIsHauledUpWhatStopsTheChain()
+    {
+        Vector3 ended = YankedAcross(1.5f, person: true);
+        Assert.That(ended.x, Is.GreaterThan(4f));
+        Assert.That(ended.y, Is.LessThan(0.05f));
+    }
+
+    [Test]
+    public void SomeoneShovesSmallThingsAsideInsteadOfClimbingThem() =>
+        Assert.That(YankedAcross(1f, person: true, blockKg: 10f).y, Is.LessThan(0.05f));
+
+    [Test]
+    public void ACrateJamsAgainstACounter()
+    {
+        Vector3 ended = YankedAcross(1.1f, person: false);
+        Assert.That(ended.x, Is.GreaterThan(4f));
+        Assert.That(ended.y, Is.LessThan(0.05f));
+    }
+
+    // How many warnings mentioning `containing` are logged while `run` runs.
+    private static int WarningsWhile(string containing, System.Action run)
+    {
+        int count = 0;
+        void Count(string message, string stack, LogType type)
+        {
+            if (type == LogType.Warning && message.Contains(containing)) count++;
+        }
+        Application.logMessageReceived += Count;
+        try { run(); }
+        finally { Application.logMessageReceived -= Count; }
+        return count;
+    }
+
+    [Test]
+    public void AHeldPersonWithNothingSolidIsReportedOnce()
+    {
+        using var rig = new TetherRig(40f, 6f, prepareHost: host => host.AddComponent<Person>());
+        rig.Host.constraints = RigidbodyConstraints.FreezeAll;
+        rig.Host.GetComponent<Collider>().enabled = false;
+        rig.Tether.Yank(400f, 40f);
+        Assert.AreEqual(1, WarningsWhile("nothing solid", () => rig.Step(10)));
+    }
+
+    [Test]
+    public void ACrowdAgainstAHeldPersonIsReportedOnce()
+    {
+        using var rig = new TetherRig(40f, 6f, prepareHost: host => host.AddComponent<Person>());
+        rig.Host.constraints = RigidbodyConstraints.FreezeAll;
+        Bounds body = rig.Host.GetComponent<Collider>().bounds;
+        var pebbles = new List<GameObject>();
+        try
+        {
+            // More than the haul's check holds, just ahead of them toward her, and low enough to come over.
+            for (int up = 0; up < 5; up++)
+            for (int across = 0; across < 8; across++)
+            {
+                var pebble = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                pebbles.Add(pebble);
+                pebble.transform.localScale = Vector3.one * 0.05f;
+                pebble.transform.position = new Vector3(body.min.x - 0.08f, body.min.y + 0.15f + 0.08f * up,
+                                                        body.center.z - 0.35f + 0.1f * across);
+            }
+            Physics.SyncTransforms();
+            rig.Tether.Yank(400f, 40f);
+            Assert.AreEqual(1, WarningsWhile("lie against", () => rig.Step(10)));
+        }
+        finally
+        {
+            foreach (GameObject pebble in pebbles) Object.DestroyImmediate(pebble);
+        }
     }
 
     [Test]

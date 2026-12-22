@@ -123,9 +123,10 @@ public class GrappleNode : MonoBehaviour
         return null;
     }
 
-    // Only what can't be moved blocks sight: walls and kinematic bodies. Crates don't, since the rope catches on them
-    // once hooked, and neither do the user, the node's own host or the surface the node is mounted on.
-    private static bool InSight(Vector3 origin, GrappleNode node, Rigidbody user)
+    /// <summary>Whether the chain could run straight from `origin` to `node`. Only what stops the chain blocks it, or the
+    /// whip went through a cabinet and landed already caught on it; the user, the node's own host and the surface the node
+    /// is mounted on never do.</summary>
+    internal static bool InSight(Vector3 origin, GrappleNode node, Rigidbody user)
     {
         Vector3 anchor = node.AnchorPoint;
         Vector3 line = anchor - origin;
@@ -141,10 +142,9 @@ public class GrappleNode : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             Rigidbody body = SightHits[i].collider.attachedRigidbody;
-            bool movable = body != null && !body.isKinematic;
             bool ownEnd = body != null && (body == user || body == node.Host);
             bool mount = (SightHits[i].point - anchor).sqrMagnitude < MountSkip * MountSkip;
-            if (!movable && !ownEnd && !mount) return false;
+            if (!ownEnd && !mount && ChainStops.Stops(SightHits[i].collider, origin.y)) return false;
         }
         return true;
     }

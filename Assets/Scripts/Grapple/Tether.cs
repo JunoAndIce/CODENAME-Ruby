@@ -31,12 +31,19 @@ public sealed class Tether : IDisposable
     private const float YankBite = 0.2f;
     // A yank stops hauling this near the rope's shortest, so it doesn't slam the host into her.
     private const float ParkMargin = 0.05f;
+    // How fast someone held is hauled up onto a thing the chain goes over: up it at a pull's own pace, not snapped onto it.
+    private const float HaulUpSpeed = 8f;
+    // How near its side they are before the haul starts, so they come up against it first.
+    private const float HaulReach = 0.1f;
+    // Feet this little below or above a top count as clear of it: skirting boards and the floor itself aren't climbed.
+    private const float FootRoom = 0.05f;
     // A swing let go is at rest once slower than this over the ground.
     private const float SettledSpeed = 0.3f;
     // A fan-out slower than this over the ground is done.
     private const float FanOutDoneSpeed = 0.5f;
 
     private static readonly List<Collider> Colliders = new();
+    private static readonly Collider[] InTheWay = new Collider[32];
 
     private readonly Rigidbody _player;
     private readonly GrappleNode _node;
@@ -74,6 +81,9 @@ public sealed class Tether : IDisposable
     private float _yankLeft;
     // The upward part of the yank's haul along the rope: all the lift KeepDown lets a host keep, and only in a bite.
     private float _yankLift;
+    // How far up someone being hauled over a thing still has to come.
+    private float _rise;
+    private bool _warnedCrowd, _warnedNoBody;
     private bool _stopApproach;
 
     public float Length { get; private set; }
@@ -227,7 +237,10 @@ public sealed class Tether : IDisposable
             if (_settling) Settle(dt);
             if (path > Length)
                 hostCloses = PullHost(towardPivot, path - Length, pivotVelocity, dt);
-            if (_yankLeft > 0f) YankStep(lastPivot - anchor, pivotVelocity, path, dt);
+            bool hauledUp = (path > Length || _yankLeft > 0f) && HaulOver(towardPivot);
+            if (_yankLeft > 0f) YankStep(lastPivot - anchor, pivotVelocity, path, hauledUp ? 0f : dt);
+            // After the yank, whose own pull up the rope would carry them past the top.
+            if (hauledUp) RiseOver(dt);
             if (IsFanningOut) BrakeFanOut(-towardPivot, runningOut, dt);
         }
 
@@ -245,6 +258,66 @@ public sealed class Tether : IDisposable
         float allowed = _yankLeft > 0f ? _yankLift : 0f;
         Vector3 velocity = _host.linearVelocity;
         if (velocity.y > allowed) _host.linearVelocity = new Vector3(velocity.x, allowed, velocity.z);
+    }
+
+    // Someone pulled up against a counter comes over it, as the chain does: their feet are raised to its top and the pull
+    // takes them across. Left to the pull alone they jammed against its side with the chain lying over it. Things jam
+    // there still, being too stiff to come over, and whatever the chain goes through is shoved aside, not climbed.
+    private bool HaulOver(Vector3 towardPivot)
+    {
+        if (_grabbable == null || towardPivot == Vector3.zero) return false;
+        if (!Standing(out Bounds body))
+        {
+            if (!_warnedNoBody)
+                Debug.LogWarning($"Tether: {_host.name} has nothing solid of their own (no enabled collider on their Rigidbody), so they can't be hauled over a counter and will jam against it.", _host);
+            _warnedNoBody = true;
+            return false;
+        }
+
+        float across = Mathf.Max(body.extents.x, body.extents.z);
+        // Their own width less a little, so sliding along a counter's end isn't coming up against it.
+        Vector3 half = new(across * 0.9f, body.extents.y - FootRoom, (across + HaulReach) * 0.5f);
+        Vector3 centre = body.center + towardPivot * half.z + Vector3.up * FootRoom;
+        int count = Physics.OverlapBoxNonAlloc(centre, half, InTheWay, Quaternion.LookRotation(towardPivot),
+                                               Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        if (count == InTheWay.Length && !_warnedCrowd)
+        {
+            _warnedCrowd = true;
+            Debug.LogWarning($"Tether: {count} or more colliders lie against {_host.name}, so they may jam against a counter they should come over.", _host);
+        }
+
+        float herHeight = _player.worldCenterOfMass.y, top = float.NegativeInfinity;
+        for (int i = 0; i < count; i++)
+        {
+            Collider thing = InTheWay[i];
+            if (thing.attachedRigidbody == _player || ChainStops.LetsThrough(thing)) continue;
+            if (!ChainStops.GoesOver(thing, herHeight)) return false;   // nothing to gain by going up it
+            top = Mathf.Max(top, thing.bounds.max.y);
+        }
+        _rise = top + FootRoom - body.min.y;
+        return _rise > 0f;
+    }
+
+    private void RiseOver(float dt)
+    {
+        Vector3 velocity = _host.linearVelocity;
+        velocity.y = Mathf.Min(HaulUpSpeed, _rise / dt);   // KeepDown takes it off again next step
+        _host.linearVelocity = velocity;
+    }
+
+    // The host's own solid shape, not the limbs hanging from it.
+    private bool Standing(out Bounds body)
+    {
+        body = default;
+        bool found = false;
+        foreach (Collider collider in _hostColliders)
+        {
+            if (collider == null || !collider.enabled || collider.attachedRigidbody != _host) continue;
+            if (found) body.Encapsulate(collider.bounds);
+            else body = collider.bounds;
+            found = true;
+        }
+        return found;
     }
 
     // Only what the host still carries in that direction: one stopped by a wall isn't pushed back off it.
@@ -306,7 +379,8 @@ public sealed class Tether : IDisposable
         if (closing > 0f) _host.linearVelocity -= towardPivot * closing;
     }
 
-    // Along the rope's own line, not flattened, so a host below her comes up the rope rather than into the floor.
+    // Along the rope's own line, not flattened, so a host below her comes up the rope rather than into the floor. `dt` is
+    // how much of the bite the step uses up: none while they're hauled up onto something, or it ran out at the top.
     private void YankStep(Vector3 alongRope, Vector3 pivotVelocity, float path, float dt)
     {
         _yankLeft -= dt;
