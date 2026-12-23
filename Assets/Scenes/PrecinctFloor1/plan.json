@@ -1,0 +1,762 @@
+{
+ "v": 2,
+ "W": 32,
+ "H": 30,
+ "scale": 1.5,
+ "floors": [
+  {
+   "id": "f1",
+   "name": "Floor 1 · Lobby",
+   "rooms": [
+    {
+     "id": "r1app",
+     "type": "forecourt",
+     "name": "Forecourt",
+     "zone": "outside",
+     "beat": "outside",
+     "x1": 0,
+     "z1": -3.5,
+     "x2": 32,
+     "z2": 6,
+     "sides": {
+      "n": "solid",
+      "e": "open",
+      "s": "open",
+      "w": "open"
+     },
+     "doors": []
+    },
+    {
+     "id": "r2qyy",
+     "type": "lobby",
+     "name": "Public lobby",
+     "zone": "public",
+     "beat": "melee",
+     "x1": 6,
+     "z1": 6,
+     "x2": 26,
+     "z2": 12,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "glass",
+      "w": "solid"
+     },
+     "doors": []
+    },
+    {
+     "id": "r3w32",
+     "type": "vestibule",
+     "name": "Entry vestibule",
+     "zone": "public",
+     "beat": "melee",
+     "x1": 13,
+     "z1": 6,
+     "x2": 19,
+     "z2": 9,
+     "sides": {
+      "n": "glass",
+      "e": "glass",
+      "s": "glass",
+      "w": "glass"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 3,
+       "w": 3,
+       "locked": false
+      },
+      {
+       "side": "n",
+       "at": 3,
+       "w": 3,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "r4jua",
+     "type": "restroom",
+     "name": "Restrooms",
+     "zone": "public",
+     "beat": "",
+     "x1": 0,
+     "z1": 6,
+     "x2": 6,
+     "z2": 12,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "e",
+       "at": 4.5,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "r51ug",
+     "type": "report",
+     "name": "Report room",
+     "zone": "public",
+     "beat": "",
+     "x1": 0,
+     "z1": 12,
+     "x2": 6,
+     "z2": 18,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "e",
+       "at": 3,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "r64sk",
+     "type": "registry",
+     "name": "Implant registry",
+     "zone": "public",
+     "beat": "",
+     "x1": 26,
+     "z1": 6,
+     "x2": 32,
+     "z2": 12,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "glass"
+     },
+     "doors": [
+      {
+       "side": "w",
+       "at": 3,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "r8exz",
+     "type": "desk",
+     "name": "Front desk",
+     "zone": "check",
+     "beat": "ranged",
+     "x1": 6,
+     "z1": 12,
+     "x2": 16.5,
+     "z2": 15,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "glass",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "n",
+       "at": 5,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "r9w5l",
+     "type": "screening",
+     "name": "Security screening",
+     "zone": "check",
+     "beat": "ranged",
+     "x1": 16.5,
+     "z1": 12,
+     "x2": 26,
+     "z2": 15,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 3,
+       "w": 2,
+       "locked": false
+      },
+      {
+       "side": "n",
+       "at": 3,
+       "w": 2,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "r10bpx",
+     "type": "booking",
+     "name": "Booking intake",
+     "zone": "restricted",
+     "beat": "mixed",
+     "x1": 29,
+     "z1": 12,
+     "x2": 32,
+     "z2": 24,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": []
+    },
+    {
+     "id": "r11o3t",
+     "type": "corridor",
+     "name": "Staff corridor",
+     "zone": "staff",
+     "beat": "mixed",
+     "x1": 6,
+     "z1": 15,
+     "x2": 26,
+     "z2": 24,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": []
+    },
+    {
+     "id": "r128th",
+     "type": "office",
+     "name": "Watch commander",
+     "zone": "staff",
+     "beat": "mixed",
+     "x1": 0,
+     "z1": 18,
+     "x2": 6,
+     "z2": 30,
+     "sides": {
+      "n": "solid",
+      "e": "glass",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "e",
+       "at": 4.5,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "r139og",
+     "type": "holding",
+     "name": "E-Blocker holding",
+     "zone": "restricted",
+     "beat": "mixed",
+     "x1": 6,
+     "z1": 24,
+     "x2": 14,
+     "z2": 30,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "bars",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 4,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "r14zfx",
+     "type": "muster",
+     "name": "Muster room",
+     "zone": "staff",
+     "beat": "mixed",
+     "x1": 14,
+     "z1": 24,
+     "x2": 24,
+     "z2": 30,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "glass",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 5,
+       "w": 3,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "r1513m",
+     "type": "stairs",
+     "name": "Stairwell",
+     "zone": "staff",
+     "beat": "",
+     "x1": 24,
+     "z1": 24,
+     "x2": 28,
+     "z2": 30,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 1,
+       "w": 1.5,
+       "locked": false
+      }
+     ],
+     "link": "core-stairs"
+    },
+    {
+     "id": "r169pa",
+     "type": "lift",
+     "name": "Freight lift",
+     "zone": "staff",
+     "beat": "",
+     "x1": 28,
+     "z1": 24,
+     "x2": 32,
+     "z2": 30,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 2,
+       "w": 2,
+       "locked": false
+      }
+     ],
+     "link": "core-lift"
+    },
+    {
+     "id": "r61igt",
+     "type": "booking",
+     "name": "Booking intake 2",
+     "zone": "restricted",
+     "beat": "mixed",
+     "x1": 26,
+     "z1": 12,
+     "x2": 29,
+     "z2": 24,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "e",
+       "at": 1.5,
+       "w": 2,
+       "locked": false
+      },
+      {
+       "side": "s",
+       "at": 1.5,
+       "w": 2,
+       "locked": false
+      },
+      {
+       "side": "w",
+       "at": 5,
+       "w": 2.5
+      }
+     ]
+    }
+   ],
+   "props": [
+    {
+     "id": "p17e71",
+     "k": "officer",
+     "x": 7.4,
+     "z": 4.2,
+     "rot": 0
+    },
+    {
+     "id": "p18ash",
+     "k": "officer",
+     "x": 25,
+     "z": 4.5,
+     "rot": 0
+    },
+    {
+     "id": "p1942v",
+     "k": "crate_t",
+     "x": 10,
+     "z": 2,
+     "rot": 0
+    },
+    {
+     "id": "p20fie",
+     "k": "crate_t",
+     "x": 11.2,
+     "z": 1.4,
+     "rot": 0
+    },
+    {
+     "id": "p21rr3",
+     "k": "crate_s",
+     "x": 21,
+     "z": 2.2,
+     "rot": 0
+    },
+    {
+     "id": "p22qro",
+     "k": "crate_t",
+     "x": 22.3,
+     "z": 1.5,
+     "rot": 0
+    },
+    {
+     "id": "p23dl4",
+     "k": "rusher",
+     "x": 11.2,
+     "z": 9.9,
+     "rot": 180
+    },
+    {
+     "id": "p244rf",
+     "k": "rusher",
+     "x": 20.4,
+     "z": 10,
+     "rot": 180
+    },
+    {
+     "id": "p25l6e",
+     "k": "rusher",
+     "x": 13.3,
+     "z": 14.3,
+     "rot": 180,
+     "gun": "shotgun"
+    },
+    {
+     "id": "p2619k",
+     "k": "bench",
+     "x": 9.5,
+     "z": 11,
+     "rot": 0
+    },
+    {
+     "id": "p27si9",
+     "k": "bench",
+     "x": 9.5,
+     "z": 14,
+     "rot": 0
+    },
+    {
+     "id": "p28nzx",
+     "k": "bench",
+     "x": 22.5,
+     "z": 11,
+     "rot": 0
+    },
+    {
+     "id": "p29iuc",
+     "k": "bench",
+     "x": 22.5,
+     "z": 14,
+     "rot": 0
+    },
+    {
+     "id": "p30k4f",
+     "k": "pillar",
+     "x": 12,
+     "z": 8.5,
+     "rot": 0
+    },
+    {
+     "id": "p317bu",
+     "k": "pillar",
+     "x": 20,
+     "z": 8.5,
+     "rot": 0
+    },
+    {
+     "id": "p32dze",
+     "k": "planter",
+     "x": 7,
+     "z": 7,
+     "rot": 0
+    },
+    {
+     "id": "p330a6",
+     "k": "planter",
+     "x": 25,
+     "z": 7,
+     "rot": 0
+    },
+    {
+     "id": "p34z7s",
+     "k": "photowall",
+     "x": 6.2,
+     "z": 14,
+     "rot": 90
+    },
+    {
+     "id": "p35gjc",
+     "k": "vending",
+     "x": 25.2,
+     "z": 13.7,
+     "rot": 90
+    },
+    {
+     "id": "p366id",
+     "k": "cooler",
+     "x": 7,
+     "z": 17.3,
+     "rot": 0
+    },
+    {
+     "id": "p37dkd",
+     "k": "extinguisher",
+     "x": 6.4,
+     "z": 8,
+     "rot": 0
+    },
+    {
+     "id": "p386yi",
+     "k": "kiosk",
+     "x": 31.4,
+     "z": 9,
+     "rot": 90
+    },
+    {
+     "id": "p391ve",
+     "k": "officer",
+     "x": 16.3,
+     "z": 22.1,
+     "rot": 180,
+     "gun": "shotgun"
+    },
+    {
+     "id": "p4036h",
+     "k": "officer",
+     "x": 9.3,
+     "z": 17.5,
+     "rot": 180,
+     "gun": "pistol"
+    },
+    {
+     "id": "p41sse",
+     "k": "counter",
+     "x": 11.2,
+     "z": 13.1,
+     "rot": 0
+    },
+    {
+     "id": "p42os4",
+     "k": "scanner",
+     "x": 18.8,
+     "z": 13.4,
+     "rot": 0
+    },
+    {
+     "id": "p43gd7",
+     "k": "turnstile",
+     "x": 17.5,
+     "z": 13.3,
+     "rot": 0
+    },
+    {
+     "id": "p440v1",
+     "k": "turnstile",
+     "x": 20.6,
+     "z": 13.4,
+     "rot": 0
+    },
+    {
+     "id": "p45was",
+     "k": "officer",
+     "x": 30.2,
+     "z": 21,
+     "rot": 270,
+     "gun": "carbine"
+    },
+    {
+     "id": "p46nzx",
+     "k": "crate_l",
+     "x": 30.5,
+     "z": 22.5,
+     "rot": 0
+    },
+    {
+     "id": "p47flq",
+     "k": "officer",
+     "x": 27.2,
+     "z": 12.9,
+     "rot": 90
+    },
+    {
+     "id": "p481b9",
+     "k": "crate_h",
+     "x": 31,
+     "z": 14.5,
+     "rot": 0
+    },
+    {
+     "id": "p49j0n",
+     "k": "crate",
+     "x": 31,
+     "z": 16,
+     "rot": 0
+    },
+    {
+     "id": "p5040c",
+     "k": "officer",
+     "x": 2.3,
+     "z": 20.2,
+     "rot": 90
+    },
+    {
+     "id": "p516nd",
+     "k": "desk",
+     "x": 3,
+     "z": 27.5,
+     "rot": 0
+    },
+    {
+     "id": "p5231n",
+     "k": "chair",
+     "x": 3,
+     "z": 28.6,
+     "rot": 0
+    },
+    {
+     "id": "p53kjo",
+     "k": "officer",
+     "x": 17,
+     "z": 27.5,
+     "rot": 180
+    },
+    {
+     "id": "p543pj",
+     "k": "table",
+     "x": 20,
+     "z": 27,
+     "rot": 0
+    },
+    {
+     "id": "p55elc",
+     "k": "chair",
+     "x": 18.6,
+     "z": 28.4,
+     "rot": 0
+    },
+    {
+     "id": "p565bx",
+     "k": "chair",
+     "x": 21.4,
+     "z": 28.4,
+     "rot": 0
+    },
+    {
+     "id": "p57s0k",
+     "k": "rusher",
+     "x": 10,
+     "z": 26.5,
+     "rot": 180
+    },
+    {
+     "id": "p58ng6",
+     "k": "eblocker",
+     "x": 13.7,
+     "z": 27,
+     "rot": 90
+    },
+    {
+     "id": "p59ykl",
+     "k": "ruby",
+     "x": 16,
+     "z": -1.5,
+     "rot": 0
+    },
+    {
+     "id": "p604f6",
+     "k": "exit",
+     "x": 26,
+     "z": 28,
+     "rot": 0
+    },
+    {
+     "id": "p6238o",
+     "k": "officer",
+     "x": 29.8,
+     "z": 17.1,
+     "rot": 90
+    },
+    {
+     "id": "p63ggx",
+     "k": "officer",
+     "x": 27.1,
+     "z": 7,
+     "rot": 90
+    },
+    {
+     "id": "p642pl",
+     "k": "officer",
+     "x": 2.6,
+     "z": 7.4,
+     "rot": 90,
+     "gun": "shotgun"
+    },
+    {
+     "id": "p65i1b",
+     "k": "officer",
+     "x": 2.4,
+     "z": 15.8,
+     "rot": 90
+    },
+    {
+     "id": "p66xso",
+     "k": "rusher",
+     "x": 23.5,
+     "z": 17.3,
+     "rot": 180,
+     "gun": "carbine"
+    }
+   ]
+  }
+ ]
+}

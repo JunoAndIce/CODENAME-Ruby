@@ -40,6 +40,12 @@ half StepFalloff(half attenuation)
 // on the floor wherever the light's angle got shallow, not at its range.
 #define RUBY_TOON_FACING_THRESHOLD 0.05
 
+// A room light's shadow is cut where half the light is blocked, which is the caster's own outline. Cut at the facing
+// threshold instead, a soft shadow counted as lit wherever a sliver of light got round it, and thin things (legs, an
+// arm, a chain) lost theirs. The softness is the width of the cut, enough that the edge doesn't alias.
+#define RUBY_TOON_SHADOW_THRESHOLD 0.5
+#define RUBY_TOON_SHADOW_SOFTNESS 0.12
+
 // Falloff from 1 at the light to 0 at its range, so the three steps make rings across the whole pool. URP's own
 // distanceAttenuation is inverse-square, already under a third a few metres out, which stepped to one flat disc.
 // Directional additional lights have no range (attenuation.x is 0) and come out at 1.
@@ -67,9 +73,9 @@ half RangeFalloff(uint lightIndex, float3 positionWS, Light light)
 
 half3 ToonAdditionalLight(uint lightIndex, float3 positionWS, Light light, half3 normalWS, half3 albedo)
 {
-    half ndotl = saturate(dot(normalWS, light.direction)) * light.shadowAttenuation;
-    half facing = ToonBand(ndotl, RUBY_TOON_FACING_THRESHOLD, _ShadeSoftness);
-    return albedo * light.color * StepFalloff(RangeFalloff(lightIndex, positionWS, light)) * facing;
+    half facing = ToonBand(saturate(dot(normalWS, light.direction)), RUBY_TOON_FACING_THRESHOLD, _ShadeSoftness);
+    half unshadowed = ToonBand(light.shadowAttenuation, RUBY_TOON_SHADOW_THRESHOLD, RUBY_TOON_SHADOW_SOFTNESS);
+    return albedo * light.color * StepFalloff(RangeFalloff(lightIndex, positionWS, light)) * facing * unshadowed;
 }
 
 // albedo and shadeAlbedo already carry the base map. occlusion only darkens the shade side: the lit side stays clean.

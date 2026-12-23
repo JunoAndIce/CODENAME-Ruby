@@ -19,6 +19,16 @@ public class ToonFixTests
         Assert.IsTrue(toon.keywordSpace.FindKeyword("_SCREEN_SPACE_OCCLUSION").isValid);
     }
 
+    // The station's ceiling panels are spot lights shaped by a cookie. Without this variant the shape is dropped with no
+    // error, and every panel throws a round pool.
+    [Test]
+    public void ToonShaderHasTheLightCookieVariant()
+    {
+        Shader toon = Shader.Find(ToonConversion.ToonShaderName);
+        Assert.IsNotNull(toon);
+        Assert.IsTrue(toon.keywordSpace.FindKeyword("_LIGHT_COOKIES").isValid);
+    }
+
     private const string Guid = "5624964347eb4f0419b6ad77a463b35b";
 
     // The way a scene's YAML stores a reference to a model's embedded material.

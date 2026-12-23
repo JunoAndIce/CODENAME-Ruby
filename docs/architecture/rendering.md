@@ -4,9 +4,9 @@ Read this before changing the toon shader, the outline pass or the material conv
 do. The design is `docs/superpowers/specs/2026-12-15-toon-shader-design.md`; the plan that built it is
 `docs/superpowers/plans/2026-12-15-toon-shader.md`.
 
-The look aims at Zenless Zone Zero: flat colour bands, a tinted shade instead of a fall to black, and ink lines. It is
-the first of three lighting pieces. The other two are still to come: (2) room palettes and emissive dressing, so rooms
-feel different, and (3) accent lights and colour grading.
+The look aims at Zenless Zone Zero and Katana Zero: flat colour bands, a tinted shade instead of a fall to black, ink
+lines, and ordinary surfaces lit in strong colour. **The colour comes from the light, never from the walls:** a station
+is plaster, tile and steel. The lobby has its lights; the other rooms still have only the shared base light.
 
 ## The pieces
 
@@ -35,6 +35,9 @@ Each light's N·L, times its shadow, goes through a narrow smoothstep (the **ban
   clean rings out to its range. URP's own `distanceAttenuation` is inverse-square: stepped, it made one flat disc,
   and the main light's 0.5 threshold ended the pool at a grazing angle, where point-light shadow acne striped it.
   Shadowed room lights need no custom bias at the pipeline's defaults.
+- **A room light's shadow is cut on its own**, where half the light is blocked, and not at the facing threshold: there,
+  a soft shadow counted as lit wherever a sliver of light got round it, and legs and arms lost their shadows.
+- **Light cookies** shape a light (`_LIGHT_COOKIES`). Without the variant the cookie is dropped with no error.
 - **Rim**: a band on 1 − N·V at 1 − Rim Width, added as Rim Color × alpha. It is off when Rim Width is 0, and it is
   off on every material in the game. From above, hair, folds and pleats turn away from the camera almost everywhere,
   so on Ruby and the officers a rim (0.3, white at half strength) painted white streaks that read as gloss and as
@@ -57,6 +60,33 @@ look comes from the band edge on bodies and props, and from the outlines.
 
 There is one `UnityPerMaterial` buffer in `ToonInput.hlsl` (SRP Batcher). The ShadowCaster, DepthOnly and DepthNormals
 passes are URP's own. Alpha clip isn't supported, and the shader has no fallback.
+
+## Room looks
+
+A room's look is one prefab in `Assets/Prefabs/Station` (**Lobby Lighting**), built in scene coordinates and placed at
+the origin: its lights, its glowing strips and its floor. Everything is tuned there in the Inspector, on the materials in
+`Assets/Materials/Station`, and in the grading (`Assets/Settings/StationProfile`: contrast, saturation, split toning,
+bloom).
+
+- **The base light is low, even and neutral** (`PrecinctLights`): room lights need something to add to, and Ruby, enemies
+  and bullets still have to read in a room with none.
+- **Ceiling panels are slanted.** A straight rectangle of light on the floor reads as a rug from above. Each is a spot
+  light over the room with a cookie (`PanelLong`, `PanelShort`): a bright middle and one step of spill.
+- **The street comes in through the front doors**: two spot lights outside, magenta from the left and cyan from the right,
+  cut into wedges by the walls. They are low and far off, so anyone in the doorway throws two long shadows.
+- **Keep red off the floor.** Enemies and their bullets are red, and a red or hot pink pool swallows them.
+- Every room light casts shadows, or it shines through the walls, and nothing in the prefab has a collider, or it would
+  be baked into the grid. `StationLookTests` checks both for every prefab in the folder.
+- **Glass has no highlights** (`GlassMaterial` in `PoliceStationBuilder.cs`). It stays on URP Lit, and from above all you
+  see of a pane is its flat top edge. With the sun and the camera both looking straight down, that edge mirrored the sun
+  into the lens, and bloom spread it into a white glow down every glass wall. Its tint has to carry the line instead:
+  clearer than about a third and a wall that stops bullets fades into the floor.
+- Shadow maps share one 2048 atlas. The two street lights take High and the rest Medium; past that URP halves them all
+  and logs a warning, so a new room sets its lights' tier.
+
+**Tools/Ruby/Dress Test Precinct** (`PoliceStationBuilder.Look.cs`) puts the look on the open scene and keeps hand edits
+to the level; a fresh build runs it too. It changes surfaces still wearing the Wall prefab's material, so one you've
+changed yourself is left alone.
 
 ## The outlines
 
