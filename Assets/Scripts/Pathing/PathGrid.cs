@@ -109,6 +109,15 @@ public class PathGrid : MonoBehaviour
     private int _snapGeneration;
     private FlowField _scratchField;   // FloodFrom's: one per grid, so a query allocates nothing after the first
     private readonly List<int> _snapCells = new();
+    // GroundRound's scratch, stamped with the snap's generation (neither runs inside the other): each cell's way-down
+    // length, its cells since the body's edge, whether it is settled, and whether it lies in the body.
+    private int[] _groundLength;
+    private byte[] _groundOutside;
+    private int[] _groundSettled;
+    private int[] _insideKnown;
+    private bool[] _inside;
+    private readonly CellHeap _groundHeap = new();
+    private readonly List<Collider> _carriers = new();
     private bool _warnedShapeHits;
     // The chase fields, one per target and rule, shared by every walker that follows it.
     private readonly Dictionary<(Transform, PropRule), FlowField> _targetFields = new();
@@ -572,6 +581,110 @@ public class PathGrid : MonoBehaviour
     }
 
     /// <summary>
+    /// For a sound that sits on or in a body (a crate it landed on, a cabinet it struck, an Immovable crate the bake reads
+    /// as a wall), where no open floor is a snap away: the walkable cells it reaches by getting down off that body, each
+    /// with the plain path length (in StraightCost units) of the way down, into `seeds`, which it clears first. The way
+    /// down crosses only the body's own cells and, past its edge, as many open but unwalkable cells as a snap would; never
+    /// another solid cell, nor diagonally between two, so a crate against a wall doesn't carry a sound through the wall.
+    /// A walkable cell ends the way down there. False when the point is on no body, or nothing walkable is reached within
+    /// maxLength. `carrier` is the body found, for the caller's log.
+    /// </summary>
+    internal bool GroundRound(Vector3 point, int maxLength, PropRule rule, List<(int Cell, int Length)> seeds, out Collider carrier)
+    {
+        seeds.Clear();
+        carrier = null;
+        if (!WorldToCell(point, out Vector2Int start) || !FindCarriers(point)) return false;
+        carrier = _carriers[0];
+
+        int count = CellCount;
+        if (_snapMark == null || _snapMark.Length != count) _snapMark = new int[count];
+        if (_groundLength == null || _groundLength.Length != count)
+        {
+            _groundLength = new int[count];
+            _groundOutside = new byte[count];
+            _groundSettled = new int[count];
+            _insideKnown = new int[count];
+            _inside = new bool[count];
+        }
+        _snapGeneration++;
+        _groundHeap.Clear();
+        int first = Index(start);
+        _snapMark[first] = _snapGeneration;
+        _groundLength[first] = 0;
+        _groundOutside[first] = 0;
+        _groundHeap.Push(first, 0);
+        while (_groundHeap.TryPop(out int current, out int length))
+        {
+            if (_groundSettled[current] == _snapGeneration || length > _groundLength[current]) continue;
+            _groundSettled[current] = _snapGeneration;
+            Vector2Int at = CellOf(current);
+            if (current != first && IsWalkable(at, rule))
+            {
+                seeds.Add((current, length));
+                continue;
+            }
+            for (int k = 0; k < Steps.Length; k++)
+            {
+                Vector2Int next = at + Steps[k];
+                if (!InBounds(next)) continue;
+                int index = Index(next);
+                int nextLength = length + (k < 4 ? StraightCost : DiagonalCost);   // Steps: straights first
+                if (nextLength > maxLength || (_snapMark[index] == _snapGeneration && _groundLength[index] <= nextLength)) continue;
+                bool inside = InCarrier(index);
+                if (!inside && IsSolid(index)) continue;
+                int outside = inside ? 0 : _groundOutside[current] + 1;
+                if (outside > SnapRadius) continue;
+                if (k >= 4 && (Blocks(Index(new Vector2Int(next.x, at.y))) || Blocks(Index(new Vector2Int(at.x, next.y))))) continue;
+                _snapMark[index] = _snapGeneration;
+                _groundLength[index] = nextLength;
+                _groundOutside[index] = (byte)outside;
+                _groundHeap.Push(index, nextLength);
+            }
+        }
+        return seeds.Count > 0;
+    }
+
+    // The bodies a point is on or in: anything on a Rigidbody, moving or kinematic, within half a cell of it, and every
+    // one straight below it down to the floor, so a sound on a crate stacked on another gets down off both. A collider
+    // with no body is the building, which nothing gets down off.
+    private bool FindCarriers(Vector3 point)
+    {
+        _carriers.Clear();
+        float probe = _layout.CellSize * 0.5f;
+        int count = Physics.OverlapSphereNonAlloc(point, probe, OverlapHits, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++) AddCarrier(OverlapHits[i]);
+        float down = Mathf.Max(0f, point.y - _origin.y) + probe;
+        count = Physics.RaycastNonAlloc(point + Vector3.up * probe, Vector3.down, ShapeHits, down + probe, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++) AddCarrier(ShapeHits[i].collider);
+        return _carriers.Count > 0;
+    }
+
+    // A concave mesh can't say what's inside it (ClosestPoint), so it carries nothing down: its sound warns as before.
+    private void AddCarrier(Collider collider)
+    {
+        if (collider.attachedRigidbody == null || (collider is MeshCollider mesh && !mesh.convex) || _carriers.Contains(collider)) return;
+        _carriers.Add(collider);
+    }
+
+    // Whether the cell's centre, at a carrier's mid-height, is inside it: the cells a resting prop marks solid are these.
+    private bool InCarrier(int index)
+    {
+        if (_insideKnown[index] == _snapGeneration) return _inside[index];
+        Vector3 centre = CellToWorld(CellOf(index));
+        bool inside = false;
+        foreach (Collider body in _carriers)
+        {
+            var probe = new Vector3(centre.x, body.bounds.center.y, centre.z);
+            if ((body.ClosestPoint(probe) - probe).sqrMagnitude < 1e-8f) { inside = true; break; }
+        }
+        _insideKnown[index] = _snapGeneration;
+        _inside[index] = inside;
+        return inside;
+    }
+
+    private bool Blocks(int index) => IsSolid(index) && !InCarrier(index);
+
+    /// <summary>
     /// A random stand point inside the area, at least minDistance (flat) from `from`, for a walker wandering it. Only
     /// ground joined to the area's centre without leaving the area counts, so an area drawn across a wall is wandered on
     /// its centre's side and a walk to the spot never detours through the next room. False when nothing qualifies.
@@ -700,8 +813,9 @@ public class PathGrid : MonoBehaviour
 
     /// <summary>
     /// A scratch field flooded from `source` out to maxDistance metres of plain path, under the Careful rule and keeping
-    /// off no walls, for one-off questions (who can hear this shout?). The next FloodFrom on this grid overwrites it, so
-    /// read it at once; never hold it or follow it as a route.
+    /// off no walls, for one-off questions (who can hear this shout?). A source on or in a body with no floor a snap away
+    /// carries from the floor round the body (`FlowField.Carrier` names it). The next FloodFrom on this grid overwrites
+    /// it, so read it at once; never hold it or follow it as a route.
     /// </summary>
     public FlowField FloodFrom(Vector3 source, float maxDistance)
     {

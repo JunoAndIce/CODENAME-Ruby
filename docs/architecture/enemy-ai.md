@@ -722,7 +722,13 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   from), a loudness in metres and the object that made it. `Intel` floods the sound's grid **once**,
   unpenalised, out to its loudness and lets every officer inside it hear (`EnemySenses.Hear`), so a
   sound never crosses floors or goes through a wall, and nobody hears their own shot or, once dead,
-  anything at all. **A squadmate's gunshot** (the user's pick, 2026-12-14; `EnemySenses.JoinSeenMate`): seen
+  anything at all. **A sound on a body is heard from the floor round it:** the whip landing on a crate's node, a crate
+  dropped on another, a hit placed inside the crate it struck all sit in solid cells with no floor a snap away, and
+  reached no one ("reaches no one" warned once per source, 27 times in one log, most of them records cabinets). The
+  flood now gets down off whatever has a Rigidbody there, kinematic included, and starts from every walkable cell round
+  it, the way down counted against the loudness (`PathGrid.GroundRound`, logged under `RUBY_STIMULUS_LOGS`). The way
+  down crosses only that body's cells, so a crate against a wall doesn't carry a sound through it, and something with
+  no body (a wall, fixed furniture) still warns. **A squadmate's gunshot** (the user's pick, 2026-12-14; `EnemySenses.JoinSeenMate`): seen
   firing (in their view, a clear line) while fighting and knowing something of Ruby, the shooter is joined as a
   call-out would be, their newest fact learned as Told; unseen, it is searched as any gunshot but never counts toward
   being provoked (`Incident.ByMate`). Counted, two officers firing at a crate provoked a searcher who could see them,

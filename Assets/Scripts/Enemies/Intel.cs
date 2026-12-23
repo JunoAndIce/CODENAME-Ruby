@@ -338,12 +338,15 @@ public class Intel : MonoBehaviour
         }
         if (status == FloorReach.Status.NoReach)
         {
-            // Mirrors Say: no walkable ground within reach of the source is a setup problem, not silence.
+            // Mirrors Say: no walkable ground within reach of the source is a setup problem, not silence. A sound on a
+            // body gets down off it, so what's left is one inside a wall or on top of something fixed with no body.
             Object source = stimulus.Source != null ? stimulus.Source : this;
             if (_sound.FirstNoReach(source))
-                Debug.LogWarning($"{source.name}'s {stimulus.Kind} reaches no one: no walkable ground is within reach of {stimulus.Position} (against a blocked cell, or off the floor?).", source);
+                Debug.LogWarning($"{source.name}'s {stimulus.Kind} reaches no one: no walkable ground is within reach of {stimulus.Position}, and it isn't on anything with a Rigidbody to carry it down to the floor (inside a wall, on top of something fixed, or off the floor?).", source);
             return;
         }
+        if (_sound.Field.Carrier != null)
+            DebugLog.Stimulus($"{stimulus.Kind} at {stimulus.Position} is on {_sound.Field.Carrier.name}: it carries from the floor all round it, the way down counted against its {stimulus.Loudness:0.#} m.", stimulus.Source);
         // Recording walks the whole grid, so it only happens while the overlay is on to show it.
         if (_showSoundRange) RecordSound(stimulus, _sound.Field);
         EnemyController sourceOwner = stimulus.Source != null ? stimulus.Source.GetComponentInParent<EnemyController>() : null;

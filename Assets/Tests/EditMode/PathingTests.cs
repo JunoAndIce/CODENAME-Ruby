@@ -107,6 +107,62 @@ public class PathingTests
         Assert.IsFalse(field.TryGetDistance(_floor.At(4f, 0f), out _), "10 m away is past a 5 m bound");
     }
 
+    // A sound on top of a crate (the whip landing on its node, a crate dropped onto it) starts in the crate's solid cells,
+    // where no open floor is a snap away: it used to reach no one.
+    [Test]
+    public void ASoundOnTopOfACrateIsHeardAllRoundIt()
+    {
+        _floor.Bake();
+        _floor.Prop(0f, 0f, 2f, 2f, 60f, height: 1.5f).MarkNow(0f);
+        FlowField field = _floor.Grid.FloodFrom(_floor.At(0f, 0f) + Vector3.up * 1.5f, 10f);
+        Assert.IsTrue(field.TryGetDistance(_floor.At(3f, 0f), out float near), "heard on the near side");
+        Assert.IsTrue(field.TryGetDistance(_floor.At(-3f, 0f), out float far), "heard on the far side");
+        Assert.AreEqual(3f, near, 0.3f, "measured from the sound, over the crate to the listener");
+        Assert.AreEqual(near, far, 0.3f, "it carries from the floor all round the crate, not from one side of it");
+    }
+
+    [Test]
+    public void TheWayDownOffACrateComesOffASoundsRange()
+    {
+        _floor.Bake();
+        _floor.Prop(0f, 0f, 2f, 2f, 60f, height: 1.5f).MarkNow(0f);
+        FlowField field = _floor.Grid.FloodFrom(_floor.At(0f, 0f) + Vector3.up * 1.5f, 2.5f);
+        Assert.IsTrue(field.TryGetDistance(_floor.At(1.75f, 0f), out _), "just off the crate is in range");
+        Assert.IsFalse(field.TryGetDistance(_floor.At(3f, 0f), out _), "3 m from the sound is past a 2.5 m range");
+    }
+
+    // An Immovable crate is kinematic, so the bake reads it as a wall; it is still a crate to the sound on it.
+    [Test]
+    public void ASoundOnAnImmovableCrateIsHeardRoundIt()
+    {
+        _floor.Crate(0f, 0f, 1.5f, kinematic: true);
+        _floor.Bake();
+        FlowField field = _floor.Grid.FloodFrom(_floor.At(0f, 0f) + Vector3.up * 1.5f, 10f);
+        Assert.IsTrue(field.TryGetDistance(_floor.At(3f, 0f), out float metres), "heard beside the crate");
+        Assert.AreEqual(3f, metres, 0.3f);
+    }
+
+    // Getting down off a crate never passes through what it stands against: sound still doesn't carry through walls.
+    [Test]
+    public void ASoundOnACrateAgainstAWallStaysOnItsSide()
+    {
+        _floor.Wall(0.15f, 0f, 0.3f, 20f);
+        _floor.Bake();
+        _floor.Prop(-0.5f, 0f, 1f, 1f, 60f).MarkNow(0f);
+        FlowField field = _floor.Grid.FloodFrom(_floor.At(-0.5f, 0f) + Vector3.up, 10f);
+        Assert.IsTrue(field.TryGetDistance(_floor.At(-3f, 0f), out _), "heard on the crate's side of the wall");
+        Assert.IsFalse(field.TryGetDistance(_floor.At(2f, 0f), out _), "not heard through the wall");
+    }
+
+    // A sound inside a wall has nothing to get down off: it still reaches no one, for its caller to warn about.
+    [Test]
+    public void ASoundInsideAWallStillReachesNoOne()
+    {
+        _floor.Wall(0f, 0f, 1f, 20f);
+        _floor.Bake();
+        Assert.IsFalse(_floor.Grid.FloodFrom(_floor.At(0f, 0f) + Vector3.up, 10f).HasGoal);
+    }
+
     [Test]
     public void CollectReachedGivesEachPointItsMetres()
     {

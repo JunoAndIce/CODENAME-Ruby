@@ -153,6 +153,16 @@ breadth-first search that never enters a solid cell nor squeezes diagonally betw
 wall snaps to its own side. In the old game, taking the nearest walkable cell whatever lay between once snapped a
 guess through a wall, 107 m away by path.
 
+**A sound gets down off what it sits on** (`GroundRound`, for a flood that keeps off no walls). A sound on top of a
+crate, or placed inside the crate or cabinet it struck, starts in solid cells, and the snap never leaves them, so it
+reached no one. When the snap finds nothing, the bodies at the point (on a Rigidbody, moving or kinematic, within half
+a cell or straight below it) are taken as what the sound is on. A Dijkstra by plain path length crosses only their
+cells (each cell's centre tested inside them at their mid-height), then up to `SnapRadius` open but unwalkable cells past
+their edge, never another solid cell nor diagonally between two. Every walkable cell it meets is a start, with the way
+down already behind it, so the sound is heard all round the crate and the way down comes off its range. An Immovable
+crate is baked as a wall, but it has a body, so it counts. A route's goal never does this: it has one cell to stop
+at.
+
 ### Step costs, cached
 
 For each cell, each rule's layer keeps:
@@ -246,7 +256,8 @@ uniformly among stand points at least `minDistance` from `from`, by reservoir sa
 
 For the enemies' searches and hearing:
 - `FloodFrom(source, maxDistance)` floods a scratch Careful field from a source, with no wall penalty, so hearing and
-  calls measure true path length through doors rather than straight lines through walls. Read it with
+  calls measure true path length through doors rather than straight lines through walls. A source on a body starts
+  from the floor round it (above); `FlowField.Carrier` names the body. Read it with
   `FlowField.TryGetDistance(point, out metres)`, which never floods again, and `CollectReached(points, metres)`.
   `Generation` counts floods, so a reader can tell its field was reused for another source.
 - `ResolveArea(area, approachFrom, rule, out cell, out point)` is where a walker should stand to have reached an area:
@@ -349,8 +360,8 @@ filled through `JsonUtility`, the way a scene fills them. `PathGridTests` adds s
 side, failing when none is far enough, and the nearest reachable ground. `NavigatorTests` adds a walk round a wall, a
 moved point, a doorway shut mid-walk, Blocked after Stuck Time, and an area walk arriving beside a taken centre;
 `FlowFieldTests` adds `CollectReached` staying in the bound.
-[PathingTests.cs](../../Assets/Tests/EditMode/PathingTests.cs) checks the scratch flood, `ResolveArea`,
-`CollectGround` and `Reaches`; `NavigatorTests` also checks the approach toward a target with no path, ground near a
+[PathingTests.cs](../../Assets/Tests/EditMode/PathingTests.cs) checks the scratch flood (and a sound on a crate, on an
+Immovable one, on one against a wall, and inside a wall), `ResolveArea`, `CollectGround` and `Reaches`; `NavigatorTests` also checks the approach toward a target with no path, ground near a
 point, and a spot away from a threat.
 
 How routes look on a real layout is the grid check-in's job, with the gizmo.

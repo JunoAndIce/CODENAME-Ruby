@@ -41,6 +41,10 @@ public class FlowField
     private bool _avoidWalls = true;
     private int _floodedVersion;
     private float _nextRefresh = float.NegativeInfinity;
+    // Where the flood starts: the goal's cell, or for a sound on a body every cell round it. A read is answered only in a
+    // connected area one of them stands in, so the list keeps one start per area.
+    private readonly List<(int Cell, int Length)> _seeds = new();
+    private readonly List<int> _startAreas = new();
 
     /// <summary>A field over the grid under the rule. With a target it floods toward it and follows it; without one it
     /// waits for Flood, and floods its goal again when the grid changes.</summary>
@@ -62,6 +66,10 @@ public class FlowField
     /// <summary>False when the last flood found no walkable ground near its goal, so it reaches nothing.</summary>
     public bool HasGoal => _hasGoal;
 
+    /// <summary>The body a sound's flood got down off, when its source sat on or in one with no floor a snap away; null
+    /// when it started on the floor.</summary>
+    public Collider Carrier { get; private set; }
+
     /// <summary>
     /// Floods again if the target changed cell or the grid changed, on the same throttle as the route reads. The plain
     /// TryGetDistance never re-floods, so a caller that only measures asks for this first.
@@ -76,7 +84,10 @@ public class FlowField
 
     /// <summary>
     /// Flood, choosing whether routes keep off walls. Without, the field measures how far sound travels, which hearing and
-    /// speech need so a corridor never sounds farther than it is; it is never followed as a route.
+    /// speech need so a corridor never sounds farther than it is; it is never followed as a route. Such a field's source,
+    /// on or in a body with no floor a snap away (the whip landing on a crate's node, a crate dropped on another), starts
+    /// from every walkable cell round the body at the length of the way down to it (`PathGrid.GroundRound`), so it is
+    /// heard all round and the way down comes off its range. A route has one goal to stop at, so a route's goal never does.
     /// </summary>
     public void Flood(Vector3 goal, float maxDistance, bool avoidWalls)
     {
@@ -88,15 +99,39 @@ public class FlowField
         _generation++;   // invalidates every cost from the last flood without clearing the arrays
         _open.Clear();
 
+        _startAreas.Clear();
+        Carrier = null;
+        _maxLength = Mathf.RoundToInt(maxDistance / _grid.CellSize * PathGrid.StraightCost);
         _grid.WorldToCell(goal, out _floodedFrom);
         _hasGoal = _grid.NearestWalkable(_floodedFrom, PathGrid.SnapRadius, _rule, out _goalCell);
-        if (!_hasGoal) return;
+        if (_hasGoal)
+        {
+            Plant(_grid.Index(_goalCell), 0);
+            return;
+        }
+        if (avoidWalls || !_grid.GroundRound(goal, _maxLength, _rule, _seeds, out Collider carrier)) return;
 
-        _maxLength = Mathf.RoundToInt(maxDistance / _grid.CellSize * PathGrid.StraightCost);
-        int start = _grid.Index(_goalCell);
-        SetCost(start, 0);
-        _length[start] = 0;
-        _open.Push(start, 0);
+        _hasGoal = true;
+        Carrier = carrier;
+        int nearest = int.MaxValue;
+        foreach ((int cell, int length) in _seeds)
+        {
+            Plant(cell, length);
+            if (length >= nearest) continue;
+            nearest = length;
+            _goalCell = _grid.CellOf(cell);
+        }
+    }
+
+    // One start, `length` already behind it, and the first in its connected area to count for the area check.
+    private void Plant(int cell, int length)
+    {
+        SetCost(cell, length);
+        _length[cell] = length;
+        _open.Push(cell, length);
+        foreach (int start in _startAreas)
+            if (_grid.SameArea(start, cell, _rule)) return;
+        _startAreas.Add(cell);
     }
 
     /// <summary>True when the position stands in the goal's cell: as close as the grid can bring it.</summary>
@@ -247,7 +282,7 @@ public class FlowField
         if (_settled[index] == _generation) return true;
         // Walled off from the goal: no flood reaches it. Only while the grid is as it was at the flood, or a crate landing
         // on the goal before the throttled re-flood would turn away a reader the flood still reaches.
-        if (_floodedVersion == _grid.VersionFor(_rule) && !_grid.SameArea(index, _grid.Index(_goalCell), _rule)) return false;
+        if (_floodedVersion == _grid.VersionFor(_rule) && !InStartArea(index)) return false;
         Spread(index);
         return _settled[index] == _generation;
     }
@@ -299,6 +334,13 @@ public class FlowField
             next = cell + PathGrid.Steps[k];
         }
         return next != cell;
+    }
+
+    private bool InStartArea(int index)
+    {
+        foreach (int start in _startAreas)
+            if (_grid.SameArea(index, start, _rule)) return true;
+        return false;
     }
 
     private void SetCost(int index, int cost)
