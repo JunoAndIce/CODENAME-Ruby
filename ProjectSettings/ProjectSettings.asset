@@ -830,7 +830,7 @@ PlayerSettings:
   webWasm2023: 1
   webEnableSubmoduleStrippingCompatibility: 0
   scriptingDefineSymbols:
-    Standalone: RUBY_DEBUG_LOGS
+    Standalone: RUBY_DEBUG_LOGS;RUBY_STIMULUS_LOGS
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:
