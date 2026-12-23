@@ -5439,11 +5439,11 @@ MonoBehaviour:
   _maxChainLength: 9
   _minChainLength: 1
   _snapRadius: 2
-  _yankImpulse: 400
+  _yankImpulse: 200
   _yankMaxSpeed: 40
   _reelSpeed: 10
-  _pullTapWindow: 0.2
-  _doubleTapWindow: 0.25
+  _pullTapWindow: 0.8
+  _doubleTapWindow: 0.55
   _spinSpeed: 32
   _spinSpeedFar: 40
   _spinSpeedHeld: 40

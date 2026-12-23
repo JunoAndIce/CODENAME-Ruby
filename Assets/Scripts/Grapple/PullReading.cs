@@ -1,27 +1,28 @@
 /// <summary>
-/// Reads the pull button as a tap, a hold or a double tap. A press cracks the whip at once, so it answers, but what it
-/// means is known only later: released inside the tap window it's a tap, held past it a hold. A tap yanks as soon as it is
-/// let go, and never before its crack lands. A hold reels, and letting go of it stops the host where it is.
+/// Reads the pull button as a tap, a hold or a double tap. A press cracks the whip at once, so it answers, but nothing
+/// moves until the pull window, counted from that press, says what it meant: pressed again inside it, it's a double tap
+/// and swings the host at once; let go when it ends, it's a tap and yanks; still held, it reels. Letting go of a reel
+/// stops the host where it is.
 ///
-/// A second press soon after a tap swings the host, and so does each one soon after a swing. No press is ever ignored: the
-/// yank used to wait to see whether a second press came, and one that came as it went off did nothing.
+/// The yank waits so that a double tap never pulls. Sent off as the first tap was let go, it had the host moving before
+/// the second press could say it was meant to swing. A press soon after a swing is another swing.
 ///
 /// It reads times it is given, so it holds no clock and the tests can drive it. Its one-shot outputs hold for the
 /// update that set them and clear on the next.
 /// </summary>
 public sealed class PullReading
 {
-    public enum Reading { None, Deciding, Yank, Reel, SpinHere }
+    public enum Reading { None, Deciding, Reel, SpinHere }
 
-    private readonly float _tapWindow;
-    private readonly float _doubleTapWindow;
+    private readonly float _window;
     private bool _wasHeld;
     private float _pressedAt;
-    private float _swingsUntil = float.NegativeInfinity;   // a press up to then is the second half of a double tap
+    private float _swingsUntil = float.NegativeInfinity;   // a press up to then follows a swing, and swings again
 
     public Reading Current { get; private set; }
-    /// <summary>The hand is on the chain.</summary>
-    public bool Gripped => Current is Reading.Deciding or Reading.Reel or Reading.SpinHere;
+    /// <summary>The hand is on the chain. Not while a press is still being read: gripped, the rope drags the host after
+    /// her as she walks, which is a pull.</summary>
+    public bool Gripped => Current is Reading.Reel or Reading.SpinHere;
     /// <summary>A first press: crack the whip now.</summary>
     public bool CrackNow { get; private set; }
     /// <summary>A tap's yank lands now.</summary>
@@ -31,11 +32,7 @@ public sealed class PullReading
     /// <summary>A double tap: swing the host where it is now.</summary>
     public bool SpinNow { get; private set; }
 
-    public PullReading(float tapWindow, float doubleTapWindow)
-    {
-        _tapWindow = tapWindow;
-        _doubleTapWindow = doubleTapWindow;
-    }
+    public PullReading(float window) => _window = window;
 
     /// <summary>Starts afresh when the whip lands. A press held through the flight counts as a press now, as a held
     /// right click buffers its charge.</summary>
@@ -48,34 +45,29 @@ public sealed class PullReading
         if (held) Press(now);
     }
 
-    /// <summary>One frame: `held` is the button now, `crackEnds` when the last crack lands, `pressed` whether it went down
-    /// during the frame, which `held` alone misses when it is up again, or was up only within the frame.</summary>
-    public void Update(bool held, float now, float crackEnds, bool pressed = false)
+    /// <summary>One frame: `held` is the button now, `pressed` whether it went down during the frame, which `held` alone
+    /// misses when it is up again, or was up only within the frame.</summary>
+    public void Update(bool held, float now, bool pressed = false)
     {
         ClearOneShots();
-        if (pressed && _wasHeld) Release(now, crackEnds);
+        if (pressed && _wasHeld) Release(now);
+        // Before the window is closed, so a second press on the very frame it ends still swings.
         if (pressed || (held && !_wasHeld)) Press(now);
-        if (!held) Release(now, crackEnds);
+        if (!held) Release(now);
         _wasHeld = held;
 
-        if (Current == Reading.Deciding && now - _pressedAt >= _tapWindow) Current = Reading.Reel;
-        if (Current == Reading.Yank && now >= crackEnds)
-        {
-            Current = Reading.None;
-            YankNow = true;
-        }
+        if (Current != Reading.Deciding || now - _pressedAt < _window) return;
+        Current = held ? Reading.Reel : Reading.None;
+        YankNow = !held;
     }
 
     private void Press(float now)
     {
-        // A yank still waiting on its crack is the first tap not yet played out, however long ago it was let go. It lands
-        // with the swing instead of being dropped: a rope caught on a corner can't swing yet, and the yank hauls it there.
-        bool yankDue = Current == Reading.Yank;
-        if (yankDue || now <= _swingsUntil)
+        // Still deciding, the first press was let go and not yet played out: this is the second.
+        if (Current == Reading.Deciding || now <= _swingsUntil)
         {
             Current = Reading.SpinHere;
             SpinNow = true;
-            YankNow = yankDue;
             return;
         }
         Current = Reading.Deciding;
@@ -83,31 +75,19 @@ public sealed class PullReading
         CrackNow = true;
     }
 
-    private void Release(float now, float crackEnds)
+    // Letting go while it's still deciding changes nothing: the window's end reads whether the button is down.
+    private void Release(float now)
     {
-        switch (Current)
+        if (Current == Reading.Reel)
         {
-            case Reading.Deciding:
-                Current = Reading.Yank;
-                break;
-            // Let go before a long rope's crack landed, nothing was reeled yet: it was a tap.
-            case Reading.Reel when now < crackEnds:
-                Current = Reading.Yank;
-                break;
-            case Reading.Reel:
-                Current = Reading.None;
-                StopReelNow = true;
-                break;
-            case Reading.SpinHere:
-                Current = Reading.None;
-                _swingsUntil = now + _doubleTapWindow;
-                return;
-            default:
-                return;
+            Current = Reading.None;
+            StopReelNow = true;
         }
-        // Reckoned from the press as well, so a tap held a little long still starts a double tap, while a reel let go and
-        // taken up again reels on.
-        _swingsUntil = System.Math.Min(now, _pressedAt + _tapWindow) + _doubleTapWindow;
+        else if (Current == Reading.SpinHere)
+        {
+            Current = Reading.None;
+            _swingsUntil = now + _window;
+        }
     }
 
     private void ClearOneShots() => CrackNow = YankNow = StopReelNow = SpinNow = false;

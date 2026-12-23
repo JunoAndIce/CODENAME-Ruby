@@ -193,7 +193,7 @@ a { color: var(--accent); }
     <tr><td>Max / Min Chain Length</td><td class="where">GrappleController</td><td class="num">7 m / 1 m</td></tr>
     <tr><td>Snap Radius</td><td class="where">GrappleController</td><td class="num">3 m</td></tr>
     <tr><td>Pull Impulse (reel speed)</td><td class="where">GrappleController</td><td class="num">8.5 m/s</td></tr>
-    <tr><td>Double Tap Window</td><td class="where">GrappleController</td><td class="num">0.25 s</td></tr>
+    <tr><td>Pull Window</td><td class="where">GrappleController</td><td class="num">0.4 s</td></tr>
     <tr><td>Swing Speed</td><td class="where">GrappleController</td><td class="num">6.5 m/s</td></tr>
     <tr><td>Swing Time</td><td class="where">GrappleController</td><td class="num">0.4 s</td></tr>
     <tr><td>Spin Speed</td><td class="where">GrappleController</td><td class="num">32 m/s</td></tr>
@@ -440,7 +440,7 @@ a { color: var(--accent); }
 
 <h4>Swinging</h4>
 <p>A double tap of Pull swings the object round Ruby at the distance it's at, toward the cursor's side. How far it goes is how long the second press is held: a quick tap moves it about half a metre, and letting go stops it there. Each further quick tap is another swing. This is the way to put things where they're wanted. Held past Swing Time, the swing winds up into a full spin.</p>
-<p>The second press counts within Double Tap Window of letting go of the first. The first tap tugs at once, so a slow double tap brings the object in a little before it swings. A swing that meets a wall rests against it.</p>
+<p>The second press counts within Pull Window of the first. Nothing moves until then: a single tap tugs when the window ends, so a double tap never tugs first. The one exception is a chain caught on a corner, where a double tap hauls the object toward the corner before it can swing. A swing that meets a wall rests against it.</p>
 
 <h4>Spinning</h4>
 <p>Holding Pull reels the object all the way in to the minimum length (1 m, or more for a big object so it clears Ruby). Kept held there for Spin Delay, an object of <strong>60 kg or less</strong> then spins around her. Ruby is the pivot: she keeps walking freely and carries the spin with her, and the spinning object passes through her.</p>

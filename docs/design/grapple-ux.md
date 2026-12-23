@@ -52,7 +52,10 @@ it never takes the gun either, apart from while a throw charges.
 - j-quote (2026-12-19): "double tapping is inconsistent. When the player double taps, a pull needs to always begin. … I want double tap swing to first be responsive. … And 2, it needs to be incremental. Like when you double tap, you can control how much you swing up until like if you keep holding the double tap, then it goes into the full swing and starts spinning it. … if they want to properly move things around their room, double tap and using the controls is the best way."
   Built as a slow swing that goes as far as the press is held and stops where it's let go, winding up into the spin
   after Swing Time (0.4 s). The window is 0.25 s, and a tap now yanks at once instead of waiting it out, so a slow double
-  tap drags the thing in a little first.
+  tap drags the thing in a little first. *(the window and the yank superseded 2026-12-23)*
+- j-quote (2026-12-23): "when we double tap, we don't see a pull at all unless we only do one single tap … we see a slight pull and then the spin starts, which is a little bit annoying for players who want to have better control of the item they have grabbed."
+  Built as one Pull Window (0.4 s from the first press), replacing Pull Tap Window and Double Tap Window: nothing moves
+  until it's known what the press meant, so a single yank lands later.
 - j-quote (2026-11-23): "Tap should work as many times until the object is at minimum chain length." Taps stopped after the first: a yanked host coasted inside the rope and later taps only took up slack. A pull now hauls slack in first.
 
 - j-quote (2026-10-03): "Allow the player to shoot while grabbed. Lets add space bar as the pull option and set right click to throw."

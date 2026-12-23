@@ -160,28 +160,29 @@ coast on into her.
 ## Pull
 
 `PullReading` reads the pull button. **The press cracks the whip at once** (a hump swept down the chain, a random side
-and strength each time), so it answers; what it meant is known on the release or once Pull Tap Window (0.2 s) passes.
-The hand grips only for a press the reading took. Pull held through the whip's flight counts as a press the moment it
-lands. **Pull does nothing on what she can't move** (`Tether.CanPull`, drag fraction above 0): no tap, reel or grip on
+and strength each time), so it answers, but **nothing moves until the press is read**, inside one Pull Window (0.4 s)
+counted from it. The crack is slowed to last the window, so its wave reaches the host as the yank goes. The hand doesn't
+grip before then either: gripped, the rope drags the host after her as she walks, a small pull on every double tap. The
+one host held while a press is read is one running out from a spin, which would otherwise run on. Pull held through the whip's flight counts as a
+press the moment it lands. **Pull does nothing on what she can't move** (`Tether.CanPull`, drag fraction above 0): no tap, reel or grip on
 static world or anything as heavy as her, so the rope never zips her anywhere.
 
 - **A tap yanks** (`Tether.Yank`): for a 0.2 s bite the host is hauled toward her, or toward the corner the rope bends
   round, at Yank Impulse (230 N s) / its mass, no faster than Yank Max Speed (40 m/s). The haul runs along the rope's
   own line and is held for the bite, so a table whose feet catch the floor is hauled on through its middle. The bite
-  ends early once the host is in at the shortest length. A tap yanks the moment it's let go, or when its crack reaches
-  the tail if that is later.
-- **A hold reels** (`Tether.ReelIn`) at Reel Speed (10 m/s), never faster than the servo can pull this host, once the
-  crack lands. **Letting go of a reel stops the host where it is** (`Tether.StopReel`): the next step takes off its
-  flat speed toward her, measured against the ground (against her, walking toward the host would read as its approach
+  ends early once the host is in at the shortest length. A tap yanks when the window ends, not when it's let go.
+- **A hold reels** (`Tether.ReelIn`) at Reel Speed (10 m/s), never faster than the servo can pull this host, once
+  the window ends with the button still down. **Letting go of a reel stops the host where it is**
+  (`Tether.StopReel`): the next step takes off its flat speed toward her, measured against the ground (against her, walking toward the host would read as its approach
   and shove it away). The stop isn't applied after a spin, which fans out.
-- **A double tap swings the host where it is** (`Tether.SpinHere`, see "The swing"): a second press inside Double Tap
-  Window (0.25 s) of a tap's release, or while that tap's yank is still to land. Counted from the press too, so a first
-  press held a little long still starts one (up to 0.45 s after it went down), while a long reel let go and taken up
-  again reels on. A press soon after a swing is another swing. **No press is ever dropped:** the yank used to wait out
-  a 0.12 s window in case a second press came, and one landing as it went off did nothing at all. A press and release
-  inside one frame counts (`WasPressedThisFrame`), and one inside one physics step still swings. The price is that the
-  first tap's yank is already hauling when the second press comes: at 0.10 to 0.14 s between presses a 30 kg crate has
-  come in 0.5 to 1 m, a 50 kg one 0.3 to 0.6 m. Once swinging, further taps don't yank.
+- **A double tap swings the host where it is** (`Tether.SpinHere`, see "The swing"): a second press inside the window,
+  answered at once and **never with a pull first**. From 2026-12-19 to 2026-12-23 a tap yanked as it was let go, and a
+  30 kg crate came in 0.5 to 1 m before the second press could swing it. The price of waiting is a yank that lands 0.4 s
+  after the press. A reel let go and taken up again reels on. A press within a window of letting go of a swing is another
+  swing. **No press is ever dropped:** one on the very frame the window ends still swings, a press and release inside one
+  frame counts (`WasPressedThisFrame`), and one inside one physics step still swings. **The one double tap that pulls is
+  on a rope caught on a corner:** a swing can only wait there, so it hauls the host toward the corner first, with a debug
+  line.
 
 **A pull starts from the taut length** (`Tether.Taut`, the shorter of the rope's length and how far it actually runs):
 a tap or a reel hauls in any slack first, so a coasting host doesn't spend the next tap on slack.
@@ -199,7 +200,7 @@ the distance, so the same hold always covers the same ground.
 - **Held past Swing Time (0.4 s) it winds up into the parked spin** and from then on lets go as a spin does, fanning out.
 - **Each press is a fresh swing**, its way chosen toward the reticle again.
 - **What it meets stops it, and it leans there.** Only a spin bounces.
-- A rope caught on a corner can't swing. The swing waits, held, with a debug line.
+- A rope caught on a corner can't swing. The host is hauled toward the corner, and the swing waits, held, with a debug line.
 - Swing Speed stays under the enemies' Notice Speed (7 m/s), so shifting a crate doesn't read as one flying.
 
 ## The parked spin

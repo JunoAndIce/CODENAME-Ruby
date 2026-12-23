@@ -8,8 +8,8 @@ using UnityEngine.InputSystem;
 ///
 /// Ready, it marks the node nearest her aim (see GrappleNode.FindBest) and shows the orb on it; a Grab press launches
 /// the whip there. Flying, the whip strikes out. Attached, from the moment it lands, the Tether solves each physics
-/// step and hands her the walk limit. Pull, read by PullReading, cracks the whip and then yanks
-/// (a tap) or reels (a hold). It does nothing on what she can't move, and nothing until the whip lands. Reeled all the
+/// step and hands her the walk limit. Pull, read by PullReading, cracks the whip and then, once
+/// it's clear no second press is coming, yanks (a tap) or reels (a hold). It does nothing on what she can't move, and nothing until the whip lands. Reeled all the
 /// way in and held, the host spins round her (see TetherSpin); a double tap swings it where it is, and spins it if held on.
 ///
 /// Grab held on a host charges a throw and Fire throws it along her aim; a quick Grab drops it, a longer one let go only
@@ -41,10 +41,8 @@ public class GrappleController : MonoBehaviour
     [SerializeField, Min(0f)] private float _yankMaxSpeed = 40f;
     [Tooltip("How fast a held pull reels the rope in, in metres per second. A heavier host comes slower, whatever this says.")]
     [SerializeField, Min(0f)] private float _reelSpeed = 10f;
-    [Tooltip("A pull released within this many seconds is a tap (a yank); held longer, it reels.")]
-    [SerializeField, Min(0.01f)] private float _pullTapWindow = 0.2f;
-    [Tooltip("A pull pressed within this many seconds of letting go of a tap or a swing swings the host where it is. Longer, and quick repeat taps swing when they were meant as yanks.")]
-    [SerializeField, Min(0f)] private float _doubleTapWindow = 0.25f;
+    [Tooltip("Seconds from a pull's press until it's read, and nothing moves before then: pressed again inside it, the host swings where it is; let go by its end, it yanks; still held, it reels. Also how soon after a swing another press swings again. Longer makes double taps easier, and yanks and reels later.")]
+    [SerializeField, Min(0.05f)] private float _pullWindow = 0.4f;
 
     [Header("Spin")]
     [Tooltip("A double tap's spin speed close in, at the rope's shortest, in metres per second. It rises to Spin Speed Far at Max Chain Length.")]
@@ -123,8 +121,8 @@ public class GrappleController : MonoBehaviour
     private int _throwId;   // this hold's throw (Disturbance.NewThrow): every stamp of the host while held carries it
     // Set when the whip is thrown, so the rope starts as long as the throw was, not as far as she has walked since.
     private float _launchLength;
-    // When the last crack's wave reaches the tail: a pull acts no sooner.
-    private float _crackEnds;
+    // This press came on a host running out from a spin, so it holds it while it's being read.
+    private bool _catching;
     private bool _charging;
     private int _throwFrame = -1;   // the frame a throwing click was read, so the same click can't also fire
     // This charge began with the launching click still held: let go early, it only cancels, since as a tap it would
@@ -189,7 +187,7 @@ public class GrappleController : MonoBehaviour
         _grab = input.actions.FindAction(GrabActionName, throwIfNotFound: true);
         _pull = input.actions.FindAction(PullActionName, throwIfNotFound: true);
         _fire = input.actions.FindAction(FireActionName, throwIfNotFound: true);
-        _reading = new PullReading(_pullTapWindow, _doubleTapWindow);
+        _reading = new PullReading(_pullWindow);
         _visuals = new GrappleVisuals(_aimOrbSize);
     }
 
@@ -388,19 +386,29 @@ public class GrappleController : MonoBehaviour
         if (!_tether.CanPull) return;
         float now = Time.time;
         if (landing) _reading.Begin(_pull.IsPressed(), now);
-        else _reading.Update(_pull.IsPressed(), now, _crackEnds, _pull.WasPressedThisFrame());
+        else _reading.Update(_pull.IsPressed(), now, _pull.WasPressedThisFrame());
 
         if (_reading.CrackNow)
         {
-            float seconds = WhipChain.CrackSeconds(_tether.Length);
-            _crackEnds = now + seconds;
-            _whip.BeginCrack(seconds);
+            // As long as the press takes to read, so the wave reaches the host as the yank goes.
+            _whip.BeginCrack(_pullWindow);
+            _catching = _tether.IsFanningOut;
         }
         if (_reading.YankNow) _tether.Yank(_yankImpulse, _yankMaxSpeed);
         if (_reading.StopReelNow) _tether.StopReel();
-        if (_reading.SpinNow) _tether.SpinHere();
-        if (_reading.Current == PullReading.Reading.Reel && now >= _crackEnds) _tether.ReelIn(_reelSpeed, Time.deltaTime);
-        _tether.Gripped = _reading.Gripped;
+        if (_reading.SpinNow)
+        {
+            // The one double tap that pulls: round a corner a swing can only wait, and the press would seem to do nothing.
+            if (_tether.Wraps.Count > 0)
+            {
+                DebugLog.Info($"{name}: the rope is caught on a corner, so the double tap hauls what it holds toward the corner first.", this);
+                _tether.Yank(_yankImpulse, _yankMaxSpeed);
+            }
+            _tether.SpinHere();
+        }
+        if (_reading.Current == PullReading.Reading.Reel) _tether.ReelIn(_reelSpeed, Time.deltaTime);
+        // Only a host already running out is held before the press is read: left alone, it would run on for the whole window.
+        _tether.Gripped = _reading.Gripped || (_catching && _reading.Current == PullReading.Reading.Deciding);
     }
 
     // A node switched off or destroyed in flight has nothing to land on; once attached, the tether reports it.

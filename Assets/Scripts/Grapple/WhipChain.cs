@@ -29,7 +29,7 @@ public sealed class WhipChain
     // How far slack hangs off the rope's own line (m), and the furthest a crack or a jerk may throw a point off it.
     private const float Sag = 0.5f;
     private const float MaxStray = 1f;
-    // How fast a crack's wave runs down the chain, in m/s: sets how long a crack lasts.
+    // How fast a crack's wave runs down the chain, in m/s: sets how long a thrown crack lasts.
     private const float CrackWaveSpeed = 80f;
     // The crack's hump: its peak sideways speed, and its width as a share of the chain.
     private const float CrackPushSpeed = 45f;
@@ -56,14 +56,14 @@ public sealed class WhipChain
     private float _crackFront = 1f;
     private float _crackSeconds;
     private Vector3 _crackSide;
-    private float _crackStrength;
+    private float _crackPush;
 
     public Vector3[] Points => _points;
     public int PointCount => Segments + 1;
     /// <summary>The tail has reached the node; from now on it is pinned there.</summary>
     public bool Arrived { get; private set; }
 
-    /// <summary>How long a crack's wave takes to run down a chain of `length`, in seconds.</summary>
+    /// <summary>How long a crack's wave takes to run down a chain of `length` at its natural speed, in seconds.</summary>
     public static float CrackSeconds(float length) => Mathf.Clamp(length / CrackWaveSpeed, 0.1f, 0.3f);
 
     /// <summary>A chain coiled at `head` about to strike at `target`. The rope passes through `holder`'s colliders, so
@@ -85,18 +85,19 @@ public sealed class WhipChain
     }
 
     /// <summary>Sweeps a hump down the chain from hand to tail over `seconds`, to a random side and strength, so no two
-    /// cracks look alike.</summary>
+    /// cracks look alike. Slower than its natural speed it pushes less, so the hump stays the same size.</summary>
     public void BeginCrack(float seconds)
     {
         _crackFront = 0f;
         _crackSeconds = Mathf.Max(0.05f, seconds);
         Vector3 axis = _points[Segments] - _points[0];
+        float natural = CrackSeconds(axis.magnitude);
         axis = axis.sqrMagnitude > 1e-6f ? axis.normalized : Vector3.up;
         Vector3 side = Vector3.ProjectOnPlane(Random.onUnitSphere, axis);
         // A random direction almost along the chain has no side to speak of; any perpendicular will do.
         if (side.sqrMagnitude < 0.01f) side = Vector3.Cross(axis, Mathf.Abs(axis.y) < 0.9f ? Vector3.up : Vector3.right);
         _crackSide = side.normalized;
-        _crackStrength = Random.Range(0.7f, 1.4f);
+        _crackPush = CrackPushSpeed * Random.Range(0.7f, 1.4f) * Mathf.Min(1f, natural / _crackSeconds);
     }
 
     /// <summary>The tail comes off what it was on, and the chain trails from her hand as long as it is.</summary>
@@ -158,7 +159,7 @@ public sealed class WhipChain
         {
             float d = (float)i / Segments - _crackFront;
             float hump = Mathf.Exp(-(d * d) / (2f * CrackWidth * CrackWidth));
-            if (hump > 0.01f) _points[i] += _crackSide * (hump * CrackPushSpeed * _crackStrength * dt);
+            if (hump > 0.01f) _points[i] += _crackSide * (hump * _crackPush * dt);
         }
     }
 

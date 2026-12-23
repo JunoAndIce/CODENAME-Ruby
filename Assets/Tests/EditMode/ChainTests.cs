@@ -324,6 +324,32 @@ public class ChainTests
         }
     }
 
+    // How far a crack over `seconds` throws the chain off its line, at most.
+    private float CrackSize(float seconds)
+    {
+        Vector3 hand = Hand(0f, 0f), target = Anchor(6f, 0f);
+        WhipChain whip = Landed(hand, target, 6f);
+        Random.State before = Random.state;
+        Random.InitState(7);   // the same side and strength each time
+        whip.BeginCrack(seconds);
+        Random.state = before;
+        float size = 0f;
+        for (int step = 0; step < 40; step++)
+        {
+            whip.Step(hand, target, 6f, null, TetherRig.Dt);
+            foreach (Vector3 point in whip.Points) size = Mathf.Max(size, OffLine(point, hand, target));
+        }
+        return size;
+    }
+
+    [Test]
+    public void ASlowerCrackIsNoBigger()
+    {
+        float natural = CrackSize(WhipChain.CrackSeconds(6f)), slow = CrackSize(0.4f);
+        Assert.That(slow, Is.GreaterThan(0.1f), "it should still be seen");
+        Assert.That(slow, Is.LessThan(natural * 1.2f));
+    }
+
     [Test]
     public void LetGoOfAtTheTailItStaysAsLongAsItWas()
     {

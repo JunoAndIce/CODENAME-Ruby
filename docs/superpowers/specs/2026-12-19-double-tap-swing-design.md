@@ -1,6 +1,7 @@
 # Double-tap swing — design
 
-**Status:** approved by the user 2026-12-19 ("build.")
+**Status:** approved by the user 2026-12-19 ("build."). The timing (the tap that yanks at once, the 0.25 s window) is
+superseded by [2026-12-23-pull-window-design.md](2026-12-23-pull-window-design.md); the swing stands.
 
 ## Why
 

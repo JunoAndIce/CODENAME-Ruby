@@ -560,45 +560,39 @@ public class GrappleTests
 
     // ---- pull: tap, hold and the grip ----------------------------------------------------
 
-    private static PullReading Reading() => new(0.2f, 0.25f);
+    private static PullReading Reading() => new(0.4f);
 
     [Test]
-    public void QuickReleaseYanksAtOnce()
+    public void ATapYanksOnceTheWindowEnds()
     {
         var pull = Reading();
-        pull.Update(true, 0f, 0.1f);
-        pull.Update(false, 0.15f, 0.1f);
-        Assert.IsTrue(pull.YankNow, "the yank shouldn't wait to see whether a second press comes");
-        pull.Update(false, 0.17f, 0.1f);
+        pull.Update(true, 0f);
+        Assert.IsTrue(pull.CrackNow, "the press answers at once");
+        pull.Update(false, 0.1f);
+        pull.Update(false, 0.39f);
+        Assert.IsFalse(pull.YankNow, "a second press could still come");
+        pull.Update(false, 0.41f);
+        Assert.IsTrue(pull.YankNow);
+        pull.Update(false, 0.43f);
         Assert.IsFalse(pull.YankNow, "a yank is read once");
         Assert.AreEqual(PullReading.Reading.None, pull.Current);
-    }
-
-    [Test]
-    public void TapWaitsForItsCrack()
-    {
-        var pull = Reading();
-        pull.Update(true, 0f, 0.3f);
-        pull.Update(false, 0.1f, 0.3f);
-        pull.Update(false, 0.25f, 0.3f);
-        Assert.IsFalse(pull.YankNow, "the yank shouldn't land before its crack");
-        pull.Update(false, 0.3f, 0.3f);
-        Assert.IsTrue(pull.YankNow);
     }
 
     [Test]
     public void HoldPastTheWindowReels()
     {
         var pull = Reading();
-        pull.Update(true, 0f, 0.15f);
-        pull.Update(true, 0.21f, 0.15f);
+        pull.Update(true, 0f);
+        pull.Update(true, 0.39f);
+        Assert.AreEqual(PullReading.Reading.Deciding, pull.Current);
+        pull.Update(true, 0.41f);
         Assert.AreEqual(PullReading.Reading.Reel, pull.Current);
         Assert.IsTrue(pull.Gripped);
 
-        pull.Update(false, 0.5f, 0.15f);
+        pull.Update(false, 0.5f);
         Assert.IsTrue(pull.StopReelNow);
         Assert.IsFalse(pull.YankNow, "a hold never yanks");
-        pull.Update(false, 0.52f, 0.15f);
+        pull.Update(false, 0.52f);
         Assert.IsFalse(pull.StopReelNow, "the stop is read once");
     }
 
@@ -606,64 +600,70 @@ public class GrappleTests
     public void SecondPressInTheWindowIsADoubleTap()
     {
         var pull = Reading();
-        pull.Update(true, 0f, 0.15f);
-        pull.Update(false, 0.1f, 0.15f);
-        pull.Update(true, 0.18f, 0.15f);
+        pull.Update(true, 0f);
+        pull.Update(false, 0.1f);
+        pull.Update(true, 0.18f);
         Assert.AreEqual(PullReading.Reading.SpinHere, pull.Current);
         Assert.IsTrue(pull.Gripped);
         Assert.IsTrue(pull.SpinNow, "the second press starts the swing");
         Assert.IsFalse(pull.CrackNow, "the second press doesn't crack again");
-        pull.Update(true, 0.19f, 0.15f);
+        pull.Update(true, 0.19f);
         Assert.IsFalse(pull.SpinNow, "the spin is started once");
-        for (float t = 0.2f; t < 1f; t += 0.05f)
-        {
-            pull.Update(true, t, 0.15f);
-            Assert.IsFalse(pull.YankNow, $"no yank at {t}");
-        }
     }
 
     [Test]
-    public void LateSecondPressYanksThenDecidesAgain()
+    public void LateSecondPressIsANewPress()
     {
         var pull = Reading();
-        pull.Update(true, 0f, 0.15f);
-        pull.Update(false, 0.1f, 0.15f);
-        pull.Update(false, 0.15f, 0.15f);
+        pull.Update(true, 0f);
+        pull.Update(false, 0.1f);
+        pull.Update(false, 0.41f);
         Assert.IsTrue(pull.YankNow, "the first tap's yank");
 
-        pull.Update(true, 0.36f, 0.15f);
+        pull.Update(true, 0.45f);
         Assert.AreEqual(PullReading.Reading.Deciding, pull.Current);
         Assert.IsTrue(pull.CrackNow, "a new press cracks the whip");
     }
 
-    // Every gap a double tap comes at, frame by frame. Some used to land on the frame the yank went off and did nothing.
+    // Every timing a double tap comes at, frame by frame, up to the frame the window ends on.
     [Test]
-    public void ASecondPressInTheWindowSwingsWhateverTheTiming()
+    public void ADoubleTapSwingsOnceAndNeverYanks()
     {
-        foreach (float crack in new[] { 0.1f, 0.2f, 0.3f })
-        for (int hold = 3; hold <= 12; hold++)
-        for (int gap = 1; gap <= 14; gap++)
+        for (int hold = 1; hold <= 23; hold++)
+        for (int second = hold + 1; second <= 24; second++)
         {
             var pull = Reading();
-            int swings = 0;
-            for (int frame = 0; frame < 60; frame++)
+            int swings = 0, yanks = 0;
+            for (int frame = 0; frame < 90; frame++)
             {
-                bool held = frame < hold || (frame >= hold + gap && frame < hold + gap + 5);
-                pull.Update(held, frame / 60f, crack);
+                bool held = frame < hold || (frame >= second && frame < second + 5);
+                pull.Update(held, frame / 60f);
                 if (pull.SpinNow) swings++;
+                if (pull.YankNow) yanks++;
+                Assert.IsFalse(frame < second && pull.Gripped, $"frame {frame}: gripped before it was read");
             }
-            Assert.AreEqual(1, swings, $"first press {hold} frames, {gap} frames apart, crack landing at {crack} s");
+            Assert.AreEqual(1, swings, $"first press {hold} frames, second at {second}");
+            Assert.AreEqual(0, yanks, $"first press {hold} frames, second at {second}");
         }
     }
 
+    // Gripped while it was still being read, the first press dragged the host along behind her.
     [Test]
-    public void AFirstPressHeldALittleLongStillDoubleTaps()
+    public void ADoubleTapWhileSheWalksAwayDoesntPull()
     {
+        using var rig = new TetherRig(30f, 4f);
+        rig.RubyWalk = Vector3.left * 5f;
+        Vector3 start = rig.Host.position;
         var pull = Reading();
-        pull.Update(true, 0f, 0.1f);
-        pull.Update(true, 0.21f, 0.1f);
-        pull.Update(false, 0.28f, 0.1f);
-        pull.Update(true, 0.4f, 0.1f);
+        for (int step = 0; step < 15; step++)
+        {
+            pull.Update(step < 5, step * TetherRig.Dt);
+            rig.Tether.Gripped = pull.Gripped;
+            if (pull.YankNow) rig.Tether.Yank(200f, 40f);
+            rig.Step();
+        }
+        Assert.That(Vector3.Distance(start, rig.Host.position), Is.LessThan(0.01f), "it moved before the second press");
+        pull.Update(true, 15 * TetherRig.Dt);
         Assert.IsTrue(pull.SpinNow);
     }
 
@@ -671,10 +671,10 @@ public class GrappleTests
     public void AReelPressedAgainReelsOn()
     {
         var pull = Reading();
-        pull.Update(true, 0f, 0.1f);
-        pull.Update(true, 0.21f, 0.1f);
-        pull.Update(false, 1f, 0.1f);
-        pull.Update(true, 1.1f, 0.1f);
+        pull.Update(true, 0f);
+        pull.Update(true, 0.41f);
+        pull.Update(false, 1f);
+        pull.Update(true, 1.1f);
         Assert.IsFalse(pull.SpinNow, "a hold isn't the first half of a double tap");
         Assert.AreEqual(PullReading.Reading.Deciding, pull.Current);
     }
@@ -683,13 +683,13 @@ public class GrappleTests
     public void EachQuickPressAfterASwingSwingsAgain()
     {
         var pull = Reading();
-        pull.Update(true, 0f, 0.1f);
-        pull.Update(false, 0.1f, 0.1f);
+        pull.Update(true, 0f);
+        pull.Update(false, 0.1f);
         for (float t = 0.2f; t < 2f; t += 0.5f)
         {
-            pull.Update(true, t, 0.1f);
+            pull.Update(true, t);
             Assert.IsTrue(pull.SpinNow, $"pressed at {t}");
-            pull.Update(false, t + 0.3f, 0.1f);
+            pull.Update(false, t + 0.3f);
         }
     }
 
@@ -698,27 +698,15 @@ public class GrappleTests
     public void PressesInsideOneFrameAreNotLost()
     {
         var pull = Reading();
-        pull.Update(false, 0f, 0.1f, pressed: true);
+        pull.Update(false, 0f, pressed: true);
         Assert.IsTrue(pull.CrackNow, "pressed and let go inside one frame");
-        pull.Update(true, 0.1f, 0.1f);
+        pull.Update(true, 0.1f);
         Assert.IsTrue(pull.SpinNow);
 
         pull = Reading();
-        pull.Update(true, 0f, 0.1f);
-        pull.Update(true, 0.1f, 0.1f, pressed: true);
+        pull.Update(true, 0f);
+        pull.Update(true, 0.1f, pressed: true);
         Assert.IsTrue(pull.SpinNow, "let go and pressed again inside one frame");
-    }
-
-    // Caught on a corner a swing has to wait, so the first tap's haul must not be lost to it.
-    [Test]
-    public void ASecondPressBeforeTheYankLandsKeepsTheYank()
-    {
-        var pull = Reading();
-        pull.Update(true, 0f, 0.3f);
-        pull.Update(false, 0.05f, 0.3f);
-        pull.Update(true, 0.12f, 0.3f);
-        Assert.IsTrue(pull.SpinNow);
-        Assert.IsTrue(pull.YankNow);
     }
 
     [Test]
