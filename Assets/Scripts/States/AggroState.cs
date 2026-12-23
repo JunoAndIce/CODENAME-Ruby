@@ -462,6 +462,12 @@ public class AggroState : EnemyStateBase
         if (!armed || !knowsHer || Enemy.Fight == null) ReleaseSpot();
         if (!knowsHer)
         {
+            if (Enemy.Hold.TryGetPendingSpot(out Vector3 wentDown, out float speed))
+            {
+                MakeForHold(wentDown, speed, minDistance);
+                Shoot(false);
+                return;
+            }
             HuntGuess();
             if (_facingHer) HoldGunOn(_herAt);
             else Shoot(false);
@@ -536,6 +542,22 @@ public class AggroState : EnemyStateBase
         if (result == NavResult.Moving) return;
         Enemy.Stop();
         Enemy.Movement.FaceToward(lastSeen);
+    }
+
+    // The fight holds where she went down and they are still in their own pause to take it up: they keep making for it,
+    // as they did in the grace, slowing to the hold's walk over the pause (EnemyHold.TryGetPendingSpot). Sent to a way out meanwhile (the hunt), they turned
+    // their back on her, ran off, and turned round again when the pause ran out. Stopped at their gun's Min Distance,
+    // where the hold would stop them too. A walk that can't go on stands facing it; the hold's own walk says why.
+    private void MakeForHold(Vector3 wentDown, float speed, float minDistance)
+    {
+        _looking = false;
+        _arrivedClear = false;
+        _facingHer = false;
+        NavResult result = Enemy.Movement.WalkTo(wentDown, Mathf.Max(Enemy.SearchReach, minDistance), speed);
+        _chaseMoving = result == NavResult.Moving;
+        if (_chaseMoving) return;
+        Enemy.Stop();
+        Enemy.Movement.TurnToward(wentDown);
     }
 
     // Past the grace they know her path, not her position: they walk to where they guess she went and look round
@@ -865,6 +887,10 @@ public class AggroState : EnemyStateBase
 
     // In the grace they keep the gun up on where they last saw her and don't fire: lowering it on each flicker of
     // the sight ray flicked the arm and the stance between Aim and Rest at a crate's edge.
+    //
+    // Here, and in every other way they shoot, a reload comes first and takes the gun down: the stance reads Aiming, so
+    // the arm drops with no new clip, and comes back up when the rounds do. Aiming through it would show an enemy who
+    // can't fire.
     private void Shoot(bool grace)
     {
         Firing = false;
@@ -885,10 +911,6 @@ public class AggroState : EnemyStateBase
 
     // Holding a pocket (EnemyHold): at her when they have her, as Shoot fires; otherwise the gun held on the pocket, never
     // fired (spec 2026-12-15-simple-hold: nobody fires at a place where they can't see her), and never on where she really
-    //
-    // Here, and in every other way they shoot, a reload comes first and takes the gun down: the stance reads Aiming, so
-    // the arm drops with no new clip, and comes back up when the rounds do. Aiming through it would show an enemy who
-    // can't fire.
     // is behind the crate. Within range only, as everywhere in the hunt: beyond it the gun stays down.
     private void HoldShoot(bool inSight)
     {

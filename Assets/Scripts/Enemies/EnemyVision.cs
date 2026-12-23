@@ -253,14 +253,38 @@ public class EnemyVision
 
         int count = Physics.RaycastNonAlloc(eye, toPoint / distance, SightHits, distance, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
-        {
-            Collider hit = SightHits[i].collider;
-            if (IsCharacter(hit) || (target != null && hit.transform.IsChildOf(target))) continue;
-            // Windows: solid to bodies and bullets, but they look through them.
-            if (hit.TryGetComponent(out SeeThrough _)) continue;
-            return hit;
-        }
+            if (BlocksSight(SightHits[i].collider, target)) return SightHits[i].collider;
         return null;
+    }
+
+    /// <summary>
+    /// What Ruby went out of sight behind: of everything solid between their eyes and her, the one nearest her. Null when
+    /// the line is clear. SightBlocker takes the first hit it finds, which is enough to know the line is blocked but not
+    /// what she is behind when two things are in the way. Asked on the frame she is lost, once.
+    /// </summary>
+    public Collider WhatHidPlayer()
+    {
+        PlayerController player = _enemy.Player;
+        if (player == null) return null;
+        Vector3 toPlayer = player.transform.position - _enemy.EyePosition;
+        float distance = toPlayer.magnitude;
+        if (distance < 0.01f) return null;
+
+        int count = Physics.RaycastNonAlloc(_enemy.EyePosition, toPlayer / distance, SightHits, distance, ~0, QueryTriggerInteraction.Ignore);
+        int nearest = -1;
+        for (int i = 0; i < count; i++)
+        {
+            if (!BlocksSight(SightHits[i].collider, player.transform)) continue;
+            if (nearest < 0 || SightHits[i].distance > SightHits[nearest].distance) nearest = i;
+        }
+        return nearest < 0 ? null : SightHits[nearest].collider;
+    }
+
+    private bool BlocksSight(Collider hit, Transform target)
+    {
+        if (IsCharacter(hit) || (target != null && hit.transform.IsChildOf(target))) return false;
+        // Windows: solid to bodies and bullets, but they look through them.
+        return !hit.TryGetComponent(out SeeThrough _);
     }
 
     // Characters see past each other, ragdoll bones included: each bone is a body of its own.

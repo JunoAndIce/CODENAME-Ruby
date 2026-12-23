@@ -415,14 +415,26 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     still to come, another floor, too old.
   - **Hid, or ran on** (`HidingPocket.RanOn`; the user's pick after step 2's play-test). Holding every vanish in View
     Range froze officers whenever she sprinted round a wall corner: they held a corner she had run past. So the fight
-    holds only where she hid. She **ran on** when she was moving at V (at least `EnemyAwareness.MinHeadingSpeed`,
+    holds only where she hid.
+    **Behind an object she always hid** (`HidingPocket.BehindObject`; the user's pick, 2026-12-23: "always hold behind
+    crates, keep the rule for walls"), however fast she was moving: the thing nearest her on the line that lost her is a
+    loose prop (`GridObstacle`) or a fixed one marked `Fixture` (pillar, counter, machine), and stands within Pocket
+    Reach of V. Behind a lone crate the hidden ground runs on past reach whichever way she ducks, so the test below
+    threw nearly every such hold away (0 of 4 held, against 5 of 5 without it). A sprint past a crate that she keeps
+    up is held for a moment too, until they see her again or find it empty: accepted with the pick.
+    What hid her is seen by whoever lost her, on the frame they did (`EnemyVision.WhatHidPlayer`), and travels with the
+    sighting (`RubyFact.Behind`) by call-out and pool. It is known a frame after the sighting it belongs to and has the
+    same time, so memory and the pool take it in as an addition to that sighting (`AddsBehindTo`), not as a newer one.
+    **Round a wall or through a doorway, or when nobody saw what hid her**, the test decides. A pillar and a wall are both plain static
+    colliders, so a fixture without the mark counts as a wall; the level builder marks them (`MarkFixtures`), a
+    fixture placed by hand needs it added, and the "ran on" log names what hid her and calls it a wall.
+    She **ran on** when she was moving at V (at least `EnemyAwareness.MinHeadingSpeed`,
     0.5 m/s, the speed the guess and the hunt plan follow a heading from) and a past-reach edge cell of the hidden
     ground she went into (as it was when the pocket was made) lies within **Run On Angle** (45°, on `Intel`) of her
     heading, seen from V: her heading leads into hidden ground that runs on. Then there is no hold (any old one is
     dropped), the log names V, her speed, the cell and the angle, and
     the hunt covers the ways out. Stopped, or heading into the closed part of the pocket (behind a crate against a
-    wall), she hid, and they hold; the log says which. A re-flood's new V takes the same test. Note that in an open
-    room a sprint behind a lone crate usually reads as running on: the shadow behind it runs on past reach.
+    wall), she hid, and they hold; the log says which. A re-flood's new V takes the same test.
   - **The pocket** (`HidingPocket.TryBuild`): one flood from V out to **Pocket Reach** (3 m of path, on `Intel`)
     through a `FloorReach`, collected, ended, then worked out, as `HuntPlan` does. The flood's ground (every walkable
     cell it reached) is **kept** for the life of the pocket. A cell is **hidden** when no member in Aggro has a clear
@@ -447,7 +459,10 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     fight decides its hold for everyone on one frame, but each member takes up a hold (it begins, or a new place
     replaces it) only after a pause of their own, rolled when they first see it between **Reaction Time Min** and
     **Max** (0.2 s and 0.8 s, on the controller), afresh if it changes again first; a hold that ends before they take
-    it up is forgotten. Until then they carry on as they were, still hunting (in the hunt plan, with their slot). A hold
+    it up is forgotten. Until then they keep making for where she went down (`AggroState.MakeForHold`, out of the hunt
+    plan), easing from Hunt Speed to the hold's walk over their own pause, so each slows at their own rate. They used to
+    hunt on with their slot, which turned their backs on her and ran them off to a way out for half a second; making for
+    her at a full run instead put a third of them on top of her before the hold began (measured 2026-12-23). A hold
     ending (she is seen, she is heard elsewhere, a new vanish ran on, or it's found empty or the check found nothing and they search) is acted on
     at once, on the frame the fight decides it (the user, 2026-12-08: "no pause after a hold"). A re-flood of the hold they hold is the same hold (`HidingPocket.HoldId`, carried by
     `ContinueHold`): they take its new cells at once, no pause. `FightBoard.Advance` runs the catch-up for every
@@ -472,23 +487,25 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     sighting a member is told of reaches the board through `DecidePocket` (a newer pocket, or the old one dropped), and
     a mate seen dragged or thrown on the chain is handed to the board as a sign of her (below), so nothing that once
     ended a hold through `KnownBy` is lost. A holder hunts
-    nothing (`FightBoard.PlanHunt` leaves out those actually holding and frees their slot; one still in their pause
-    to take it up hunts on), holds no firing spot of their own, and their **Lose Sight Time waits**. Firing on sight is
+    nothing (`FightBoard.PlanHunt` leaves out those holding, and those in their pause to, and frees their slot), holds no firing spot of their own, and their **Lose Sight Time waits**. Firing on sight is
     unchanged: with Ruby in sight and in range they shoot at her from where they stand, as `AggroState.Shoot` does in the hunt. Otherwise they
     **never fire at the pocket**: nobody shoots at a place where they can't see her. `AggroState.HoldShoot` keeps the gun
-    up on the pocket's nearest exit (within range, down while reloading) and never fires it. Should the fight have let the pocket go before `CatchUp` acts on it, they go on to the spot
+    up on where she went down (within range, down while reloading) and never fires it. Should the fight have let the pocket go before `CatchUp` acts on it, they go on to the spot
     they had and pick no new one.
   - **Closing in** (`EnemyHold.FixedTick`, `CloseIn`; spec `docs/superpowers/specs/2026-12-15-simple-hold-design.md`). This replaced
     cover spots, roles and every tactic round the crate (2026-12-15, see `project-history.md`). A holder who isn't the lead
     walks towards where she went down (V) at Patrol Speed times **Cover Move Factor** (0.6, `EnemyController`), slowly, so she
-    sees them coming, body and gun turned on the pocket's nearest exit (or on Ruby when they have her in sight, or on a
-    noise for Noise Face Time) through `EnemyMovement.WalkFacing`. They stop at the first of: **their gun's Min Distance
+    sees them coming, body and gun turned on where she went down (or on Ruby when they have her in sight, or on a
+    noise for Noise Face Time) through `EnemyMovement.WalkFacing`. Never on a way out of the pocket: they used to face the
+    nearest exit, but ground outside their view cone counts as hidden, so close in the nearest exit was often beside or
+    behind them, and turning to it hid what they turned from. They turned their back on her, walked in backwards and swung
+    from exit to exit (measured 2026-12-23: 29% of the walk in and 88% of the stand spent over 60° off her spot, now 0 to 1%). They stop at the first of: **their gun's Min Distance
     from V** (`FiringSpots.TryGetBand`; already inside it they stand where they are, backing off would be a step away from the
     crate for nothing); **a mate's spot within Hold Spacing (1.2 m, a constant) of a point that far ahead** along their way
     (`Fight.IsTakenNear`), which strings three enemies out down a corridor instead of stacking them in one doorway; or **a walk that can't
     go on** (blocked, or no path), logged once per enemy per hold with the navigator's reason. Unarmed, there is no Min Distance and they
     hold where they took the hold up (logged once per hold). Where they stop is **claimed** in the fight (`Fight.Claim`) so
-    mates' spacing sees it, they stand there with the gun on the exit, and it is released when V moves (a re-flood: they close in again
+    mates' spacing sees it, they stand there with the gun on where she went down, and it is released when V moves (a re-flood: they close in again
     from where they stand), when they lead, or when the hold ends (`ClearPlace`, `Reset`, the board's prune). There are no cover
     spots, no walking round to a better angle and no second pick: one walk, one stop. The stop spot is drawn (a line to it) with `Intel` selected.
   - **Watching** (`HidingPocket.Refresh`, every 0.2 s per pocket at most, or at once when who is watching changes):
@@ -564,7 +581,7 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
     (`Fight.Checker`, `Fight.BeginCheck`): the shortest walk to the pocket by its own reach (`Fight.PocketReach`; cut off counts as longest; `HoldRules.PickLead`, ties to the lower index),
     among members in Aggro who hold it and aren't barred. The lead picks their **check spot** once (`PathGrid.NearestReachable` within Pocket Reach of where she went
     down, on ground their prop rule lets them reach: inside a prop, the ground beside it, so the walk never aims at the crate itself) and walks to it at Patrol Speed times Cover Move Factor, no spacing, facing it,
-    gun up and holding fire. Everyone else goes on closing in or standing, guns on the exit. **The hold waits on the lead, with no time cap**: Hold Time isn't
+    gun up and holding fire. Everyone else goes on closing in or standing, guns on where she went down. **The hold waits on the lead, with no time cap**: Hold Time isn't
     read again while a check runs. It ends one of three ways, in this order (`HoldRules.JudgeCheck`): the pocket is found empty by the squad's eyes
     (the search is under way already); the lead is out of the hold or their walk failed (down, grabbed, dead, out of Aggro, no ground near V, a walk ending Blocked or with no path)
     and the **next nearest takes over at once**, the failed one barred from leading this pocket (`Fight.BarFromLeading`, warned, a `Debug.LogWarning` with the navigator's reason); or the lead

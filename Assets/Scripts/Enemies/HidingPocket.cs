@@ -165,7 +165,7 @@ public class HidingPocket
     /// Whether this pocket was made from that fact. Position as well as time, as HuntPlan.IsFrom: two facts in one
     /// frame (a sighting and a mate's call-out) can share a time.
     /// </summary>
-    public bool IsFrom(RubyFact fact) => fact.Time == Fact.Time && VelocityUtil.FlatDistance(fact.Position, Fact.Position) <= 0.01f;
+    public bool IsFrom(RubyFact fact) => Fact.IsSameSighting(fact);
 
     /// <summary>
     /// Whether they know Ruby went down here: their newest fact about her is the one it was made from (they saw her
@@ -346,11 +346,31 @@ public class HidingPocket
     }
 
     /// <summary>
+    /// Whether she went out of sight behind an object (IsObject) that stands within Pocket Reach of where she went down.
+    /// Then she hid, however she was moving, and they always hold (the user's pick, 2026-12-23): behind a lone crate the
+    /// hidden ground runs on past reach whichever way she ducks, so RanOn threw nearly every such hold away. Within reach,
+    /// because a crate by the officer's own face hides her out in the open across the room, and she ducked behind nothing.
+    /// </summary>
+    public bool BehindObject => Fact.Behind != null && IsObject(Fact.Behind)
+        && VelocityUtil.FlatDistance(Fact.Behind.bounds.ClosestPoint(Fact.Position), Fact.Position) <= _reach;
+
+    /// <summary>What hid her, for the log.</summary>
+    public string DescribeBehind =>
+        Fact.Behind == null ? "nobody saw what she went behind"
+        : BehindObject ? $"behind {Fact.Behind.name}, an object"
+        : IsObject(Fact.Behind) ? $"hidden by {Fact.Behind.name}, which stands over {_reach:0.#} m from there"
+        : $"behind {Fact.Behind.name}, a wall (no GridObstacle or Fixture on it)";
+
+    /// <summary>A thing standing in a room, loose (GridObstacle) or fixed (Fixture), rather than a wall.</summary>
+    public static bool IsObject(Collider hit) =>
+        hit.GetComponentInParent<GridObstacle>() != null || hit.GetComponentInParent<Fixture>() != null;
+
+    /// <summary>
     /// Whether she ran on rather than hid (spec, "Hid, or ran on"): she was moving when she vanished and her heading at
     /// V leads into hidden ground that runs on past reach, a past-reach edge cell of the ground she went into within
     /// runOnAngle of it as seen from V. Holding then froze officers on a wall corner she had sprinted past. Gives that
     /// cell and its angle, for the log. Stopped, or heading into the closed part of the pocket (a crate against a
-    /// wall), she hid.
+    /// wall), she hid. Asked only when no object hid her (BehindObject): it is the rule for walls and doorways.
     /// </summary>
     public bool RanOn(float runOnAngle, out Vector3 through, out float angle)
     {

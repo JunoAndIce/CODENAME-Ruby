@@ -18,7 +18,7 @@ public class EnemyHold
 
     private const float NoiseFaceTime = 0.5f;   // they face a noise of hers this long, then go back to watching
     private const float HoldSpacing = 1.2f;     // closing in, a mate's spot within this of a point this far ahead stops them: they string out down a corridor instead of stacking
-    private const float AimRefresh = 1f;        // seconds between picks of the exit the gun is kept on: per step, two near-equal exits swapped the aim as they walked
+    private const float MinAimReach = 1f;       // the gun's aim is never nearer than this: the lead walks onto the spot they face, and a point at their own feet gives no direction
 
     private readonly EnemyController _enemy;
 
@@ -44,10 +44,6 @@ public class EnemyHold
     private bool _noiseUnreported;
     private bool _noisePlaced;       // the unreported noise told where she stands (her gunshot or whip), at _noiseHer
     private Vector3 _noiseHer;
-
-    // The exit nearest them, at the pocket's height, where the gun is kept; picked again each AimRefresh.
-    private Vector3 _aimTarget;
-    private float _nextAim;
 
     // Closing in: where they stopped (claimed in the fight, so mates' spacing sees it), and the place she went down it was
     // for: a re-flood that moves it has them close in again from where they stand.
@@ -100,6 +96,20 @@ public class EnemyHold
     /// they reach their place while their mates settle into the hold.
     /// </summary>
     public bool HoldPending => _pending && _pendingOrder == Order.Hold;
+
+    /// <summary>
+    /// In their pause to take up a hold (HoldPending), where she went down and the speed to make for it: AggroState keeps
+    /// them on it until the pause runs out. The speed eases from the hunt's to the hold's over their own pause, so each
+    /// slows at their own rate. Kept at a run, a third of them were on top of her before they had taken the hold up; all
+    /// dropped to a walk when the fight decides, they slowed as one.
+    /// </summary>
+    public bool TryGetPendingSpot(out Vector3 wentDown, out float speed)
+    {
+        HidingPocket pocket = HoldPending ? _enemy.Fight?.Pocket : null;
+        wentDown = pocket != null ? pocket.Fact.Position : default;
+        speed = Mathf.Lerp(HoldSpeed, _enemy.HuntSpeed, _pause > 0f ? (_due - Time.time) / _pause : 0f);
+        return pocket != null;
+    }
 
     /// <summary>The pocket they hold. Null while they hunt.</summary>
     public HidingPocket Pocket => _pocket;
@@ -195,8 +205,8 @@ public class EnemyHold
     }
 
     /// <summary>
-    /// Where the gun points while they hold and don't have her: where the body faces, at the nearest exit's distance, so
-    /// it settles on the exit as they turn to it and never jumps ahead of the body.
+    /// Where the gun points while they hold and don't have her: where the body faces, at the distance of what they turn
+    /// to, so it settles on it as they turn and never jumps ahead of the body.
     /// </summary>
     public Vector3 AimPoint { get; private set; }
 
@@ -223,10 +233,10 @@ public class EnemyHold
     /// second play-test: "They all stop at the same time, all start moving at the same time"). What the fight says for
     /// them now is compared with what they act on. A hold beginning (or a new one replacing it) is taken up after a pause
     /// of their own, rolled between Reaction Time Min and Max when they first see it and rolled afresh if it changes again
-    /// first; until then they carry on as they were. A hold ending, back to the hunt or to search a pocket found empty, is acted
+    /// first; until then they keep making for where she went down. A hold ending, back to the hunt or to search a pocket found empty, is acted
     /// on at once (the user, 2026-12-08: no pause after a hold). Firing on sight is never held up: it doesn't come through
     /// here. Written in Intel's advance, before the enemies, so the table's LostPlayer reads
-    /// this frame's answer. True when they let go of a hold on this call (back to the hunt), so the fight's hunt plan
+    /// this frame's answer. True when they let go of a hold, or of their pause for one, on this call (back to the hunt), so the fight's hunt plan
     /// can take them on this frame.
     /// </summary>
     public bool CatchUp()
@@ -247,8 +257,10 @@ public class EnemyHold
             // Nothing to act on. A re-flood of the hold they hold is the same hold: they take its newest flood at once,
             // so the aim follows it, and a change they hadn't acted on that changed back is forgotten.
             if (wanted != Order.Hunt) _pocket = fightPocket;
+            // A hold that ended in their pause for it: they were making for it, not hunting, so the plan takes them now too.
+            bool dropped = HoldPending && wanted == Order.Hunt;
             _pending = false;
-            return false;
+            return dropped;
         }
 
         // Only taking up a hold waits: leaving one, to hunt or to search, is acted on this frame.
@@ -293,8 +305,10 @@ public class EnemyHold
     /// <summary>
     /// A step of holding: the lead walks to check where she went down; everyone else closes in on it, or stands where they
     /// stopped. Body and gun are turned on Ruby when she is in sight (so the gun the hunt fires at her isn't turned across
-    /// the body), on a noise of hers for Noise Face Time, else on the pocket's nearest exit (the lead: on their check spot).
-    /// The gun is held where the body faces, at the exit's distance, so the body turns at Turn Speed and the aim follows it.
+    /// the body), on a noise of hers for Noise Face Time, else on where she went down (the lead: on their check spot). Never
+    /// on a way out of the pocket: the nearest one was often beside or behind them, since ground they aren't facing counts
+    /// as hidden, so they turned their back on her and walked in backwards.
+    /// The gun is held where the body faces, so the body turns at Turn Speed and the aim follows it.
     /// </summary>
     public void FixedTick(bool inSight)
     {
@@ -311,13 +325,12 @@ public class EnemyHold
             return;
         }
 
-        if (Time.time >= _nextAim) RefreshAimTarget();
         Fight fight = _enemy.Fight;
         bool leads = fight != null && fight.Pocket == _pocket && fight.Checker == _enemy;
         int check = leads ? fight.CheckId : -1;
         if (leads != _leading || check != _leadCheck) SetLeading(leads, check);
 
-        Vector3 look = _leading && _hasCheckSpot ? _checkSpot : _aimTarget;
+        Vector3 look = _leading && _hasCheckSpot ? _checkSpot : _pocket.Fact.Position;
         Vector3 faceAt = inSight && _enemy.PlayerTransform != null ? _enemy.PlayerTransform.position
             : Time.time < _noiseUntil ? _noiseAt
             : look;
@@ -329,8 +342,8 @@ public class EnemyHold
         Vector3 forward = _enemy.transform.forward;
         forward.y = 0f;
         Vector3 position = _enemy.transform.position;
-        Vector3 aim = position + forward.normalized * VelocityUtil.FlatDistance(position, _aimTarget);
-        aim.y = _aimTarget.y;
+        Vector3 aim = position + forward.normalized * Mathf.Max(VelocityUtil.FlatDistance(position, faceAt), MinAimReach);
+        aim.y = _pocket.Fact.Position.y;   // her root height, as the pocket's sight is tested at
         AimPoint = aim;
     }
 
@@ -478,30 +491,12 @@ public class EnemyHold
         _stopped = false;
     }
 
-    // Stand where they are: turned on Ruby in sight, else turning at Turn Speed to where they face (the exit, a noise).
+    // Stand where they are: turned on Ruby in sight, else turning at Turn Speed to where they face (where she went down, a noise).
     private void Stand(bool inSight, Vector3 faceAt)
     {
         _enemy.Stop();
         if (inSight) _enemy.Movement.FaceTarget();
         else _enemy.Movement.TurnToward(faceAt);
-    }
-
-    // The nearest exit to them, at the pocket's height: where the gun is kept, so a pocket with no exit left is held at its
-    // centre.
-    private void RefreshAimTarget()
-    {
-        _nextAim = Time.time + AimRefresh;
-        _aimTarget = _pocket.Centre;
-        float best = float.PositiveInfinity;
-        Vector3 position = _enemy.transform.position;
-        foreach (PocketExit exit in _pocket.Exits)
-        {
-            float d = VelocityUtil.FlatDistance(position, exit.Cell);
-            if (d >= best) continue;
-            best = d;
-            _aimTarget = exit.Cell;
-        }
-        _aimTarget.y = _pocket.Centre.y;
     }
 
     // Nothing of where they stood to hold carries over: a hold that ended, was replaced or left behind.
@@ -516,7 +511,6 @@ public class EnemyHold
         _leadCheck = -1;
         _atSpot = false;
         _leadFailed = false;
-        _nextAim = 0f;
     }
 
     // The noise they face and its once-per-hold line: kept apart from ClearPlace so CatchUp can carry a noise heard in the

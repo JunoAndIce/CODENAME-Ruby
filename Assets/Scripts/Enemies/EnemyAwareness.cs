@@ -246,11 +246,25 @@ public class EnemyAwareness
             // The heading samples survive a flicker (SampleVelocity drops them only after a gap longer than the grace):
             // cleared here, a flicker just before she ducked away left too short a run to read, and a running Ruby
             // was called out as standing still.
-            if (_wasSeeing) _vanishPending = _enemy.CurrentState == _enemy.Aggro && !_enemy.ProvokedUnseen;
+            if (_wasSeeing)
+            {
+                _vanishPending = _enemy.CurrentState == _enemy.Aggro && !_enemy.ProvokedUnseen;
+                NoteWhatHidHer();
+            }
             // Nothing is learned out of sight: they know her path up to where she vanished, never where she is now.
         }
         CallOutVanish(sees);
         _wasSeeing = sees;
+    }
+
+    // They saw what she went behind, on the frame she did: later the line to her runs through whatever she has moved
+    // behind since, which they can't know. The call-out and the pool pass it on, and the hold is decided on it.
+    private void NoteWhatHidHer()
+    {
+        Collider behind = _enemy.Vision.WhatHidPlayer();
+        if (behind == null) return;   // she left their view, not behind anything: the hold's log says so
+        _lastSeenFact = _lastSeenFact.WithBehind(behind);
+        _enemy.Memory.Learn(_lastSeenFact);
     }
 
     // When the grace runs out in a fight they say where they lost her and which way she was going, once, so mates and

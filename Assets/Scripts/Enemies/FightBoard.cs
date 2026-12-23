@@ -333,6 +333,8 @@ public class FightBoard
             if (any && fact.Time == newest.Time)
             {
                 if (callOut && pending == null) pending = member;
+                // Two of them on the same sighting, and only one knows what hid her: it is known to the fight.
+                if (fact.AddsBehindTo(newest)) newest = newest.WithBehind(fact.Behind);
                 continue;
             }
             newest = fact;
@@ -347,6 +349,8 @@ public class FightBoard
             any = true;
             pending = null;
         }
+        // The same sighting, and the pool knows what hid her where they, told before that was known, don't.
+        else if (any && pool.RedReported && pool.Red.AddsBehindTo(newest)) newest = newest.WithBehind(pool.Red.Behind);
         if (!any)
         {
             if (fight.FirstHoldSkip(SkipNoSighting, 0f))
@@ -402,7 +406,7 @@ public class FightBoard
         // is the cone's reach used as a distance only: Aggro sight itself stays unlimited. A provoked member still blind
         // to her never had her, so never lost her to cover: they run at what they were told. Counted, one held a pocket
         // nobody could see for the whole Hold Time, gun down (fight #10, play-test 2026-12-11).
-        bool poolHasIt = pool.RedReported && SameSighting(pool.Red, newest);
+        bool poolHasIt = pool.RedReported && pool.Red.IsSameSighting(newest);
         EnemyController witness = null;
         EnemyController nearestWitness = null;
         EnemyController wasDown = null;
@@ -411,7 +415,7 @@ public class FightBoard
         {
             if (!InAggro(member) || member.Vision.StillProvokedUnseen()) continue;
             bool knows = (poolHasIt && member.Intel == _intel)
-                || (member.Awareness.TryGetNewestRedFact(out RubyFact known) && SameSighting(known, newest));
+                || (member.Awareness.TryGetNewestRedFact(out RubyFact known) && known.IsSameSighting(newest));
             if (!knows) continue;
             // Down (grabbed, thrown, knocked over) when she went down, or since: they didn't watch her go behind
             // anything, they only know where she was. Counted, one who got up alone held the pool's sighting, from
@@ -464,17 +468,19 @@ public class FightBoard
         }
 
         // Hid, or ran on (the user's pick, after step 2's play-test): holding every vanish froze officers on a wall
-        // corner she had sprinted past. The same test for a re-flood's new V: ducking back in and running on is running
+        // corner she had sprinted past. Behind an object she always hid (BehindObject). The same test for a re-flood's new V: ducking back in and running on is running
         // on. Asked after the build, which knows where the hidden ground runs on.
-        if (pocket.RanOn(_intel.RunOnAngle, out Vector3 through, out float angle))
+        if (!pocket.BehindObject && pocket.RanOn(_intel.RunOnAngle, out Vector3 through, out float angle))
         {
-            DebugLog.Info($"{fight}: Ruby ran on at {newest.Position}: moving {pocket.VanishSpeed:0.#} m/s, her heading {angle:0}° from hidden ground running on past reach at {through} (Run On Angle {_intel.RunOnAngle:0}°). No hold: they cover the ways out.", _intel);
+            DebugLog.Info($"{fight}: Ruby ran on at {newest.Position}: moving {pocket.VanishSpeed:0.#} m/s, her heading {angle:0}° from hidden ground running on past reach at {through} (Run On Angle {_intel.RunOnAngle:0}°), {pocket.DescribeBehind}. No hold: they cover the ways out.", _intel);
             DropOldPocket(fight, "she ran on from where she vanished");
             return;
         }
-        string hid = !pocket.Moving
+        string hid = pocket.BehindObject
+            ? $"{pocket.DescribeBehind}, at {pocket.VanishSpeed:0.#} m/s"
+            : !pocket.Moving
             ? $"stopped ({pocket.VanishSpeed:0.#} m/s)"
-            : $"moving {pocket.VanishSpeed:0.#} m/s, but her heading leads into the closed part of it";
+            : $"moving {pocket.VanishSpeed:0.#} m/s, but her heading leads into the closed part of it, {pocket.DescribeBehind}";
 
         // Ducked back in near the pocket they held: the same hold, re-flooded from her new V, so nobody gives up
         // their place for a pocket that only moved. Anywhere else it's a new place, and the old hold goes first.
@@ -493,11 +499,6 @@ public class FightBoard
         }
         fight.SetPocket(pocket);
     }
-
-    // One sighting, however it reached them: the same time and place (a sighting and a mate's call-out can share a
-    // frame, so time alone isn't enough), whatever its source.
-    private static bool SameSighting(RubyFact a, RubyFact b) =>
-        a.Time == b.Time && VelocityUtil.FlatDistance(a.Position, b.Position) <= 0.01f;
 
     private void DropOldPocket(Fight fight, string why)
     {
@@ -559,9 +560,9 @@ public class FightBoard
     }
 
     // Each member acts on the fight's hold after a pause of their own (the user's pick 1A: EnemyHold.CatchUp), after
-    // HoldPocket has decided it this frame and before the hunt plan and the enemies read it. Holders who let go of a
-    // pocket on this frame hunt the ways out from their next step, but PlanHunt reads who hunted on their last step,
-    // which was a hold: left to that, they hunt their own guess for a step (and say they have no slot) before the plan
+    // HoldPocket has decided it this frame and before the hunt plan and the enemies read it. Those who let go of a
+    // hold, or of their pause for one, on this frame hunt the ways out from their next step, but PlanHunt reads who hunted
+    // on their last step, which was the hold or making for it (AggroState.MakeForHold): left to that, they hunt their own guess for a step (and say they have no slot) before the plan
     // takes them the frame after. So those whose next step is a hunt (out of sight, past the grace, not drawing:
     // AggroState.FixedTick's way to HuntGuess) are handed to this frame's PlanHunt.
     private void CatchUpHolds(Fight fight)
@@ -642,7 +643,7 @@ public class FightBoard
         return any;
     }
 
-    // Holders who let go of a pocket this frame (CatchUpHolds), whose next step is a hunt: PlanHunt counts them as hunters now.
+    // Those who let go of a hold, or of their pause for one, this frame (CatchUpHolds), whose next step is a hunt: PlanHunt counts them as hunters now.
     private readonly List<EnemyController> _released = new();
 
     private readonly List<EnemyController> _hunters = new();
@@ -668,12 +669,12 @@ public class FightBoard
         foreach (EnemyController member in fight.MemberList)
         {
             if (member == null || member.CurrentState is not AggroState) continue;
-            // Let go of a pocket this frame (CatchUpHolds, just before): their next step is a hunt, though their last was a hold.
+            // Let go of a hold, or of their pause for one, this frame (CatchUpHolds, just before): their next step is a hunt, though their last wasn't.
             if (!member.Aggro.HuntingOutOfSight && !_released.Contains(member)) continue;
             // Holding the place she went down: they hunt nothing. On the frame they take up a hold their last step was
-            // still a hunt, so the flag alone would plan them once more. Only those actually holding: one who knows of
-            // the pocket but whose pause hasn't run out is still hunting, and keeps their slot until it does.
-            if (member.Hold.Holding) continue;
+            // still a hunt, so the flag alone would plan them once more. One still in their pause to take it up
+            // hunts nothing either: they are making for where she went down (AggroState.MakeForHold).
+            if (member.Hold.Holding || member.Hold.HoldPending) continue;
             // Off every walkable floor (up on a tall prop they were thrown onto, say): they can't walk anywhere, so a slot
             // would only be a way out nobody covers. Measured as "far", one was handed the way she was running and kept it
             // while the two who could walk took side doors, and she was lost in the room she ran into. Left out, they free

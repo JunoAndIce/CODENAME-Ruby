@@ -16,17 +16,39 @@ public readonly struct RubyFact
     public readonly float Time;
     public readonly Knowledge Source;
     public readonly Vector3 Velocity;
+    // What she went out of sight behind, as whoever lost her saw it. Null while she is seen, and when nothing solid hid
+    // her or nobody saw what did.
+    public readonly Collider Behind;
 
-    public RubyFact(Vector3 position, float time, Knowledge source, Vector3 velocity = default)
+    public RubyFact(Vector3 position, float time, Knowledge source, Vector3 velocity = default, Collider behind = null)
     {
         Position = position;
         Time = time;
         Source = source;
         Velocity = velocity;
+        Behind = behind;
     }
 
-    // The heading travels with the fact: a call-out or the pool passes on where she was going, not only where she was.
-    public RubyFact WithSource(Knowledge source) => new(Position, Time, source, Velocity);
+    // The heading and what hid her travel with the fact: a call-out or the pool passes on where she was going and what
+    // she went behind, not only where she was.
+    public RubyFact WithSource(Knowledge source) => new(Position, Time, source, Velocity, Behind);
+    public RubyFact WithBehind(Collider behind) => new(Position, Time, Source, Velocity, behind);
+
+    /// <summary>
+    /// One sighting, however it reached them: the same time and place (a sighting and a mate's call-out can share a
+    /// frame, so time alone isn't enough), whatever its source.
+    /// </summary>
+    public bool IsSameSighting(RubyFact other) =>
+        Time == other.Time && VelocityUtil.FlatDistance(Position, other.Position) <= 0.01f;
+
+    /// <summary>
+    /// Whether this is the same sighting as the other, with what hid her added. That is known only on the frame after she
+    /// was last seen, so it comes later than the sighting itself, with the same time: dropped as no newer, a mate told of
+    /// her on her last seen frame never learned what she went behind. An object replaces a wall: two of them can lose her on one
+    /// frame behind different things, and she always hid behind an object, whichever of them is asked first.
+    /// </summary>
+    public bool AddsBehindTo(RubyFact other) => Behind != null && IsSameSighting(other)
+        && (other.Behind == null || (HidingPocket.IsObject(Behind) && !HidingPocket.IsObject(other.Behind)));
 }
 
 /// <summary>
@@ -189,6 +211,12 @@ public class EnemyMemory
     public void Learn(RubyFact fact)
     {
         if (fact.Source == Knowledge.Seen) HasSeenRed = true;
+        if (_hasRuby && fact.AddsBehindTo(_ruby))
+        {
+            // Their own source stays: someone who saw it themselves still saw it.
+            _ruby = _ruby.WithBehind(fact.Behind);
+            return;
+        }
         if (_hasRuby && _ruby.Time >= fact.Time) return;
         _ruby = fact;
         _hasRuby = true;

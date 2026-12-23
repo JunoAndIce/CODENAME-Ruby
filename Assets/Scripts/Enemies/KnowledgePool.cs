@@ -22,7 +22,7 @@ public class KnowledgePool
     /// <summary>Drops a sighting in the inbox. It reaches everyone at the next publish; the newest report wins.</summary>
     public void Report(RubyFact fact, EnemyController reporter)
     {
-        if (_hasPendingRuby && _pendingRuby.Time >= fact.Time) return;
+        if (_hasPendingRuby && _pendingRuby.Time >= fact.Time && !fact.AddsBehindTo(_pendingRuby)) return;
         _pendingRuby = fact;
         _hasPendingRuby = true;
         _pendingReporter = reporter;
@@ -41,7 +41,7 @@ public class KnowledgePool
 
     private void Publish(Object logContext)
     {
-        bool rubyChanged = _hasPendingRuby && (!Published.RedReported || _pendingRuby.Time > Published.Red.Time);
+        bool rubyChanged = _hasPendingRuby && (!Published.RedReported || _pendingRuby.Time > Published.Red.Time || _pendingRuby.AddsBehindTo(Published.Red));
         if (!rubyChanged) return;
 
         // Always a new object: an enemy mid-decision holds the old one and must see it unchanged.
