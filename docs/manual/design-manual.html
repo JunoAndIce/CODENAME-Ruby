@@ -263,7 +263,8 @@ a { color: var(--accent); }
     <tr><td>Grab Pop Up / Grab Pop Out (the gun hops out of their hand)</td><td class="where">EnemyController (fixed)</td><td class="num">3 / 2 m/s</td></tr>
     <tr><td>Get Up Time (standing still after a fall)</td><td class="where">EnemyController</td><td class="num">1 s</td></tr>
     <tr><td>Twist Limit / Turn Speed (their legs follow their aim)</td><td class="where">officer model · CharacterAnimator</td><td class="num">70° / 360°/s</td></tr>
-    <tr><td>Carry Point (gun held low, not aiming)</td><td class="where">officer model · CharacterAnimator</td><td class="num">0.2, 1, 0.35 m</td></tr>
+    <tr><td>At Ease (calm: gun down at their side): hand / barrel below level</td><td class="where">Pistol Poses asset</td><td class="num">0.3, 0.8, 0.08 m / 75°</td></tr>
+    <tr><td>Ready (searching, running, reloading: gun low in front): hand / barrel below level</td><td class="where">Pistol Poses asset</td><td class="num">0.2, 1, 0.35 m / 35°</td></tr>
     <tr><td>Settle Speed / Settle Time (getting up)</td><td class="where">officer · SkeletonRagdollBody</td><td class="num">0.4 m/s / 0.75 s</td></tr>
     <tr class="group"><td colspan="3">What officers hear and know</td></tr>
     <tr><td>Intel Interval (how stale the squad's shared picture is)</td><td class="where">Intel</td><td class="num">0.7 s</td></tr>
@@ -784,7 +785,7 @@ a { color: var(--accent); }
 <table>
   <thead><tr><th>Moment</th><th>Their body</th><th>For now</th></tr></thead>
   <tbody>
-    <tr><td>Patrolling, searching, holding a post</td><td>Gun at rest: a crouched raid walk, pistol held low</td><td>An ordinary walk, gun held low in front of them</td></tr>
+    <tr><td>Patrolling, searching, holding a post</td><td>Gun at rest: a crouched raid walk, pistol held low</td><td>An ordinary walk, gun down at their side; held low in front of them while searching</td></tr>
     <tr><td>Firing at Ruby (in sight and in range)</td><td>Upright, aiming, walking or backpedalling as they move</td><td>A walk; their arm points the gun at Ruby</td></tr>
     <tr><td>Closing in out of range, or out of sight</td><td>Running with the gun pointed down</td><td>A run, gun held low</td></tr>
     <tr><td>Drawing on first sight of Ruby</td><td>A draw, legs still moving under it</td><td>Holding their stance and turning to her</td></tr>

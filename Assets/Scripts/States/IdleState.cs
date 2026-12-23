@@ -39,7 +39,6 @@ public class IdleState : EnemyStateBase
         if (!Practising) return;
         Practising = false;
         _facingTarget = false;
-        Enemy.Arms.Lower();
     }
 
     // Only a range post pays anything here: an enemy with no post spot returns on the first line.
@@ -86,7 +85,6 @@ public class IdleState : EnemyStateBase
 
         if (!Practising) _nextShot = Time.time + Random.Range(0.3f, 0.8f); // a beat to square up before the first shot
         Practising = true;
-        Enemy.Arms.AimAt(target);
         if (!_facingTarget || Time.time < _nextShot) return;
         _nextShot = Time.time + Random.Range(Enemy.PracticeIntervalMin, Enemy.PracticeIntervalMax);
 

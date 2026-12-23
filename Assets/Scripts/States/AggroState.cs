@@ -330,7 +330,6 @@ public class AggroState : EnemyStateBase
                 Enemy.RequestSearch(new SearchRequest(new Incident(known, StimulusResponse.SearchForAttack, BehaviourMap.FromAggroPriority), afterLostFight: true, guess: guess, onward: OnwardHeading(known)));
             }
         }
-        if (Enemy.IsArmed) Enemy.Arms.Lower();
     }
 
     public override void Tick()
@@ -426,7 +425,6 @@ public class AggroState : EnemyStateBase
             // it facing where they'd aim. Tick still counts sight, Lose Sight Time and knowledge meanwhile.
             Firing = false;
             Aiming = false;
-            if (Enemy.Arms != null) Enemy.Arms.Lower();
             bool seen = Enemy.Vision.CanTrackPlayer();
             if (seen) Enemy.Beat.Face(Enemy.PlayerTransform.position);
             else if (Enemy.Awareness.InGlimpseGrace) Enemy.Beat.Face(Enemy.Awareness.LastSeenPosition);
@@ -872,36 +870,36 @@ public class AggroState : EnemyStateBase
         Firing = false;
         Aiming = false;
         if (!Enemy.IsArmed) return;
-        if (LowerForReload()) return;
+        if (Enemy.Arms.IsReloading) return;
 
         if (grace)
         {
             Vector3 lastSeen = Enemy.Awareness.LastSeenPosition;
             Aiming = Enemy.Arms.InRange(lastSeen);
             AimPoint = lastSeen;
-            if (Aiming) Enemy.Arms.AimAt(lastSeen);
-            else Enemy.Arms.Lower();
             return;
         }
 
-        if (!FireAtHer()) Enemy.Arms.Lower();
+        FireAtHer();
     }
 
     // Holding a pocket (EnemyHold): at her when they have her, as Shoot fires; otherwise the gun held on the pocket, never
     // fired (spec 2026-12-15-simple-hold: nobody fires at a place where they can't see her), and never on where she really
+    //
+    // Here, and in every other way they shoot, a reload comes first and takes the gun down: the stance reads Aiming, so
+    // the arm drops with no new clip, and comes back up when the rounds do. Aiming through it would show an enemy who
+    // can't fire.
     // is behind the crate. Within range only, as everywhere in the hunt: beyond it the gun stays down.
     private void HoldShoot(bool inSight)
     {
         Firing = false;
         Aiming = false;
         if (!Enemy.IsArmed) return;
-        if (LowerForReload()) return;
+        if (Enemy.Arms.IsReloading) return;
         if (inSight && FireAtHer()) return;
 
         AimPoint = Enemy.Hold.AimPoint;
         Aiming = Enemy.Hold.Aims && Enemy.Arms.InRange(AimPoint);
-        if (Aiming) Enemy.Arms.AimAt(AimPoint);
-        else Enemy.Arms.Lower();
     }
 
     // Covering a way out while a mate has her (FaceHerFromSlot): the gun held on where the mate sees her, never fired
@@ -912,27 +910,14 @@ public class AggroState : EnemyStateBase
         Firing = false;
         Aiming = false;
         if (!Enemy.IsArmed) return;
-        if (LowerForReload()) return;
+        if (Enemy.Arms.IsReloading) return;
 
         AimPoint = point;
         Aiming = Enemy.Arms.InRange(point);
-        if (Aiming) Enemy.Arms.AimAt(point);
-        else Enemy.Arms.Lower();
-    }
-
-    // A reload takes the gun down: the stance reads Aiming, so the arm drops with no new clip,
-    // and it comes back up when the rounds do. Aiming through it would show an enemy who can't fire.
-    // First in every way they shoot. Armed only: the caller checks.
-    private bool LowerForReload()
-    {
-        if (!Enemy.Arms.IsReloading) return false;
-        Enemy.Arms.Lower();
-        return true;
     }
 
     // Tracked, on her feet and in range: the gun on her and a shot when its cooldown allows and they are planted.
-    // Only within range: beyond it they run with the gun down, and a gun turned toward her would twist off their
-    // hand. False, with nothing aimed, otherwise; the caller decides what the arm does then. Armed only: the caller checks.
+    // Only within range: beyond it they run with the gun down. False, with nothing aimed, otherwise; the caller decides what the arm does then. Armed only: the caller checks.
     private bool FireAtHer()
     {
         Vector3 player = Enemy.PlayerTransform.position;
@@ -941,7 +926,6 @@ public class AggroState : EnemyStateBase
         AimPoint = player;
         if (!Firing) return false;
 
-        Enemy.Arms.AimAt(player);
         if (Planted && Enemy.Arms.TryFireAt(player)) Enemy.Movement.SteadyForShot();
         return true;
     }

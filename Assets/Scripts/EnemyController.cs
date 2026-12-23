@@ -147,6 +147,8 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     [SerializeField] private PlayerController _player;
 
     private readonly StateMachine _state = new();
+    private Gun _posedGun;               // the gun _weaponPoses was read from
+    private WeaponPoses _weaponPoses;
     private StateMark _stateMark;
     private CapsuleCollider _capsule;
     private float _nextRearm;   // after giving up on a gun, no new attempt before this time
@@ -678,7 +680,26 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
 
     /// <summary>The speed of the last move it was told to make, 0 once stopped: how fast it's trying to go.</summary>
     public float MoveSpeed => Movement.IntendedSpeed;
-    public WeaponHold Weapon => IsArmed ? WeaponHold.Pistol : WeaponHold.None;
+    public WeaponHold Weapon => WeaponPoses != null ? WeaponPoses.Hold : WeaponHold.None;
+    public Transform Palm => Arms != null ? Arms.Palm : null;
+    /// <summary>On patrol or at their post, not shooting at a range: the gun hangs at their side. Anything else holds it ready.</summary>
+    public bool AtEase => _state.Current is PatrolState or IdleState && !Idle.Practising;
+
+    /// <summary>How the gun in their hand is carried: its HeldWeapon's, looked up once per gun. Null with no gun.</summary>
+    public WeaponPoses WeaponPoses
+    {
+        get
+        {
+            Gun gun = Arms != null ? Arms.HeldGun : null;
+            if (gun == _posedGun) return _weaponPoses;
+            _posedGun = gun;
+            _weaponPoses = null;
+            if (gun == null) return null;
+            if (gun.TryGetComponent(out HeldWeapon held)) _weaponPoses = held.Poses;   // it says so itself when it has none
+            else Debug.LogError($"{name} holds {gun.name}, which has no HeldWeapon, so they are animated as if unarmed. Add one to the gun's prefab.", gun);
+            return _weaponPoses;
+        }
+    }
     AnimBeat IAnimatedCharacter.Beat => Beat.Kind;
     public float BeatProgress => Beat.Progress;
     float IAnimatedCharacter.GetUpProgress => Ragdoll.GetUpProgress;

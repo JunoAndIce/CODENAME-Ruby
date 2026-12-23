@@ -97,7 +97,7 @@ The scripts are split into assembly definitions so the systems can be lifted int
 | `Ruby.CameraRig` | `CameraRig/` | none | `CameraFocus` |
 | `Ruby.Grapple` | `Grapple/` | Core, Input System | grapple, tether, whip, nodes |
 | `Ruby.Weapons` | `Weapons/` | Core | guns, bullets, gun hands |
-| `Ruby.Animation` | `Animation/` | none | `IAnimatedCharacter`, `CharacterAnimator`, `CharacterAnimationSet`, the stance, weapon and beat enums |
+| `Ruby.Animation` | `Animation/` | none | `IAnimatedCharacter`, `CharacterAnimator`, `CharacterAnimationSet`, `WeaponPoses` and `HeldWeapon` (how a gun is carried), the stance, weapon and beat enums |
 | `Ruby.Animation.Editor` | `Animation/Editor/` | Animation | `CharacterControllerBuilder`, the set's Build Controller button, `BeatSlots` |
 | `Ruby.Game` | the root, `States/` and `Enemies/` | all of the above, Input System | player, enemy, Ruby's revolver and bullets, every state, and in `Enemies/` the squad's brain (`Intel` and the plain classes it owns) and each enemy's parts: the full list is under *Enemy AI* in [enemy-ai.md](docs/architecture/enemy-ai.md) |
 | `Ruby.Rendering` | `Rendering/` | URP, Core RP | `ToonOutlineFeature`, the ink-line renderer feature |
@@ -114,7 +114,7 @@ game implements:
 | `IPathAgent` | Pathing | `EnemyController` | a body for `GridNavigator` to steer |
 | `ICameraTarget` | CameraRig | `PlayerController` | a position, an aim point, peek |
 | `IBulletTarget` | Weapons | `EnemyController` | whether a body stops bullets (only while held on the chain) |
-| `IAnimatedCharacter` | Animation | `PlayerController`, `EnemyController` | what the body is doing: velocity, the speed it's trying to move at, stance, weapon, target, the beat it's rolling through |
+| `IAnimatedCharacter` | Animation | `PlayerController`, `EnemyController` | what the body is doing: velocity, the speed it's trying to move at, stance, weapon, target, the beat it's rolling through, how its gun is carried and the palm it sits in |
 
 **Never make a system reference `Ruby.Game`.** Unity refuses the cycle anyway. When a system needs
 something from the game, add it to the system's interface and implement it in the game. A new script
@@ -227,6 +227,8 @@ belong here.
   act afterwards. **A room-search record never moves anyone;** each searcher's state does. `EnemyReactions.BecomeWary` is
   the only writer of `Wary`.
 - **Dead enemies are corpses, never destroyed,** and enemies aren't pooled.
+- **A held gun never turns in the hand:** it sits fixed in the palm by its Grip, and `CharacterAnimator` turns the
+  wrist to point it. How a gun is carried is its Weapon Poses asset, never code.
 - **Animation clips are data:** a new clip is an edit to the `CharacterAnimationSet` and a rebuild,
   never code. Root motion is discarded.
 - **Enemies are "they/them"** in comments, logs, tooltips and docs (Ruby is "she"). AI types are named
