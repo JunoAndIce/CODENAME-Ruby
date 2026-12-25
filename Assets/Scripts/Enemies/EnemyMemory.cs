@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -17,50 +16,60 @@ public readonly struct RubyFact
     public readonly float Time;
     public readonly Knowledge Source;
     public readonly Vector3 Velocity;
+    // What she went out of sight behind, as whoever lost her saw it. Null while she is seen, and when nothing solid hid
+    // her or nobody saw what did.
+    public readonly Collider Behind;
 
-    public RubyFact(Vector3 position, float time, Knowledge source, Vector3 velocity = default)
+    public RubyFact(Vector3 position, float time, Knowledge source, Vector3 velocity = default, Collider behind = null)
     {
         Position = position;
         Time = time;
         Source = source;
         Velocity = velocity;
+        Behind = behind;
     }
 
-    // The heading travels with the fact: a call-out or the pool passes on where she was going, not only where she was.
-    public RubyFact WithSource(Knowledge source) => new(Position, Time, source, Velocity);
+    // The heading and what hid her travel with the fact: a call-out or the pool passes on where she was going and what
+    // she went behind, not only where she was.
+    public RubyFact WithSource(Knowledge source) => new(Position, Time, source, Velocity, Behind);
+    public RubyFact WithBehind(Collider behind) => new(Position, Time, Source, Velocity, behind);
+
+    /// <summary>
+    /// One sighting, however it reached them: the same time and place (a sighting and a mate's call-out can share a
+    /// frame, so time alone isn't enough), whatever its source.
+    /// </summary>
+    public bool IsSameSighting(RubyFact other) =>
+        Time == other.Time && VelocityUtil.FlatDistance(Position, other.Position) <= 0.01f;
+
+    /// <summary>
+    /// Whether this is the same sighting as the other, with what hid her added. That is known only on the frame after she
+    /// was last seen, so it comes later than the sighting itself, with the same time: dropped as no newer, a mate told of
+    /// her on her last seen frame never learned what she went behind. An object replaces a wall: two of them can lose her on one
+    /// frame behind different things, and she always hid behind an object, whichever of them is asked first.
+    /// </summary>
+    public bool AddsBehindTo(RubyFact other) => Behind != null && IsSameSighting(other)
+        && (other.Behind == null || (HidingPocket.IsObject(Behind) && !HidingPocket.IsObject(other.Behind)));
 }
 
 /// <summary>
-/// What the squad's shared pool held at its last publish. A new object every publish, never edited
+/// What the squad's shared pool held of Ruby at its last publish. A new object every publish, never edited
 /// afterwards, so a snapshot an enemy holds can't change under them mid-decision. It is stale on
 /// purpose: it republishes once a second, which is how Ruby gets away from a fight.
 /// </summary>
 public class IntelSnapshot
 {
-    public static readonly IntelSnapshot Empty = new(false, default, Array.Empty<EnemyController>(), Array.Empty<Gun>());
+    public static readonly IntelSnapshot Empty = new(false, default);
 
-    private readonly HashSet<EnemyController> _bodies;
-    private readonly HashSet<Gun> _guns;
-
-    public IntelSnapshot(bool rubyReported, RubyFact ruby, IEnumerable<EnemyController> bodies, IEnumerable<Gun> guns)
+    public IntelSnapshot(bool rubyReported, RubyFact ruby)
     {
         RedReported = rubyReported;
         Red = ruby;
-        _bodies = new HashSet<EnemyController>(bodies);
-        _guns = new HashSet<Gun>(guns);
     }
 
     /// <summary>Anyone has reported Ruby since the level began.</summary>
     public bool RedReported { get; }
     /// <summary>The newest report of her. Meaningless unless RedReported.</summary>
     public RubyFact Red { get; }
-    /// <summary>Dead enemies the squad has reported. Never forgotten within a level.</summary>
-    public IReadOnlyCollection<EnemyController> Bodies => _bodies;
-    /// <summary>Loose guns the squad has reported.</summary>
-    public IReadOnlyCollection<Gun> Guns => _guns;
-
-    public bool KnowsBody(EnemyController body) => _bodies.Contains(body);
-    public bool KnowsGun(Gun gun) => _guns.Contains(gun);
 }
 
 /// <summary>
@@ -79,56 +88,21 @@ public class EnemyMemory
     public bool HasSeenRed { get; private set; }
 
     /// <summary>
-    /// They have been after her, or have been shown she's about (a search for an attack, a body they were
-    /// told of): from then on they patrol aggressively. Never cleared, like HasSeenRed, because the
+    /// They have been after her (a search for an attack, a lost fight): from then on they patrol aggressively. Never cleared, like HasSeenRed, because the
     /// level doesn't relax once an enemy has gone looking for her.
     /// </summary>
     public bool Wary { get; private set; }
 
+    /// <summary>What turned them wary, for the log. The first reason stays: a later one didn't change anything.</summary>
+    public string WaryWhy { get; private set; }
+
     // EnemyReactions.BecomeWary is the only caller: one place to change or log it, so an enemy can't
     // latch wary by a route nobody can find.
-    public void BecomeWary() => Wary = true;
-
-    /// <summary>
-    /// How many times they have been put on a job they weren't on (started one, joined, was called in). Never
-    /// expires or clears: it is their own record, so a third look raises the job even when the first two
-    /// were minutes apart, and it can never reach the threshold twice for them (see JobBoard.JoinMember).
-    /// </summary>
-    public int TimesSentToLook { get; private set; }
-
-    /// <summary>Counts one more assignment and returns the new total.</summary>
-    public int NoteSentToLook() => ++TimesSentToLook;
-
-    /// <summary>
-    /// A teammate who had seen Ruby told them of her, on a job. They act on it (KnowsRed) but are not a
-    /// witness: only HasSeenRed tells others in turn. Letting a told enemy tell would spread one
-    /// sighting down every chain of jobs through the level, which is the removed level alert by another
-    /// door. Never cleared, like HasSeenRed.
-    /// </summary>
-    public bool WasToldOfRed { get; private set; }
-
-    // JobBoard.TellOfRed is the only caller. It doesn't set HasSeenRed: Learn does that, and only
-    // for a Seen fact, which a told one never is.
-    public void BeToldOfRed() => WasToldOfRed = true;
-
-    /// <summary>They have seen her or been told of her: what makes them patrol aggressively and read every disturbance as an attack.</summary>
-    public bool KnowsRed => HasSeenRed || WasToldOfRed;
-
-    private Vector3 _raisedAt;
-    private bool _hasRaisedAt;
-
-    /// <summary>
-    /// Whether they should raise a job to an attack for having lost a fight, once per area: true, and the
-    /// place is recorded, the first time or when it is at least radius (flat) from the one recorded; false
-    /// when it is the same area. The flip from Aggro to Searching can repeat within one fight, and they
-    /// mustn't raise the job each time. Only the raise is once per area: they still join.
-    /// </summary>
-    public bool NoteRaisedAt(Vector3 point, float radius)
+    public void BecomeWary(string why)
     {
-        if (_hasRaisedAt && PathGrid.FlatDistance(_raisedAt, point) < radius) return false;
-        _raisedAt = point;
-        _hasRaisedAt = true;
-        return true;
+        if (Wary) return;
+        Wary = true;
+        WaryWhy = why;
     }
 
     private readonly List<float> _distractions = new();
@@ -163,6 +137,35 @@ public class EnemyMemory
         return _distractions.Count;
     }
 
+    // The throws (Disturbance's throw id) they have counted, and when: one throw of Ruby's is one provocation, however
+    // many times it thuds or they see it (spec 2026-12-11-count-a-throw-once). The Distraction Gap alone merged only thuds
+    // inside it, and one throw provoked Enemy (3) on its own: two thuds and the corpse it left (play-test 2026-12-11).
+    private readonly List<(int id, float at)> _countedThrows = new();
+
+    /// <summary>
+    /// Whether they have already counted this throw within memory seconds. 0 is no throw (a gunshot, a body with no
+    /// record) and never matches. Forgets older throws as it reads, in a loop for the reason NoteDistraction gives.
+    /// </summary>
+    public bool HasCountedThrow(int throwId, float now, float memory)
+    {
+        bool found = false;
+        int kept = 0;
+        for (int i = 0; i < _countedThrows.Count; i++)
+        {
+            if (now - _countedThrows[i].at > memory) continue;
+            if (_countedThrows[i].id == throwId) found = true;
+            _countedThrows[kept++] = _countedThrows[i];
+        }
+        _countedThrows.RemoveRange(kept, _countedThrows.Count - kept);
+        return throwId != 0 && found;
+    }
+
+    /// <summary>They counted this throw now. Ignores 0. Kept through ClearDistractions: the throw that provoked them mustn't count again.</summary>
+    public void NoteThrowCounted(int throwId, float now)
+    {
+        if (throwId != 0) _countedThrows.Add((throwId, now));
+    }
+
     public void ClearDistractions()
     {
         _distractions.Clear();
@@ -170,7 +173,35 @@ public class EnemyMemory
         _lastCounted = float.NegativeInfinity;
     }
 
-    public bool KnowsBody(EnemyController body) => _bodies.Contains(body);
+    // The throws whose origin they went to search, and when; and the last throw they saw each enemy fly from.
+    private readonly Dictionary<int, float> _followedThrows = new();
+    private readonly Dictionary<EnemyController, int> _sawThrown = new();
+
+    /// <summary>
+    /// They are off to search where this throw came from, having seen what it threw: `body` when that is an enemy, null for
+    /// anything else. What follows from it (its thuds, that body lying where it landed) tells them nothing new. Ignores 0.
+    /// </summary>
+    public void NoteThrowFollowed(int throwId, EnemyController body, float now)
+    {
+        if (throwId == 0) return;
+        _followedThrows[throwId] = now;
+        if (body != null) _sawThrown[body] = throwId;
+    }
+
+    /// <summary>
+    /// Whether they went to search where this throw came from within `within` seconds. Not for good: one hold on the chain is
+    /// one throw however long it lasts, and what she throws half a minute on is news.
+    /// </summary>
+    public bool IsFollowingThrow(int throwId, float now, float within) =>
+        throwId != 0 && _followedThrows.TryGetValue(throwId, out float at) && now - at <= within;
+
+    /// <summary>
+    /// Whether a corpse is no new find: they have found it before, or saw it thrown and searched where from, and that throw
+    /// is what killed it (`killedByThrow`, EnemyBodyState.KilledByThrow). One who got up from the throw and was killed later
+    /// is a new find.
+    /// </summary>
+    public bool KnowsBody(EnemyController body, int killedByThrow) =>
+        _bodies.Contains(body) || (killedByThrow != 0 && _sawThrown.TryGetValue(body, out int saw) && saw == killedByThrow);
     public void RememberBody(EnemyController body) => _bodies.Add(body);
 
     public bool KnowsGun(Gun gun) => _guns.Contains(gun);
@@ -180,6 +211,12 @@ public class EnemyMemory
     public void Learn(RubyFact fact)
     {
         if (fact.Source == Knowledge.Seen) HasSeenRed = true;
+        if (_hasRuby && fact.AddsBehindTo(_ruby))
+        {
+            // Their own source stays: someone who saw it themselves still saw it.
+            _ruby = _ruby.WithBehind(fact.Behind);
+            return;
+        }
         if (_hasRuby && _ruby.Time >= fact.Time) return;
         _ruby = fact;
         _hasRuby = true;

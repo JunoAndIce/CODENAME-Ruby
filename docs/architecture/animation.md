@@ -6,7 +6,7 @@ Split out of `CLAUDE.md` to keep the per-prompt context small. Read it before ch
 
 Spec: `docs/specs/2026-10-20-enemy-animations.md`. `Ruby.Animation` animates any character without
 the game naming a clip, state or parameter. The game implements **`IAnimatedCharacter`** (its body,
-the speed it's trying to move at, a stance, a weapon and a target), and **`CharacterAnimator`**, on
+the speed it's trying to move at, a stance, a weapon and how it's carried, and a target), and **`CharacterAnimator`**, on
 the model beside its Animator, polls it every frame, the way the tether polls `IGrappleUser`. Its
 `Update` runs after the game's scripts (`DefaultExecutionOrder(100)`): `PlayerController` turns
 Ruby in its own `Update`, and placing the model first let that turn carry it off for a frame.
@@ -89,12 +89,25 @@ Ruby in its own `Update`, and placing the model first let that turn carry it off
   her body; close to her a slight mouse move is a big turn, and the camera's lean keeps the point
   under the cursor drifting. Only the pose uses it: her body, shots and whip still turn instantly.
 - **The gun arm** (Humanoid hand IK, a stand-in for pistol-holding animations): aiming, the gun
-  hand reaches out from its shoulder along the aim; armed but not aiming, it holds the gun at Carry
-  Point, a low-ready spot in front of the body, because the pack's unarmed walk swings it into the
-  leg. Both points are rebuilt each frame from where the body is, and only the blend, the weight and
+  hand reaches out from its shoulder along the aim; armed but not aiming, it carries the gun as the
+  weapon's poses say (below), because the pack's unarmed walk swings it into the leg. Both points are rebuilt each frame from where the body is, and only the blend, the weight and
   the arm's direction (as an angle round the shoulder) are eased: easing a world position left the
   hand trailing a running Ruby and cut through her chest on a turn. The Grip layer closes the gun
   hand while armed, driven from code because an empty "open" state would write the hand's default pose.
+- **Weapon poses are data.** A **`WeaponPoses`** asset (Create > Ruby > Weapon Poses) says how one type of
+  weapon is carried: **At Ease** (patrolling, at their post: down at the side) and **Ready** (searching, running
+  in, reloading: low in front), each a hand position, a barrel direction and how firmly the arm keeps to it,
+  in the model's space. A gun's prefab names its asset on a **`HeldWeapon`**, and `EnemyController` reports the
+  poses of whatever is in the hand, so a new gun needs no code. Officers' pistols use `Pistol Poses`. The
+  asset's Hold picks the set's clip slots; a new `WeaponHold` still needs slots built for it.
+- **The wrist points the barrel, and the gun never turns in the hand.** After the Animator, `PointBarrel` turns
+  the hand's bone until the palm (`IAnimatedCharacter.Palm`) points the barrel along the aim, or as the pose says.
+  The gun used to be turned toward its target by itself while the aim-walk's unarmed clip swung the wrist, so it
+  spun in the fist (64 degrees a second on average, 111 at worst), most visibly in a hold, where they walk slowly
+  with the gun up. This runs through every beat, the Draw included: that clip draws a sword, and left to its own
+  wrist it swept a gun already in the hand 77 degrees out to the side. It runs only on their feet.
+- **Not there yet:** a gun on the hip and a draw out of a holster (the draw clip is in the set; the free pack has
+  nothing for putting one away), and a second hand on a long gun.
 - **A shot snaps the arm onto the target.** `GunController` calls `CharacterAnimator.SnapToTarget`
   in `Update`, which puts the heading, the head and chest and the gun arm exactly on the cursor in
   that frame's pose, and spawns the bullet in `LateUpdate`, after the Animator has posed her. Every

@@ -24,6 +24,12 @@ never take the player's movement away. Grab and release are quick right clicks t
 player where they are: no recoil dash, no lunge. Treat anything that slows a verb down, or moves the
 player when they didn't ask for it, as a regression.
 
+**Animation and movement are smooth and clean, and enemies feel real.** Nothing robotic or janky: no stopping
+dead, no turning on the spot while a timer runs out, no walking back over ground already covered, no snaps, no
+group acting on one frame. Something that works as designed but looks mechanical is still a bug. Before adding a
+pause or a timer, ask what a person would do there, and carry motion across state changes rather than stopping
+and restarting.
+
 Some state classes are still deliberate stubs with `// TODO:` bodies that spell out the intended
 implementation — treat those comments as the spec, not as rot.
 
@@ -60,12 +66,13 @@ Hub, or `UNITY_EDITOR=/path/to/Editor/Data`. It reads package assemblies from
 everything compiles.
 
 **EditMode tests** live in `Assets/Tests/EditMode/` (assembly `Ruby.Tests.EditMode`, editor-only, outside
-`Assets/Scripts`, so the offline check skips it and Unity compiles it). They cover the grid, the flood and A\* on
-small built floors (`TestFloor` places static walls far from the origin and bakes through `PathGrid.Bake`, internal
-for the tests), and the shared spot rules (`PickCadence`, `HeldSpot`). With the editor open and not in Play mode:
+`Assets/Scripts`, so the offline check skips it and Unity compiles it). They cover the grid, its floods, the navigator
+and patrol routes on small built floors (`TestFloor` places static walls and props far from the origin and bakes
+through `PathGrid.Bake`, internal for the tests), the camera, the grapple's tether (`TetherRig`), the state machine,
+and the shared spot rules (`PickCadence`, `HeldSpot`). With the editor open and not in Play mode:
 
 ```bash
-unity command test run --caller plugin --skill unity-cli --mode editor --filter Ruby.Tests.EditMode --filter-type assembly
+unity command test run --caller plugin --skill unity-cli --mode editor --filter Ruby.Tests.EditMode --filter-type assembly --project-path "E:/Unity/Projects/CODENAME-Ruby"
 ```
 
 The runner swaps in an untitled scene of its own and restores the open one after; a test must not create scenes.
@@ -86,26 +93,28 @@ The scripts are split into assembly definitions so the systems can be lifted int
 | Assembly | Folder (under `Assets/Scripts/`) | References | Holds |
 | --- | --- | --- | --- |
 | `Ruby.Core` | `Core/` | none | state machine, `Health`, impact damage, `VelocityUtil`, weight classes, ragdolls (seam and skeleton), `IKnockback`, pooling, `DebugLog`, the stimulus bus (`Stimuli`, `StimulusRules`) and `Disturbance` |
-| `Ruby.Pathing` | `Pathing/` | none | grid, flow fields (bounded floods with a distance query), A\*, `GridNavigator`, `Steering`, patrol routes |
+| `Ruby.Pathing` | `Pathing/` | Core | grid, props on it (`GridObstacle`, prop rules), flow fields (the chase field, walks' own fields, scratch floods), `GridNavigator`, `Steering`, areas and patrol routes |
 | `Ruby.CameraRig` | `CameraRig/` | none | `CameraFocus` |
 | `Ruby.Grapple` | `Grapple/` | Core, Input System | grapple, tether, whip, nodes |
 | `Ruby.Weapons` | `Weapons/` | Core | guns, bullets, gun hands |
-| `Ruby.Animation` | `Animation/` | none | `IAnimatedCharacter`, `CharacterAnimator`, `CharacterAnimationSet`, the stance, weapon and beat enums |
+| `Ruby.Animation` | `Animation/` | none | `IAnimatedCharacter`, `CharacterAnimator`, `CharacterAnimationSet`, `WeaponPoses` and `HeldWeapon` (how a gun is carried), the stance, weapon and beat enums |
 | `Ruby.Animation.Editor` | `Animation/Editor/` | Animation | `CharacterControllerBuilder`, the set's Build Controller button, `BeatSlots` |
-| `Ruby.Game` | the root, `States/` and `Enemies/` | all of the above, Input System | player, enemy, Ruby's revolver and bullets, every state, and in `Enemies/` the squad's brain and the enemy's parts: `Intel` (the scene's one hub), the plain classes it owns (`KnowledgePool`, `JobBoard` with `GroupJob` and its `SearchArea`, `FloorReach`, `RoomIndex` with `Room`), `RangeSpot` (a firing-range post placed in the scene), the hunt's `HuntPlan` and `HuntAssigner` (covering the ways out of where Ruby vanished), each enemy's own parts (`EnemyMemory`, `EnemySenses`, `EnemyVision`, `EnemyReactions`, `EnemyMovement`, `EnemyAwareness`, `EnemyBodyState`, `EnemyBeat`, `EnemyGizmos`), the value types they pass (`Incident`, `SearchRequest`) and the behaviour map with its `Severity` |
-| `Ruby.Game.Editor` | `Editor/` | Game, Pathing, Animation, Animation.Editor | `EnemyControllerEditor`, `RoomEditor`, `AreaHandles` (the outline and edge dragging both share) |
+| `Ruby.Game` | the root, `States/` and `Enemies/` | all of the above, Input System | player, enemy, Ruby's revolver and bullets, every state, and in `Enemies/` the squad's brain (`Intel` and the plain classes it owns) and each enemy's parts: the full list is under *Enemy AI* in [enemy-ai.md](docs/architecture/enemy-ai.md) |
+| `Ruby.Rendering` | `Rendering/` | URP, Core RP | `ToonOutlineFeature`, the ink-line renderer feature |
+| `Ruby.Rendering.Editor` | `Rendering/Editor/` | none | `ToonConversion` and the Convert Materials To Toon menu |
+| `Ruby.Game.Editor` | `Editor/` | Game, Pathing, Animation, Animation.Editor, Rendering.Editor, Core RP | `EnemyControllerEditor`, `RoomEditor`, `AreaHandles` (the outline and edge dragging both share), the level builder |
 
 The systems reach the game only through interfaces declared in their own assembly, which the
 game implements:
 
 | Interface | Declared in | Implemented by | What the system needs from it |
 | --- | --- | --- | --- |
-| `IGrappleUser` | Grapple | `PlayerController` | aim, a walk limit, whether she can act |
-| `IGrabbable` | Grapple | `EnemyController` | grab, drag and throw it |
+| `IGrappleUser` | Grapple | `PlayerController` | her aim point; it takes the rope's `WalkLimit` on her walk each step |
+| `IGrabbable` | Grapple | `EnemyController` | told when the chain takes them (`Grabbed`) and lets them go (`Released(thrown)`) |
 | `IPathAgent` | Pathing | `EnemyController` | a body for `GridNavigator` to steer |
 | `ICameraTarget` | CameraRig | `PlayerController` | a position, an aim point, peek |
 | `IBulletTarget` | Weapons | `EnemyController` | whether a body stops bullets (only while held on the chain) |
-| `IAnimatedCharacter` | Animation | `PlayerController`, `EnemyController` | what the body is doing: velocity, the speed it's trying to move at, stance, weapon, target, the beat it's rolling through |
+| `IAnimatedCharacter` | Animation | `PlayerController`, `EnemyController` | what the body is doing: velocity, the speed it's trying to move at, stance, weapon, target, the beat it's rolling through, how its gun is carried and the palm it sits in |
 
 **Never make a system reference `Ruby.Game`.** Unity refuses the cycle anyway. When a system needs
 something from the game, add it to the system's interface and implement it in the game. A new script
@@ -129,40 +138,20 @@ else, it belongs outside the machine.
 
 ### The state machine
 
-[StateMachine.cs](Assets/Scripts/Core/StateMachine/StateMachine.cs) is generic; the enemy runs on it.
-It keys nodes **by `Type`**, so there is exactly one instance per state class per machine — state
-objects are constructed once in `Awake` and reused, never allocated per transition.
+[StateMachine.cs](Assets/Scripts/Core/StateMachine/StateMachine.cs) is generic; the enemy runs on it. The
+full write-up is under *The state machine* in [enemy-ai.md](docs/architecture/enemy-ai.md). The rules:
 
-Two ways in:
-
-- **Declared transitions.** The whole enemy graph is built in one place —
-  `EnemyController.BuildTransitions()` — as `At(from, to, predicate)` / `Any(to, predicate)` pairs,
-  where predicates are `FuncPredicate` lambdas polled each `Tick`. **States never name other
-  states.** A state exposes a bool (`AggroState.LostPlayer`, `SearchingState.Finished`) and the
-  table reads it. **The table's order is its priority:** the machine keeps transitions in lists, tries
-  the any-state ones first (`Any(Dead, ...)`), then the current state's in the order they were added,
-  and the first whose condition holds wins. So a row's place in `BuildTransitions` is a rule: the
-  Aggro rows are listed before the Rearm ones so an unarmed enemy who sees Ruby takes Aggro first
-  (which hands on to Rearm). Move a row and you change who wins. The machine transitions first and
-  ticks the state after, inside `Update`.
-- **External `SetState`.** Things done *to* an actor can't be polled for, so they bypass the table:
-  `EnemyController.Alert()` (damaged, or told by word of mouth), `BeginSearch()` (starts a search
-  from Idle or Patrol: reached through `Investigate` and `FollowJob`, see [enemy-searching-and-jobs.md](docs/architecture/enemy-searching-and-jobs.md)),
-  `EnterGrabbed()`, `EndGrab()` (rope let go without a throw: flings or spins in place),
-  `Release()` (thrown), `KnockDown()` (a hit at Knockdown Speed). These guard on current state
-  themselves. `SetState` itself stays on `EnemyController`: the decisions behind it live in
-  `EnemyReactions`, which asks the controller to move them.
-
-`StateMachine.Changed` reports every change, the table's and `SetState`'s alike, as (from, to) between
-the old state's Exit and the new one's Enter. It is for state the owner keeps across several states,
-which no one Exit can clear because Exit doesn't know where it goes: `EnemyController` uses it to drop
-`ProvokedUnseen` on any way out of the hunt (see Aggro in [enemy-ai.md](docs/architecture/enemy-ai.md)).
-
-AI states (Idle/Patrol/Searching/Aggro/Rearm) are told apart from **overrides** (Grabbed/Ragdoll/Dead)
-that are imposed externally by `EnemyStateBase.IsOverride`, and every "can they act?" test reads
-`EnemyController.IsOverridden`, not a repeated `is GrabbedState or RagdollState or DeadState`.
-`KnockDown` keeps its own set, which differs (it lets a getting-up Ragdoll be floored again). The enemy
-plan, with progress, lives in `docs/specs/2026-09-29-enemy-states-v2.md`.
+- **One instance per state class**, keyed by `Type`, built once in `Awake` and reused.
+- **The whole graph is `EnemyController.BuildTransitions()`**, as `At(from, to, when, why)` /
+  `Any(to, when, why)` rows. **States never name other states;** they expose a bool the table reads.
+- **The table's order is its priority:** any-state rows first, then the current state's in the order
+  added; the first that holds wins. Move a row and you change who wins.
+- **Things done *to* an actor bypass the table** through `SetState` (`Alert`, `BeginSearch`,
+  the chain's `Grabbed` and `Released(thrown)`, `KnockDown`), which guard on current state themselves. The
+  decisions live in `EnemyReactions`.
+- **Every change carries a reason** that is logged: give every new row and `SetState` call a `why`.
+  `StateMachine.Changed` is for state kept across several states; calling `SetState` from it or an Exit throws.
+- **"Can they act?" reads `EnemyController.IsOverridden`** (Grabbed/Ragdoll/Dead), never a repeated type test.
 
 ### Input flows one way
 
@@ -204,15 +193,16 @@ belong here.
 
 | Doc | Covers |
 | --- | --- |
-| [camera.md](docs/architecture/camera.md) | `CameraFocus`: follow, lead, peek, zoom by height |
-| [grapple.md](docs/architecture/grapple.md) | whip, `Tether`, grip and reel, the parked spin and its bounce, grab, charged throw, the rope's walk limit, pull |
+| [camera.md](docs/architecture/camera.md) | `CameraFocus`: follow, lead, peek, zoom (orthographic, by Size), the test seam |
+| [grapple.md](docs/architecture/grapple.md) | marking, the whip, the tether and its walk limit, corners, pull, the parked spin, the charged throw and letting go, grabbing enemies, standing down; the clothesline kept as the spec for later |
 | [movement-and-weight.md](docs/architecture/movement-and-weight.md) | `VelocityUtil`, knockback, `Weight` and `WeightTable`, `PushLimit`, props that block enemies |
 | [enemy-ai.md](docs/architecture/enemy-ai.md) | who owns what, update order, sight and detection, Aggro, fights and firing spots, Rearm, Patrol, rooms, Idle, firing range, knowledge and the pool, speech, stimuli and origins, the behaviour map, senses, debug overlays |
-| [enemy-searching-and-jobs.md](docs/architecture/enemy-searching-and-jobs.md) | `SearchingState`, group jobs (matching, steps, search areas and coverage, merging, telling, serious things, sending one to check, invariants), distraction and the provoked enemy |
-| [pathing.md](docs/architecture/pathing.md) | `PathGrid`, clearance and corner margin, flow fields, A\*, `GridNavigator`, personal space, `Steering` |
+| [enemy-searching.md](docs/architecture/enemy-searching.md) | `SearchingState`: who searches, short looks and room searches, the walk in and the Confused beat, search areas, sharing by place, clearing and the per-searcher end, mid-search rules, after a lost fight, the hold's hand-over, own knowledge, distraction and the provoked enemy |
+| [pathing.md](docs/architecture/pathing.md) | `PathGrid`'s bake and its order, tight cells, clearance and Corner Margin, props and prop rules, flow fields and scratch floods, areas and patrol routes, `GridNavigator` (chase, approach, walks, ground searches), `Steering` |
 | [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md) | `ImpactDamage`, knockdowns and getting up, corpses, Ruby's knockdown and the restart on her death, the ragdoll seam and `SkeletonRagdollBody` |
 | [weapons.md](docs/architecture/weapons.md) | guns, bullets, held vs loose, `GunHolder`, drops, Ruby's revolver, pooling |
 | [animation.md](docs/architecture/animation.md) | `CharacterAnimator`, stances, the animation set and Build Controller, legs, aim and the gun arm |
+| [rendering.md](docs/architecture/rendering.md) | `Ruby/Toon` and its bands, room looks and their lighting prefabs, the outline feature, the material converter |
 | [project-history.md](docs/architecture/project-history.md) | which specs and plans built what, and what is next |
 
 ### Rules that edits break silently
@@ -234,9 +224,11 @@ belong here.
 - **No serialized field moves** out of `EnemyController` or `Intel` into the plain classes:
   `FormerlySerializedAs` can't carry a value to another component.
 - **One scratch flood at a time:** floods are read through `FloorReach`, and callers collect first and
-  act afterwards. **A job never moves anyone;** each member's state does. `EnemyReactions.BecomeWary` is
+  act afterwards. **A room-search record never moves anyone;** each searcher's state does. `EnemyReactions.BecomeWary` is
   the only writer of `Wary`.
 - **Dead enemies are corpses, never destroyed,** and enemies aren't pooled.
+- **A held gun never turns in the hand:** it sits fixed in the palm by its Grip, and `CharacterAnimator` turns the
+  wrist to point it. How a gun is carried is its Weapon Poses asset, never code.
 - **Animation clips are data:** a new clip is an edit to the `CharacterAnimationSet` and a rebuild,
   never code. Root motion is discarded.
 - **Enemies are "they/them"** in comments, logs, tooltips and docs (Ruby is "she"). AI types are named
@@ -251,21 +243,18 @@ belong here.
   (`PlayerController._moveSpeed`, `GunController._bulletSpeed`) predate this and haven't been migrated.
 - Tuning values live on the controller, not the state — states read `Enemy.PatrolSpeed`, they don't
   own a speed field.
-- **Characters collide with their root capsule only.** Visual children (models, the gun, eyes) carry
-  no colliders: a protruding child collider snags corners and makes the body far wider than it looks.
-  The model can be big for readability; the capsule stays slim. The one exception is a ragdolled
-  character: its bones' colliders take over while the capsule is off, never both at once.
+- Visual children (models, the gun, eyes) carry no colliders: a protruding one snags corners and makes
+  the body far wider than it looks. The model can be big for readability; the capsule stays slim.
 - `OnValidate` enforces invariants between serialized values (give-up radius outside view range and the close circle, etc.).
 - `OnDrawGizmosSelected` visualises radii, routes, paths and camera lead. Add gizmos for anything
   spatial you introduce.
 - Comments explain **why**, not what, and often name the failure mode being avoided. Match that.
 - **Playtest logging is off by default.** Chatter (hits, lost sight, what an officer heard and why
   they search) goes through `DebugLog.Info`, `[Conditional("RUBY_DEBUG_LOGS")]`. The tether's
-  events go through `TetherLog`, on its own define, `RUBY_TETHER_LOGS`, because a held tether
-  solves every few steps and drowns the rest. Turn either on by adding its symbol under Project
-  Settings > Player > Scripting Define Symbols; they are independent. Without a define the calls
-  compile away, message and all. Pathing can't reference Core, so it gates
-  its one bake line with `#if RUBY_DEBUG_LOGS`. Real problems (a skipped patrol point, a missing
+  lines go through it too. The stimulus bus and each enemy's answer to it (`STIMULUS`, hears,
+  ignores) go through `DebugLog.Stimulus` on its own define, `RUBY_STIMULUS_LOGS`, because one
+  gunshot writes a line per enemy and buries the fight's decisions. Turn either on by adding its symbol under Project Settings > Player >
+  Scripting Define Symbols. Without it the calls compile away, message and all. Real problems (a skipped patrol point, a missing
   component) stay `Debug.LogWarning` / `LogError`, always on. Code inside `#if RUBY_DEBUG_LOGS`
   isn't compiled by `tools/compile_check.py`, so say so when a change touches any. Unity 6 writes
   the live editor log to the project's `Logs/Editor.log`, not `%LOCALAPPDATA%`, so read that for a

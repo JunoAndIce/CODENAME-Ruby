@@ -1,11 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// When a fighter picks their spot again, and the spot they just failed to reach. One for every picker that walks a fighter
-/// somewhere and re-judges it: AggroState's firing spot round Ruby, and EnemyCover's cover or firing spot round a pocket.
-/// AggroState and EnemyCover each kept a copy, tuning and all, so retuning one made a fighter re-pick differently round her
-/// than round a pocket.
-/// A plain class, one per picker; the caller decides what else makes a pick due (Ruby leaving their band, a new role).
+/// When a fighter picks their spot again, and the spot they just failed to reach: AggroState's firing spot round Ruby. Kept
+/// apart from the picker so its gates can be tested on their own (SpotWalkTests).
+/// A plain class, one per picker; the caller decides what else makes a pick due (Ruby leaving their band).
 /// </summary>
 public sealed class PickCadence
 {

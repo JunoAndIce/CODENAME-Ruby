@@ -17,9 +17,12 @@ public readonly struct Stimulus
     public Transform Source { get; }
     /// <summary>When it happened (Time.time).</summary>
     public float Time { get; }
+    /// <summary>The throw that made it (Disturbance.NewThrow), or 0: an impact of a thrown body, or of what it knocked.</summary>
+    public int ThrowId { get; }
 
-    public Stimulus(StimulusKind kind, Vector3 position, Vector3 origin, float loudness, Transform source)
+    public Stimulus(StimulusKind kind, Vector3 position, Vector3 origin, float loudness, Transform source, int throwId = 0)
     {
+        ThrowId = throwId;
         Kind = kind;
         Position = position;
         Origin = origin;

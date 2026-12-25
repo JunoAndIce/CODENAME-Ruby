@@ -2,7 +2,7 @@ using NUnit.Framework;
 using UnityEngine;
 
 /// <summary>
-/// PickCadence and HeldSpot, the rules AggroState and EnemyCover share for re-picking and standing on a spot. Time doesn't move
+/// PickCadence and HeldSpot, AggroState's rules for re-picking and standing on a spot. Time doesn't move
 /// inside one edit-mode test, so these check the gates and the avoid, not the interval's length.
 /// </summary>
 public class SpotWalkTests

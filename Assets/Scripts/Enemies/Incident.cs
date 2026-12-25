@@ -10,8 +10,10 @@ using UnityEngine;
 /// </summary>
 public readonly struct Incident
 {
-    public Incident(Vector3 point, StimulusResponse reason, int priority, bool makesSearch = false, bool saysNothingOfRuby = false, bool mobilises = false, StimulusKind? kind = null, Object source = null)
+    public Incident(Vector3 point, StimulusResponse reason, int priority, bool makesSearch = false, bool saysNothingOfRuby = false, bool mobilises = false, StimulusKind? kind = null, Object source = null, int throwId = 0, bool byMate = false)
     {
+        ByMate = byMate;
+        ThrowId = throwId;
         Kind = kind;
         Source = source;
         Mobilises = mobilises;
@@ -27,9 +29,8 @@ public readonly struct Incident
     public StimulusResponse Reason { get; }
     public int Priority { get; }
     /// <summary>
-    /// There is no need to send one enemy to see: a job about this is a Search, and it turns a Check at
-    /// its place into one whatever its priority. A body or gun lying found, anything at Alarm Speed, and an enemy seen flying or on
-    /// the chain.
+    /// Worth a room search whatever its priority, not a short look: a body or gun lying found, anything at Alarm Speed,
+    /// and an enemy seen flying or on the chain (SearchingState).
     /// </summary>
     public bool MakesSearch { get; }
     /// <summary>
@@ -40,59 +41,89 @@ public readonly struct Incident
     public bool SaysNothingOfRed { get; }
 
     /// <summary>
-    /// A gunshot, or an enemy seen killed: whoever is searching responds whatever its priority (JobBoard.Mobilise). Priority can't
-    /// say this: a shot could only ever distract a search at its level or above, which is how a team
+    /// A gunshot, or an enemy seen killed: whoever is searching responds whatever its priority (EnemyReactions.IsSerious).
+    /// Priority can't say this: a shot could only ever distract a search at its level or above, which is how searchers
     /// about to finish heard one and walked off as if nothing had happened.
     /// </summary>
     public bool Mobilises { get; }
 
     /// <summary>
     /// The stimulus it was judged as (for a moving thing, the speed kind, MovingObject or FastObject), or null
-    /// for one no stimulus made (a lost fight's search, a job's own upgrade). Part of what makes two members'
-    /// noticing "the same thing" (JobBoard.Noticed): the same object seen moving and heard thudding is two.
+    /// for one no stimulus made (a lost fight's search). A searcher reads it to tell a serious thing (a thrown object,
+    /// a dead body: EnemyReactions.IsSerious) and a gunshot in their own area (SearchingState.LookAgainForGunshot).
     /// </summary>
     public StimulusKind? Kind { get; }
 
     /// <summary>
     /// The object that made it (the crate, the gun, the body), or null for a sound with none. Lives here and
-    /// not beside the incident in a call, so a sense site that builds one can't forget it and still compile:
-    /// with the kind it is what makes two members' noticing "the same thing" (JobBoard.Noticed).
+    /// not beside the incident in a call, so a sense site that builds one can't forget it and still compile: whether
+    /// it is an enemy, and a dead one, is what makes it serious (EnemyReactions.IsSerious).
     /// </summary>
     public Object Source { get; }
+    /// <summary>
+    /// The throw of Ruby's it came from (Disturbance.NewThrow), or 0: a thrown body's thud, the sight of it, or of a
+    /// killing it did. Each enemy counts one throw once toward their distraction limit (EnemyMemory.HasCountedThrow).
+    /// </summary>
+    public int ThrowId { get; }
 
-    public Incident WithReason(StimulusResponse reason) => new Incident(Point, reason, Priority, MakesSearch, SaysNothingOfRed, Mobilises, Kind, Source);
+    /// <summary>
+    /// They saw it fly, and it leads back to a throw: Point is where it was thrown from. A sound of the same throw leads only
+    /// to where the thing landed.
+    /// </summary>
+    public bool SeenThrown => ThrowId != 0 && Kind is StimulusKind.MovingObject or StimulusKind.FastObject;
+
+    /// <summary>
+    /// A squadmate's gunshot whose shooter they didn't see (EnemySenses.Hear): still an attack to search, but it never
+    /// counts toward being provoked. Counted, the shots of two officers holding a crate provoked a searcher in a second,
+    /// who ran off blind after where Ruby was, away from the fight (play-test 2026-12-14; the user's pick).
+    /// </summary>
+    public bool ByMate { get; }
+
+    public Incident WithReason(StimulusResponse reason) => new Incident(Point, reason, Priority, MakesSearch, SaysNothingOfRed, Mobilises, Kind, Source, ThrowId, ByMate);
 
     // The "reason at point" the logs print, so it reads the same wherever it is written.
     public override string ToString() => $"{Reason} at {Point}";
 }
 
 /// <summary>
-/// An incident and how to act on it: whether they walk to the point, or look from where they stand
-/// (a glance at something the squad already knows), and whether they are searching because they lost a
-/// fight. Travels together because only the search itself cares about the second half, and it must not
-/// be lost on the way there.
+/// An incident and how to act on it: whether they are searching because they lost a fight, and if so where they
+/// guessed she went, which way they were heading, and whether they are the one sent to where she went down. Travels
+/// together because only the search itself cares about the second half, and it must not be lost on the way there.
 /// </summary>
 public readonly struct SearchRequest
 {
-    public SearchRequest(Incident incident, bool walkThere = true, bool afterLostFight = false, Vector3? guess = null)
+    public SearchRequest(Incident incident, bool afterLostFight = false, Vector3? guess = null, Vector3? onward = null, bool checksSpot = false)
     {
         Incident = incident;
-        WalkThere = walkThere;
         AfterLostFight = afterLostFight;
         Guess = guess;
+        Onward = onward;
+        ChecksSpot = checksSpot;
     }
 
     public Incident Incident { get; }
-    public bool WalkThere { get; }
     /// <summary>
-    /// They are searching because they lost Ruby in a fight (AggroState.Exit sets it): on entering Searching they
-    /// join or start a job there (Intel.JoinFromAggro). A flag and not a test for priority 6, so the
-    /// job's priority can be whatever the board decides without this changing meaning.
+    /// They are searching because they lost Ruby in a fight (AggroState.Exit sets it): their room search is built round
+    /// where they guess she went, they start where they stand when inside it, and no beat opens it (SearchingState).
+    /// A flag and not a test for priority 6, so the priority can change without this changing meaning.
     /// </summary>
     public bool AfterLostFight { get; }
     /// <summary>
     /// After a lost fight, where they guessed Ruby was heading (EnemyAwareness.TryGetGuess), when that isn't the
-    /// vanish point itself: the job they join grows to take it in, so the search covers where she went too.
+    /// vanish point itself: their room search is built round it instead (SearchingState.AreaSpotAfterLostFight), since
+    /// after a hunt they have run on toward it.
     /// </summary>
     public Vector3? Guess { get; }
+    /// <summary>
+    /// After a lost fight, the flat way on from where they stand (AggroState.OnwardHeading): down the way out they reached,
+    /// or the way they were walking. A search they start where they stand makes its first claim that way. Null when
+    /// nothing says which way.
+    /// </summary>
+    public Vector3? Onward { get; }
+    /// <summary>
+    /// A lost fight's request for the one holder sent to where Ruby went down when the pocket was found empty
+    /// (Fight.EmptyPocketLead): they walk to the spot within Search Reach and stand there puzzled before clearing, and never
+    /// start where they stand, so the player sees someone go and look. The area is built round the spot itself.
+    /// </summary>
+    public bool ChecksSpot { get; }
 }

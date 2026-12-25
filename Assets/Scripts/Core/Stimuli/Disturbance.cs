@@ -1,4 +1,20 @@
+using System.Collections.Generic;
 using UnityEngine;
+
+/// <summary>Where a thrown body was at one moment of its flight, and how fast it was going.</summary>
+public readonly struct FlightPoint
+{
+    public readonly Vector3 Position;
+    public readonly float Speed;
+    public readonly float Time;
+
+    public FlightPoint(Vector3 position, float speed, float time)
+    {
+        Position = position;
+        Speed = speed;
+        Time = time;
+    }
+}
 
 /// <summary>
 /// Remembers where a body was set moving from, so whoever sees it fly can trace it back to the
@@ -7,28 +23,51 @@ using UnityEngine;
 /// from there. A carrier that hits something fast passes the origin on to the other body (with the
 /// original stamp time, so a knock-on's lifetime counts from the throw) and makes an Impact sound.
 /// Carriers are added at runtime on the first stamp, and delete themselves when the record expires.
+/// The root also keeps the path the body has just flown: enemies look a few times a second, and a hard throw crosses a
+/// whole room between two looks.
 /// </summary>
 public class Disturbance : MonoBehaviour
 {
+    // How much of its path a body keeps. Longer than any enemy's time between two looks, which is all it is read for.
+    private const float FlightKept = 0.5f;
+
+    private static readonly List<Disturbance> Roots = new();
     private static bool _warnedNoRules;
-    private static readonly System.Collections.Generic.HashSet<Component> WarnedRootless = new();   // characters already named
+    private static readonly HashSet<Component> WarnedRootless = new();   // characters already named
 
     private Disturbance _root;   // the carrier that holds the record; this one, for the root itself
     private Vector3 _origin;
     private float _stamped;      // Time.time of the stamp
+    private int _throwId;        // which throw of Ruby's set it moving (NewThrow): knock-ons share it
+    private static int _lastThrowId;
     private float _nextImpact;   // root only: the earliest the next impact sound may be made
     private bool _dying;         // cleared this frame; Destroy lands at its end
+    private Rigidbody _body;
+    private readonly List<FlightPoint> _flight = new();   // root only, oldest first
 
-    /// <summary>Marks a body as set moving from an origin, now. Allocates only the first time.</summary>
-    public static void Stamp(Rigidbody body, Vector3 origin) => Stamp(body, origin, Time.time);
+    /// <summary>
+    /// A new throw: one hold on the chain (the grab to the release), or anything else that sets a body moving of its
+    /// own. Everything it sets moving shares the id, so an enemy counts it once toward their distraction limit however
+    /// often it thuds or is seen (spec 2026-12-11-count-a-throw-once). Never 0, which stands for no throw.
+    /// </summary>
+    public static int NewThrow() => ++_lastThrowId;
 
-    private static void Stamp(Rigidbody body, Vector3 origin, float time)
+    /// <summary>
+    /// Marks a body as set moving from an origin, now, by throw `throwId` (NewThrow). The chain restamps its host every
+    /// step it holds it with the one id of that hold: a new id per stamp would make every step a new throw. Allocates only
+    /// the first time.
+    /// </summary>
+    public static void Stamp(Rigidbody body, Vector3 origin, int throwId) => Stamp(body, origin, Time.time, throwId);
+
+    private static void Stamp(Rigidbody body, Vector3 origin, float time, int throwId)
     {
         if (body == null) return;
         if (!body.TryGetComponent(out Disturbance root))
         {
             root = body.gameObject.AddComponent<Disturbance>();
             root._root = root;
+            root._body = body;
+            Roots.Add(root);
             foreach (Rigidbody bone in body.GetComponentsInChildren<Rigidbody>(true))
             {
                 if (bone == body) continue;
@@ -40,17 +79,23 @@ public class Disturbance : MonoBehaviour
         if (root._root != null) root = root._root;
         root._origin = origin;
         root._stamped = time;
+        root._throwId = throwId;
     }
 
     /// <summary>False when the body was never stamped, or its record has outlived Origin Lifetime.</summary>
-    public static bool TryGetOrigin(Rigidbody body, out Vector3 origin)
+    public static bool TryGetOrigin(Rigidbody body, out Vector3 origin) => TryGetOrigin(body, out origin, out _);
+
+    /// <summary>As TryGetOrigin, with the throw that set it moving (0 when there is no live record).</summary>
+    public static bool TryGetOrigin(Rigidbody body, out Vector3 origin, out int throwId)
     {
         origin = default;
+        throwId = 0;
         if (body == null || !body.TryGetComponent(out Disturbance carrier)) return false;
         Disturbance root = carrier._root;
         if (root == null || root._dying || !HasRules()) return false;
         if (root.Expired(Stimuli.Rules)) return false;
         origin = root._origin;
+        throwId = root._throwId;
         return true;
     }
 
@@ -91,6 +136,39 @@ public class Disturbance : MonoBehaviour
         return null;
     }
 
+    /// <summary>
+    /// The path a thrown body has just flown, oldest first: where its centre of mass was at each physics step it went at
+    /// Notice Speed or faster. Empty for one nobody threw.
+    /// </summary>
+    public static IReadOnlyList<FlightPoint> FlightOf(Rigidbody body) =>
+        body != null && body.TryGetComponent(out Disturbance carrier) && carrier._root != null && !carrier._root._dying
+            ? carrier._root._flight : (IReadOnlyList<FlightPoint>)System.Array.Empty<FlightPoint>();
+
+    /// <summary>Fills `bodies` with every body that has just flown, wherever it is by now.</summary>
+    public static void CollectFlown(List<Rigidbody> bodies)
+    {
+        bodies.Clear();
+        foreach (Disturbance root in Roots)
+            if (root != null && !root._dying && root._flight.Count > 0 && root._body != null) bodies.Add(root._body);
+    }
+
+    /// <summary>One physics step of a body's path. Only for the tests outside this class, which have no FixedUpdate.</summary>
+    internal static void Track(Rigidbody body, float now)
+    {
+        if (body.TryGetComponent(out Disturbance carrier) && carrier._root != null) carrier._root.TrackFlight(now);
+    }
+
+    private void TrackFlight(float now)
+    {
+        int old = 0;
+        while (old < _flight.Count && now - _flight[old].Time > FlightKept) old++;
+        if (old > 0) _flight.RemoveRange(0, old);
+
+        if (_body == null || Stimuli.Rules == null) return;
+        float speed = _body.linearVelocity.magnitude;
+        if (speed >= Stimuli.Rules.NoticeSpeed) _flight.Add(new FlightPoint(_body.worldCenterOfMass, speed, now));
+    }
+
     private bool Expired(StimulusRules rules) => Time.time - _stamped > rules.OriginLifetime;
 
     private static bool HasRules()
@@ -109,7 +187,10 @@ public class Disturbance : MonoBehaviour
         if (_root == null) { Destroy(this); return; }
         StimulusRules rules = Stimuli.Rules;
         if (rules != null && _root.Expired(rules)) Destroy(this);
+        else if (_root == this) TrackFlight(Time.time);
     }
+
+    private void OnDestroy() => Roots.Remove(this);
 
     private void OnCollisionEnter(Collision collision)
     {
@@ -129,12 +210,12 @@ public class Disturbance : MonoBehaviour
         Rigidbody target = KnockOnTarget(other);
         if (target != null
             && !(target.TryGetComponent(out Disturbance carried) && carried._root != null && carried._root._stamped >= _root._stamped))
-            Stamp(target, _root._origin, _root._stamped);
+            Stamp(target, _root._origin, _root._stamped, _root._throwId);
 
         if (Time.time < _root._nextImpact) return;
         _root._nextImpact = Time.time + rules.ImpactCooldown;
         Vector3 at = collision.contactCount > 0 ? OffTheSurface(collision.GetContact(0)) : transform.position;
-        Stimuli.Emit(new Stimulus(StimulusKind.Impact, at, _root._origin, rules.ImpactLoudness(speed), _root.transform));
+        Stimuli.Emit(new Stimulus(StimulusKind.Impact, at, _root._origin, rules.ImpactLoudness(speed), _root.transform, _root._throwId));
     }
 
     // How far an impact's point is moved off the surface it hit, toward the carrier's side. Half a metre clears

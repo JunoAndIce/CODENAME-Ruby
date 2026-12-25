@@ -4,9 +4,15 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "Ruby.Pathing",
+        "Ruby.CameraRig",
+        "Ruby.Game",
         "Ruby.Core",
-        "Ruby.Game"
+        "Ruby.Pathing",
+        "Ruby.Grapple",
+        "Ruby.Weapons",
+        "Ruby.Animation",
+        "Unity.InputSystem",
+        "Ruby.Rendering.Editor"
     ],
     "includePlatforms": [
         "Editor"

@@ -48,6 +48,10 @@ public class EnemyMovement
     // keeps only the speed that lies along it, so turning back on themselves starts from standing.
     private Vector3 _moveVelocity;
     private float _lastRampStep = float.NegativeInfinity;
+    // Breaking out of a hold they speed up at Break Into Run Time's gentler rate until this time: from the hold's creep
+    // to a chase at Speed Up Time's rate was a snap, several times their speed in a fraction of a second.
+    private float _breakIntoRunUntil = float.NegativeInfinity;
+    private float _steadyUntil = float.NegativeInfinity;   // a shot's slowdown runs until here (SteadyForShot)
 
     public EnemyMovement(EnemyController enemy, CapsuleCollider capsule)
     {
@@ -72,12 +76,28 @@ public class EnemyMovement
     {
         if (!body.TryGetComponent(out GridObstacle obstacle)) return false;
         if (_enemy.PropRule == PropRule.Careful || !obstacle.IsLight) return true;
-        obstacle.NotePressed();
+        obstacle.NotePressed(Time.fixedTime);
         return false;
     }
 
     /// <summary>The speed of the last move it was told to make, 0 once stopped: how fast it's trying to go.</summary>
     public float IntendedSpeed { get; private set; }
+
+    /// <summary>
+    /// A hold they were creeping in has ended and they hunt again: for Break Into Run Time they speed up at its gentler
+    /// rate, so the step from the creep to a chase reads as breaking into a run.
+    /// </summary>
+    public void BreakIntoRun() => _breakIntoRunUntil = Time.fixedTime + _enemy.BreakIntoRunTime;
+
+    /// <summary>
+    /// They fired: for Shot Slow Time every move goes at Shot Slow Factor of its speed, steadying the gun on the run.
+    /// Ruby gains ground on each shot, so a chaser who keeps firing loses touch and one who holds fire keeps up.
+    /// </summary>
+    public void SteadyForShot() => _steadyUntil = Time.fixedTime + _enemy.ShotSlowTime;
+
+    /// <summary>The speed a move asked for, slowed by the factor while a shot's steady runs (until steadyUntil).</summary>
+    public static float SteadiedSpeed(float speed, float now, float steadyUntil, float factor) =>
+        now < steadyUntil ? speed * factor : speed;
 
     /// <summary>The speed their legs are driving at, ramped (Acceleration, Deceleration): above 0 through a slide to a stop.</summary>
     public float Speed => _moveVelocity.magnitude;
@@ -97,8 +117,12 @@ public class EnemyMovement
     private void Drive(Vector3 heading, float speed)
     {
         float step = RampStep();
+        // Through the ramp like any change of speed: Slow Down Time into the steady and Speed Up Time out of it, no snap.
+        speed = SteadiedSpeed(speed, Time.fixedTime, _steadyUntil, _enemy.ShotSlowFactor);
         float carried = Mathf.Max(0f, Vector3.Dot(_moveVelocity, heading));
-        float rate = speed >= carried ? _enemy.Acceleration : _enemy.Deceleration;
+        float rate = speed < carried ? _enemy.Deceleration
+            : Time.fixedTime < _breakIntoRunUntil ? _enemy.BreakIntoRunAcceleration
+            : _enemy.Acceleration;
         _moveVelocity = heading * Mathf.MoveTowards(carried, speed, Change(rate, step));
         VelocityUtil.SetFlatVelocity(_enemy.Body, PushLimit.Limit(_capsule, _moveVelocity, _propStopsThem));
     }
@@ -221,7 +245,7 @@ public class EnemyMovement
         if (bent.sqrMagnitude < 0.0001f) return direction;
 
         PathGrid grid = PathGrid.At(position);
-        if (grid == null || !grid.HasLineOfSight(position, position + bent.normalized * RoomLookAhead)) return direction;
+        if (grid == null || !grid.HasLineOfSight(position, position + bent.normalized * RoomLookAhead, 1, PropRule.Careful)) return direction;
         return bent;
     }
 
@@ -243,7 +267,7 @@ public class EnemyMovement
             EnemyController other = enemies[i];
             if (other == null || other == _enemy || other.Health.IsDead || other.IsOverridden) continue;
             Vector3 at = other.transform.position;
-            if (PathGrid.At(at) == floor && PathGrid.FlatDistance(at, point) < _enemy.PersonalSpace) return true;
+            if (PathGrid.At(at) == floor && VelocityUtil.FlatDistance(at, point) < _enemy.PersonalSpace) return true;
         }
         return false;
     }
@@ -401,11 +425,13 @@ public class EnemyMovement
         _enemy.transform.LookAt(target);
     }
 
-    /// <summary>Pathfind to a fixed point around walls; stops on arrival.</summary>
-    public NavResult PathTo(Vector3 target, float speed) => _enemy.Navigator.MoveTo(target, speed);
+    // The navigator steps with physics and takes the time from its caller; the states call these from their physics tick.
 
-    /// <summary>Walk to a patrol point's area along an A* route.</summary>
-    public NavResult PatrolTo(PatrolPoint point, float speed) => _enemy.Navigator.MoveToArea(point.Area, speed);
+    /// <summary>Pathfind to a fixed point around walls; stops on arrival.</summary>
+    public NavResult PathTo(Vector3 target, float speed) => _enemy.Navigator.WalkTo(target, speed, Time.fixedTime);
+
+    /// <summary>Walk to a patrol point's area.</summary>
+    public NavResult PatrolTo(PatrolPoint point, float speed) => _enemy.Navigator.WalkToArea(point.Area, speed, Time.fixedTime);
 
     /// <summary>
     /// A random spot in a wandered area, at least a quarter of the way across it from here (half a
@@ -462,19 +488,19 @@ public class EnemyMovement
         _faceNextMove = false;
     }
 
-    /// <summary>Walk until within reach of a point, along an A* route.</summary>
-    public NavResult WalkTo(Vector3 point, float reach, float speed) => _enemy.Navigator.MoveToArea(GridArea.Circle(point, reach), speed);
+    /// <summary>Walk until within reach of a point.</summary>
+    public NavResult WalkTo(Vector3 point, float reach, float speed) => _enemy.Navigator.WalkToArea(GridArea.Circle(point, reach), speed, Time.fixedTime);
 
     /// <summary>Chase the player along this floor's shared flow field, or as near as they can get when she stands where the grid has no way in.</summary>
     public void PathToPlayer(float speed)
     {
         PlayerController player = _enemy.Player;
-        if (player != null) _enemy.Navigator.ChaseTo(player.transform, speed, getClose: true);
+        if (player != null) _enemy.Navigator.ChaseTo(player.transform, speed, Time.fixedTime, getClose: true);
     }
 
     /// <summary>
     /// Chase another body along its floor's shared field, which every chaser of it reads (a team
     /// following its checker). Stops and warns once when it is on another floor or no grid.
     /// </summary>
-    public void ChaseTo(Transform target, float speed) => _enemy.Navigator.ChaseTo(target, speed);
+    public void ChaseTo(Transform target, float speed) => _enemy.Navigator.ChaseTo(target, speed, Time.fixedTime);
 }

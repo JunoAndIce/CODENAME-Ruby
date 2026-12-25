@@ -29,7 +29,7 @@ public class EnemyBodyState
     public bool IsHeld { get; private set; }
 
     /// <summary>How far they have been moved from where they were grabbed, in flat metres; 0 when they aren't held. What tells a watcher Ruby is dragging them.</summary>
-    public float HeldMovedBy => IsHeld ? PathGrid.FlatDistance(_heldFrom, _enemy.transform.position) : 0f;
+    public float HeldMovedBy => IsHeld ? VelocityUtil.FlatDistance(_heldFrom, _enemy.transform.position) : 0f;
 
     /// <summary>
     /// Whether the chain threw them within the last `within` seconds, and where they were when it let go. A
@@ -48,11 +48,17 @@ public class EnemyBodyState
         return Time.time - _diedAt <= within;
     }
 
+    /// <summary>The throw that was moving them when they died (Disturbance.NewThrow), or 0. Kept, since the body's own record
+    /// is gone soon after it lands: it tells whoever saw them thrown that the corpse they come across is that one.</summary>
+    public int KilledByThrow { get; private set; }
+
     /// <summary>They have just died.</summary>
     public void NoteDied()
     {
         _diedAtSpot = _enemy.transform.position;
         _diedAt = Time.time;
+        Disturbance.TryGetOrigin(_enemy.Body, out _, out int throwId);
+        KilledByThrow = throwId;
     }
 
     /// <summary>The chain has them: records where they were grabbed and that they are held.</summary>

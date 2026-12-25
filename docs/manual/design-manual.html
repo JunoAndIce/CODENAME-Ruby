@@ -161,7 +161,7 @@ a { color: var(--accent); }
     <tr><td>Aim</td><td>Mouse cursor</td><td>Right stick</td></tr>
     <tr><td>Shoot (throw, while charging)</td><td>Left click or <kbd>E</kbd></td><td>Right trigger</td></tr>
     <tr><td>Grab · hold to charge a throw · tap to drop</td><td>Right click</td><td>Right bumper</td></tr>
-    <tr><td>Pull · tap to tug, hold to reel in and spin</td><td><kbd>Space</kbd> or <kbd>Q</kbd></td><td>Left bumper</td></tr>
+    <tr><td>Pull · tap to tug, hold to reel in and spin, double tap to swing</td><td><kbd>Space</kbd> or <kbd>Q</kbd></td><td>Left bumper</td></tr>
     <tr><td>Peek (look further toward the cursor)</td><td><kbd>Shift</kbd></td><td>Left trigger</td></tr>
   </tbody>
 </table>
@@ -178,7 +178,7 @@ a { color: var(--accent); }
     <tr class="group"><td colspan="3">Ruby</td></tr>
     <tr><td>Weight</td><td class="where">WeightTable · Player</td><td class="num">60 kg</td></tr>
     <tr><td>Health</td><td class="where">Player · Health</td><td class="num">30</td></tr>
-    <tr><td>Move Speed</td><td class="where">PlayerController</td><td class="num">15 m/s</td></tr>
+    <tr><td>Move Speed</td><td class="where">PlayerController</td><td class="num">11 m/s</td></tr>
     <tr><td>Gamepad Aim Distance</td><td class="where">PlayerController</td><td class="num">6 m</td></tr>
     <tr><td>Knockback Deceleration (how fast a push fades)</td><td class="where">PlayerController</td><td class="num">20 m/s²</td></tr>
     <tr><td>Restart Delay (lying dead before the level restarts)</td><td class="where">PlayerController</td><td class="num">2 s</td></tr>
@@ -193,8 +193,12 @@ a { color: var(--accent); }
     <tr><td>Max / Min Chain Length</td><td class="where">GrappleController</td><td class="num">7 m / 1 m</td></tr>
     <tr><td>Snap Radius</td><td class="where">GrappleController</td><td class="num">3 m</td></tr>
     <tr><td>Pull Impulse (reel speed)</td><td class="where">GrappleController</td><td class="num">8.5 m/s</td></tr>
+    <tr><td>Pull Window</td><td class="where">GrappleController</td><td class="num">0.4 s</td></tr>
+    <tr><td>Swing Speed</td><td class="where">GrappleController</td><td class="num">6.5 m/s</td></tr>
+    <tr><td>Swing Time</td><td class="where">GrappleController</td><td class="num">0.4 s</td></tr>
     <tr><td>Spin Speed</td><td class="where">GrappleController</td><td class="num">32 m/s</td></tr>
-    <tr><td>Spin Up Time</td><td class="where">GrappleController</td><td class="num">1 s</td></tr>
+    <tr><td>Spin Delay</td><td class="where">GrappleController</td><td class="num">0.75 s</td></tr>
+    <tr><td>Spin Up Time</td><td class="where">GrappleController</td><td class="num">1.5 s</td></tr>
     <tr><td>Spin Bounce</td><td class="where">GrappleController</td><td class="num">0.7</td></tr>
     <tr><td>Clothesline Fling (share of the chain's speed a floored officer leaves at)</td><td class="where">GrappleController</td><td class="num">0.5</td></tr>
     <tr><td>Throw Impulse</td><td class="where">GrappleController</td><td class="num">120</td></tr>
@@ -211,7 +215,7 @@ a { color: var(--accent); }
     <tr class="group"><td colspan="3">Officers' pistol</td></tr>
     <tr><td>Damage</td><td class="where">Pistol · Gun</td><td class="num">30</td></tr>
     <tr><td>Knockback (the push a bullet lands)</td><td class="where">Pistol · Gun</td><td class="num">120 kg·m/s</td></tr>
-    <tr><td>Bullet Speed / Bullet Lifetime</td><td class="where">Pistol · Gun</td><td class="num">40 m/s / 2 s</td></tr>
+    <tr><td>Bullet Speed / Bullet Lifetime</td><td class="where">Pistol · Gun</td><td class="num">24 m/s / 2 s</td></tr>
     <tr><td>Fire Cooldown</td><td class="where">Pistol · Gun</td><td class="num">0.6 s</td></tr>
     <tr><td>Range / Min Distance</td><td class="where">Pistol · Gun</td><td class="num">15 m / 5 m</td></tr>
     <tr><td>Spread</td><td class="where">Pistol · Gun</td><td class="num">±2°</td></tr>
@@ -220,38 +224,37 @@ a { color: var(--accent); }
     <tr class="group"><td colspan="3">Police officer</td></tr>
     <tr><td>Weight</td><td class="where">WeightTable · Enemy</td><td class="num">50 kg</td></tr>
     <tr><td>Health</td><td class="where">Enemy prefab · Health</td><td class="num">20</td></tr>
-    <tr><td>Chase / Patrol / Search Speed</td><td class="where">EnemyController</td><td class="num">13 / 4 / 3 m/s</td></tr>
+    <tr><td>Chase / Patrol / Search Speed</td><td class="where">EnemyController</td><td class="num">10.5 / 4 / 3 m/s</td></tr>
     <tr><td>Search Creep Factor (share of Search Speed while clearing a search)</td><td class="where">EnemyController</td><td class="num">0.675</td></tr>
     <tr><td>Aggressive Speed Factor (patrol speed once they're aggressive)</td><td class="where">EnemyController</td><td class="num">1.2× (0.1–3×)</td></tr>
     <tr><td>Turn Speed (how fast they turn while walking)</td><td class="where">EnemyController</td><td class="num">720°/s</td></tr>
     <tr><td>Speed Up Time / Slow Down Time (standing to full Chase Speed and back)</td><td class="where">EnemyController</td><td class="num">0.25 s / 0.2 s</td></tr>
+    <tr><td>Break Into Run Time (standing to full Chase Speed while they break out of a hold on seeing Ruby again)</td><td class="where">EnemyController</td><td class="num">0.6 s</td></tr>
+    <tr><td>Hunt Speed Factor (share of Chase Speed while they hunt her out of sight)</td><td class="where">EnemyController</td><td class="num">0.85</td></tr>
     <tr><td>Personal Space (kept from other officers)</td><td class="where">EnemyController</td><td class="num">2 m</td></tr>
-    <tr><td>View Range / View Angle / Close Radius (the circle is for Ruby only)</td><td class="where">EnemyController</td><td class="num">15 m / 80° / 2.5 m</td></tr>
+    <tr><td>View Range / View Angle / Close Radius (the circle is for Ruby only)</td><td class="where">EnemyController</td><td class="num">20 m / 135° / 2.5 m</td></tr>
+    <tr><td>Motion Radius (fast bodies seen all round)</td><td class="where">EnemyController</td><td class="num">10 m</td></tr>
     <tr><td>Eye Height</td><td class="where">EnemyController</td><td class="num">0.5 m</td></tr>
     <tr><td>Scan Interval (how often they look)</td><td class="where">EnemyController (fixed)</td><td class="num">0.2 s</td></tr>
-    <tr><td>Lose Sight Time (nobody in the fight sees Ruby for this long, not counting an officer's walk to where they hunt her, and it's lost for them)</td><td class="where">EnemyController</td><td class="num">5 s</td></tr>
+    <tr><td>Lose Sight Time (nobody in the fight sees Ruby for this long while an officer stands still, and it's lost for them; reaching their place in the hunt with nobody on her ends it at once)</td><td class="where">EnemyController</td><td class="num">2.5 s</td></tr>
     <tr><td>Glimpse Grace (a flicker of lost sight that doesn't count)</td><td class="where">EnemyAwareness (fixed)</td><td class="num">0.25 s</td></tr>
-    <tr><td>Draw / Notice / Lose / Stand Down Time (the beats)</td><td class="where">EnemyController</td><td class="num">0.5 / 0.6 / 0.5 / 1 s</td></tr>
+    <tr><td>Draw / Notice / Stand Down Time (the beats)</td><td class="where">EnemyController</td><td class="num">0.5 / 0.6 / 1 s</td></tr>
+    <tr><td>Confused Time (standing puzzled where they came to look)</td><td class="where">EnemyController</td><td class="num">1 s</td></tr>
     <tr><td>Speak Interval (calling out Ruby while they see her)</td><td class="where">EnemyController</td><td class="num">2 s</td></tr>
     <tr><td>Guess Distance (how far along the floor the ways out are looked for)</td><td class="where">EnemyController</td><td class="num">8 m</td></tr>
     <tr><td>Spot Spacing (between firing spots, and between hunters covering the ways out)</td><td class="where">EnemyController</td><td class="num">2 m</td></tr>
+    <tr><td>Flee Speed (Ruby opening the gap this fast: they run her down instead of taking a firing spot)</td><td class="where">EnemyController</td><td class="num">4 m/s</td></tr>
     <tr><td>Attack Near Radius / Time (a thud near a recent report of Ruby is an attack)</td><td class="where">EnemyController</td><td class="num">20 m / 15 s</td></tr>
-    <tr><td>Sent To Look Threshold (from this job on, every job is a Search for an attack)</td><td class="where">EnemyController</td><td class="num">3</td></tr>
-    <tr><td>Search Duration (searching alone) / Search Travel Limit</td><td class="where">EnemyController</td><td class="num">15 s / 30 s</td></tr>
+    <tr><td>Search Travel Limit (the longest walk to where they search)</td><td class="where">EnemyController</td><td class="num">30 s</td></tr>
     <tr><td>Search Reach (how close they get to a spot)</td><td class="where">EnemyController</td><td class="num">1.5 m</td></tr>
-    <tr><td>Follow Distance (behind a Check's checker)</td><td class="where">EnemyController</td><td class="num">5 m</td></tr>
     <tr><td>Look Time (checking a problem)</td><td class="where">EnemyController</td><td class="num">2 s</td></tr>
     <tr><td>Look Sweep Angle / Period (their body turns side to side)</td><td class="where">EnemyController</td><td class="num">70° / 2 s</td></tr>
     <tr><td>Distraction Time / Gap (how long a lesser disturbance has their eye, and how close two count as one)</td><td class="where">EnemyController</td><td class="num">1.5 s / 1.5 s</td></tr>
     <tr><td>Distraction Threshold / Memory (distractions inside the memory before they're provoked)</td><td class="where">EnemyController</td><td class="num">3 / 15 s</td></tr>
     <tr><td>Post Tolerance (how near their post counts as at it)</td><td class="where">EnemyController (fixed)</td><td class="num">1 m</td></tr>
     <tr><td>Rearm Radius</td><td class="where">EnemyController</td><td class="num">12.5 m</td></tr>
-    <tr><td>Reaction Time Min / Max (their own pause before acting on the fight's hold changing)</td><td class="where">EnemyController</td><td class="num">0.2 / 0.8 s</td></tr>
-    <tr><td>Cover Move Factor (share of Patrol Speed between covers)</td><td class="where">EnemyController</td><td class="num">0.6</td></tr>
-    <tr><td>Peek Step (sideways from tall cover to see round it)</td><td class="where">EnemyController</td><td class="num">1 m</td></tr>
-    <tr><td>Discipline (1 never looks away from a hidden Ruby; drawn at random per officer for now)</td><td class="where">EnemyController</td><td class="num">0.5 (random 0–1)</td></tr>
-    <tr><td>Cover Patience (a lone Watcher with no sign of Ruby this long moves for a new look)</td><td class="where">EnemyController</td><td class="num">8 s</td></tr>
-    <tr><td>Pin Time / Peek Delay (the double peek: held from cover before the charge / the Coverer's step out after it)</td><td class="where">EnemyController</td><td class="num">2 / 0.5 s</td></tr>
+    <tr><td>Reaction Time Min / Max (their own pause before taking up the fight's hold, and before starting to search something they sensed; leaving a hold is at once)</td><td class="where">EnemyController</td><td class="num">0.2 / 0.8 s</td></tr>
+    <tr><td>Cover Move Factor (share of Patrol Speed while they close in on where Ruby went down, and when the lead walks in to check it)</td><td class="where">EnemyController</td><td class="num">0.6</td></tr>
     <tr><td>Node Pause Time / Long Pause Time (they move about during a long pause)</td><td class="where">EnemyController</td><td class="num">2.5 s / 10 s</td></tr>
     <tr><td>Route Retry Time</td><td class="where">EnemyController (fixed)</td><td class="num">3 s</td></tr>
     <tr><td>Wander Span (a lone stop this far across is wandered)</td><td class="where">PatrolRoute (fixed)</td><td class="num">4 m</td></tr>
@@ -260,10 +263,11 @@ a { color: var(--accent); }
     <tr><td>Grab Pop Up / Grab Pop Out (the gun hops out of their hand)</td><td class="where">EnemyController (fixed)</td><td class="num">3 / 2 m/s</td></tr>
     <tr><td>Get Up Time (standing still after a fall)</td><td class="where">EnemyController</td><td class="num">1 s</td></tr>
     <tr><td>Twist Limit / Turn Speed (their legs follow their aim)</td><td class="where">officer model · CharacterAnimator</td><td class="num">70° / 360°/s</td></tr>
-    <tr><td>Carry Point (gun held low, not aiming)</td><td class="where">officer model · CharacterAnimator</td><td class="num">0.2, 1, 0.35 m</td></tr>
+    <tr><td>At Ease (calm: gun down at their side): hand / barrel below level</td><td class="where">Pistol Poses asset</td><td class="num">0.3, 0.8, 0.08 m / 75°</td></tr>
+    <tr><td>Ready (searching, running, reloading: gun low in front): hand / barrel below level</td><td class="where">Pistol Poses asset</td><td class="num">0.2, 1, 0.35 m / 35°</td></tr>
     <tr><td>Settle Speed / Settle Time (getting up)</td><td class="where">officer · SkeletonRagdollBody</td><td class="num">0.4 m/s / 0.75 s</td></tr>
     <tr class="group"><td colspan="3">What officers hear and know</td></tr>
-    <tr><td>Intel Interval (how stale the squad's shared picture is; also how often jobs fill and merge)</td><td class="where">Intel</td><td class="num">0.7 s</td></tr>
+    <tr><td>Intel Interval (how stale the squad's shared picture is)</td><td class="where">Intel</td><td class="num">0.7 s</td></tr>
     <tr><td>Speech Range (along the floor, not through walls)</td><td class="where">Intel</td><td class="num">9 m</td></tr>
     <tr><td>Notice Speed / Alarm Speed (a moving body is worth a glance / cause for alarm)</td><td class="where">StimulusRules asset</td><td class="num">7 / 25 m/s</td></tr>
     <tr><td>Origin Lifetime (a thrown body leads back to its thrower)</td><td class="where">StimulusRules asset</td><td class="num">5 s</td></tr>
@@ -273,16 +277,13 @@ a { color: var(--accent); }
     <tr><td>Priorities (1 to 5): body, gunshot / fast object / impact, loose gun / moving object / whip landing</td><td class="where">BehaviourMap asset</td><td class="num">5 / 4 / 3 / 2 / 1</td></tr>
     <tr class="group"><td colspan="3">The crate fight</td></tr>
     <tr><td>Pocket Reach (how far round where Ruby ducked the fight holds, along the floor)</td><td class="where">Intel</td><td class="num">3 m</td></tr>
-    <tr><td>Run On Angle (heading within this of hidden ground running on: she ran on, not hid)</td><td class="where">Intel</td><td class="num">45°</td></tr>
-    <tr><td>Hold Time (no sign of Ruby this long and the fight gives up the hold)</td><td class="where">Intel</td><td class="num">14 s</td></tr>
-    <tr><td>Pinch Angle (a pair pinches only from sides at least this far apart; sides come in 22.5° steps, so 100° means 112.5°)</td><td class="where">Intel</td><td class="num">100°</td></tr>
-    <tr class="group"><td colspan="3">Group jobs</td></tr>
-    <tr><td>Job Cap (officers on one job)</td><td class="where">Intel</td><td class="num">6</td></tr>
-    <tr><td>Job Match Radius (a disturbance this near a job goes to it)</td><td class="where">Intel</td><td class="num">5 m</td></tr>
-    <tr><td>Gather / React / Call Time (a job's start: the team gathers, the lead reacts, then calls the rest one by one)</td><td class="where">Intel</td><td class="num">0.75 / 0.68 / 0.8 s</td></tr>
-    <tr><td>Search Area Radius (rooms reached within this of the source are searched whole)</td><td class="where">Intel</td><td class="num">15 m</td></tr>
-    <tr><td>Search Start Radius (how near the source the team arrives)</td><td class="where">Intel</td><td class="num">5 m</td></tr>
-    <tr><td>Search Minimum Time</td><td class="where">Intel</td><td class="num">7 s</td></tr>
+    <tr><td>Run On Angle (walls and doorways only: heading within this of hidden ground running on: she ran on, not hid)</td><td class="where">Intel</td><td class="num">45°</td></tr>
+    <tr><td>Hold Time (the longest they wait with no sign of Ruby before one of them goes in to look where she went down; the hold waits on them)</td><td class="where">Intel</td><td class="num">5 s</td></tr>
+    <tr><td>Close In Beat (after the last of them stops closing in, this long and the check goes in)</td><td class="where">Intel</td><td class="num">1 s</td></tr>
+    <tr class="group"><td colspan="3">Room searches</td></tr>
+    <tr><td>Search Area Radius (the stretch of corridor or open floor searched round a spot outside rooms, up to room doorways; a search in a room covers that room whole; either way, any room whose doorway lies this close to the spot is searched whole too)</td><td class="where">Intel</td><td class="num">6.9 m</td></tr>
+    <tr><td>Search Start Radius (how near the source a searcher arrives)</td><td class="where">Intel</td><td class="num">5 m</td></tr>
+    <tr><td>Search Minimum Time (each searcher's own, from when they arrive)</td><td class="where">Intel</td><td class="num">7 s</td></tr>
     <tr class="group"><td colspan="3">Weight table</td></tr>
     <tr><td>Tiny / Small / Medium</td><td class="where">WeightTable asset</td><td class="num">10 / 20 / 30 kg</td></tr>
     <tr><td>Large / Huge</td><td class="where">WeightTable asset</td><td class="num">40 / 50 kg</td></tr>
@@ -298,7 +299,7 @@ a { color: var(--accent); }
 </div>
 
 <h2 id="ruby"><span class="num">4</span>Ruby</h2>
-<p>Ruby weighs <strong>60 kg</strong>, as much as an Immovable object, and has <strong>30 health</strong>. She walks at 15 m/s and always faces the cursor, so she can move one way while aiming another.</p>
+<p>Ruby weighs <strong>60 kg</strong>, as much as an Immovable object, and has <strong>30 health</strong>. She walks at 11 m/s, a little faster than an officer's 10.5 m/s chase, and always faces the cursor, so she can move one way while aiming another.</p>
 <ul>
   <li><strong>Movement and shooting are always on.</strong> Ruby can walk and fire while grabbing, pulling, spinning or charging a throw.</li>
   <li><strong>Nothing she does moves her.</strong> The chain never pulls or drags her. When a held object can't follow her, the chain stops her walk instead.</li>
@@ -314,7 +315,7 @@ a { color: var(--accent); }
   <li><strong>Any humanoid model works.</strong> Import it with a Humanoid rig and Optimize Game Objects off, run Unity's Ragdoll Wizard on the model prefab, and give each bone an Impact Damage. <code>SkeletonRagdollBody</code>, on Ruby's root beside her capsule, finds the rest itself; there's nothing to wire.</li>
   <li><strong>Her limbs take hits.</strong> While she's down, each limb is hurt by impacts like any body, at its own weight and once per contact, so a crate striking two limbs hits her twice. Her own limbs striking each other as she falls don't count.</li>
   <li><strong>The wizard strips colliders.</strong> Unity's Ragdoll Wizard deletes every collider, Rigidbody and joint under the bones it sets up, so a gun held in a hand loses its collider and later falls through the floor. After running it, restore the gun's collider.</li>
-  <li><strong>Officers fall limp</strong> when thrown, knocked down or killed, the same way. On the chain, though, an officer is tied upright in one piece (see <a href="#ragdoll">Grabbed</a>).</li>
+  <li><strong>Officers fall limp</strong> when thrown, knocked down or killed, the same way. On the chain, an officer hangs limp too, arms pinned at their sides (see <a href="#ragdoll">Grabbed</a>).</li>
 </ul>
 
 <h3 id="ruby-turning">How Ruby turns</h3>
@@ -345,16 +346,17 @@ a { color: var(--accent); }
 <table>
   <thead><tr><th>Weight class</th><th class="num">Weight</th><th class="num">Drag fraction</th><th class="num">Dragged at</th><th class="num">Reeled in at</th><th class="num">Full throw</th><th>Spins?</th></tr></thead>
   <tbody>
-    <tr><td>Tiny</td><td class="num">10 kg</td><td class="num">0.83</td><td class="num">12.5 m/s</td><td class="num">8.5 m/s</td><td class="num">103 m/s</td><td>Yes</td></tr>
-    <tr><td>Small</td><td class="num">20 kg</td><td class="num">0.67</td><td class="num">10 m/s</td><td class="num">8.5 m/s</td><td class="num">90 m/s</td><td>Yes</td></tr>
-    <tr><td>Medium</td><td class="num">30 kg</td><td class="num">0.50</td><td class="num">7.5 m/s</td><td class="num">8.5 m/s</td><td class="num">80 m/s</td><td>Yes</td></tr>
-    <tr><td>Large</td><td class="num">40 kg</td><td class="num">0.33</td><td class="num">5 m/s</td><td class="num">8.5 m/s</td><td class="num">72 m/s</td><td>Yes</td></tr>
-    <tr><td>Huge, police officer</td><td class="num">50 kg</td><td class="num">0.17</td><td class="num">2.5 m/s</td><td class="num">8.2 m/s</td><td class="num">65 m/s</td><td>Yes</td></tr>
+    <tr><td>Tiny</td><td class="num">10 kg</td><td class="num">0.83</td><td class="num">9.2 m/s</td><td class="num">8.5 m/s</td><td class="num">103 m/s</td><td>Yes</td></tr>
+    <tr><td>Small</td><td class="num">20 kg</td><td class="num">0.67</td><td class="num">7.3 m/s</td><td class="num">8.5 m/s</td><td class="num">90 m/s</td><td>Yes</td></tr>
+    <tr><td>Medium</td><td class="num">30 kg</td><td class="num">0.50</td><td class="num">5.5 m/s</td><td class="num">8.5 m/s</td><td class="num">80 m/s</td><td>Yes</td></tr>
+    <tr><td>Large</td><td class="num">40 kg</td><td class="num">0.33</td><td class="num">3.7 m/s</td><td class="num">8.5 m/s</td><td class="num">72 m/s</td><td>Yes</td></tr>
+    <tr><td>Huge, police officer</td><td class="num">50 kg</td><td class="num">0.17</td><td class="num">1.8 m/s</td><td class="num">8.2 m/s</td><td class="num">65 m/s</td><td>Yes</td></tr>
     <tr><td>Immovable, walls</td><td class="num">60 kg</td><td class="num">0</td><td class="num">Stops Ruby</td><td class="num">Can't pull</td><td class="num">Can't throw</td><td>No</td></tr>
   </tbody>
 </table>
 </div>
-<p class="meta">"Dragged at" assumes Ruby walks at her full 15 m/s. "Reeled in at" is capped by the 8.5 m/s Pull Impulse. "Full throw" is a fully charged throw; the weakest throw is 30% of it.</p>
+<p class="meta">"Dragged at" assumes Ruby walks at her full 11 m/s. "Reeled in at" is capped by the 8.5 m/s Pull Impulse. "Full throw" is a fully charged throw; the weakest throw is 30% of it.</p>
+<p><strong>Crates are coloured by weight</strong>, so the player can read how hard one will hit before grabbing it: a rainbow from purple for Tiny, then cyan (Small), green (Medium), yellow (Large) and orange (Huge), to charcoal for Immovable. Each class has its own crate material; a crate moved to another class takes that class's material with it.</p>
 <p>To change how heavy something feels, give it a different weight class, or retune the class in the <strong>WeightTable</strong> asset. Don't edit Rigidbody masses directly: the <code>Weight</code> component overwrites them at start.</p>
 
 <h2 id="abilities"><span class="num">5</span>Ruby's abilities</h2>
@@ -366,8 +368,9 @@ a { color: var(--accent); }
 <ul>
   <li><strong>Right click</strong> launches the whip at the node marked by the white aim orb.</li>
   <li>The orb marks the free node <strong>nearest the cursor</strong>, within 3 m of it (Snap Radius) and within 7 m of Ruby. Clicking far from every node grabs nothing.</li>
-  <li><strong>The whip can't grab through walls.</strong> Only walls and Immovable objects block it. Crates and enemies don't, though the chain catches on them once attached.</li>
-  <li>The chain wraps around corners. Ruby's limit is measured along the wrapped chain.</li>
+  <li><strong>The whip can't grab through what the chain can't pass.</strong> Walls, fixed things, big crates and cabinets block it. People, small things (under 25 kg) and anything about waist-high on Ruby, such as a counter, don't.</li>
+  <li><strong>The chain behaves like a real chain.</strong> It goes through people and small things, lies over counters and desks, and wraps around everything else by the shortest way. A wrap rides a pushed crate, and comes off once the chain no longer bends round that corner. It never latches onto a wall it is already lying across: it passes through until it comes clear. Ruby's limit is measured along the wrapped chain.</li>
+  <li><strong>A held officer comes over a counter.</strong> Pulled against something the chain lies over, they are lifted over it and land on Ruby's side. A crate or a cabinet stops them.</li>
 </ul>
 
 <h4>Walking on the chain</h4>
@@ -387,7 +390,7 @@ a { color: var(--accent); }
 <p>The first term is the slack left in the chain. When the object can't follow, the chain stays stretched past its limit, that term goes negative and cancels the second, and Ruby stops within a few centimetres. Walking sideways around the node is never limited.</p>
 
 <h4>Pulling</h4>
-<p><strong>Space</strong> or <strong>Q</strong> pulls. A tap tugs the object in once; holding reels it in. Pull does nothing on walls, Immovable objects or anything as heavy as Ruby, so it never drags her toward the node.</p>
+<p><strong>Space</strong> or <strong>Q</strong> pulls. A tap tugs the object in once; holding reels it in; a double tap swings it round. Pull does nothing on walls, Immovable objects or anything as heavy as Ruby, so it never drags her toward the node.</p>
 <div class="eq-name">Reel-in speed</div>
 <div class="eq">
 <math display="block">
@@ -435,14 +438,18 @@ a { color: var(--accent); }
 </div>
 <p>The throw replaces whatever speed the object had, so the same cursor position always sends it the same way, wherever it is in a swing.</p>
 
+<h4>Swinging</h4>
+<p>A double tap of Pull swings the object round Ruby at the distance it's at, toward the cursor's side. How far it goes is how long the second press is held: a quick tap moves it about half a metre, and letting go stops it there. Each further quick tap is another swing. This is the way to put things where they're wanted. Held past Swing Time, the swing winds up into a full spin.</p>
+<p>The second press counts within Pull Window of the first. Nothing moves until then: a single tap tugs when the window ends, so a double tap never tugs first. The one exception is a chain caught on a corner, where a double tap hauls the object toward the corner before it can swing. A swing that meets a wall rests against it.</p>
+
 <h4>Spinning</h4>
-<p>Holding Pull reels the object all the way in to the minimum length (1 m, or more for a big object so it clears Ruby). If it weighs <strong>60 kg or less</strong>, it then spins around her. Ruby is the pivot: she keeps walking freely and carries the spin with her, and the spinning object passes through her.</p>
+<p>Holding Pull reels the object all the way in to the minimum length (1 m, or more for a big object so it clears Ruby). Kept held there for Spin Delay, an object of <strong>60 kg or less</strong> then spins around her. Ruby is the pivot: she keeps walking freely and carries the spin with her, and the spinning object passes through her.</p>
 <div class="eq-name">Spin rev-up, every physics step</div>
 <div class="eq">
 <math display="block"><mrow><mtext>New Spin</mtext><mo>=</mo> <mtext>Current Spin</mtext><mspace width="0.22em"/><mo lspace="0" rspace="0">+</mo><mspace width="0.22em"/><mo>(</mo><mtext>Spin Speed</mtext><mspace width="0.22em"/><mo lspace="0" rspace="0">−</mo><mspace width="0.22em"/><mtext>Current Spin</mtext><mo>)</mo><mspace width="0.22em"/><mo lspace="0" rspace="0">×</mo><mspace width="0.22em"/><mtext>Rev Share</mtext></mrow></math>
 <math display="block"><mrow><mtext>Rev Share</mtext><mo>=</mo> <mn>1</mn><mspace width="0.22em"/><mo lspace="0" rspace="0">−</mo><mspace width="0.22em"/><msup><mi>e</mi><mrow><mo>−</mo><mn>3</mn><mspace width="0.22em"/><mo lspace="0" rspace="0">×</mo><mspace width="0.22em"/><mtext>Physics Step</mtext><mspace width="0.22em"/><mo lspace="0" rspace="0">÷</mo><mspace width="0.22em"/><mtext>Spin Up Time</mtext></mrow></msup></mrow></math>
 </div>
-<p>The spin closes about 3% of the gap to Spin Speed every step and reaches 95% of 32 m/s after one second, like an arm winding up. At full speed on a 1 m chain, the object goes round about <strong>5.1 times a second</strong>. Spin speed doesn't depend on weight, and the spin ignores where Ruby aims.</p>
+<p>The spin closes about 2% of the gap to Spin Speed every step and reaches 95% of 32 m/s after a second and a half, like an arm winding up. At full speed on a 1 m chain, the object goes round about <strong>5.1 times a second</strong>. Spin speed doesn't depend on weight. A spin starts the short way round toward the cursor, then ignores where Ruby aims.</p>
 <div class="eq-name">Holding the spin on its circle</div>
 <div class="eq">
 <math display="block">
@@ -530,7 +537,7 @@ a { color: var(--accent); }
 </table>
 </div>
 <p>The smallest damaging hit is about <strong>10.2</strong>: the lightest object (10 kg) at exactly Knockdown Speed.</p>
-<p class="note"><strong>Tuning rule:</strong> keep Knockdown Speed above Ruby's walk plus an officer's chase, or characters running into each other head-on can knock each other down. With the officer's Chase Speed now 13 m/s, that sum is 15 + 13 = 28 m/s, above the current Knockdown Speed of 25: either raise Knockdown Speed to at least 28 or bring Chase Speed back to 10. Spin Speed must stay above Knockdown Speed for swings to hurt.</p>
+<p class="note"><strong>Tuning rule:</strong> keep Knockdown Speed above Ruby's walk plus an officer's chase, or characters running into each other head-on can knock each other down. With Ruby at 11 m/s and the officer's Chase Speed at 10.5 m/s, that sum is 21.5 m/s, under the current Knockdown Speed of 26. Spin Speed must stay above Knockdown Speed for swings to hurt.</p>
 <p>A tethered object switches to continuous collision detection, because a thrown crate can move almost a metre per physics step and would otherwise pass straight through an enemy.</p>
 
 <h2 id="pathing"><span class="num">7</span>Path Grid, colliders and navigation</h2>
@@ -715,7 +722,7 @@ a { color: var(--accent); }
   <li><strong><code>SpeedToFit</code> slows them just enough</strong> that the arc passes through the point. Within 30 degrees of straight ahead nothing is slowed, and they never drop below a tenth of their speed, so a point right behind them can't freeze them.</li>
   <li><strong>Only for points they must reach.</strong> That means a goal on a clear line, a route corner, or a field's last step into the goal cell (the <code>mustReach</code> flag). Any other field step rolls ahead of them every step and can't be orbited, so slowing there would only slow a chase on ordinary bends.</li>
   <li><strong>Turn Speed is tunable.</strong> Lower it for wider arcs. The legs' own turn on the model (<code>CharacterAnimator</code>) is a separate setting.</li>
-  <li><strong>They speed up and slow down.</strong> An officer takes Speed Up Time (0.25 s) to reach full Chase Speed from standing and Slow Down Time (0.2 s) to stop from it; a walk gets going quicker, since the rate is the same at every speed. Heading for a spot they brake into it and stop on it. Stopping anywhere else (to fire, for a beat) they slide to a halt, and turning back on themselves they start again from standing. A grab or getting up stops them dead.</li>
+  <li><strong>They speed up and slow down.</strong> An officer takes Speed Up Time (0.25 s) to reach full Chase Speed from standing and Slow Down Time (0.2 s) to stop from it; a walk gets going quicker, since the rate is the same at every speed. Heading for a spot they brake into it and stop on it. Stopping anywhere else (to fire, for a beat) they slide to a halt, and turning back on themselves they start again from standing. A grab or getting up stops them dead. Breaking out of a hold on seeing her again they speed up more gently, over Break Into Run Time (0.6 s), so going from the slow close-in to a chase reads as breaking into a run, not a snap.</li>
 </ul>
 
 <h4>When are they stuck?</h4>
@@ -778,14 +785,14 @@ a { color: var(--accent); }
 <table>
   <thead><tr><th>Moment</th><th>Their body</th><th>For now</th></tr></thead>
   <tbody>
-    <tr><td>Patrolling, searching, holding a post</td><td>Gun at rest: a crouched raid walk, pistol held low</td><td>An ordinary walk, gun held low in front of them</td></tr>
+    <tr><td>Patrolling, searching, holding a post</td><td>Gun at rest: a crouched raid walk, pistol held low</td><td>An ordinary walk, gun down at their side; held low in front of them while searching</td></tr>
     <tr><td>Firing at Ruby (in sight and in range)</td><td>Upright, aiming, walking or backpedalling as they move</td><td>A walk; their arm points the gun at Ruby</td></tr>
     <tr><td>Closing in out of range, or out of sight</td><td>Running with the gun pointed down</td><td>A run, gun held low</td></tr>
     <tr><td>Drawing on first sight of Ruby</td><td>A draw, legs still moving under it</td><td>Holding their stance and turning to her</td></tr>
     <tr><td>Noticing something before checking it</td><td>A start and a look</td><td>Standing still, turning to it</td></tr>
     <tr><td>Losing Ruby</td><td>Gun held on where she was last seen</td><td>Standing still, aiming at that spot</td></tr>
     <tr><td>Standing down at a search's end</td><td>An all-clear gesture</td><td>Standing still</td></tr>
-    <tr><td>Grabbed, alive or dead</td><td>Tied upright: pinned arms, wriggling (still, if dead)</td><td>Standing idle</td></tr>
+    <tr><td>Grabbed, alive or dead</td><td>Limp, hauled up off the floor, arms at their sides, legs sliding</td><td>Same</td></tr>
     <tr><td>Thrown, let go, knocked down, or dead</td><td>Limp, tumbling</td><td>Same</td></tr>
     <tr><td>Getting up after a fall</td><td>A get-up</td><td>Standing still for 1 s</td></tr>
     <tr><td>Unarmed</td><td>An ordinary walk and run</td><td>Same</td></tr>
@@ -799,27 +806,26 @@ a { color: var(--accent); }
 </ul>
 
 <h4 id="beats">Beats: rolling into a state</h4>
-<p>Officers never snap from one state to the next. Four moments are <strong>beats</strong>: a short, tuned pause with its own animation slot, which the clip is stretched to fill. With no clip in a slot, the officer holds their stance and turns.</p>
+<p>Officers never snap from one state to the next. Three moments are <strong>beats</strong>: a short, tuned pause with its own animation slot, which the clip is stretched to fill. With no clip in a slot, the officer holds their stance and turns.</p>
 <div class="table-wrap">
 <table>
   <thead><tr><th>Beat</th><th>When</th><th>Length</th><th>Feet</th></tr></thead>
   <tbody>
     <tr><td>Draw</td><td>First sight of Ruby from a calm state. This is her window: they can't fire until it ends.</td><td>0.5 s</td><td>Coast to a stop</td></tr>
     <tr><td>Notice</td><td>An idle or patrolling officer about to check something</td><td>0.6 s</td><td>Planted</td></tr>
-    <tr><td>Lose</td><td>Losing Ruby, before searching: they keep the gun on her last known spot</td><td>0.5 s</td><td>Planted</td></tr>
     <tr><td>Stand down</td><td>The end of a search with nothing found</td><td>1 s</td><td>Planted</td></tr>
   </tbody>
 </table>
 </div>
-<p>Only Ruby and things done to them cut a beat short: seeing her, being hit, grabbed, knocked down or killed. Seeing her again during the Lose beat sends them straight back to the fight with no second draw, and getting up after a fall never draws.</p>
+<p>Only Ruby and things done to them cut a beat short: seeing her, being hit, grabbed, knocked down or killed. Getting up after a fall never draws. Losing her starts no beat: they go straight into the search.</p>
 
 <p><strong>How they walk.</strong> An officer's route keeps half a metre off walls and corners and runs down the middle of a doorway, so they never scrape a jamb. Where the way bends they turn in an arc, starting before the corner, instead of stopping to pivot, and they turn on the spot before setting off. They keep 2 m of personal space from other officers. They slow only to reach a point they must reach, never mid-route.</p>
 <p><strong>Props on the floor.</strong> Patrolling and searching officers walk round props. Hunting or rearming officers shove light props (under 20 kg) out of the way and go round heavier ones, giving up a shove when going round is cheaper or the prop jams. They fit through any gap about 0.75 m wide or wider, and they don't drag crates by rubbing against them.</p>
 
 <h3>Pistol</h3>
 <ul>
-  <li><strong>One shot kills Ruby.</strong> A bullet does 30 damage against her 30 health, and knocks her body away from the shooter (see <a href="#ruby">Ruby</a>). Bullets are visible and fly at 40 m/s, under three times her walking speed, so a sidestep can still dodge one from mid-range. Officers take no push from bullets, so a held shield doesn't budge.</li>
-  <li><strong>Fires on the move.</strong> An armed officer fires every 0.6 s whenever Ruby is in sight within 15 m and on her feet, after the Draw beat on first sight, running or standing. Plant Time is 0, so nothing stops them to shoot. Above 0 it becomes the tell to step out of the line: a shot due on the move stops them, gun up on her, they slide to a halt, stand for Plant Time, then fire and move on. Once she's down, officers lower their guns.</li>
+  <li><strong>One shot kills Ruby.</strong> A bullet does 30 damage against her 30 health, and knocks her body away from the shooter (see <a href="#ruby">Ruby</a>). Bullets are visible and fly at 24 m/s, about twice her 11 m/s: fast, but from a firing spot's 8 m she has about a third of a second to see a shot coming and step out of it. Officers take no push from bullets, so a held shield doesn't budge.</li>
+  <li><strong>Fires on the move.</strong> An armed officer fires every 0.6 s whenever Ruby is in sight within 15 m and on her feet, after the Draw beat on first sight, running or standing. Plant Time is 0, so nothing stops them to shoot, but each shot slows them to 70% (Shot Slow Factor) for 0.25 s (Shot Slow Time), steadying the gun: Ruby gains ground every time they fire, so an officer who keeps shooting loses touch in a long chase and one who holds fire keeps up. Above 0 it becomes the tell to step out of the line: a shot due on the move stops them, gun up on her, they slide to a halt, stand for Plant Time, then fire and move on. Once she's down, officers lower their guns.</li>
   <li><strong>Keeps its distance.</strong> With Ruby in sight, an armed officer walks to a firing spot of their own and holds there. With no spot, they close in only to 5 m and hold between 5 and 6 m. If she comes closer they back away, still facing her, stopping to fire. Cornered, they hold their ground. Ruby walks faster than they back off, so she can still run a gunman down.</li>
   <li><strong>What stops a bullet:</strong> walls, crates and props, Ruby, and anything Ruby holds on the chain. A held officer or corpse is a shield. Free officers and resting corpses let bullets through, so there's no friendly fire.</li>
   <li><strong>Drops.</strong> An officer drops their pistol when knocked down and when killed; the gun keeps the officer's momentum and skids, so a knockdown sends it flying. When the chain grabs them, it pops out of their hand with a small hop instead. It never starts inside or passes through a wall.</li>
@@ -830,16 +836,17 @@ a { color: var(--accent); }
 <h4>Sight</h4>
 <ul>
   <li>Officers see in a straight line from eye height. Walls, crates and tables block their sight; other characters don't.</li>
-  <li><strong>Everything is seen through the cone.</strong> An officer's view is an 80° cone in front of them out to 15 m. Ruby, corpses, loose guns and moving bodies are all noticed only inside it.</li>
+  <li><strong>Everything is seen through the cone.</strong> An officer's view is a 135° cone in front of them out to 20 m. Ruby, corpses, loose guns and moving bodies are all noticed only inside it, but for the two circles below.</li>
   <li><strong>A close circle, for Ruby only.</strong> Within 2.5 m all round they notice Ruby even behind them, so she can't stand at their back unnoticed.</li>
-  <li><strong>In a fight they keep their eyes on her.</strong> Once hunting her, an officer who has her in sight keeps track of her all round, even turning away to walk to a firing spot, out to their view range (15 m). Lose her (a wall between, too far, or out of their view for a quarter of a second) and they have to spot her in front of them again.</li>
+  <li><strong>A motion ring, for things flying past.</strong> Within 10 m all round they notice a body moving at Notice Speed or faster even behind them, if nothing blocks the line, so a crate or enemy thrown right at their back isn't missed.</li>
+  <li><strong>In a fight they keep their eyes on her.</strong> Once hunting her, an officer who has her in sight keeps track of her all round, even turning away to walk to a firing spot, out to their view range (20 m). Lose her (a wall between, too far, or out of their view for a quarter of a second) and they have to spot her in front of them again.</li>
   <li>Windows are <span class="planned">Planned</span>.</li>
 </ul>
 
 <h4>Hearing</h4>
 <ul>
-  <li><strong>Sounds travel along the floor.</strong> A gunshot carries 20 m, the whip landing 5 m, and an impact 10 m, growing with how hard the hit was up to 20 m. It's measured along the walkable floor, so it doesn't carry through a wall, or to another floor.</li>
-  <li><strong>A thrown body leads back to Ruby.</strong> Anything she holds on the chain remembers where she stood, for 5 seconds after she lets go, and passes that on to whatever it hits. An officer who sees it fly, or hears it hit, goes to where it was thrown from, not where it landed.</li>
+  <li><strong>Sounds travel along the floor.</strong> A gunshot carries 20 m, the whip landing 5 m, and an impact 10 m, growing with how hard the hit was up to 20 m. It's measured along the walkable floor, so it doesn't carry through a wall, or to another floor. A sound on top of a crate or a cabinet, or a hit against one, carries from the floor all round it, and the way down off it counts toward how far it goes.</li>
+  <li><strong>A thrown body leads back to Ruby.</strong> Anything she holds on the chain remembers where she stood, for 5 seconds after she lets go, and passes that on to whatever it hits. An officer who sees any part of its flight goes to where it was thrown from, not where it landed, and coming across that body later doesn't call them back. One who only hears it hit checks where it landed: a sound doesn't show which way it came from.</li>
   <li><strong>Ruby's own sounds teach them where she is.</strong> A gunshot or the whip tells everyone who hears it where she stood.</li>
 </ul>
 
@@ -862,68 +869,59 @@ a { color: var(--accent); }
 <ul>
   <li><strong>A thud can be an attack.</strong> A problem is searched for as an attack instead when the officer knows Ruby is about, or when the newest news of her is under 15 seconds old and within 20 m of it.</li>
   <li><strong>Moving bodies.</strong> Only a body on the chain or tumbling counts, never an officer standing or walking. Each one is reacted to once every 5 seconds.</li>
-  <li><strong>Bodies and guns the squad knows about.</strong> One the squad has never reported goes on its books and is checked. One it already knows about only gets a <strong>glance</strong>: the officer faces it and looks for a moment from where they stand, and is wary from then on.</li>
-  <li><strong>What sends someone straight to a fight:</strong> seeing Ruby, seeing her drag or throw an officer, seeing a squadmate on a job go down, and being told she's here by someone who sees her.</li>
+  <li><strong>Bodies and guns they find themselves.</strong> A body or loose gun an officer hasn't seen before sends them to search round it, whoever else has already found it. One they have seen before gets nothing more. A gun on a rack where the room's behaviour map ignores loose guns (an armory) isn't a find.</li>
+  <li><strong>What sends someone straight to a fight:</strong> seeing Ruby, seeing her drag or throw an officer, and being told she's here by someone who sees her.</li>
 </ul>
 
 <h4>What they know</h4>
 <ul>
   <li><strong>What they know beats what's true.</strong> Each officer remembers the newest thing they know of Ruby: what they saw, heard or were told, or the squad's shared picture, whichever is newer. Out of sight, nobody ever knows her real position.</li>
-  <li><strong>The squad's shared picture</strong> updates every 0.7 s (Intel Interval), so it lags a little behind what anyone saw. It also holds the bodies and loose guns the squad has reported.</li>
-  <li><strong>They call out what they see.</strong> While they see Ruby, an officer shouts her position at once and then every 2 s. Officers within 9 m along the floor learn it immediately, and so does everyone in the speaker's room when it's a small room. A shout doesn't carry through a wall. <strong>Everyone who hears joins the fight.</strong></li>
+  <li><strong>The squad's shared picture</strong> updates every 0.7 s (Intel Interval), so it lags a little behind what anyone saw. Searches don't read it: an officer searches on what they know themselves.</li>
+  <li><strong>They call out what they see.</strong> While they see Ruby, an officer shouts her position at once and then every 2 s. Officers within 9 m along the floor learn it immediately, as far as a sound would carry. A shout doesn't carry through a wall. <strong>Everyone who hears joins the fight.</strong></li>
   <li><strong>They call out the vanish.</strong> When Ruby slips out of sight, the officer says once where she vanished and which way she was heading.</li>
-  <li><strong>They never forget her face.</strong> Once an officer has seen Ruby, or been told she's about by someone who has, they know she's in the building, for good. From then on they patrol aggressively.</li>
+  <li><strong>They never forget her face.</strong> Once an officer has seen Ruby, they know she's in the building, for good. From then on they patrol aggressively, and every thud is an attack to them.</li>
 </ul>
 
 <h3 id="working-together">Working together</h3>
-<h4>Group jobs: checking things as a team</h4>
-<p>One disturbance becomes one <strong>job</strong>, and up to 6 officers work it together. A sound or sight within 5 m (Job Match Radius) of a job's places goes to that job instead of starting another, and two jobs about the same place merge. Free officers nearby are called in to fill an open job.</p>
+<h4>Searching by place</h4>
+<p>Only an officer who saw or heard something goes to look, each on their own. Nobody is sent, called in or followed, so the officers who didn't notice stay where they are, and Ruby can work round a search.</p>
 <ul>
-  <li><strong>A Check</strong> is for a problem. The lead reacts first (0.68 s), then calls the others in one at a time (0.8 s apart). One officer, the checker, goes to the spot and looks; the rest follow 5 m behind. Then they stand down together.</li>
-  <li><strong>A Search</strong> is for an attack. The team walks to the source first, stopping within 5 m of it, then spreads out to clear the area. The area is every room the floor reaches within 15 m of the source, searched whole out to its walls, plus open ground in no room.</li>
-  <li><strong>Clearing by sight.</strong> The area is split into points about a metre apart, and a point is cleared when anyone sees it. Each member walks to the nearest unseen point nobody else has claimed, nearest on foot rather than in a straight line, sweeping their view as they go at a slow creep, and moves on as soon as it's seen. The search ends once every point is seen and at least 7 s (Search Minimum Time) have passed. A point nobody can reach is dropped with a warning.</li>
-  <li><strong>A search grows.</strong> Something new near the area adds the rooms round it to the search. A gunshot inside it throws away what was seen, so they look again.</li>
-  <li><strong>Telling.</strong> A member who has seen Ruby tells the rest of the job she's about. Being told isn't seeing: only an officer who has seen her can tell others.</li>
-  <li><strong>Distractions on a search.</strong> An ordinary disturbance sends one member to check it. A serious one (a gunshot, an unreported body, an officer seen flying) brings the whole job there, keeping its search.</li>
-  <li><strong>The third look is an attack.</strong> From the third job an officer is put on, every job they join is a Search for an attack.</li>
-  <li><strong>A job mate going down</strong> in their sight sends the others after Ruby.</li>
+  <li><strong>Two sizes.</strong> A problem (a thud, a crate landing, the whip) gets a <strong>short look</strong>: they walk to the spot, stand puzzled for 1 s (Confused Time), look round for 2 s and stand down. Anything that makes a search (a body, a loose gun, an officer seen flying, something fast) and any attack gets a <strong>room search</strong>.</li>
+  <li><strong>What a room search covers.</strong> A spot in a room searches that room whole, out to its walls. A spot in a corridor or open floor searches the ground within 6.9 m of it (Search Area Radius). Either way the search stops at room doorways, except that a side room whose doorway is within Search Area Radius of the spot is searched whole too: an officer who loses Ruby by the cell doors checks the nearby cells, but one who hears a shot in a long corridor doesn't go through every office along it.</li>
+  <li><strong>Going to look.</strong> They walk to the spot, stopping within 5 m of it (Search Start Radius), and stand puzzled for a second, so the player can see they came to look. One who can't get there stands puzzled where they stopped, then searches from there.</li>
+  <li><strong>Clearing by sight.</strong> The area is split into points about a metre apart, and a point is cleared when anyone searching it sees it. Each searcher walks to the nearest unseen point nobody else has claimed, nearest on foot rather than in a straight line, sweeping their view as they go at a slow creep, and moves on as soon as it's seen. They finish the room they are clearing before they leave it. A point nobody can reach is dropped with a warning.</li>
+  <li><strong>Sharing by place.</strong> Officers searching the same room share what has been seen, so two who heard one shot clear one office between them. Nothing else is shared: nobody leads and nobody waits for anyone.</li>
+  <li><strong>Each stands down on their own,</strong> once nothing is left unseen and at least 7 s (Search Minimum Time) have passed since they themselves arrived. A late arrival still gets their own look. An officer who comes after the last one left searches the room afresh.</li>
+  <li><strong>Something new mid-search.</strong> A serious thing (a gunshot, an officer seen killed, anything seen flying from a throw, a body new to them) moves their search there. A gunshot inside the room they are searching makes them look again instead. Anything worth more than their search moves them too; anything else only turns them for a moment.</li>
 </ul>
 
 <h4>Fights</h4>
 <ul>
   <li><strong>One fight per floor.</strong> Everyone hunting Ruby on a floor is in one fight, all equal. <strong>Contact is shared:</strong> while anyone in the fight sees her, nobody gives up.</li>
-  <li><strong>Firing spots.</strong> Each armed officer with Ruby in sight claims a firing spot of their own round her, at least 2 m from anyone else's, favouring a different angle from their mates'. A fight spreads into a loose crossfire instead of closing along one line.</li>
+  <li><strong>Firing spots.</strong> Each armed officer with Ruby in sight claims a firing spot of their own round her, at least 2 m from anyone else's, favouring a different angle from their mates'. A fight spreads into a loose crossfire instead of closing along one line. While she runs from them (opening the gap at Flee Speed or faster) they take no spot: they run her down, firing on the move, and take one again once she stops running.</li>
   <li><strong>The glimpse grace.</strong> Sight flickers at a crate's edge, so Ruby counts as gone only after a quarter second without it. Meanwhile they hold their spot and keep the gun on where she was, without firing.</li>
-  <li><strong>Covering the ways out.</strong> Out of sight, the fight finds the ways out of where Ruby vanished: doorways, corridor ends, directions across an open room, out to 8 m of floor. The way she was heading goes to the nearest officer, every other opening gets an officer before any gets a second, and no route takes more than two. Everyone else spreads round the area at least 2 m apart. On arrival they face outward, down their route. A route holder keeps their route when a new call-out moves the plan a little.</li>
-  <li><strong>Converging on her.</strong> When the fight knows where Ruby is right now but nobody hunting can see her (they hear her gunshot or whip, see her grab someone, or a mate has her in sight), the same routes become ways in. Each officer pauses for their own reaction time, then runs at full chase to their way in and straight on to her, so they come at her from two or three sides at once. Nobody waits for the others. If she's gone when they get there, they look round and the hunt carries on as usual.</li>
-  <li><strong>Losing her.</strong> When nobody in the fight has seen Ruby for 5 s (Lose Sight Time), the fight is lost. The clock waits while an officer walks to where they hunt her, so each gives up in their own time, about 5 s after getting there, not all at once. Each holds the Lose beat, then starts or joins a Search job where they lost her, grown toward where she was heading. Officers past the job's cap patrol aggressively instead.</li>
-  <li><strong>Provoked.</strong> An officer on a search who is disturbed 3 times within 15 s (two within 1.5 s count as one) has had enough of Ruby and goes after her, to where the last disturbance came from. They see her only with their own eyes, in their cone, until a hit gives their fighting sight back.</li>
+  <li><strong>Covering the ways out.</strong> Out of sight, the fight finds the ways out of where Ruby vanished: doorways, corridor ends, directions across an open room, out to 8 m of floor. The way she was heading goes to the nearest officer, and its spot is the first ground along her heading that nobody in the fight can see, where she would have dropped out of view: right behind the crate she ducked behind, not the wall beyond it. Only when everything ahead is in sight do they take the far end of her heading. Then every other opening gets an officer before any gets a second, and no route takes more than two. Everyone else spreads round the area at least 2 m apart. On arrival they face outward, down their route. A route holder keeps their route when a new call-out moves the plan a little.</li>
+  <li><strong>Converging on her.</strong> When the fight knows where Ruby is right now but nobody hunting can see her (they hear her gunshot or whip, see her grab someone, or a mate has her in sight), the same routes become ways in. Each officer sets off at once, at full chase, to their way in and straight on to her, so they come at her from two or three sides at once. Nobody waits for the others. If she's gone when they get there, they look round and the hunt carries on as usual.</li>
+  <li><strong>Losing her.</strong> An officer who reaches their place in the hunt (their way out, their guess, or her spot) with nobody in the fight seeing Ruby has lost her, there and then: no standing about. Each arrives in their own time, so the fight doesn't give up all at once. Where they stand still for another reason (a mate still had her when they got there, they can't get to their place), the fight is lost once nobody has seen her for 2.5 s (Lose Sight Time). Each at once searches round where they guess she went, and starts right there when they are inside that area, carrying on the way they were going (down their way out, or on past her spot) rather than walking back.</li>
+  <li><strong>Provoked.</strong> An officer on a search who is disturbed 3 times within 15 s (two within 1.5 s count as one, and one throw counts once however often it thuds or they see it; a body lying still doesn't count) has had enough of Ruby and goes after her, to where the last disturbance came from. They see her only with their own eyes, in their cone, until a hit gives their fighting sight back.</li>
 </ul>
 
 <h4 id="crate-fight">The crate fight: when Ruby ducks behind cover</h4>
-<p>Ducking behind a crate in front of an officer used to read exactly like running round a corner. Now the fight <strong>holds the place she went down</strong>: of the ground within 3 m (Pocket Reach) of where she vanished, the part nobody can see is her hiding place, the <strong>pocket</strong>. They know the place, never where she really is behind it.</p>
+<p>Ducking behind a crate in front of an officer used to read exactly like running round a corner. Now the fight <strong>holds the place she went down</strong>: of the ground within 3 m (Pocket Reach) of where she vanished, the part nobody can see is her hiding place, the <strong>pocket</strong>. They know the place, never where she really is behind it. What they do about it is deliberately plain: they walk in on it slowly, and one of them goes to look.</p>
 <ul>
-  <li><strong>When they hold.</strong> Once the glimpse grace is over and her vanish has been called out, the fight holds the pocket if an officer who knows of it stands within View Range. If she was running with hidden ground ahead of her, she ran on rather than hid, and they cover the ways out as before. Each officer takes up the hold after a pause of their own (0.2 to 0.8 s), so a fight doesn't stop and start in step.</li>
-  <li><strong>Cover.</strong> Holders walk slowly (Cover Move Factor) to cover round the pocket, gun on it the whole way: a spot shielded from where she would shoot that still sees into the pocket. They see over low cover; from tall cover they step out 1 m (Peek Step) to watch and back behind it to reload. With no cover they hold at a firing spot and look for cover every second.</li>
+  <li><strong>When they hold.</strong> Once the glimpse grace is over and her vanish has been called out, the fight holds the pocket if an officer who knows of it stands within View Range. Behind an object (a crate, a pillar, a counter) she always hid, and they always hold. Round a wall or through a doorway, if she was running with hidden ground ahead of her, she ran on rather than hid, and they cover the ways out as before. Each officer takes up the hold after a pause of their own (0.2 to 0.8 s), slowing from a run to a walk towards the spot over it, so a fight doesn't stop and start in step.</li>
+  <li><strong>Closing in.</strong> Holders walk slowly towards where she went down (Cover Move Factor, 0.6 of Patrol Speed), gun up on it and facing it, so she sees them coming. They never fire at the pocket: nobody shoots at a place where they can't see her. They stop at their gun's Min Distance from it, or earlier where a mate has already stopped just ahead (so three in a corridor string out instead of crowding one doorway), or where the way in is blocked. An officer already inside Min Distance stays where they are.</li>
+  <li><strong>The check.</strong> Once all of them have closed in and stopped, a second later (Close In Beat), or after 5 s (Hold Time) with no sign of her if closing in takes longer, with ground in the pocket still hidden, the holder with the shortest walk becomes the <strong>lead</strong> and walks, slowly and gun up, to where she went down (or the nearest ground to it, if it is inside a crate), while the rest keep their guns on where she went down. The hold waits on the lead, however long that takes. If the lead is hit, grabbed or can't get there, the next nearest takes over at once. If the lead stands there and finds nothing, or the others' eyes see the whole pocket empty first, they all search. If nobody is left who can look, they search too, and the game warns that nobody looked.</li>
   <li><strong>Pistols reload.</strong> Six rounds, then 2 s with the gun down: a reload is Ruby's window.</li>
-  <li><strong>Watching isn't perfect.</strong> Each officer looks away from the pocket now and then, more often and for longer the lower their Discipline. A sloppy officer's look away is when Ruby can slip out. Her shot, her whip or a thud she causes snaps their eyes back.</li>
-  <li><strong>The hold ends</strong> when they see her in the open, when they hear her gunshot or whip more than 3 m from where she hid (they go after the sound; a thump of something she threw doesn't count, since it lands where it falls), when one of them finds her (sees her where none of the watchers could see a moment before: the Charger round the corner, say), when they see the whole pocket empty (they search, each after their pause), or after 14 s (Hold Time) with no sign of her, when they cover the ways out. Seen stepping out onto ground they were already watching, she has only popped out: they keep their places and shoot at her.</li>
-  <li><strong>Holding her down.</strong> An officer whose role says so, standing at their cover (or, with none, at their firing spot, if the pocket is in range), fires at the pocket's edge nearest them at the gun's rate until empty, then reloads. The shots hit the cover: it reads as suppressing fire.</li>
-</ul>
-<p><strong>Roles by headcount.</strong> The fight counts who can take part (armed, knowing the pocket, and holding it, in range of it or already at cover; an officer holding it from out of range with nowhere to stand still counts, so a pair forms and someone goes to look) and hands out roles, again whenever that count changes. A loss that may not last (an officer rearming) waits a second first, and arrivals change roles at most once a second.</p>
-<ul>
-  <li><strong>One: the Watcher.</strong> Takes cover in the far half of their range, holds her down, reloads, never charges. After 8 s (Cover Patience) with no sign of her, they move cover to cover, slowly, to a spot that sees what nobody has seen, still from range.</li>
-  <li><strong>Two: the pinch.</strong> If each can reach a spot that sees into the pocket from sides at least 100° apart (Pinch Angle), without walking inside their 5 m Min Distance of it, they pinch: each works round toward their side in hops, cover to cover, and whoever is standing still holds her down. Each keeps to their own side: with no cover on the way round, they take a firing spot there instead of cover on the other side. Nobody stops a hop short: settled anywhere short of their side, they move on, and with no cover further round they leave the cover they have for a firing spot, since the pinch needs the angle more than the cover. Between them they see her, a crossfire in the open, or see the pocket empty and search.</li>
-  <li><strong>Two: otherwise, the double peek.</strong> Both take cover, and the <strong>Coverer</strong> holds her down. After both have held for 2 s (Pin Time), the <strong>Charger</strong> (the shorter walk) rushes at Chase Speed to the pocket's nearest corner on their own side, stops there and aims round it. The Coverer stops firing as the Charger moves, then, 0.5 s after the Charger arrives (Peek Delay), steps out to peek from their own angle, so turning on the Charger shows her to the Coverer.</li>
-  <li><strong>Three: the pair plus a Holder.</strong> Two play the pinch or the double peek; the one with the longest walk holds from cover, firing steadily, and takes no part in it. From four on, the extras hold too, each from a side of the pocket nobody watches.</li>
-  <li><strong>When the count drops.</strong> A pair's survivor becomes the Watcher and backs off to far cover, even mid-charge. Otherwise a charge under way keeps its Charger and Coverer when someone arrives.</li>
+  <li><strong>Her noise.</strong> Her gunshot or whip turns the holders to it for half a second, then back to watching. If it comes from near where she hid (within 3 m, or the same room), she is still there: the lead goes in at once without waiting out Hold Time. If it comes from elsewhere, she has left: the hold ends and they go after the sound. A thump of something she threw doesn't count, since it lands where it falls. Noise never restarts Hold Time, or she could shoot from behind a crate for ever.</li>
+  <li><strong>The hold ends</strong> the moment anyone sees her, however near the crate: the fight is back to the open fight, with firing spots. If she ducks out of sight again, they hold again, from closer in. It also ends when they see the whole pocket empty or the lead finds it empty (they search), or when she is heard elsewhere.</li>
 </ul>
 
 <h3 id="rooms">Rooms</h3>
 <ul>
   <li>A <strong>room</strong> is placed in the scene: one or more rectangles with a name, edited with handles like patrol areas. Rooms can sit inside bigger rooms, and the smallest room holding a point is the one that counts. Overlaps that make that ambiguous are warned about when the scene loads.</li>
   <li><strong>Each room can have its own behaviour map</strong>, so the same thing is ignored in one room and searched for in another. A point in no room uses the level's default map.</li>
-  <li><strong>Searches go by room:</strong> a room the search reaches is searched whole. A shout fills the speaker's room, when it's a small one.</li>
+  <li><strong>Searches go by room:</strong> a room the search reaches is searched whole.</li>
   <li><strong>The firing range.</strong> An officer posted at a range spot practises with real shots every 1.2 to 2.5 s, and the range's map stops those shots alarming anyone.</li>
 </ul>
 
@@ -964,16 +962,16 @@ a { color: var(--accent); }
 <ul>
   <li>Entered on seeing Ruby, on taking damage, on being told by a squadmate who sees her, or on getting up after being knocked down. From a calm state it starts with the Draw beat.</li>
   <li>In sight, they hunt Ruby at 13 m/s. Armed, they walk to a firing spot, stopping to fire (see <strong>Pistol</strong> and <a href="#working-together">Fights</a>).</li>
-  <li>Out of sight, they cover a way out of where she vanished, or spread round the area, and look outward, at Hunt Speed: 0.6 of their chase, so the full rush is for when they see her. When they know where she is right now (a shot or whip heard, a mate who sees her), they converge on her at full chase instead. An officer provoked into going after her still runs at full chase. They know her path, never her position.</li>
-  <li>When nobody in the fight has seen her for 5 s, they hold the Lose beat and start searching. Knowing nothing at all of her ends the hunt at once.</li>
+  <li>Out of sight, they cover a way out of where she vanished, or spread round the area, and look outward, at Hunt Speed: 0.85 of their chase, as someone runs to where they last saw you, with the full rush kept for when they see her. When they know where she is right now (a shot or whip heard, a mate who sees her), they converge on her at full chase instead. An officer provoked into going after her still runs at full chase. They know her path, never her position.</li>
+  <li>When nobody in the fight has seen her for 5 s, they start searching at once. Knowing nothing at all of her ends the hunt at once.</li>
 </ul>
 
 <h4>Searching</h4>
 <ul>
-  <li>Searches at 3 m/s, after a Notice beat when they were idle or patrolling. Most searches are group jobs (see <a href="#working-together">Working together</a>).</li>
-  <li><strong>A problem</strong> gets a quick look: 2 s of looking round, then the Stand Down beat, then back to their post or route.</li>
-  <li><strong>An attack</strong> gets a Search job that clears the area room by room. An officer searching alone (a glance, or a scene with no Intel object) looks round for 15 s.</li>
-  <li>A spot they can't reach within 30 s is searched from where they stand.</li>
+  <li>Searches at 3 m/s, after a Notice beat when they were idle or patrolling. Each officer searches on their own (see <a href="#working-together">Working together</a>).</li>
+  <li><strong>A problem</strong> gets a short look: they stand puzzled for 1 s, look round for 2 s, then the Stand Down beat, then back to their post or route.</li>
+  <li><strong>An attack</strong> gets a room search that clears the room, or the stretch of corridor, by sight.</li>
+  <li>A spot they can't reach within 30 s is searched from where they stop.</li>
   <li><strong>A search gives way only to something worth more.</strong> A higher-priority disturbance sends them there instead. A lesser one distracts them: they turn toward it for 1.5 s, then carry on, and it counts toward being provoked (see <a href="#working-together">Fights</a>).</li>
 </ul>
 
@@ -986,7 +984,7 @@ a { color: var(--accent); }
 
 <h4>Grabbed</h4>
 <ul>
-  <li>Held by Ruby's chain, tied upright in one piece, even if they were already down or dead. Their pistol pops out of their hand, and they can't move on their own: they're dragged, reeled, spun and thrown like any object. While held they stop bullets, so Ruby can use them as a shield.</li>
+  <li>Held by Ruby's chain, hanging limp with their arms pinned at their sides, even if they were already down or dead: a body grabbed off the floor is hauled up, not snapped upright. Their pistol pops out of their hand, and they can't move on their own: they're dragged, reeled, spun and thrown like any object. While held they stop bullets, so Ruby can use them as a shield.</li>
   <li>Thrown, they go limp and hit whatever they fly into.</li>
   <li>Dropped with a quick right-click tap, they fall limp where they are. If Ruby was spinning them, they fly out limp along her aim instead.</li>
   <li>Officers who see a squadmate grabbed search round them, and go for Ruby when she drags one.</li>
@@ -1003,6 +1001,7 @@ a { color: var(--accent); }
   <li>An officer killed while held on the chain stays held.</li>
   <li>Corpses can still be grabbed, swung and thrown, and hit like any other body. They take no further damage.</li>
   <li>A corpse at rest has no collision: Ruby and officers walk over it. It can still be grabbed.</li>
+  <li>Officers find a corpse where it comes to rest. While it is still flying or tumbling, it is a thrown body, not yet a body found.</li>
 </ul>
 
 <h3>Planned behaviour <span class="planned">Planned</span></h3>
@@ -1011,7 +1010,7 @@ a { color: var(--accent); }
   <li><strong>Patrolling together.</strong> Leaders with groups of two or three, followers breaking off to search a room and rejoining.</li>
   <li><strong>Activity spots and alarms</strong>, once there are models for them: officers at desks, at a TV, cleaning guns, and alarms they switch off and grow suspicious of.</li>
   <li><strong>Breakables:</strong> light fixtures and props that can be ripped down or broken.</li>
-  <li><strong>Reading Ruby</strong> (how her grabbing or hiding changes their aggression) is still to come. Cover and tactics by headcount are built round her hiding place (see <a href="#crate-fight">the crate fight</a>), the first part of Enemy States 0.3.</li>
+  <li><strong>Reading Ruby</strong> (how her grabbing or hiding changes their aggression) is still to come. The simple hold is built round her hiding place (see <a href="#crate-fight">the crate fight</a>), the first part of Enemy States 0.3; the cover tactics once built there were dropped on 2026-12-15.</li>
   <li><strong>Real animations</strong> for the beats, the look-around and the all-clear gesture.</li>
   <li><strong>Police boss</strong> and <strong>melee officers</strong>, once melee weapons exist.</li>
 </ul>

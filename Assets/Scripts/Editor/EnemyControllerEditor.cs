@@ -13,7 +13,8 @@ using UnityEngine;
 ///   Yellow: the centre is blocked, but part of the area is open; the enemy stops at the
 ///           nearest open spot.
 ///   Red:   nothing in the area is open; the point will be skipped at runtime.
-///   Grey:  no PathGrid under the point.
+///   Grey:  no PathGrid under the point, or none baked yet. Grids bake at Start, so outside Play
+///          every point is grey; the colours show in Play.
 /// </summary>
 [CustomEditor(typeof(EnemyController))]
 public class EnemyControllerEditor : Editor
@@ -219,8 +220,11 @@ public class EnemyControllerEditor : Editor
 
     private PathGrid GridUnder(Vector3 point)
     {
+        // Only a baked grid can answer: an unbaked one throws, and outside Play every grid is unbaked (it bakes at
+        // Start). Asking anyway threw on every repaint, so the handles below the colouring never drew and no route
+        // could be dragged in the editor. Unbaked reads as no grid: the outline goes grey.
         foreach (PathGrid grid in _grids)
-            if (grid.Covers(point)) return grid;
+            if (grid.IsBaked && grid.Covers(point)) return grid;
         return null;
     }
 

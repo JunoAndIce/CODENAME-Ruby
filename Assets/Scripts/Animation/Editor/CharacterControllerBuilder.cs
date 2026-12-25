@@ -168,7 +168,7 @@ public static class CharacterControllerBuilder
     // clip fills the beat's tuned length. An empty slot is left out, like every other slot.
     private static void AddBeats(AnimatorController controller, CharacterAnimationSet set)
     {
-        AnimBeat[] full = { AnimBeat.Notice, AnimBeat.Lose, AnimBeat.StandDown };
+        AnimBeat[] full = { AnimBeat.Notice, AnimBeat.Lose, AnimBeat.StandDown, AnimBeat.Confused };
         // An IK pass, so the aimed arm and the look survive the override (CharacterAnimator.OnAnimatorIK).
         AddBeatLayer(controller, set, CharacterAnimator.BeatLayer, null, full, true);
 

@@ -7,7 +7,7 @@ public enum SightLoss
     Blocked,         // no clear line (SightBlocker names what's in the way)
     TooFar,          // past View Range
     OutOfView,       // out of their cone and close circle, and not tracked within the glimpse grace
-    OutOfHoldCone,   // holding a pocket, she is out of their cone (looking away, or behind them)
+    OutOfHoldCone,   // holding a pocket, she is out of their cone (turned to a noise, or behind them)
     ProvokedUnseen,  // provoked and still blind to her until they lay eyes on her
 }
 
@@ -33,6 +33,38 @@ public class EnemyVision
     private float _lastFightSight = float.NegativeInfinity;   // when they last had her by FightSees: tracking carries on from it
     private SightLoss _fightLoss;
 
+    /// <summary>
+    /// When they last lost sight of her in a fight, and where their eye was then (AggroState notes it as it logs the loss).
+    /// The hunt plan judges what they watched as she went from here, not from where they have run to since.
+    /// </summary>
+    public float LostSightAt { get; private set; } = float.NegativeInfinity;
+    public Vector3 LostSightEye { get; private set; }
+    // Their body's flat facing then, for the cone (SawFromLostSight). Zero when they had none.
+    public Vector3 LostSightForward { get; private set; }
+
+    public void NoteLostSight()
+    {
+        LostSightAt = Time.time;
+        LostSightEye = _enemy.EyePosition;
+        LostSightForward = TryFlatForward(_enemy.transform, out Vector3 forward) ? forward : Vector3.zero;
+    }
+
+    /// <summary>
+    /// Whether a point was in their view from where they lost her: the close circle all round, or the cone as they faced
+    /// then, out to View Range, as InView judges Ruby. Without the cone the hunt counted ground behind them as watched,
+    /// and cut 60 to 97% of where she could have gone, leaving a "dead end" behind a crate (play-test 2026-12-14).
+    /// The line of sight is the caller's (HasClearSightFrom), since it costs a raycast.
+    /// </summary>
+    public bool SawFromLostSight(Vector3 point)
+    {
+        Vector3 offset = point - LostSightEye;
+        offset.y = 0f;
+        float distance = offset.magnitude;
+        if (distance <= _enemy.CloseRadius) return true;
+        if (distance > _enemy.ViewRange || LostSightForward == Vector3.zero) return false;
+        return Vector3.Angle(LostSightForward, offset) <= _enemy.ViewAngle * 0.5f;
+    }
+
     public EnemyVision(EnemyController enemy)
     {
         _enemy = enemy;
@@ -52,8 +84,9 @@ public class EnemyVision
     /// <summary>
     /// Whether a point is in the cone in front of them (View Angle, centred on their facing) out to View
     /// Range. Every visual notice of a thing asks this: corpses, loose guns, moving bodies, an enemy on the
-    /// chain, seen killed or seen thrown (spec 2026-11-19-sight-through-the-cone). The all-round Motion Radius
-    /// and a separate corpse range gave them eyes in the back of their head. With no horizontal facing
+    /// chain, seen killed or seen thrown (spec 2026-11-19-sight-through-the-cone). A 20 m all-round motion
+    /// sweep and a separate corpse range gave them eyes in the back of their head; the one thing seen all round
+    /// besides Ruby is a fast body inside the small Motion Radius (InMotionRing). With no horizontal facing
     /// there's no cone. Their root never pitches in play (its rotation is frozen and only turned about Y),
     /// so that only covers an enemy placed pitched in the scene.
     /// </summary>
@@ -67,6 +100,13 @@ public class EnemyVision
         if (!TryFlatForward(_enemy.transform, out Vector3 forward)) return false;
         return Vector3.Angle(forward, offset) <= _enemy.ViewAngle * 0.5f;
     }
+
+    /// <summary>
+    /// Whether a point is inside Motion Radius, all round: a body moving there at Notice Speed or faster is
+    /// noticed whichever way they face (EnemySenses.Consider). Only the shape, measured flat; the line is
+    /// still checked.
+    /// </summary>
+    public bool InMotionRing(Vector3 point) => FlatDistance(point) <= _enemy.MotionRadius;
 
     private float FlatDistance(Vector3 point)
     {
@@ -106,7 +146,7 @@ public class EnemyVision
     /// <summary>
     /// Why CanTrackPlayer is false, for the "lost sight" line, checked in its order: provoked and unseen, then FightSees' own
     /// reason (blocked, too far, out of view), then a holder's cone. None while they have her. All three gates are asked here:
-    /// FightSees' reason alone went stale when a later gate failed, and the line named an old blocker for a holder looking away.
+    /// FightSees' reason alone went stale when a later gate failed, and the line named an old blocker for a holder turned from her.
     /// </summary>
     public SightLoss FightLoss
     {
@@ -146,14 +186,13 @@ public class EnemyVision
     }
 
     /// <summary>
-    /// Holding the place she hid, their eyes are where they face and not all round: one looking away (EnemyCover.LookingAway,
-    /// the user: "some should [take their eyes off her]") really isn't looking, and a clear line to her behind them is no
-    /// sight. With the all-round sight Aggro gives, discipline would have been a gap in a watch that has none. True when
-    /// they hold no pocket (the search that follows one found empty included), so the hunt keeps the sight it always had.
+    /// Holding the place she hid, their eyes are where they face and not all round: one turned to a noise or walking in
+    /// isn't looking behind them, and a clear line to her there is no sight. True when they hold no pocket (the search
+    /// that follows one found empty included), so the hunt keeps the sight it always had.
     /// </summary>
     private bool FacingHerWhileHolding()
     {
-        if (_enemy.Cover == null || !_enemy.Cover.HoldsPocket) return true;
+        if (_enemy.Hold == null || !_enemy.Hold.HoldsPocket) return true;
         return _enemy.Player != null && InCone(_enemy.Player.transform.position);
     }
 
@@ -203,6 +242,9 @@ public class EnemyVision
     /// </summary>
     public bool HasClearSightFrom(Vector3 eye, Vector3 point, Transform target) => FindSightBlocker(eye, point, target) == null;
 
+    /// <summary>What stops a line from the eye to the point, or null when it is clear: for logs that name the wall or crate.</summary>
+    public Collider BlockerOf(Vector3 eye, Vector3 point) => FindSightBlocker(eye, point, null);
+
     private Collider FindSightBlocker(Vector3 eye, Vector3 point, Transform target)
     {
         Vector3 toPoint = point - eye;
@@ -211,12 +253,38 @@ public class EnemyVision
 
         int count = Physics.RaycastNonAlloc(eye, toPoint / distance, SightHits, distance, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
-        {
-            Collider hit = SightHits[i].collider;
-            if (IsCharacter(hit) || (target != null && hit.transform.IsChildOf(target))) continue;
-            return hit;
-        }
+            if (BlocksSight(SightHits[i].collider, target)) return SightHits[i].collider;
         return null;
+    }
+
+    /// <summary>
+    /// What Ruby went out of sight behind: of everything solid between their eyes and her, the one nearest her. Null when
+    /// the line is clear. SightBlocker takes the first hit it finds, which is enough to know the line is blocked but not
+    /// what she is behind when two things are in the way. Asked on the frame she is lost, once.
+    /// </summary>
+    public Collider WhatHidPlayer()
+    {
+        PlayerController player = _enemy.Player;
+        if (player == null) return null;
+        Vector3 toPlayer = player.transform.position - _enemy.EyePosition;
+        float distance = toPlayer.magnitude;
+        if (distance < 0.01f) return null;
+
+        int count = Physics.RaycastNonAlloc(_enemy.EyePosition, toPlayer / distance, SightHits, distance, ~0, QueryTriggerInteraction.Ignore);
+        int nearest = -1;
+        for (int i = 0; i < count; i++)
+        {
+            if (!BlocksSight(SightHits[i].collider, player.transform)) continue;
+            if (nearest < 0 || SightHits[i].distance > SightHits[nearest].distance) nearest = i;
+        }
+        return nearest < 0 ? null : SightHits[nearest].collider;
+    }
+
+    private bool BlocksSight(Collider hit, Transform target)
+    {
+        if (IsCharacter(hit) || (target != null && hit.transform.IsChildOf(target))) return false;
+        // Windows: solid to bodies and bullets, but they look through them.
+        return !hit.TryGetComponent(out SeeThrough _);
     }
 
     // Characters see past each other, ragdoll bones included: each bone is a body of its own.

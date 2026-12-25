@@ -18,7 +18,9 @@ Ruby ragdolls on her own rig, and officers' bullets knock her back, built to
 `docs/plans/2026-10-12-ruby-ragdoll.md`. Officers wear Kevin Iglesias's `HumanM_Model`
 (`officer.prefab`, the old `Enemy.prefab` renamed, same GUID), and both they and Ruby are animated
 through `Ruby.Animation`, built to `2026-10-20-enemy-animations.md`. Officers ragdoll limp on
-their skeletons too, and are tied upright on the chain, built to `2026-10-23-enemy-ragdolls.md`.
+their skeletons too, built to `2026-10-23-enemy-ragdolls.md`. On the chain they were tied upright
+until 2026-12-18, when they were hung limp from their capsule instead, arms at their sides (a spike
+play-tested and kept; the design is in `impact-and-ragdolls.md`).
 Melee and Ruby's revolver are still to come.
 
 Enemy States 0.2 (`2026-10-28-enemy-states-0.2.md`) is built piece by piece: pieces 1 (the view
@@ -130,3 +132,27 @@ using cover) in this form, round her hiding place. Two of step 6's settled point
 of 2026-11-25: "a three never rushes" (three play the pair's tactic, charge included), and "one or two rush when a
 flanker is downed or grabbed in a bigger fight" (a pair's survivor backs off and plays it alone). Built, and play-tested by
 the user on 2026-11-27 along with the fixes, converge, fighting sight and the speed ramp that followed it.
+
+**2026-12-15: the simple hold** (`docs/superpowers/specs/2026-12-15-simple-hold-design.md`, `docs/superpowers/plans/2026-12-15-simple-hold.md`,
+play-test list `docs/plans/2026-12-15-simple-hold-playtest.md`). The crate fight's cover tactics were replaced: cover spots,
+roles by headcount, the pinch and the double peek, suppressing fire and Discipline. They rarely played out, broke down in tight
+halls and corridors, and made the code unreadable. The user also dropped the GTA and Hitman style tactical vision as not fitting the game.
+What stays is the pocket (`HidingPocket`, held or too far, hid or ran on, found empty). What an enemy does while they hold it is now
+`EnemyHold`: close in slowly to their gun's Min Distance with spacing, guns up and never firing at the pocket; at Hold Time the nearest
+leads a check; any sighting of her ends the hold. `EnemyCover`, `CoverRoles`, `CoverSpots` and `FlankPlan` are gone. The entries above
+describe what was built then, not what runs now. Awaiting the user's play-test.
+
+**2026-12-15: the toon shader** (`docs/superpowers/specs/2026-12-15-toon-shader-design.md`, `docs/superpowers/plans/2026-12-15-toon-shader.md`), the first of three lighting pieces aimed at a colourful, Zenless Zone Zero look. `Ruby/Toon` (bands, a tinted shade, stepped room lights, rim, emission) replaces URP Lit on every opaque material through the converter, which also extracts Ruby's model materials and repoints her unpacked prefab. `ToonOutlineFeature` draws ink lines on both renderers. See [rendering.md](rendering.md). Next: (2) room palettes and emissive dressing, (3) accent lights and colour grading. Awaiting the user's play-test.
+
+**2026-12-16: searches without jobs** (`docs/superpowers/specs/2026-12-16-searches-without-jobs-design.md`,
+`docs/superpowers/plans/2026-12-16-searches-without-jobs.md`). Group jobs were removed: `JobBoard`, its six partial files
+and `GroupJob`, with their tuning, the squad's shared books of bodies and guns, and being told of Ruby. On a small floor
+a pooled team cleared a search long before the player could play round it. Now only those who saw or heard something
+search, each on their own, as a short look or a room search (one room whole, or a corridor stretch that stops at
+doorways), sharing what has been seen through a live record by place and each ending on their own clock. Searchers who
+walk in stand puzzled on arrival (the Confused beat), and when a hold's pocket is found empty one holder always walks to
+where Ruby went down. This also fixed searches ending at once and never starting again for later bodies and gunshots.
+The paired-group-jobs spec of 2026-12-11 was never built and is superseded. See [enemy-searching.md](enemy-searching.md).
+Still open from its play-test: searchers who arrive on one frame also stand down on one frame. Next, from the same list
+of issues: glass (paths and fire that ignore glass walls, with breakable and bulletproof glass in mind), then
+corridors and crowding on search walks, then the grabbed enemy's bound pose.

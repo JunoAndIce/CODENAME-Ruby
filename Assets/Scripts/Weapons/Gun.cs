@@ -24,6 +24,8 @@ public class Gun : MonoBehaviour
     [SerializeField] private Bullet _bulletPrefab;
     [Tooltip("Where bullets leave: at the barrel's tip.")]
     [SerializeField] private Transform _muzzle;
+    [Tooltip("Where the palm closes on it: a child at the handle, its Z along the barrel and its Y toward the top of the gun. Every hand holds the gun by it.")]
+    [SerializeField] private Transform _grip;
     [SerializeField, Min(0f)] private float _damage = 30f;
     [Tooltip("The push a bullet lands, in kg·m/s, on whatever takes knockback (IKnockback). 240 pushes 60 kg Ruby at 4 m/s.")]
     [SerializeField, Min(0f)] private float _knockback = 240f;
@@ -125,6 +127,8 @@ public class Gun : MonoBehaviour
 
         if (_bulletPrefab == null || _muzzle == null)
             Debug.LogError($"{name}: Gun needs a Bullet Prefab and a Muzzle, or it can't fire.", this);
+        if (_grip == null)
+            Debug.LogError($"{name}: Gun has no Grip, so hands hold it by its pivot, which may be anywhere on it. Add a child at the handle, Z along the barrel, and assign it.", this);
     }
 
     private void Start()
@@ -140,14 +144,34 @@ public class Gun : MonoBehaviour
 
     private void OnDisable() => Loose.Remove(this);
 
-    /// <summary>Into a hand at the holder's grip pose: kinematic, colliders and grab point off.</summary>
-    public void Hold(Transform hand, Vector3 localPosition, Quaternion localRotation, Vector3 localScale)
+    /// <summary>
+    /// Into a palm by the grip, at its true size: kinematic, colliders and grab point off. It stays fixed there; the hand
+    /// does the pointing.
+    /// </summary>
+    public void Hold(Transform palm)
     {
         IsHeld = true;
-        transform.SetParent(hand, false);
-        transform.SetLocalPositionAndRotation(localPosition, localRotation);
-        transform.localScale = localScale;
+        // Loose and at its true size first, so the grip's offset is measured in real metres.
+        transform.SetParent(null, true);
+        transform.localScale = _looseScale;
+        if (_grip != null)
+        {
+            Pose seat = SeatPose(new Pose(transform.position, transform.rotation), new Pose(_grip.position, _grip.rotation), new Pose(palm.position, palm.rotation));
+            transform.SetPositionAndRotation(seat.position, seat.rotation);
+        }
+        else
+        {
+            transform.SetPositionAndRotation(palm.position, palm.rotation);
+        }
+        transform.SetParent(palm, true);
         ApplyMode();
+    }
+
+    /// <summary>Where a gun goes so that its grip lands on a palm, from where the gun and its grip are now.</summary>
+    public static Pose SeatPose(Pose gun, Pose grip, Pose palm)
+    {
+        Quaternion turn = palm.rotation * Quaternion.Inverse(grip.rotation);
+        return new Pose(palm.position + turn * (gun.position - grip.position), turn * gun.rotation);
     }
 
     /// <summary>

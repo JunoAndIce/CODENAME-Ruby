@@ -16,6 +16,21 @@ public interface IAnimatedCharacter
 
     WeaponHold Weapon { get; }
 
+    /// <summary>
+    /// How the weapon in its hand is carried, null for none. A default body, so a character whose gun is part of the
+    /// model and always aimed (Ruby) implements nothing here or in Palm and AtEase.
+    /// </summary>
+    WeaponPoses WeaponPoses => null;
+
+    /// <summary>
+    /// Where a held weapon sits, under the gun hand's bone: its forward is the barrel, its up the top of the gun. The
+    /// wrist is turned so this points where the pose says, and the gun, fixed to it, goes along.
+    /// </summary>
+    Transform Palm => null;
+
+    /// <summary>Calm, so the weapon hangs at ease rather than held ready.</summary>
+    bool AtEase => false;
+
     /// <summary>Where to look and aim, if anywhere.</summary>
     bool TryFindTarget(out Vector3 point);
 

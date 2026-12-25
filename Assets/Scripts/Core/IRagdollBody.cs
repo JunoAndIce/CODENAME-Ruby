@@ -14,8 +14,8 @@ public interface IRagdollBody
     void ApplyHit(Vector3 impulse, Vector3 point);
 
     /// <summary>
-    /// Tied upright on the chain (a corpse on it): stood up in one piece where the body lies, its
-    /// capsule colliding, for the rope to move.
+    /// Hung on the chain, alive or dead: the capsule stands where the body lies, colliding at the body's full weight,
+    /// for the rope to move, and the limp body hangs from it by the chest, arms at its sides. Ragdoll and Recover end it.
     /// </summary>
     void Hold();
 

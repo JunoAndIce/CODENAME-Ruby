@@ -14,7 +14,7 @@ not active.
 | ------ | ------------------------------ | -------------------- | ----------------------------------------------------------------------------- |
 | attach | right click / right bumper     | hooks a node         | — (n/a, already attached)                                                     |
 | throw  | right click / right bumper     | — (attaches instead) | on a host: tap drops it; hold charges, and letting go cancels. On a fixed anchor: lets go |
-| pull   | space / q / left bumper        | — (n/a)              | tap: a yank (one hard bite); double tap (strictly timed) and hold: spins it where it is; hold: a steady reel, and letting go stops the host where it is; keep holding 0.25 s once it's in and it spins. Does nothing on an immovable object |
+| pull   | space / q / left bumper        | — (n/a)              | tap: a yank (one hard bite); double tap: swings it round where it is, as far as you hold, and held on it winds up into the spin; hold: a steady reel, and letting go stops the host where it is; keep holding 0.75 s once it's in and it spins. Does nothing on an immovable object |
 | fire   | left click / e / right trigger | gun fires            | gun fires; while a throw charges, throws at the cursor instead, harder the longer charged |
 
 Move (WASD / left stick) and aim (mouse / right stick / arrows) stay live in
@@ -46,8 +46,16 @@ it never takes the gun either, apart from while a throw charges.
 - j-quote (2026-11-23): "When holding to pull, sometimes spin will start which canbe annoying. We want Tap, Hold Pull, and Hold Spin to all feel nautral within the button, with good windows for each, but not too long that it's clunky." And: "Spin speed should stay fast, Ruby is superhuman."
   Built as Spin Delay (0.25 s): reeled all the way in, the host holds there, and spins only if pull
   keeps holding that long. A tap never spins. Spin speed stays the same for every weight.
+  *(Spin Delay 0.75 s and Spin Up Time 1.5 s since 2026-12-19, the user's own tuning.)*
 - j-quote (2026-11-23): "At any width around the player, double tapping space bar lets them spin at the radius without pulling in." Single tap: yank; double tap: spin; hold: pull; keep holding: spin. Asked whether the first tap still yanks: "double tap has to be pressed with strict timing otherwise yank comes out." The double-tap spin lasts while the second press is held.
-  Built as Double Tap Window (0.18 s from the tap's release); a single tap's yank waits it out.
+  Built as Double Tap Window (0.18 s from the tap's release); a single tap's yank waits it out. *(superseded 2026-12-19)*
+- j-quote (2026-12-19): "double tapping is inconsistent. When the player double taps, a pull needs to always begin. … I want double tap swing to first be responsive. … And 2, it needs to be incremental. Like when you double tap, you can control how much you swing up until like if you keep holding the double tap, then it goes into the full swing and starts spinning it. … if they want to properly move things around their room, double tap and using the controls is the best way."
+  Built as a slow swing that goes as far as the press is held and stops where it's let go, winding up into the spin
+  after Swing Time (0.4 s). The window is 0.25 s, and a tap now yanks at once instead of waiting it out, so a slow double
+  tap drags the thing in a little first. *(the window and the yank superseded 2026-12-23)*
+- j-quote (2026-12-23): "when we double tap, we don't see a pull at all unless we only do one single tap … we see a slight pull and then the spin starts, which is a little bit annoying for players who want to have better control of the item they have grabbed."
+  Built as one Pull Window (0.4 s from the first press), replacing Pull Tap Window and Double Tap Window: nothing moves
+  until it's known what the press meant, so a single yank lands later.
 - j-quote (2026-11-23): "Tap should work as many times until the object is at minimum chain length." Taps stopped after the first: a yanked host coasted inside the rope and later taps only took up slack. A pull now hauls slack in first.
 
 - j-quote (2026-10-03): "Allow the player to shoot while grabbed. Lets add space bar as the pull option and set right click to throw."
@@ -72,8 +80,13 @@ it never takes the gun either, apart from while a throw charges.
   whip-crack emerges from the sim.
 - Corner catching is REAL: linecasts find wrap pivots each landed step, chain
   nodes pin to them, and Tether.Solve reroutes each end-span to its adjacent
-  wrap — walk a tethered rope around a pillar and it holds you; unwrap when
-  line of sight clears. A throw trails the thrown host for a beat (animate out,
+  wrap — walk a tethered rope around a pillar and it holds you. Since
+  2026-12-19 it reads like a real chain: it bends round what it is swept onto by
+  the shortest way, never latches onto a wall it is already across, rides a
+  pushed prop, comes off a corner once it no longer bends round it, passes
+  through people and small things and over a counter, and a held enemy comes
+  over the counter with it. The drawn chain follows the rope and nothing else,
+  and never drapes long. A throw trails the thrown host for a beat (animate out,
   not vanish). **Since 2026-10-08 the throw lands on the click** and the chain
   detaches at once: it sends the host at the cursor from wherever it is, and
   replaces its velocity, so a spinning host still goes where you aimed. The
@@ -83,6 +96,7 @@ it never takes the gun either, apart from while a throw charges.
   trail short. Before, the throw waited for the wavefront to reach the tail,
   and launching waited for the trail. Pull bites still land with their crack.
 - j-quote (2026-10-08): "when we throw with left click, the chain should detach immediately so the player can grab something else instead of waiting for the throw to end."
+- j-quote (2026-12-19): "the chain needs to read like a real chain around everything. Like if it's getting caught on a wall, it needs to read like a real chain. It can't extend super long. It can't latch onto a part of the wall. [...] it should move through enemies and should move through small objects that it gets caught on, but it shouldn't move through big objects like a crate, an immovable wall."
 - j-quote (2026-10-08): "When we throw, the thrown object should always go in the direction of the cursor. This also includes when we hold with space bar. When we right click to release from hold, it should shoot out in the direction we right clicked. This way, the player has more control on where things go."
   Throws and spin releases both fly along Ruby's aim (her line through the
   cursor), not from the host to the cursor point, so the same cursor always
@@ -200,9 +214,11 @@ it never takes the gun either, apart from while a throw charges.
   Snap Radius (3 m) of it and max chain length of Ruby. Clicking further from
   every node hooks nothing, so a stray click never grabs something you weren't
   on. The aim cone around Ruby is retired.
-- The node must be in Ruby's sight. Only static geometry blocks it (walls,
-  immovable objects); crates and enemies don't, and the rope catches on them once
-  hooked. Hits within 0.35 m of the anchor (its mount surface) don't count.
+- The node must be in Ruby's sight. Since 2026-12-19 only what stops the chain
+  blocks it (walls, fixed things, big crates, cabinets); people, small things and
+  anything about waist-high on her (a counter) don't. With crates let through,
+  the whip went through a cabinet and landed already caught on it. Hits within
+  0.35 m of the anchor (its mount surface) don't count.
   Candidates are sorted nearest the cursor and tested in order, so usually one
   raycast runs a frame.
 - The marked node keeps the mark until another is 0.3 m nearer the cursor, so

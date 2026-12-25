@@ -51,6 +51,12 @@ public class HuntPlan
     private static readonly HashSet<Vector2Int> Visited = new();
     private static readonly Stack<Vector2Int> Frontier = new();
     private static readonly List<List<int>> Pieces = new();
+    private static readonly HashSet<Vector2Int> Watched = new();
+    private static readonly List<Vector3> KeptPoints = new();
+    private static readonly List<float> KeptMetres = new();
+    private const float VanishSeedRadius = 1.5f; // ground this close to V is hers whatever sees it: she was just there
+    private const float LostSightWindow = 0.5f;  // a member who lost her this long before the fact's time was watching as she went
+    private static readonly List<EnemyController> Watchers = new();
 
     private readonly List<HuntRoute> _routes = new();
     private readonly List<Vector3> _ground = new();
@@ -93,30 +99,70 @@ public class HuntPlan
     /// Whether this plan was made from that fact. Position as well as time: two facts in one frame (a sighting and a
     /// mate's call-out) can share a time.
     /// </summary>
-    public bool IsFrom(RubyFact fact) => fact.Time == FactTime && PathGrid.FlatDistance(fact.Position, From) <= 0.01f;
+    public bool IsFrom(RubyFact fact) => fact.Time == FactTime && VelocityUtil.FlatDistance(fact.Position, From) <= 0.01f;
 
     /// <summary>
-    /// The point furthest along a heading, less half its sideways stray, among points ahead of from: the guess at
-    /// where she went (EnemyAwareness.TryGetGuess) and the plan's first route. False when nothing lies ahead.
+    /// The guess at where she went (EnemyAwareness.TryGetGuess) and the plan's first route. With a sight test, the
+    /// nearest point along her heading, within the band ahead of her, that nobody sees: where she first dropped out of
+    /// view, right behind the crate she ducked behind. Ground in their sight is where she can't be, and the furthest
+    /// point ahead (the old rule alone) sent hunters past the crate to stand at the wall beyond it. Nothing hidden
+    /// ahead means she got past the flood's reach, so the rule is then the furthest point along her heading, less half
+    /// its sideways stray, and `hidden` is false for the caller to say so. Without a sight test, that rule alone.
+    /// False when nothing lies ahead.
     /// </summary>
-    public static bool TryPickAlongHeading(List<Vector3> points, Vector3 from, Vector3 direction, out Vector3 best)
+    public static bool TryPickAlongHeading(List<Vector3> points, Vector3 from, Vector3 direction, System.Predicate<Vector3> seen, out Vector3 best, out bool hidden)
     {
         best = from;
+        hidden = false;
+        if (seen != null)
+        {
+            // Nearest along first, so the sight rays stop at the first hidden point: the ahead band is the part the
+            // furthest-point score counts as ahead (it scores above zero), not everything in front of her.
+            Ahead.Clear();
+            for (int i = 0; i < points.Count; i++)
+            {
+                Along(points[i], from, direction, out float along, out float lateral);
+                if (along > 0f && along - LateralWeight * lateral > 0f) Ahead.Add(i);
+            }
+            Ahead.Sort((a, b) => AlongOf(points[a], from, direction).CompareTo(AlongOf(points[b], from, direction)));
+            foreach (int i in Ahead)
+            {
+                if (seen(points[i])) continue;
+                best = points[i];
+                hidden = true;
+                return true;
+            }
+        }
+
         bool found = false;
         float bestScore = float.NegativeInfinity;
         for (int i = 0; i < points.Count; i++)
         {
-            Vector3 offset = points[i] - from;
-            offset.y = 0f;
-            float along = Vector3.Dot(offset, direction);
+            Along(points[i], from, direction, out float along, out float lateral);
             if (along <= 0f) continue;
-            float score = along - LateralWeight * (offset - direction * along).magnitude;
+            float score = along - LateralWeight * lateral;
             if (score <= bestScore) continue;
             bestScore = score;
             best = points[i];
             found = true;
         }
         return found;
+    }
+
+    private static readonly List<int> Ahead = new();
+
+    private static void Along(Vector3 point, Vector3 from, Vector3 direction, out float along, out float lateral)
+    {
+        Vector3 offset = point - from;
+        offset.y = 0f;
+        along = Vector3.Dot(offset, direction);
+        lateral = (offset - direction * along).magnitude;
+    }
+
+    private static float AlongOf(Vector3 point, Vector3 from, Vector3 direction)
+    {
+        Along(point, from, direction, out float along, out _);
+        return along;
     }
 
     /// <summary>
@@ -126,12 +172,16 @@ public class HuntPlan
     /// within a route's width are kept first, so a call-out that moves the vanish point a little doesn't swap which
     /// six openings are covered (and send their holders across the room).
     /// </summary>
-    public static bool TryBuild(RubyFact fact, float guessDistance, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, null, false, logContext, out plan);
+    public static bool TryBuild(RubyFact fact, float guessDistance, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, null, false, null, logContext, out plan);
 
-    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, previous, false, logContext, out plan);
+    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, previous, false, null, logContext, out plan);
 
-    /// <summary>As above; converge marks a plan made from news of where she is now (Converge). The flood and the routes are the same.</summary>
-    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, bool converge, Object logContext, out HuntPlan plan)
+    /// <summary>
+    /// As above; converge marks a plan made from news of where she is now (Converge). The flood and the routes are the
+    /// same. `eyes` are those whose sight rules ground out for the heading route (HidingPocket.CollectEyes): with none,
+    /// it is the furthest point along her heading.
+    /// </summary>
+    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, bool converge, IReadOnlyList<EnemyController> eyes, Object logContext, out HuntPlan plan)
     {
         plan = null;
         Vector3 from = fact.Position;
@@ -159,19 +209,29 @@ public class HuntPlan
         heading = heading.magnitude < EnemyAwareness.MinHeadingSpeed ? Vector3.zero : heading.normalized;
 
         plan = new HuntPlan(from, heading, fact.Time) { Converge = converge };
-        plan.FindRoutes(PathGrid.At(from), guessDistance, previous);
+        PathGrid grid = PathGrid.At(from);
+        System.Predicate<Vector3> seen = HidingPocket.SightTest(eyes, from.y);
+        // A converge plan's routes are ways in to where a mate sees her, so ground in sight is exactly where they go.
+        System.Predicate<Vector3> watched = converge ? null : WatchedAsSheWent(eyes, fact.Time, from.y);
+        if (watched != null) KeepUnwatched(grid, from, watched, logContext);
+        else Watched.Clear();
+        plan.FindRoutes(grid, guessDistance, previous, seen, logContext);
         plan.ThinGround();
         plan.Log(guessDistance, logContext);
         return true;
     }
 
-    private void FindRoutes(PathGrid grid, float guessDistance, HuntPlan previous)
+    private void FindRoutes(PathGrid grid, float guessDistance, HuntPlan previous, System.Predicate<Vector3> seen, Object logContext)
     {
         FindRim(grid, guessDistance);
         DeadEnd = RimOrder.Count == 0;
 
-        if (Heading != Vector3.zero && TryPickAlongHeading(ReachedPoints, From, Heading, out Vector3 ahead))
+        if (Heading != Vector3.zero && TryPickAlongHeading(ReachedPoints, From, Heading, seen, out Vector3 ahead, out bool hidden))
+        {
             _routes.Add(new HuntRoute(ahead, OutwardTo(ahead), 0));
+            if (!hidden)
+                DebugLog.Info($"Hunt plan from {From}: {(seen == null ? "nobody's sight to judge by" : "every point ahead of her is in the fight's sight")}, so the heading route is the furthest point along her heading, {ahead}.", logContext);
+        }
 
         // The last plan's ways out that are still open, in their old order: the rim point nearest each old spot,
         // within a route's width of it. The heading route is worked out afresh above.
@@ -185,7 +245,7 @@ public class HuntPlan
                 float best = RouteWidth;
                 foreach (int i in RimOrder)
                 {
-                    float d = PathGrid.FlatDistance(ReachedPoints[i], old.Spot);
+                    float d = VelocityUtil.FlatDistance(ReachedPoints[i], old.Spot);
                     if (d >= best || NearRoute(ReachedPoints[i])) continue;
                     best = d;
                     nearest = i;
@@ -214,7 +274,7 @@ public class HuntPlan
         if (heading != Vector3.zero)
             RimOrder.Sort((a, b) => Vector3.Dot(Flat(ReachedPoints[b] - from).normalized, heading).CompareTo(Vector3.Dot(Flat(ReachedPoints[a] - from).normalized, heading)));
         else
-            RimOrder.Sort((a, b) => PathGrid.FlatDistance(ReachedPoints[b], from).CompareTo(PathGrid.FlatDistance(ReachedPoints[a], from)));
+            RimOrder.Sort((a, b) => VelocityUtil.FlatDistance(ReachedPoints[b], from).CompareTo(VelocityUtil.FlatDistance(ReachedPoints[a], from)));
         foreach (int i in RimOrder)
         {
             if (_routes.Count >= MaxRoutes) break;
@@ -268,12 +328,99 @@ public class HuntPlan
         }
     }
 
+    /// <summary>
+    /// Cuts the reached ground down to what she could get to without crossing ground the fight's eyes see: walked out
+    /// from V cell to cell, stopping at each watched cell (the user's pick, 2026-12-14). Without it the flood ran out of
+    /// a walled-off office, back through the doorway the chasers were watching, and its "ways out" were the hall's exits
+    /// behind them: nobody went into the office, and the one who held its door found nobody and gave up (play-test
+    /// 2026-12-14, Office 5). Watched cells are kept in Watched so the rim doesn't read them as open ground beyond.
+    /// Ground within VanishSeedRadius of V always counts: she was just seen there. Raycasts only along the walk's front,
+    /// so ground behind a watched doorway is never asked.
+    /// </summary>
+    /// <summary>
+    /// Whether a floor point was in sight of a member as she went: from where each member's eye was when they lost her
+    /// (EnemyVision.LostSightEye), and only those who lost her within LostSightWindow of the fact, in their view as they
+    /// faced then (EnemyVision.SawFromLostSight: the close circle, or the cone out to View Range).
+    /// Not where they stand now: the plan is made after the call-out, when the chasers have run up to the corner, and
+    /// from there they saw the ground she had already run through. Judged that way the cut took 46 to 98% of the reached
+    /// ground and left one way out on the vanish point itself, which the nearest hunter reached at once and gave up at
+    /// (play-test 2026-12-14). Null when nobody lost her then: nothing was watched, so nothing is cut.
+    /// </summary>
+    private static System.Predicate<Vector3> WatchedAsSheWent(IReadOnlyList<EnemyController> eyes, float factTime, float height)
+    {
+        Watchers.Clear();
+        if (eyes != null)
+            for (int i = 0; i < eyes.Count; i++)
+                if (eyes[i] != null && eyes[i].Vision.LostSightAt >= factTime - LostSightWindow) Watchers.Add(eyes[i]);
+        if (Watchers.Count == 0) return null;
+        return point =>
+        {
+            point.y = height;
+            for (int i = 0; i < Watchers.Count; i++)
+            {
+                EnemyController member = Watchers[i];
+                Vector3 eye = member.Vision.LostSightEye;
+                if (!member.Vision.SawFromLostSight(point)) continue;
+                if (member.Vision.HasClearSightFrom(eye, point, null)) return true;
+            }
+            return false;
+        };
+    }
+
+    private static void KeepUnwatched(PathGrid grid, Vector3 from, System.Predicate<Vector3> seen, Object logContext)
+    {
+        Watched.Clear();
+        CellIndex.Clear();
+        for (int i = 0; i < ReachedPoints.Count; i++)
+            if (grid.WorldToCell(ReachedPoints[i], out Vector2Int cell)) CellIndex[cell] = i;
+
+        Visited.Clear();
+        Frontier.Clear();
+        foreach (KeyValuePair<Vector2Int, int> pair in CellIndex)
+            if (VelocityUtil.FlatDistance(ReachedPoints[pair.Value], from) <= VanishSeedRadius && Visited.Add(pair.Key))
+                Frontier.Push(pair.Key);
+        if (Frontier.Count == 0) return;
+
+        while (Frontier.Count > 0)
+        {
+            Vector2Int cell = Frontier.Pop();
+            foreach (Vector2Int step in PathGrid.Steps)
+            {
+                Vector2Int next = cell + step;
+                if (Visited.Contains(next) || Watched.Contains(next) || !CellIndex.TryGetValue(next, out int i)) continue;
+                if (seen(ReachedPoints[i]))
+                {
+                    Watched.Add(next);
+                    continue;
+                }
+                Visited.Add(next);
+                Frontier.Push(next);
+            }
+        }
+        if (Watched.Count == 0) return;
+
+        int before = ReachedPoints.Count;
+        KeptPoints.Clear();
+        KeptMetres.Clear();
+        for (int i = 0; i < ReachedPoints.Count; i++)
+        {
+            if (!grid.WorldToCell(ReachedPoints[i], out Vector2Int cell) || !Visited.Contains(cell)) continue;
+            KeptPoints.Add(ReachedPoints[i]);
+            KeptMetres.Add(ReachedMetres[i]);
+        }
+        ReachedPoints.Clear();
+        ReachedPoints.AddRange(KeptPoints);
+        ReachedMetres.Clear();
+        ReachedMetres.AddRange(KeptMetres);
+        DebugLog.Info($"Hunt plan from {from}: {before - ReachedPoints.Count} of {before} reached cell(s) lie past ground the fight sees ({Watched.Count} watched cell(s), by {Watchers.Count} who lost her then, from where they stood): she'd have been seen going that way, so they're no way out.", logContext);
+    }
+
     private static bool OpenBeyond(PathGrid grid, Vector2Int cell)
     {
         foreach (Vector2Int step in PathGrid.Steps)
         {
             Vector2Int next = cell + step;
-            if (!CellIndex.ContainsKey(next) && grid.IsWalkable(next)) return true;
+            if (!CellIndex.ContainsKey(next) && !Watched.Contains(next) && grid.IsWalkable(next, PropRule.Careful)) return true;
         }
         return false;
     }
@@ -300,7 +447,7 @@ public class HuntPlan
         float best = float.MaxValue;
         foreach (int i in piece)
         {
-            float d = PathGrid.FlatDistance(ReachedPoints[i], centre);
+            float d = VelocityUtil.FlatDistance(ReachedPoints[i], centre);
             if (d >= best) continue;
             best = d;
             middle = ReachedPoints[i];
@@ -311,7 +458,7 @@ public class HuntPlan
     private bool NearRoute(Vector3 point)
     {
         foreach (HuntRoute route in _routes)
-            if (PathGrid.FlatDistance(route.Spot, point) < RouteWidth) return true;
+            if (VelocityUtil.FlatDistance(route.Spot, point) < RouteWidth) return true;
         return false;
     }
 
@@ -327,7 +474,7 @@ public class HuntPlan
             bool crowded = false;
             foreach (Vector3 kept in _ground)
             {
-                if (PathGrid.FlatDistance(kept, point) >= GroundSpacing) continue;
+                if (VelocityUtil.FlatDistance(kept, point) >= GroundSpacing) continue;
                 crowded = true;
                 break;
             }

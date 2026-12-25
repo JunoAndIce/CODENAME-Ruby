@@ -8,7 +8,7 @@ using UnityEngine;
 /// thousands of draws on every repaint of the Scene and Game views, four times as many at half the cell
 /// size, and lagged the Editor badly with the grid selected. Editor-only: builds never draw the grid.
 /// </summary>
-public class GridOverlay
+internal sealed class GridOverlay
 {
     private const double RebuildInterval = 0.2;   // seconds between rebuilds while a prop keeps re-marking
     private const float Lift = 0.02f;             // above the floor, so the quad doesn't z-fight it

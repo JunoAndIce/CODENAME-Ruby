@@ -46,6 +46,7 @@ public class CharacterAnimator : MonoBehaviour
         AnimBeat.Notice => "Notice",
         AnimBeat.Lose => "Lose",
         AnimBeat.StandDown => "Stand Down",
+        AnimBeat.Confused => "Confused",
         _ => null,
     };
 
@@ -62,6 +63,8 @@ public class CharacterAnimator : MonoBehaviour
     private const float ArmBlendTime = 0.1f;
     // The time constant the head and chest ease with, in seconds.
     private const float LookBlendTime = 0.1f;
+    // The time constant the gun goes between at ease and ready with, in seconds: slower than aiming, as nobody is in a hurry.
+    private const float CarryBlendTime = 0.2f;
     // How much of the arm's length the aimed hand reaches, keeping the elbow slightly bent.
     private const float ArmReachShare = 0.95f;
     // Nearer than this, the heading holds. Close to the character, a small move of the target is a
@@ -112,9 +115,6 @@ public class CharacterAnimator : MonoBehaviour
     [SerializeField] private AvatarIKGoal _gunHand = AvatarIKGoal.RightHand;
     [Tooltip("How fully the gun arm reaches out toward the target while aiming. 0 leaves it to the animation.")]
     [SerializeField, Range(0f, 1f)] private float _aimArmWeight = 1f;
-    [Tooltip("Where the gun hand rests while armed but not aiming, in the model's own space: right, up from the feet, forward. Keeps the gun out of the leg the unarmed walk would swing it into.")]
-    [SerializeField] private Vector3 _carryPoint = new(0.2f, 1f, 0.35f);
-    [SerializeField, Range(0f, 1f)] private float _carryWeight = 1f;
 
     [Header("Getting up")]
     [Tooltip("The animation set this character's controller was built from. A fallen body is matched to the get-up whose start fits how it lies, from the starts the set's Build Controller baked; without it every get-up is a random clip, with a warning.")]
@@ -151,7 +151,12 @@ public class CharacterAnimator : MonoBehaviour
     private Transform _gunShoulder;
     private float _armReach;
     private float _handWeight;
-    private float _aimBlend;     // 0 holds the gun at the carry point, 1 reaches it along the aim
+    private float _aimBlend;     // 0 carries the gun as its poses say, 1 reaches it along the aim
+    private float _easeBlend;    // 0 carries it ready, 1 at ease
+    private Transform _gunHandBone;
+    private float _wristWeight;  // how fully the wrist is turned to point the barrel
+    private Quaternion _barrel = Quaternion.identity;   // where the barrel should point, in the world
+    private bool _warnedNoPalm;
     private float _armYaw;       // where the aimed arm points: eased as an angle, round the shoulder
 
     // Getting up. The variant matched to the body as it lay, waiting for the GettingUp edge (-1: none), and the fallen
@@ -197,16 +202,25 @@ public class CharacterAnimator : MonoBehaviour
     // Start, not Awake: the Animator resolves its Avatar's bones in its own Awake.
     private void Start()
     {
-        if (!_animator.isHuman) return;
+        if (!_animator.isHuman)
+        {
+            Debug.LogWarning($"{name}: its model isn't Humanoid, so its head, chest and gun arm follow the clips alone and a held gun points wherever they swing it.", this);
+            return;
+        }
         _head = _animator.GetBoneTransform(HumanBodyBones.Head);
         FindBlendBones();
         bool left = _gunHand == AvatarIKGoal.LeftHand;
         Transform upper = _animator.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
         Transform lower = _animator.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
         Transform hand = _animator.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
-        if (upper == null || lower == null || hand == null) return;
+        if (upper == null || lower == null || hand == null)
+        {
+            Debug.LogWarning($"{name}: its model has no {(upper == null ? "upper arm" : lower == null ? "lower arm" : "hand")} bone on its gun side, so the gun arm follows the clips alone and a held gun points wherever they swing it.", this);
+            return;
+        }
 
         _gunShoulder = upper;
+        _gunHandBone = hand;
         _armReach = (Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position)) * ArmReachShare;
     }
 
@@ -437,10 +451,42 @@ public class CharacterAnimator : MonoBehaviour
         _blendStart = Time.time;
     }
 
+    private void LateUpdate()
+    {
+        BlendGetUp();
+        PointBarrel();
+    }
+
+    // The wrist turns to point the barrel, and the gun, fixed in the palm, goes with it. Turning the gun by itself instead
+    // spun it in a fist the clip was swinging (64 degrees a second walking with it up), and leaving the wrist to the clip
+    // waved the lowered gun about, as the walks and runs are unarmed ones. After the Animator, which writes the wrist
+    // each frame; only on their feet, as a ragdoll's bones are the physics'. Through the Draw too: its clip has the arm,
+    // but its wrist is drawing a sword, and swept a gun already in the hand round to the side.
+    private void PointBarrel()
+    {
+        if (_gunHandBone == null || !IsUpright(_character.Stance)) return;
+        if (_wristWeight <= 0.001f || _character.WeaponPoses == null) return;
+
+        Transform palm = _character.Palm;
+        if (palm == null || !palm.IsChildOf(_gunHandBone))
+        {
+            if (!_warnedNoPalm)
+            {
+                _warnedNoPalm = true;
+                Debug.LogWarning($"{_character.Body.name}: {(palm == null ? "they have no palm for a held weapon" : $"their palm, {palm.name}, isn't under {_gunHandBone.name}, their gun hand's bone")}, so their wrist can't point the barrel and the gun goes wherever the clip swings it. Said once.", this);
+            }
+            return;
+        }
+        _gunHandBone.rotation = Quaternion.Slerp(_gunHandBone.rotation, WristFor(_gunHandBone.rotation, palm.rotation, _barrel), _wristWeight);
+    }
+
+    /// <summary>The rotation for a hand that brings the palm fixed to it onto the barrel's.</summary>
+    public static Quaternion WristFor(Quaternion hand, Quaternion palm, Quaternion barrel) => barrel * Quaternion.Inverse(palm) * hand;
+
     // After the Animator has posed the get-up clip, the bones ease from the fallen pose into it, so the body doesn't
     // snap from how it lay to the clip's first frame. Any stance but GettingUp ends it at once: knocked down again,
     // the bones are the ragdoll's, and writing them would fight the physics.
-    private void LateUpdate()
+    private void BlendGetUp()
     {
         if (!_blending) return;
         float length = _animationSet != null ? _animationSet.GetUpBlend : 0f;
@@ -656,8 +702,8 @@ public class CharacterAnimator : MonoBehaviour
         UpdateGunArm(upright, dt);
     }
 
-    // Aiming, the gun arm reaches toward the target; armed but not aiming, it holds the gun low in
-    // front of the body. Stand-ins, both, until pistol-holding animations fill the slots.
+    // Aiming, the gun arm reaches toward the target; armed but not aiming, it carries the gun as the
+    // weapon's poses say, at ease or ready. Stand-ins, all, until weapon-holding animations fill the slots.
     //
     // Both points are worked out afresh each frame from where the body is now, and only the blend
     // between them, the weight and the arm's direction are eased. Easing a world position instead
@@ -668,12 +714,19 @@ public class CharacterAnimator : MonoBehaviour
         if (_gunShoulder == null) return;
         bool armed = upright && _character.Weapon != WeaponHold.None;
         bool aim = armed && _character.Stance == AnimStance.Aim && _aiming;
-        float wantedWeight = !armed ? 0f : aim ? _aimArmWeight : _carryWeight;
+        // No poses (Ruby, whose gun is part of her model and always up): not aiming, the arm is the clip's.
+        WeaponPoses poses = _character.WeaponPoses;
         float wantedBlend = aim ? 1f : 0f;
+        float wantedEase = _character.AtEase ? 1f : 0f;
+        float ease = 1f - Mathf.Exp(-dt / CarryBlendTime);
+        // Both, as a pose that leaves the arm to the clip (Arm Weight 0) still points the barrel, and would snap it.
+        bool rising = _handWeight <= 0.001f && _wristWeight <= 0.001f;
+        _easeBlend = rising ? wantedEase : Mathf.Lerp(_easeBlend, wantedEase, ease);
+        WeaponPoses.Carry carry = poses != null ? WeaponPoses.Carry.Blend(poses.Ready, poses.AtEase, _easeBlend) : default;
+        float wantedWeight = !armed ? 0f : aim ? _aimArmWeight : carry.ArmWeight;
         float aimYaw = ClampedAimYaw();
 
         float t = 1f - Mathf.Exp(-dt / ArmBlendTime);
-        bool rising = _handWeight <= 0.001f;
         // Rising from nothing, the arm starts where it's wanted rather than sweeping from a stale pose.
         // Snapping, it's on the target in this frame's pose, which the shot leaves from.
         _aimBlend = rising ? wantedBlend : Mathf.Lerp(_aimBlend, wantedBlend, t);
@@ -683,7 +736,11 @@ public class CharacterAnimator : MonoBehaviour
         // Level at shoulder height, along the eased heading: the hand sweeps round in front of the
         // body, and points where the character aims whatever the target's distance.
         Vector3 reached = _gunShoulder.position + Quaternion.Euler(0f, _armYaw, 0f) * Vector3.forward * _armReach;
-        Vector3 carried = transform.TransformPoint(_carryPoint);
+        Vector3 carried = poses != null ? transform.TransformPoint(carry.Hand) : reached;
+
+        // The wrist points the barrel fully however loosely the arm is held: a gun swinging in the hand is what it's for.
+        _wristWeight = Mathf.Lerp(_wristWeight, armed && poses != null ? 1f : 0f, t);
+        _barrel = Quaternion.Slerp(transform.rotation * Quaternion.Euler(carry.Barrel), Quaternion.Euler(0f, _armYaw, 0f), _aimBlend);
 
         _animator.SetIKPosition(_gunHand, Vector3.Lerp(carried, reached, _aimBlend));
         _animator.SetIKPositionWeight(_gunHand, _handWeight);

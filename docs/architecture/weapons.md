@@ -48,24 +48,26 @@ snaps her arm onto the cursor first, so the muzzle is on the line when the bulle
 - **The holder:**
   - `GunHolder` finds its starting gun anywhere under the character. `Gun` counts itself held
     whenever a holder is above it, and the two must agree, or a held gun is never fired.
-  - It records the starting gun's pose relative to the Hand, so a gun picked up later sits exactly
-    where the starting one did.
-  - It warns when the starting gun isn't under the Hand, when the Hand holds a Rigidbody with no
-    Gun, and when the Hand's scale isn't uniform. Aiming turns a gun off the Hand's axes, and under
+  - **A gun is held by its own Grip**, a child at its handle with Z along the barrel and Y toward the top. `Gun.Hold`
+    puts the Grip on the holder's Hand, the palm, at the gun's true size. The starting gun goes through the same
+    path at Start, so where the prefab's happens to be placed doesn't matter. A picked-up gun used to copy the
+    starting gun's pose, which only fitted a gun of the same shape. A gun with no Grip is an error, and is held by its pivot.
+  - It warns when the Hand holds a Rigidbody with no
+    Gun, and when the Hand's scale isn't uniform. A gun rarely lies along the Hand's axes, and under
     a non-uniformly scaled Hand Unity shears it.
-  - The officer's Hand is their model's right hand bone, `B-hand.R`, with the pistol a direct child
-    of it, posed in the fist. Hand and pistol parent must be the same bone: the pistol first sat on
-    the prop bone under it, `B-handProp.R`, while the Hand pointed at `B-hand.R`. Pose it in Play
-    mode and paste the values into the prefab: Prefab Mode shows the T-pose, where a spot that looks
-    like the palm is up the forearm.
-  - `AimAt` only records the target; the gun is turned toward it in `LateUpdate`, after animation,
-    because a turn made in `FixedUpdate` was overwritten as the animated hand moved. `Lower` releases
-    it to follow the hand again.
+  - The officer's Hand is `Palm`, a child of their model's right hand bone, `B-hand.R`: Z along the barrel,
+    Y toward the top of the gun. It must be under that bone, or the wrist can't point the gun
+    (`CharacterAnimator` warns). To move how every gun sits in the fist, move `Palm`, in Play mode, and paste the
+    values into the prefab: Prefab Mode shows the T-pose, where a spot that looks like the palm is up the forearm.
+  - **The holder never turns the gun.** It stays fixed in the palm, and the character's wrist points it
+    (see "The wrist points the barrel" in [animation.md](animation.md)).
+- **Adding a gun:** give its prefab `Gun`, a Muzzle and a Grip, and a `HeldWeapon` naming a Weapon Poses asset (share
+  `Pistol Poses`, or make one if it is carried differently). No code.
 - **Drops:** `KnockDown` and `DeadState.Enter` drop the gun with the body's velocity, so a knockdown
   sends it off at the hit's speed. `EnterGrabbed` pops it out instead: a small hop, Grab Pop Up and
   Grab Pop Out (3 and 2 m/s, fixed constants on `EnemyController`) away from their body, to sell the grab.
-  - The holder lowers it first, and the gun restores its true world scale (read at Awake) once it
-    leaves the hand, so a drop mid-aim can't keep a shear as a stretched scale.
+  - The gun restores its true world scale (read at Awake) once it leaves the hand, so it can't keep a
+    stretch the hand gave it.
   - It's dropped from about a metre in front of the officer, so `Gun.KeepOutOfWalls` casts from the
     holder's centre to the gun's far end and pulls it back toward the officer until it clears
     anything solid. Otherwise one dropped facing a wall started inside it.

@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// At their post. Where they started is their post: after a search, a fall or a shove they walk back to
 /// it and turn the way they started, so an idle enemy is never left standing wherever their last
-/// job ended. Aggressive, they come back at the aggressive patrol speed. Noticing Ruby, hearing something or wanting a gun
+/// search ended. Aggressive, they come back at the aggressive patrol speed. Noticing Ruby, hearing something or wanting a gun
 /// is the table's business, not this state's.
 /// </summary>
 public class IdleState : EnemyStateBase
@@ -22,7 +22,7 @@ public class IdleState : EnemyStateBase
 
     public IdleState(EnemyController enemy) : base(enemy) { }
 
-    private bool AwayFromPost => PathGrid.FlatDistance(Enemy.transform.position, Enemy.PostPosition) > Enemy.PostTolerance;
+    private bool AwayFromPost => VelocityUtil.FlatDistance(Enemy.transform.position, Enemy.PostPosition) > Enemy.PostTolerance;
 
     public override void Enter()
     {
@@ -39,7 +39,6 @@ public class IdleState : EnemyStateBase
         if (!Practising) return;
         Practising = false;
         _facingTarget = false;
-        Enemy.Arms.Lower();
     }
 
     // Only a range post pays anything here: an enemy with no post spot returns on the first line.
@@ -86,7 +85,6 @@ public class IdleState : EnemyStateBase
 
         if (!Practising) _nextShot = Time.time + Random.Range(0.3f, 0.8f); // a beat to square up before the first shot
         Practising = true;
-        Enemy.Arms.AimAt(target);
         if (!_facingTarget || Time.time < _nextShot) return;
         _nextShot = Time.time + Random.Range(Enemy.PracticeIntervalMin, Enemy.PracticeIntervalMax);
 

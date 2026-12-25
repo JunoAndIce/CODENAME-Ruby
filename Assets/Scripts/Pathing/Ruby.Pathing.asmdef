@@ -1,7 +1,9 @@
 {
     "name": "Ruby.Pathing",
     "rootNamespace": "",
-    "references": [],
+    "references": [
+        "Ruby.Core"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

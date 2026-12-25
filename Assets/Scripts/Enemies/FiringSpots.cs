@@ -3,9 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// Where an armed fighter stands to shoot: a spot of their own on rings round a target, so a fight spreads into a loose
-/// crossfire instead of everyone closing along one line. The target is Ruby where they know she is (AggroState), or the pocket
-/// she hid in when they have no cover round it (EnemyCover). The rings, the rejection rules and the shared score terms are
-/// SpotFrame's, as cover's are; what is a firing spot's own is the clear shot, and not cutting the gun's Min Distance circle
+/// crossfire instead of everyone closing along one line. The target is Ruby where they know she is (AggroState). The rings,
+/// the rejection rules and the shared score terms are SpotFrame's; what is a firing spot's own is the clear shot, and not cutting the gun's Min Distance circle
 /// on the way. A static class with reused buffers: it runs for every armed fighter about once a second, so it allocates
 /// nothing. It claims spots in the fight but never walks anyone; its callers do, and ask again when the spot stops making sense.
 /// </summary>
@@ -51,7 +50,7 @@ public static class FiringSpots
         if (grid == null) return null;
         // Forceful, as Aggro's rule is. It only refreshes when read as a route, so ask it to.
         FlowField field = grid.FieldToward(who.PlayerTransform, PropRule.Forceful);
-        field.Refresh();
+        field.Refresh(Time.time);
         return field;
     }
 
@@ -59,10 +58,9 @@ public static class FiringSpots
     /// Picks their spot round target, on the reach field the caller chose for what it knows (ChaseReach round Ruby,
     /// Fight.PocketReach round a pocket): nothing here reads her true position. The pick is claimed in the fight, so nobody
     /// else takes it. False when no candidate is walkable, reachable, untaken and in a clear shot, or reach is null; their
-    /// claim is then released and the caller says what applies. avoid is a spot they just failed to reach; side, when given, is
-    /// the arc round target they must stand in (a Flanker keeping to theirs).
+    /// claim is then released and the caller says what applies. avoid is a spot they just failed to reach.
     /// </summary>
-    public static bool TryPick(EnemyController who, Fight fight, Vector3 target, FlowField reach, out Vector3 spot, Vector3? avoid = null, SpotSide? side = null)
+    public static bool TryPick(EnemyController who, Fight fight, Vector3 target, FlowField reach, out Vector3 spot, Vector3? avoid = null)
     {
         spot = default;
         PathGrid grid = PathGrid.At(who.transform.position);
@@ -81,7 +79,7 @@ public static class FiringSpots
             return false;
         }
 
-        SpotFrame.Frame frame = SpotFrame.Begin(who, fight, grid, reach, target, bandNear, bandFar, avoid, side);
+        SpotFrame.Frame frame = SpotFrame.Begin(who, fight, grid, reach, target, bandNear, bandFar, avoid);
         Candidates.Clear();
 
         bool hasCurrent = fight.TryGetClaim(who, out Vector3 current);
@@ -90,7 +88,7 @@ public static class FiringSpots
             // Their own spot is a candidate with a bonus, unless it has gone bad: past the band's far side by more
             // than half a spacing (the target has moved), inside the gun's Min Distance (no slack there: they
             // would walk in, be backed away, and walk in again), or no longer reachable.
-            float ring = PathGrid.FlatDistance(current, target);
+            float ring = VelocityUtil.FlatDistance(current, target);
             if (InKeepBand(ring, bandNear, bandFar, frame.Spacing * 0.5f) && TryScore(frame, current, keeping: true, out float score))
                 Candidates.Add(new Candidate { Spot = current, Score = score + KeepMargin });
         }
@@ -102,7 +100,7 @@ public static class FiringSpots
             {
                 Vector3 candidate = SpotFrame.RingPoint(frame, r, rings, a);
                 // While the target stands still their current spot is one of these points, and it is already in with its bonus.
-                if (hasCurrent && PathGrid.FlatDistance(candidate, current) < 0.01f) continue;
+                if (hasCurrent && VelocityUtil.FlatDistance(candidate, current) < 0.01f) continue;
                 if (TryScore(frame, candidate, keeping: false, out float score))
                     Candidates.Add(new Candidate { Spot = candidate, Score = score });
             }
@@ -120,7 +118,7 @@ public static class FiringSpots
             if (HasClearShot(who, pick.Spot, target))
             {
                 spot = pick.Spot;
-                fight.Claim(who, spot);
+                fight.Claim(who, spot, target);
                 return true;
             }
             pick.Score = float.NegativeInfinity;
@@ -134,9 +132,24 @@ public static class FiringSpots
     /// <summary>
     /// Whether a spot they hold, at this distance from the target, still counts as in their band: up to half a spacing
     /// past the far side, but never inside the near side, the gun's Min Distance (inside it they are backed away,
-    /// so a spot there would loop). One test for both pickers' keep and AggroState's re-pick, so they cannot disagree.
+    /// so a spot there would loop). One test for the picker's keep and AggroState's re-pick, so they cannot disagree.
     /// </summary>
     public static bool InKeepBand(float ring, float near, float far, float slack) => ring >= near && ring <= far + slack;
+
+    /// <summary>
+    /// Whether Ruby is running from them: opening the gap at fleeSpeed or faster, flat. A spot is picked round where she
+    /// is, so while she runs it falls behind her, and walking to it and standing there let her open the gap past their
+    /// sight. Only the speed straight away counts: circling them or closing in is a fight, which spots are for.
+    /// </summary>
+    public static bool IsFleeing(Vector3 them, Vector3 her, Vector3 herVelocity, float fleeSpeed)
+    {
+        Vector3 away = her - them;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.0001f) return false;
+        Vector3 velocity = herVelocity;
+        velocity.y = 0f;
+        return Vector3.Dot(velocity, away.normalized) >= fleeSpeed;
+    }
 
     /// <summary>Whether a straight line at eye height from a spot to the target crosses nothing solid but characters: the rule sight uses.</summary>
     public static bool HasClearShot(EnemyController who, Vector3 spot, Vector3 target)
@@ -155,7 +168,7 @@ public static class FiringSpots
         // straight line there must stay outside it. They are already inside it only while backing away, which is
         // not a walk to a spot.
         float gunMin = f.Near;
-        if (PathGrid.FlatDistance(f.Here, f.Centre) >= gunMin && SpotFrame.DistanceToSegment(f.Centre, f.Here, spot) < gunMin) return false;
+        if (VelocityUtil.FlatDistance(f.Here, f.Centre) >= gunMin && SpotFrame.DistanceToSegment(f.Centre, f.Here, spot) < gunMin) return false;
 
         score = SpotFrame.Score(f, spot, keeping);
         return true;

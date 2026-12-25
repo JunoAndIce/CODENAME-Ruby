@@ -1,589 +1,471 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Serialization;
 
 /// <summary>
-/// Player-side grapple over one physical whip. Right click launches the whip at the best node in
-/// the aim cone and, once attached, throws what it holds at the cursor. The pull button is the
-/// hand on the chain: tap for a yank, hold to keep the rope's length and reel steadily. It never touches the
-/// gun's trigger, so the gun fires in every mode. See docs/design/grapple-ux.md.
+/// Ruby's whip grapple. The chain is the one exclusive thing she does, so it has phases rather than her having
+/// states: moving and shooting carry on whatever the chain is doing.
+///
+/// Ready, it marks the node nearest her aim (see GrappleNode.FindBest) and shows the orb on it; a Grab press launches
+/// the whip there. Flying, the whip strikes out. Attached, from the moment it lands, the Tether solves each physics
+/// step and hands her the walk limit. Pull, read by PullReading, cracks the whip and then, once
+/// it's clear no second press is coming, yanks (a tap) or reels (a hold). It does nothing on what she can't move, and nothing until the whip lands. Reeled all the
+/// way in and held, the host spins round her (see TetherSpin); a double tap swings it where it is, and spins it if held on.
+///
+/// Grab held on a host charges a throw and Fire throws it along her aim; a quick Grab drops it, a longer one let go only
+/// cancels, and on static world a Grab press lets go. The throw lands on the click and the chain detaches at once, so
+/// the next hook can follow: Trailing, the whip rides the thrown host for a beat as a visual only, and a launch cuts
+/// it short. A host thrown, or let go while spinning, passes through her for a moment, so one sent from behind her
+/// doesn't hit her in the back.
+///
+/// Input is polled from her PlayerInput by action name, looked up once in Awake; a missing action throws there, so a
+/// rename fails on entering Play instead of silently doing nothing. It runs before her controller each frame and
+/// physics step, so the walk limit it sets is the one she applies that step.
 /// </summary>
-[RequireComponent(typeof(Rigidbody), typeof(PlayerInput))]
-[DefaultExecutionOrder(-50)]   // solve the chain before the player re-authors its velocity
+[DefaultExecutionOrder(-50)]
+[RequireComponent(typeof(Rigidbody))]
 public class GrappleController : MonoBehaviour
 {
-    [Header("Chain")]
-    [Tooltip("Attach range, and the most chain a loose rope can pay out.")]
-    [SerializeField] private float _maxChainLength = 30f;
-    [Tooltip("Park distance: fully reeled, the chain becomes a rod this far from the node.")]
-    [SerializeField] private float _minChainLength = 1.2f;
-    [Tooltip("The yank, a tap of pull: for a 0.2 s bite the host is hauled toward Ruby at this many newton-seconds divided by its weight, in m/s. Heavier comes slower in proportion: at 400, a 50 kg enemy comes at 8 m/s and a 30 kg crate at 13 (a 10 kg crate would come at 40, but Yank Max Speed holds it to 20). A table caught broadside tips.")]
-    [SerializeField, Min(0f)] private float _yankImpulse = 400f;
-    [Tooltip("The fastest a yank sends anything in, in m/s, so a light thing yanked into someone doesn't hit like a throw. Keep it under Impact Rules' Knockdown Speed (25).")]
-    [SerializeField, Min(0f)] private float _yankMaxSpeed = 20f;
-    [Tooltip("How fast holding pull reels in, in m/s: steady, so the host comes in under control. A heavy host comes no faster than the rope can pull it. Letting go stops it where it is.")]
-    [SerializeField, Min(0f)] private float _reelSpeed = 5f;
-    [Tooltip("Seconds that tell a pull tap (a yank) from a hold (a steady reel): released sooner, it's a tap. A normal click lasts 0.1-0.25 s.")]
-    [SerializeField, Min(0f)] private float _pullTapWindow = 0.2f;
-    [Tooltip("Seconds after a pull tap's release that a second press makes it a double tap: the host spins at the distance it's at, for as long as that press is held. Strict on purpose, and kept short: a single tap's yank can only land once this has passed since the release, so every tap's bite comes this long after the button comes up, after the whip's crack has already shown. That's the price of telling a tap from a double tap.")]
-    [SerializeField, Min(0f)] private float _doubleTapWindow = 0.18f;
-    [Tooltip("How near the cursor a node must be to be marked, in metres. Clicking further from every node hooks nothing.")]
-    [SerializeField, Min(0.1f)] private float _snapRadius = 3f;
-    [Tooltip("A double tap's spin speed around the player at the park distance, in m/s (it grows toward Spin Speed Far further out), and so how fast a dropped spin flings out. Keep it clear of Impact Rules' Knockdown Speed (25), or spun hits barely count.")]
-    [SerializeField, Min(0f)] private float _spinSpeed = 32f;
-    [Tooltip("A double tap's spin speed at max chain length, in m/s. Between the park distance and max length it grows in a straight line from Spin Speed, so a wide spin still comes round fast and hits harder.")]
-    [SerializeField, Min(0f)] private float _spinSpeedFar = 40f;
-    [Tooltip("Speed, in m/s, of a spin reeled all the way in and held (keep holding pull): the fastest spin, so the full commitment hits hardest. Above about 40 at the park distance the host jumps a quarter of the circle each physics step and flickers instead of sweeping.")]
-    [SerializeField, Min(0f)] private float _spinSpeedHeld = 40f;
-    [Tooltip("Seconds a parked spin takes to rev up close to Spin Speed (about 95%). 0 snaps straight to it.")]
-    [SerializeField, Min(0f)] private float _spinUpTime = 0.6f;
-    [Tooltip("Seconds pull must keep holding the host in at the park distance before it spins. Reeled in and let go sooner, it just stays there, so a hold to pull doesn't spin by accident. A tap never spins.")]
-    [SerializeField, Min(0f)] private float _spinDelay = 0.25f;
-    [Tooltip("Newtons her hand brakes the chain with as a spin she lets go of runs it out, so the host fans out and slows instead of flying to the end of the chain. The same grip for everything: a light thing is caught almost at once, a heavy one carries further. 0 lets it run free.")]
-    [SerializeField, Min(0f)] private float _releaseGrip = 2500f;
-    [Tooltip("When a spinning host hits a wall (or anything that stops it), it bounces back the other way keeping this share of its speed, then revs up again.")]
-    [SerializeField, Range(0f, 1f)] private float _spinBounce = 0.7f;
+    [Header("Reach")]
+    [Tooltip("The longest the rope gets, in metres: nodes further than this can't be hooked, and loose rope pays out no further. The pad's aim ring is this radius, so its edge marks the furthest node she can hook.")]
+    [SerializeField, Min(0.1f)] private float _maxChainLength = 9f;
+    [Tooltip("The shortest the rope gets, in metres. A hooked body's rope is never shorter than what keeps it clear of her, whatever this says.")]
+    [SerializeField, Min(0.1f)] private float _minChainLength = 1f;
+    [Tooltip("How near the aim a node must be to be marked, in metres.")]
+    [SerializeField, Min(0f)] private float _snapRadius = 2f;
 
-    [Header("Clothesline")]
-    [Tooltip("The shared Impact Rules asset (the one ImpactDamage uses). Its Knockdown Speed is the speed at which a taut chain swept across an enemy floors them. Unassigned, the chain never clotheslines, and says so at start.")]
-    [SerializeField] private ImpactRules _impactRules;
-    [Tooltip("An enemy the swept chain floors is sent off at this share of the rope's speed where it crossed them, along the sweep. 0.5 keeps a 25 m/s sweep's launch under Knockdown Speed, so they don't floor the next one by bumping; 1 for chain reactions through a crowd.")]
-    [SerializeField, Range(0f, 1f)] private float _clotheslineFling = 0.5f;
+    [Header("Pull")]
+    [Tooltip("The yank's impulse, in newton-seconds: a host comes in at this over its mass, so lighter ones come faster.")]
+    [SerializeField, Min(0f)] private float _yankImpulse = 230f;
+    [Tooltip("The fastest a yank brings anything in, in metres per second, however light.")]
+    [SerializeField, Min(0f)] private float _yankMaxSpeed = 40f;
+    [Tooltip("How fast a held pull reels the rope in, in metres per second. A heavier host comes slower, whatever this says.")]
+    [SerializeField, Min(0f)] private float _reelSpeed = 10f;
+    [Tooltip("Seconds from a pull's press until it's read, and nothing moves before then: pressed again inside it, the host swings where it is; let go by its end, it yanks; still held, it reels. Also how soon after a swing another press swings again. Longer makes double taps easier, and yanks and reels later.")]
+    [SerializeField, Min(0.05f)] private float _pullWindow = 0.4f;
+
+    [Header("Spin")]
+    [Tooltip("A double tap's spin speed close in, at the rope's shortest, in metres per second. It rises to Spin Speed Far at Max Chain Length.")]
+    [SerializeField, Min(0f)] private float _spinSpeed = 32f;
+    [Tooltip("A double tap's spin speed at Max Chain Length, in metres per second, so a wide spin doesn't turn lazily.")]
+    [SerializeField, Min(0f)] private float _spinSpeedFar = 40f;
+    [Tooltip("The spin speed reeled all the way in and held, in metres per second: the full commitment, the hardest hitting.")]
+    [SerializeField, Min(0f)] private float _spinSpeedHeld = 40f;
+    [Tooltip("Seconds a spin takes to reach about 95% of its speed, winding up rather than snapping.")]
+    [SerializeField, Min(0.01f)] private float _spinUpTime = 0.7f;
+    [Tooltip("Seconds a host must be held all the way in before it spins, so holding to pull a little long doesn't spin it by accident. A double tap spins at once.")]
+    [SerializeField, Min(0f)] private float _spinDelay = 0.25f;
+    [Tooltip("Her grip on the rope as a let-go spin fans out, in newtons: the host slows by this over its mass, so light things are caught almost at once.")]
+    [SerializeField, Min(0f)] private float _releaseGrip = 2500f;
+    [Tooltip("The share of its speed a spun host keeps when it bounces off a wall and reverses.")]
+    [SerializeField, Range(0f, 1f)] private float _spinBounce = 0.7f;
+    [Tooltip("How fast a double tap swings a host round her before it winds up into a spin, in metres per second: the same at every distance, so how far it goes is how long it's held. Under the enemies' Notice Speed, moving things round a room draws no eyes.")]
+    [SerializeField, Min(0f)] private float _swingSpeed = 6.5f;
+    [Tooltip("Seconds a double tap can be held before its swing winds up into a full spin. Let go sooner, the host stops where it is.")]
+    [SerializeField, Min(0f)] private float _swingTime = 0.4f;
 
     [Header("Throw")]
-    [Tooltip("Throw strength at full charge, split by mass: light things fly faster.")]
-    [FormerlySerializedAs("_pushImpulse")]
-    [SerializeField] private float _throwImpulse = 40f;
-    [Tooltip("A right click released sooner than this drops what the chain holds. Held longer, letting go cancels the charge instead.")]
-    [SerializeField, Min(0f)] private float _tapThreshold = 0.3f;   // a normal click lasts 0.1-0.25 s
-    [Tooltip("Seconds right click must be held, from the press, before left click throws at full power.")]
+    [Tooltip("Throw strength at full charge, split by mass with hers: light things fly faster.")]
+    [SerializeField, Min(0f)] private float _throwImpulse = 120f;
+    [Tooltip("A right click released sooner than this, in seconds, drops what the chain holds. Held longer, letting go only cancels the charge.")]
+    [SerializeField, Min(0f)] private float _tapThreshold = 0.3f;
+    [Tooltip("Seconds right click must be held, from the press, before a throw goes at full strength.")]
     [SerializeField, Min(0.01f)] private float _fullChargeTime = 0.8f;
-    [Tooltip("Throw power just past the tap threshold, as a fraction of Throw Impulse, so the weakest throw still flies.")]
+    [Tooltip("A throw just past the tap threshold goes at this share of Throw Impulse, so the weakest throw still flies.")]
     [SerializeField, Range(0f, 1f)] private float _minThrowFraction = 0.3f;
-    [Tooltip("Seconds after a throw that the thrown thing can't hit the player, so one thrown from behind (mid-spin) passes through them.")]
+    [Tooltip("Seconds after a throw, or letting go of a spin, that the host can't hit her, so one sent from behind passes through her.")]
     [SerializeField, Min(0f)] private float _throwPassThrough = 0.15f;
 
     [Header("Charge Jiggle")]
     [Tooltip("How far the held thing shakes sideways, in metres, just past the tap threshold.")]
     [SerializeField, Min(0f)] private float _jiggleMinAmplitude = 0.03f;
-    [Tooltip("How far it shakes at full charge.")]
+    [Tooltip("How far it shakes at full charge, in metres.")]
     [SerializeField, Min(0f)] private float _jiggleMaxAmplitude = 0.1f;
     [Tooltip("Shakes per second while the charge builds.")]
     [SerializeField, Min(0f)] private float _jiggleFrequency = 12f;
-    [Tooltip("Shakes per second once the charge is full, so reaching max can be felt without a meter.")]
+    [Tooltip("Shakes per second once the charge is full, so reaching it can be felt without a meter.")]
     [SerializeField, Min(0f)] private float _jiggleFullFrequency = 22f;
 
-    [Header("Visuals")]
-    [SerializeField] private LineRenderer _chain;
+    [Header("Look")]
+    [Tooltip("Where the chain is drawn from: a child at her right side on the stand-in, her right hand on the rigged body. Only the drawing starts here; the rope's physics works from her centre of mass.")]
+    [SerializeField] private Transform _chainHand;
+    [Tooltip("Diameter of the orb shown on the marked node, in metres.")]
+    [SerializeField, Min(0.01f)] private float _aimOrbSize = 0.4f;
 
-    [Header("Aim Feedback")]
-    [Tooltip("White orb marking the node the grapple can currently grab. Hidden while tethered.")]
-    [SerializeField] private float _aimOrbSize = 0.25f;
+    internal const string GrabActionName = "Grab";
+    internal const string PullActionName = "Pull";
+    // Public: the revolver reads its trigger from the same action, since one click either throws or fires.
+    public const string FireActionName = "Fire";
 
-    // After a throw the whip's tail rides the flying host for a beat, so it animates out.
-    const float ThrowTrailSeconds = 0.4f;
+    private enum Phase { Ready, Flying, Attached, Trailing }
 
-    // Input actions are looked up by name, so a rename in the actions asset must be matched here:
-    // a stale name compiles, then throws on first use in play mode.
-    const string GrabAction = "Grab";
-    const string PullAction = "Pull";
-    const string FireAction = "Fire";
+    // How long the whip rides a thrown host.
+    private const float TrailSeconds = 0.4f;
+    private static readonly List<Collider> PlayerColliders = new();
+    private static readonly List<Collider> HostColliders = new();
 
-    enum Phase { Ready, Flying, Attached, Trailing }
-    Phase _phase;
+    private Rigidbody _body;
+    private IGrappleUser _user;
+    private GrappleVisuals _visuals;
+    private InputAction _grab;
+    private InputAction _pull;
+    private InputAction _fire;
+    private PullReading _reading;
+    // The last host thrown or let go spinning, against her, briefly.
+    private readonly PassThrough _sentOff = new();
 
-    IGrappleUser _user;
-    PlayerInput _input;
-    Rigidbody _body;
-    AimOrb _aimOrb;
-    RopeWraps _wraps;
-    Clothesline _clothesline;    // null without Impact Rules: the chain floors no one, as Awake reports
-    WhipChain _whip;
-    Tether _tether;              // Attached only
-    GrappleNode _marked;         // Ready: the node the aim orb shows, and so what a click hooks
-    GrappleNode _pendingNode;    // Flying: the tether starts when the whip lands on it
-    float _pendingLength;        // rope length locked at launch; the trail's length once thrown
-    IGrabbable _grabbed;         // kept for the whole tether: a destroyed node must not lose the release target
-    bool _wasOverBreak;
+    private Phase _phase;
+    private GrappleNode _target;
+    private WhipChain _whip;
+    private Tether _tether;
+    private int _throwId;   // this hold's throw (Disturbance.NewThrow): every stamp of the host while held carries it
+    // Set when the whip is thrown, so the rope starts as long as the throw was, not as far as she has walked since.
+    private float _launchLength;
+    // This press came on a host running out from a spin, so it holds it while it's being read.
+    private bool _catching;
+    private bool _charging;
+    private int _throwFrame = -1;   // the frame a throwing click was read, so the same click can't also fire
+    // This charge began with the launching click still held: let go early, it only cancels, since as a tap it would
+    // drop what was just grabbed.
+    private bool _chargeBuffered;
+    private float _chargeHeld;
+    // Trailing: the thrown host's node the whip rides, until when, and the rope's length as it left.
+    private GrappleNode _trailNode;
+    private float _trailEnds;
+    private float _trailLength;
 
-    Rigidbody _trailBody;        // Trailing: the thrown host the tail rides
-    float _trailTimer;
-    readonly PassThrough _thrownPassThrough = new();   // the last thrown host vs the player, briefly
-
-    bool _charging;
-    float _chargeHeld;           // seconds right click has been held this charge
-    bool _chargeBuffered;        // this charge began with the launching click still held
-    int _throwFrame = -1;        // the frame left click threw: that click was the throw, not a shot
-
-    // A yank lands when the crack wave reaches the whip's tail, not on the press.
-    float _crackTimer;
-
-    // One press of pull, read as a tap or a hold: Deciding until it's released or Pull Tap Window
-    // passes. A tap waits as Tapped for Double Tap Window, then becomes a Yank (waiting for the
-    // crack to land), or a SpinHere if a second press came in time (until that press is released).
-    // A hold is a Reel until released.
-    enum PullPress { None, Deciding, Tapped, Yank, Reel, SpinHere }
-    PullPress _pull;
-    float _pullHeld;             // seconds this press has been held, while Deciding
-    float _sinceTap;             // seconds since a tap was released, while Tapped
-    bool _pullBuffered;          // pull was already held when the whip landed: read it as a press
-
-    /// <summary>The longest the chain gets: attach range, and how far a loose rope pays out.</summary>
     public float MaxChainLength => _maxChainLength;
-
+    /// <summary>The node a Grab press would hook now. Null when none is in reach.</summary>
+    public GrappleNode Marked { get; private set; }
     /// <summary>
-    /// The gun must not fire: a throw is charging, or left click threw this frame. This runs before
-    /// the gun each frame (execution order), so the throwing click never also fires a bullet.
+    /// While a throw charges, left click throws instead of firing, and on the frame the throwing click is read it must not
+    /// fire too. The grapple runs before the gun each frame, so the gun reads this after the click was handled.
     /// </summary>
     public bool BlocksGun => _charging || _throwFrame == Time.frameCount;
 
-    void Awake()
+    /// <summary>
+    /// Flat, from her centre through the aim point: the same direction for the same cursor wherever the host is in its
+    /// swing, so throws and releases go where she points. Aimed at her own centre there's no direction to read, so it's
+    /// the way she faces.
+    /// </summary>
+    public Vector3 AimDirection
     {
-        _user = GetComponent<IGrappleUser>();
-        if (_user == null)
+        get
         {
-            Debug.LogError($"{name} has no IGrappleUser beside its GrappleController — grapple disabled.", this);
+            Vector3 aim = _user.AimPoint - _body.worldCenterOfMass;
+            aim.y = 0f;
+            if (aim.sqrMagnitude > 1e-6f) return aim.normalized;
+            DebugLog.Info($"{name}: aimed at her own centre, so she sends it the way she faces.", this);
+            Vector3 facing = transform.forward;
+            facing.y = 0f;
+            return facing.normalized;
+        }
+    }
+
+    /// <summary>A throw's share of Throw Impulse after Grab was held `held` seconds: from `minFraction` just past the tap
+    /// threshold up to full at Full Charge Time, and held there.</summary>
+    public static float ThrowFraction(float held, float tapThreshold, float fullChargeTime, float minFraction) =>
+        Mathf.Lerp(minFraction, 1f, Mathf.InverseLerp(tapThreshold, fullChargeTime, held));
+
+    private void Awake()
+    {
+        _body = GetComponent<Rigidbody>();
+        _user = GetComponent<IGrappleUser>();
+        var input = GetComponent<PlayerInput>();
+        string missing = input == null ? "a PlayerInput"
+            : input.actions == null ? "an Actions asset on her PlayerInput"
+            : _user == null ? "an IGrappleUser (her PlayerController) on the same GameObject"
+            : _chainHand == null ? "a Chain Hand to draw the chain from"
+            : null;
+        if (missing != null)
+        {
+            Debug.LogError($"{name}: GrappleController needs {missing}, so the grapple is disabled.", this);
             enabled = false;
             return;
         }
-        _body = GetComponent<Rigidbody>();
-        _input = GetComponent<PlayerInput>();
-        _wraps = new RopeWraps(_body);
-        if (_impactRules != null) _clothesline = new Clothesline(_body);
-        else Debug.LogError($"{name}: GrappleController has no Impact Rules, so the chain won't knock down anyone it sweeps across. Assign the ImpactRules asset.", this);
-        _aimOrb = new AimOrb(_aimOrbSize);
-        if (_chain == null) _chain = GetComponentInChildren<LineRenderer>();
-        if (_chain != null) StyleChain(_chain);
+
+        _grab = input.actions.FindAction(GrabActionName, throwIfNotFound: true);
+        _pull = input.actions.FindAction(PullActionName, throwIfNotFound: true);
+        _fire = input.actions.FindAction(FireActionName, throwIfNotFound: true);
+        _reading = new PullReading(_pullWindow);
+        _visuals = new GrappleVisuals(_aimOrbSize);
     }
 
-    // Uniform dark grey rope. Vertex and material colour are both set so the tint holds
-    // whichever one the sprite shader samples.
-    static void StyleChain(LineRenderer chain)
+    private void OnValidate()
     {
-        chain.widthMultiplier = 0.08f;
-        chain.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 1f));
-        Color rope = new(0.25f, 0.25f, 0.25f);
-        chain.startColor = rope;
-        chain.endColor = rope;
-        chain.material.color = rope;
+        if (_minChainLength > _maxChainLength) _minChainLength = _maxChainLength;
+        _fullChargeTime = Mathf.Max(_fullChargeTime, _tapThreshold + 0.01f);
     }
 
-    void Update()
+    /// <summary>
+    /// Lets go of whatever it holds, drops a whip in flight and a charge, and switches the grapple off: for a holder who
+    /// can no longer act. Done here rather than left to OnDisable, which edit mode doesn't run.
+    /// </summary>
+    public void StandDown()
     {
-        if (!_user.CanAct)
+        LetGo();
+        _visuals?.HideOrb();
+        // Only LateUpdate hides the chain, and a switched-off grapple runs none: left to it, the chain hangs drawn in the air.
+        _visuals?.HideChain();
+        enabled = false;
+    }
+
+    private void OnDisable()
+    {
+        LetGo();
+        _sentOff.Clear();
+        _visuals?.HideOrb();
+        _visuals?.HideChain();
+    }
+
+    private void OnDestroy() => _visuals?.Dispose();
+
+    private void Update()
+    {
+        bool grabPressed = _grab.WasPressedThisFrame();
+        // A throw's trail is only a visual, so the next hook can go straight out and cut it short.
+        if (_phase is Phase.Ready or Phase.Trailing)
         {
-            StandDown();
+            Marked = GrappleNode.FindBest(GrappleNode.All, _body.worldCenterOfMass, _user.AimPoint, _maxChainLength, _snapRadius, Marked, _body);
+            if (grabPressed && Marked != null) Launch(Marked);
+        }
+        else
+        {
+            Marked = null;
+            if (_phase == Phase.Attached && !TetherLost())
+            {
+                ReadPull(false);
+                UpdateThrow(grabPressed);
+            }
+        }
+
+        if (Marked != null) _visuals.ShowOrb(Marked.AnchorPoint);
+        else _visuals.HideOrb();
+    }
+
+    private void FixedUpdate()
+    {
+        _sentOff.Tick(Time.time);
+        if (_phase == Phase.Ready) return;
+        float dt = Time.fixedDeltaTime;
+        if (_phase == Phase.Trailing)
+        {
+            StepTrail(dt);
+            return;
+        }
+        if (TargetLost()) return;
+
+        if (_phase == Phase.Flying)
+        {
+            _whip.Step(_chainHand.position, _target.AnchorPoint, _launchLength, null, dt);
+            if (_whip.Arrived)
+            {
+                var spin = new SpinTuning(_spinSpeed, _spinSpeedFar, _spinSpeedHeld, _spinUpTime, _spinDelay, _releaseGrip, _spinBounce, _swingSpeed, _swingTime);
+                _tether = new Tether(_body, _target, _launchLength, _minChainLength, _maxChainLength, spin);
+                _throwId = Disturbance.NewThrow();
+                _phase = Phase.Attached;
+                // The landing starts the hold, so it is the same throw: heard, then thrown, it counts once (final review, 2026-12-11).
+                Stimuli.WhipLanding(_target.AnchorPoint, _body.transform, _throwId);
+                ReadPull(true);
+                if (_tether.Host != null && _grab.IsPressed()) StartCharge(buffered: true);
+            }
             return;
         }
 
-        // A throw's whip still trails the thrown host, but only as a visual: the next grab can go
-        // straight out, and cuts the trail short.
-        bool canLaunch = _phase is Phase.Ready or Phase.Trailing;
-        _marked = canLaunch ? FindTarget() : null;
-        _aimOrb.Mark(_marked);
-
-        // Grab is context: free, it launches the whip; attached, it charges a throw. The launching
-        // press can't also charge, because verbs wait for the whip to land.
-        InputAction grabAction = _input.actions[GrabAction];
-        if (canLaunch)
+        if (TetherLost()) return;
+        _tether.AimPoint = _user.AimPoint;
+        WalkLimit limit = _tether.Solve(dt);
+        _user.LimitMove(limit);
+        if (_tether.Host != null)
         {
-            if (grabAction.WasPerformedThisFrame()) TryLaunch();
+            _target.NoteHeld(_body.position, Time.fixedTime);
+            // A held body leads back to her, and so does whatever it knocks into: the enemies' senses trace a
+            // thrown body to its Disturbance origin. Unstamped, they searched where it was seen mid-flight.
+            Disturbance.Stamp(_tether.Host, _body.position, _throwId);
         }
-        else if (_phase == Phase.Attached)
-        {
-            // An immovable object can't be pulled, and gripping it would only stop the walk short
-            // of max length, so the pull button does nothing there.
-            if (_tether.CanPull) UpdatePull();
-            UpdateThrow(grabAction, _input.actions[FireAction]);
-        }
+        Jiggle();
+        _whip.Step(_chainHand.position, _target.AnchorPoint, _tether.Length, _tether.Wraps, dt);
     }
 
-    // Drawn after the animation has posed her this frame, so the chain leaves her hand where it's
-    // drawn (see UpdateChainVisual).
-    void LateUpdate() => UpdateChainVisual();
-
-    void OnValidate() => _fullChargeTime = Mathf.Max(_fullChargeTime, _tapThreshold + 0.01f);
-
-    // Holding right click on a host charges, up to full at Full Charge Time; left click throws at
-    // the charge so far. Letting right click go first cancels the charge, or drops the host if it
-    // was only a tap. A fixed anchor has nothing to throw, so the press lets go at once.
-    void UpdateThrow(InputAction grabAction, InputAction fireAction)
+    private void LateUpdate()
     {
-        if (grabAction.WasPerformedThisFrame())
+        if (_whip == null)
         {
-            if (!_tether.HasHost)
+            _visuals?.HideChain();
+            return;
+        }
+        // Physics steps don't run every frame; the hand is drawn where it is posed now, so the chain never trails it.
+        _whip.Points[0] = _chainHand.position;
+        _visuals.DrawChain(_whip.Points, _whip.PointCount);
+    }
+
+    private void Launch(GrappleNode node)
+    {
+        _target = node;
+        Vector3 toNode = node.AnchorPoint - _body.worldCenterOfMass;
+        toNode.y = 0f;
+        _launchLength = Mathf.Min(toNode.magnitude, _maxChainLength);
+        _whip = new WhipChain(_chainHand.position, node.AnchorPoint, _launchLength, _body, node);
+        _trailNode = null;
+        _phase = Phase.Flying;
+    }
+
+    // Held on a host, Grab charges, full at Full Charge Time; Fire throws at the charge so far. Letting Grab go first
+    // cancels, or drops the host if it was only a tap. Static world has nothing to throw, so the press lets go.
+    private void UpdateThrow(bool grabPressed)
+    {
+        if (grabPressed)
+        {
+            if (_tether.Host == null)
             {
-                Detach("release");
+                LetGo();
                 return;
             }
             StartCharge(buffered: false);
         }
-
         if (!_charging) return;
 
         _chargeHeld += Time.deltaTime;
-
-        if (fireAction.WasPerformedThisFrame())
+        if (_fire.WasPressedThisFrame())
         {
-            _charging = false;
-            _throwFrame = Time.frameCount;
-            float charge = Mathf.InverseLerp(_tapThreshold, _fullChargeTime, _chargeHeld);
-            Throw(_throwImpulse * Mathf.Lerp(_minThrowFraction, 1f, charge));
+            Throw();
             return;
         }
-
-        if (grabAction.IsPressed()) return;
+        if (_grab.IsPressed()) return;
 
         _charging = false;
-        if (_chargeHeld < _tapThreshold && !_chargeBuffered)
-        {
-            TetherLog.Event($"DROP  held={_chargeHeld:0.00}s {_tether.Describe()}");
-            Detach("drop");
-        }
-        else TetherLog.Event($"CHARGE CANCELLED  held={_chargeHeld:0.00}s {_tether.Describe()}");
+        if (_chargeHeld < _tapThreshold && !_chargeBuffered) LetGo();
     }
 
-    // A buffered charge is the launching click still held when the whip lands. Let go early, it
-    // only cancels: as a tap it would drop what was just grabbed, a misclick in a fast game.
-    void StartCharge(bool buffered)
+    private void StartCharge(bool buffered)
     {
         _charging = true;
         _chargeBuffered = buffered;
         _chargeHeld = 0f;
-        TetherLog.Event($"CHARGE{(buffered ? " (buffered)" : "")}  {_tether.Describe()}");
     }
 
-    // A tap of pull is a yank, a strictly timed double tap a spin where the host is, a hold a
-    // steady reel (and kept holding once reeled in, a spin). The press cracks the whip at once, so
-    // it answers; whether it was a tap is known only on release or once Pull Tap Window passes.
-    // The crack alone is too short a window: on a short rope it lasts 0.1 s, and ordinary clicks
-    // would read as holds. A hold never yanks first, so the host comes in under control.
-    void UpdatePull()
+    // The held host shakes as the charge builds, growing with it and quickening at full. Not inside the tap window, so a
+    // quick drop doesn't flicker.
+    private void Jiggle()
     {
-        InputAction pullAction = _input.actions[PullAction];
-        bool pressed = pullAction.IsPressed();
-
-        // A second press soon enough after a tap is a double tap: no yank, the host spins where it
-        // is. Any other press while the last one is still playing out (its crack travelling, its
-        // yank not yet landed) is ignored, grip and all (see the end). Pull held through the whip's
-        // flight counts as a press the moment it lands, as a held right click buffers a charge.
-        bool pressedNow = pullAction.WasPerformedThisFrame() || (_pullBuffered && pressed);
-        _pullBuffered = false;
-        if (pressedNow && _pull == PullPress.Tapped)
-        {
-            _pull = PullPress.SpinHere;
-            if (_tether.SpinHere())
-                TetherLog.Event($"PULL DOUBLE TAP  spinning at {_tether.Length:0.0} m {_tether.Describe()}");
-            else
-                TetherLog.Event($"PULL DOUBLE TAP  waiting: the rope is caught on a corner, so it holds and spins once it's clear {_tether.Describe()}");
-        }
-        else if (pressedNow && _pull == PullPress.None && _crackTimer <= 0f)
-        {
-            _pull = PullPress.Deciding;
-            _pullHeld = 0f;
-            ArmCrack();
-            TetherLog.Event($"PULL ARM  crack={_crackTimer:0.00}s {_tether.Describe()}");
-        }
-
-        if (_pull == PullPress.Deciding)
-        {
-            _pullHeld += Time.deltaTime;
-            if (!pressed)
-            {
-                _pull = PullPress.Tapped;
-                _sinceTap = 0f;
-            }
-            else if (_pullHeld >= _pullTapWindow)
-            {
-                _pull = PullPress.Reel;
-                TetherLog.Event($"PULL HOLD  reeling at {_reelSpeed:0.0} m/s {_tether.Describe()}");
-            }
-        }
-
-        // No second press in time: it was a single tap, a yank.
-        if (_pull == PullPress.Tapped)
-        {
-            _sinceTap += Time.deltaTime;
-            if (_sinceTap > _doubleTapWindow) _pull = PullPress.Yank;
-        }
-
-        // Spins while the second press is held; letting go fans it out like any spin.
-        if (_pull == PullPress.SpinHere && !pressed)
-        {
-            _pull = PullPress.None;
-            TetherLog.Event($"PULL LET GO of the double-tap spin {_tether.Describe()}");
-        }
-
-        if (_pull == PullPress.Reel)
-        {
-            if (pressed)
-            {
-                if (_crackTimer <= 0f) _tether.ReelIn(_reelSpeed, Time.deltaTime);
-            }
-            // Let go before a long rope's crack landed, nothing was reeled yet: it was a tap.
-            else if (_crackTimer > 0f) _pull = PullPress.Yank;
-            else
-            {
-                _pull = PullPress.None;
-                _tether.StopReel();
-                TetherLog.Event($"PULL LET GO  {_tether.Describe()}");
-            }
-        }
-
-        // The hand grips only for a press read as a tap, a hold or a double tap. Before, it gripped
-        // whenever the button was down, so a press the reading had missed (held through the whip's
-        // flight, or made while a crack travelled) held the rope without reeling, and a host already
-        // at the park distance spun after Spin Delay with no hold to spin.
-        _tether.Gripped = pressed && _pull is PullPress.Deciding or PullPress.Reel or PullPress.SpinHere;
-
-        LandYank();
-    }
-
-    // A tap's yank lands with its crack, or on the release if that came later.
-    void LandYank()
-    {
-        if (_pull != PullPress.Yank || _crackTimer > 0f) return;
-        _pull = PullPress.None;
-        _tether.Yank(_yankImpulse, _yankMaxSpeed);
-        TetherLog.Event($"PULL YANK  {_tether.Describe()}");
-    }
-
-    void OnDisable() => _thrownPassThrough.End();
-
-    /// <summary>
-    /// The user can't act (knocked down): whatever the chain holds is let go, a whip in flight is
-    /// called back, and nothing is marked or charged until they can act again. The grapple calls it
-    /// itself once CanAct goes false; a user whose knockdown switches its colliders off calls it
-    /// first, because letting go gives collisions back to those colliders, and Unity refuses that
-    /// on a disabled one.
-    /// </summary>
-    public void StandDown()
-    {
-        _marked = null;
-        _aimOrb.Mark(null);
-        _charging = false;
-        _thrownPassThrough.End();
-
-        if (_phase == Phase.Attached) Detach("user knocked down");
-        else if (_phase is Phase.Flying or Phase.Trailing)
-        {
-            if (_pendingNode != null) _pendingNode.IsOccupied = false;
-            _pendingNode = null;
-            _trailBody = null;
-            _whip = null;
-            _phase = Phase.Ready;
-        }
-    }
-
-    void FixedUpdate()
-    {
-        _thrownPassThrough.Tick(Time.fixedDeltaTime);
-        // A knockdown lands in a collision callback, which can fall between this step and the
-        // next Update: stand down here too, so a downed user is never solved against.
-        if (!_user.CanAct)
-        {
-            StandDown();
-            return;
-        }
-        switch (_phase)
-        {
-            case Phase.Flying: StepFlight(); break;
-            case Phase.Attached: StepAttached(); break;
-            case Phase.Trailing: StepTrail(); break;
-        }
-    }
-
-    // ---- launch and flight ----------------------------------------------------------
-
-    GrappleNode FindTarget()
-        => GrappleNode.FindBest(transform.position, _user.AimPoint, _maxChainLength, _snapRadius, _marked, _body);
-
-    // Hooks the node the orb marked this frame, never a fresh search, so the click takes what you saw.
-    void TryLaunch()
-    {
-        GrappleNode target = _marked;
-        if (target == null)
-        {
-            TetherLog.Event($"WHIP FAIL  no node in sight within {_snapRadius}m of the cursor and {_maxChainLength}m of you; nodes known={GrappleNode.All.Count}");
-            return;
-        }
-
-        // The rope length is set at launch; the tether becomes real when the whip lands.
-        float attachDist = Mathf.Clamp(Vector3.Distance(target.AnchorPoint, transform.position), _minChainLength, _maxChainLength);
-        _pendingNode = target;
-        _pendingLength = attachDist;
-        _trailBody = null;   // a throw's trailing whip, if any, is replaced by this one
-        _whip = new WhipChain(_user.ChainHand, target.AnchorPoint, attachDist, _body);
-        target.IsOccupied = true;
-        _phase = Phase.Flying;
-
-        TetherLog.Event($"WHIP LAUNCH  -> {target.name} dist={attachDist:F1} hostMass={(target.IsStaticWorld ? 0 : Weight.MassOf(target.Host))}");
-    }
-
-    void StepFlight()
-    {
-        if (_pendingNode == null)   // the node died mid-flight
-        {
-            _whip = null;
-            _phase = Phase.Ready;
-            return;
-        }
-        _whip.Step(_user.ChainHand, _pendingNode.AnchorPoint, _pendingLength);
-        if (_whip.Arrived) LandWhip();
-    }
-
-    void LandWhip()
-    {
-        GrappleNode node = _pendingNode;
-        float dist = Vector3.Distance(node.AnchorPoint, _body.worldCenterOfMass);
-        float len = Mathf.Clamp(Mathf.Min(dist, _pendingLength), _minChainLength, _maxChainLength);
-        // The new tether manages collisions itself; a leftover throw window would fight it.
-        _thrownPassThrough.End();
-
-        // Grabbed before the tether is built: a body at rest (a settled corpse) has trigger
-        // colliders until it's grabbed, and the tether sizes the park distance from solid ones.
-        IGrabbable target = node.Grabbable;
-        if (target != null && target.CanBeGrabbed)
-        {
-            _grabbed = target;
-            target.EnterGrabbed();
-        }
-
-        _tether = new Tether(_body, node, len, _minChainLength, _maxChainLength, _spinSpeed, _spinSpeedFar, _spinSpeedHeld, _spinUpTime, _spinBounce, _spinDelay, _releaseGrip);
-        _clothesline?.Reset();   // a new rope swept nothing yet
-        _pendingNode = null;
-        _phase = Phase.Attached;
-
-        TetherLog.Event($"ATTACH  whip landed {_tether.Describe()} dist={_tether.AttachDistance:F1}");
-        Stimuli.WhipLanding(node.AnchorPoint, transform);
-
-        // Right click held through the flight: charge from the moment of the grab, so a throw can
-        // follow it at once.
-        if (_tether.HasHost && _input.actions[GrabAction].IsPressed()) StartCharge(buffered: true);
-        // Pull held through it likewise counts as a press (UpdatePull).
-        _pullBuffered = _input.actions[PullAction].IsPressed();
-    }
-
-    // ---- attached ---------------------------------------------------------------------
-
-    void StepAttached()
-    {
-        if (_tether.Node == null) { Detach("node destroyed"); return; }
-
-        if (_crackTimer > 0f)
-        {
-            _crackTimer -= Time.fixedDeltaTime;
-            // The crack landing yanks only after a tap; a hold's reel starts with it instead.
-            if (_crackTimer <= 0f) LandYank();
-        }
-
-        _wraps.Update(_tether.Anchor, _tether.Node.Host, passMovingBodies: _tether.IsParked || _tether.IsFanningOut);
-        _whip.Step(_user.ChainHand, _tether.Anchor, _tether.Length, _wraps.Points);
-        _tether.AimPoint = _user.AimPoint;   // a spin starts toward the reticle
-        _tether.Solve(_wraps.Points);
-        StepClothesline();
-        // A held body always leads back to her, so whatever it knocks into does too.
-        if (_tether.HasHost) Disturbance.Stamp(_tether.Host, _body.position);
-        UpdateJiggle();
-        // This runs before the user writes its move this step (execution order), so the limit lands in time.
-        if (_tether.TryGetMoveLimit(out Vector3 outward, out float slackSpeed, out float dragFraction))
-            _user.LimitMove(outward, slackSpeed, dragFraction);
-
-        if (TetherLog.SolveGate())
-            TetherLog.Event($"SOLVE  {_tether.Describe()}");
-
-        // The chain never breaks: break strength is tuning data for the later structural-break
-        // system, so going over it only warns.
-        float tension = _tether.Tension;
-        bool overBreak = tension > _tether.Node.BreakStrength;
-        if (overBreak && !_wasOverBreak)
-            TetherLog.Warn($"BREAK THRESHOLD EXCEEDED  {_tether.Describe()} tension={tension:F0} > break={_tether.Node.BreakStrength}");
-        _wasOverBreak = overBreak;
-    }
-
-    // The held thing shakes while a charge builds, growing with it and quickening at full. Not
-    // during the tap window, so a quick drop doesn't flicker.
-    void UpdateJiggle()
-    {
-        if (!_charging || _chargeHeld < _tapThreshold)
-        {
-            _tether.StopJiggle();
-            return;
-        }
-
         float charge = Mathf.InverseLerp(_tapThreshold, _fullChargeTime, _chargeHeld);
-        _tether.Jiggle(Mathf.Lerp(_jiggleMinAmplitude, _jiggleMaxAmplitude, charge),
-                       charge >= 1f ? _jiggleFullFrequency : _jiggleFrequency);
+        bool shaking = _charging && _chargeHeld >= _tapThreshold;
+        float amplitude = shaking ? Mathf.Lerp(_jiggleMinAmplitude, _jiggleMaxAmplitude, charge) : 0f;
+        _tether.Jiggle(amplitude, charge >= 1f ? _jiggleFullFrequency : _jiggleFrequency, Time.time);
     }
 
-    // The throw lands on the click and the chain lets go at once, so the next grab can follow
-    // without waiting. The whip still cracks and rides the thrown host for a beat, as a visual only.
-    void Throw(float power)
+    private void Throw()
     {
-        Vector3 aim = AimDirection();
-        _tether.Throw(aim, power);
-        TetherLog.Event($"THROW  power={power:F1} aim={aim} {_tether.Describe()}");
-        _whip.BeginCrack(CrackSeconds());
-        Detach("throw", trail: true, thrown: true);
+        _throwFrame = Time.frameCount;
+        float fraction = ThrowFraction(_chargeHeld, _tapThreshold, _fullChargeTime, _minThrowFraction);
+        _tether.Throw(AimDirection, _throwImpulse * fraction);
+        _whip.BeginCrack(WhipChain.CrackSeconds(_tether.Length));
+        LetGo(thrown: true);
     }
 
-    // Along the line from the player through the cursor: the same direction for the same cursor
-    // wherever the held thing is in its swing, so throws and releases go where she points.
-    Vector3 AimDirection()
+    private void StepTrail(float dt)
     {
-        Vector3 aim = _user.AimPoint - _body.position;
-        aim.y = 0f;
-        return aim.sqrMagnitude > 0.0001f ? aim.normalized : transform.forward;
-    }
-
-    void ArmCrack()
-    {
-        _crackTimer = CrackSeconds();
-        _whip.BeginCrack(_crackTimer);
-    }
-
-    // How long the crack wave takes down the whip: longer rope, longer crack.
-    float CrackSeconds() => Mathf.Clamp(_tether.Length / WhipChain.CrackWaveSpeed, 0.1f, 0.3f);
-
-    void Detach(string reason, bool trail = false, bool thrown = false)
-    {
-        // Once more as it leaves, so a throw's origin is where she stood at the release.
-        if (_tether.HasHost) Disturbance.Stamp(_tether.Host, _body.position);
-        _tether.End();
-        bool parked = _tether.IsParked;
-        // Letting go of a spin sends the host along the aim, as a throw would, and like a throw
-        // it may start behind her, so it passes through her for a moment too (below).
-        if (!thrown && parked) _tether.AimRelease(AimDirection());
-        // Without this, a pull crack pending at detach would yank on the next chain.
-        _crackTimer = 0f;
-        _pull = PullPress.None;
-        _pullBuffered = false;
-        _charging = false;
-
-        // A destroyed host passes a C# null check on the interface but throws on use; that throw
-        // would abort the detach and leave the grapple stuck attached, unable to grab again.
-        if (_grabbed is Object grabbedObject && grabbedObject == null) _grabbed = null;
-        if (_grabbed != null)
+        if (Time.time >= _trailEnds || _trailNode == null || !_trailNode.isActiveAndEnabled)
         {
-            // Tether.Throw has already set the host's velocity, so that velocity is the throw.
-            if (thrown) _grabbed.Release(_grabbed.Body.linearVelocity);
-            else _grabbed.EndGrab(parked);
-            _grabbed = null;
+            _whip = null;
+            _trailNode = null;
+            _phase = Phase.Ready;
+            return;
         }
-        // Only now, once the host has been let go: an officer goes limp there, and their bones only
-        // switch on then. Unity drops an ignore pair set while a collider was off, so a window
-        // started before the let-go missed their limbs, and her own throw could knock her down.
-        // Knocked down, she's about to lie on her limbs, not the capsule a pass-through would cover.
-        if (_user.CanAct && (thrown || parked)) _tether.PassThroughAfterEnd(_thrownPassThrough, _throwPassThrough);
-        if (_tether.Node != null) _tether.Node.IsOccupied = false;
+        // It gives out at its longest, or when a wall comes between: still fixed to a body thrown hard, it was drawn the
+        // length of the building and through its walls.
+        if (VelocityUtil.FlatDistance(_body.worldCenterOfMass, _trailNode.AnchorPoint) > _maxChainLength
+            || !GrappleNode.InSight(_body.worldCenterOfMass, _trailNode, _body))
+            _whip.LetTailGo();
+        _whip.Step(_chainHand.position, _trailNode.AnchorPoint, _trailLength, null, dt);
+    }
 
-        TetherLog.Event($"DETACH  ({reason}) {_tether.Describe()}");
-        _trailBody = trail && _tether.Node != null ? _tether.Node.Host : null;
-        if (_trailBody != null)
+    // On what she can't move, pull isn't read at all: no crack, no grip.
+    private void ReadPull(bool landing)
+    {
+        if (!_tether.CanPull) return;
+        float now = Time.time;
+        if (landing) _reading.Begin(_pull.IsPressed(), now);
+        else _reading.Update(_pull.IsPressed(), now, _pull.WasPressedThisFrame());
+
+        if (_reading.CrackNow)
         {
-            _pendingLength = _tether.Length;
-            _trailTimer = ThrowTrailSeconds;
-            _whip.Ride();
+            // As long as the press takes to read, so the wave reaches the host as the yank goes.
+            _whip.BeginCrack(_pullWindow);
+            _catching = _tether.IsFanningOut;
+        }
+        if (_reading.YankNow) _tether.Yank(_yankImpulse, _yankMaxSpeed);
+        if (_reading.StopReelNow) _tether.StopReel();
+        if (_reading.SpinNow)
+        {
+            // The one double tap that pulls: round a corner a swing can only wait, and the press would seem to do nothing.
+            if (_tether.Wraps.Count > 0)
+            {
+                DebugLog.Info($"{name}: the rope is caught on a corner, so the double tap hauls what it holds toward the corner first.", this);
+                _tether.Yank(_yankImpulse, _yankMaxSpeed);
+            }
+            _tether.SpinHere();
+        }
+        if (_reading.Current == PullReading.Reading.Reel) _tether.ReelIn(_reelSpeed, Time.deltaTime);
+        // Only a host already running out is held before the press is read: left alone, it would run on for the whole window.
+        _tether.Gripped = _reading.Gripped || (_catching && _reading.Current == PullReading.Reading.Deciding);
+    }
+
+    // A node switched off or destroyed in flight has nothing to land on; once attached, the tether reports it.
+    private bool TargetLost()
+    {
+        if (_phase != Phase.Flying || (_target != null && _target.isActiveAndEnabled)) return false;
+        DebugLog.Info($"{name}: the whip's node went away in flight, so the whip comes back.", this);
+        LetGo();
+        return true;
+    }
+
+    // Checked before anything reads the host, in Update as well as at the physics step: a frame with no step since the
+    // host was destroyed would otherwise yank or throw a body that's gone.
+    private bool TetherLost()
+    {
+        if (!_tether.HostGone) return false;
+        string what = _target != null ? _target.name : "node";   // ?. would skip Unity's destroyed-object check
+        DebugLog.Info($"{name}: the hooked {what} is gone, so the chain lets go.", this);
+        LetGo();
+        return true;
+    }
+
+    // Let go while spinning, the host keeps its speed but turns onto her aim, and like a throw it may start behind her.
+    private void LetGo(bool thrown = false)
+    {
+        _charging = false;
+        Rigidbody host = null;
+        bool sentOff = false;
+        float length = 0f;
+        if (_tether != null)
+        {
+            // A host gone since the last step has nothing to aim, send off or trail.
+            host = _tether.HostGone ? null : _tether.Host;
+            // Once more as it leaves: where she stood at the release is where a throw came from.
+            if (host != null && _target != null) _target.NoteHeld(_body.position, Time.fixedTime);
+            if (host != null) Disturbance.Stamp(host, _body.position, _throwId);
+            bool parked = host != null && _tether.IsParked;
+            if (parked && !thrown) _tether.AimRelease(AimDirection);
+            sentOff = host != null && (thrown || parked);
+            length = _tether.Length;
+            _tether.Dispose();
+            _tether = null;
+        }
+        // After the dispose, which gives back the parked spin's pairs: set before it, they'd read as already ignored and
+        // be skipped, then given back. Taken now, at the detach, from whatever the host collides through.
+        if (sentOff)
+        {
+            Footprint.SolidColliders(_body, PlayerColliders);
+            Footprint.SolidColliders(host, HostColliders);
+            _sentOff.Ignore(PlayerColliders, HostColliders, _throwPassThrough, Time.time);
+        }
+
+        if (thrown && host != null)
+        {
+            _trailNode = _target;
+            _trailLength = length;
+            _trailEnds = Time.time + TrailSeconds;
             _phase = Phase.Trailing;
         }
         else
@@ -591,56 +473,24 @@ public class GrappleController : MonoBehaviour
             _whip = null;
             _phase = Phase.Ready;
         }
-        _wraps.Clear();
-        _clothesline?.Reset();
-        _tether = null;
+        _target = null;
     }
 
-    // The rope's last span, from the last wrap (or her centre of mass) to the anchor, swept across
-    // anyone this step floors them if it moved fast enough there. After the solve, on the wraps it used.
-    void StepClothesline()
+    private void OnDrawGizmosSelected()
     {
-        if (_clothesline == null) return;
-        var wraps = _wraps.Points;
-        bool wrapped = wraps.Count > 0;
-        Vector3 wrapPoint = wrapped ? wraps[wraps.Count - 1] : Vector3.zero;
-        Vector3 pivot = wrapped ? wrapPoint : _body.worldCenterOfMass;
-        _clothesline.Step(pivot, _tether.Anchor, wrapped, wrapPoint, _tether.Host, _tether.IsTaut,
-                          _impactRules.KnockdownSpeed, _clotheslineFling, Time.fixedDeltaTime);
+        Gizmos.color = new Color(1f, 0.6f, 0.1f);
+        DrawCircle(transform.position, _maxChainLength);
+        if (Application.isPlaying && _user != null) DrawCircle(_user.AimPoint, _snapRadius);
     }
 
-    void OnDrawGizmosSelected()
+    private static void DrawCircle(Vector3 centre, float radius)
     {
-        if (_phase == Phase.Attached) _clothesline?.DrawGizmos();
-    }
-
-    // ---- trailing a throw -------------------------------------------------------------
-
-    void StepTrail()
-    {
-        _trailTimer -= Time.fixedDeltaTime;
-        if (_trailTimer <= 0f || _trailBody == null)
+        const int segments = 48;
+        for (int i = 0; i < segments; i++)
         {
-            _whip = null;
-            _phase = Phase.Ready;
-            return;
+            float a = i * Mathf.PI * 2f / segments, b = (i + 1) * Mathf.PI * 2f / segments;
+            Gizmos.DrawLine(centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius,
+                            centre + new Vector3(Mathf.Cos(b), 0f, Mathf.Sin(b)) * radius);
         }
-        _whip.Step(_user.ChainHand, _trailBody.worldCenterOfMass, _pendingLength);
-    }
-
-    // ---- visuals ----------------------------------------------------------------------
-
-    void UpdateChainVisual()
-    {
-        if (_chain == null) return;
-        _chain.enabled = _whip != null;
-        if (_whip == null) return;
-
-        _chain.positionCount = _whip.PointCount;
-        _chain.SetPositions(_whip.Points);
-        // The whip simulates at physics steps, where her hand was at the last step; she's drawn
-        // interpolated and posed this frame, so pinned there alone the chain's end would trail her
-        // hand at speed. Only the drawn point moves: the simulation keeps its own head.
-        _chain.SetPosition(0, _user.ChainHand);
     }
 }

@@ -5,7 +5,9 @@
         "Ruby.Game",
         "Ruby.Pathing",
         "Ruby.Animation",
-        "Ruby.Animation.Editor"
+        "Ruby.Animation.Editor",
+        "Ruby.Rendering.Editor",
+        "Unity.RenderPipelines.Core.Runtime"
     ],
     "includePlatforms": [
         "Editor"

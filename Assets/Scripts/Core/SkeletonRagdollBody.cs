@@ -4,7 +4,8 @@ using UnityEngine;
 /// <summary>
 /// Ragdoll for any Humanoid model, found through its Avatar: the Ragdoll Wizard's bodies under the Hips
 /// bone. Standing, the bones are kinematic and only the root's capsule collides; ragdolling, the bones
-/// share the body's weight and the root rides a joint at the pelvis.
+/// share the body's weight and the root rides a joint at the pelvis. Held on the chain, the capsule is
+/// what the chain moves, at the body's full weight, and the live body hangs from it by the chest.
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
@@ -14,6 +15,10 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
     // How high above the pelvis the ground search starts, so a pelvis resting on the floor still finds it.
     private const float GroundProbeLift = 0.2f;
     private const float GroundProbeDepth = 3f;
+    private static readonly RaycastHit[] GroundHits = new RaycastHit[32];
+    // How far a hung arm's shoulder may swing from the rig's pose, in degrees. The Wizard's limits are round a T-pose
+    // and stopped a lowered arm well short of the side, where a hung body's arms are held at attention.
+    private const float AttentionSwing = 95f;
 
     [Tooltip("Every bone must stay slower than this, in m/s, for Settle Time before the body counts as settled.")]
     [SerializeField, Min(0f)] private float _settleSpeed = 0.4f;
@@ -26,6 +31,26 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
     [SerializeField, Min(0f)] private float _calmAngularDamping = 2f;
     [Tooltip("The share of a hit (a bullet's push) that lands on the limb it struck, turning the body. The rest moves the whole body, so no single joint takes all of it.")]
     [SerializeField, Range(0f, 1f)] private float _hitLocalShare = 0.3f;
+
+    // Hung on the chain: the chest hangs from the capsule on a spring, which hauls a body up off the floor rather
+    // than snapping it upright.
+    [Header("Hung on the chain")]
+    [Tooltip("How fast the chest is hauled to the capsule's chest height, in Hz.")]
+    [SerializeField, Min(0.1f)] private float _hangFrequency = 4f;
+    [Tooltip("1 settles without overshoot; less lets the chest bob.")]
+    [SerializeField, Min(0f)] private float _hangDamping = 1f;
+    [Tooltip("How hard the chest is turned upright, per kg of hanging body.")]
+    [SerializeField, Min(0f)] private float _hangAngularSpring = 40f;
+    [SerializeField, Min(0f)] private float _hangAngularDamper = 4f;
+    [Tooltip("The bones' share of their usual mass while hung: light limbs follow the capsule without tugging it or stretching.")]
+    [SerializeField, Range(0.05f, 1f)] private float _hangBoneMass = 0.3f;
+    [Tooltip("The fastest a limb may move relative to the capsule while hung, in m/s: limbs trail rather than whip round faster than the body.")]
+    [SerializeField, Min(0.1f)] private float _hangLimbSpeed = 6f;
+    [Tooltip("The fastest a limb may turn while hung, in rad/s.")]
+    [SerializeField, Min(0.1f)] private float _hangLimbSpin = 15f;
+    [Tooltip("How fast the arms are pulled to the body's sides while hung, in Hz.")]
+    [SerializeField, Min(0f)] private float _armBindFrequency = 3f;
+    [SerializeField, Min(0f)] private float _armBindDamping = 1f;
 
     private Rigidbody _root;
     private Weight _weight;
@@ -44,6 +69,17 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
     private RigidbodyInterpolation _rootInterpolation;
     private RigidbodyConstraints _rootConstraints;
     private ConfigurableJoint _carry;
+    private ConfigurableJoint _hang;
+    private Rigidbody _chest;
+    private PhysicsMaterial[] _boneMaterials;
+    private bool _held;
+    private ImpactDamage[] _boneImpacts;
+    private float[] _boneMaxSpin;
+    // Each arm as three bones: shoulder (upper arm body), elbow (forearm body), the hand it points at.
+    private readonly List<(Rigidbody upper, Rigidbody lower, Transform hand)> _arms = new();
+    private readonly List<(CharacterJoint joint, SoftJointLimit swing)> _shoulders = new();
+    private Transform _hips;
+    private Transform _head;
 
     private bool _ready;
     private bool _live;          // the bones own the body: ragdolling or at rest
@@ -83,6 +119,7 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         }
 
         if (!FindBones(hips)) return;
+        if (!FindChest()) return;
 
         _rootInterpolation = _root.interpolation;
         _rootConstraints = _root.constraints;
@@ -122,6 +159,78 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         }
         _boneColliders = colliders.ToArray();
         return true;
+    }
+
+    // The bone the body hangs from: the ragdoll's body at or above the chest. The joint is made now, while the
+    // body stands, because a joint's rest rotation is the one its bodies have when it's made: upright.
+    private bool FindChest()
+    {
+        Transform chest = _animator.GetBoneTransform(HumanBodyBones.Chest);
+        if (chest == null) chest = _animator.GetBoneTransform(HumanBodyBones.Spine);
+        for (Transform t = chest; t != null && _chest == null; t = t.parent)
+            if (t.TryGetComponent(out Rigidbody body) && System.Array.IndexOf(_bones, body) >= 0) _chest = body;
+        if (_chest == null)
+        {
+            Debug.LogError($"{name}: SkeletonRagdollBody can't find a ragdoll body at the chest to hang the body from on the chain. Rerun the Ragdoll Wizard with a Middle Spine.", this);
+            return false;
+        }
+
+        _boneMaterials = new PhysicsMaterial[_boneColliders.Length];
+        _boneImpacts = new ImpactDamage[_bones.Length];
+        _boneMaxSpin = new float[_bones.Length];
+        _hips = _animator.GetBoneTransform(HumanBodyBones.Hips);
+        _head = _animator.GetBoneTransform(HumanBodyBones.Head);
+        FindArm(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
+        FindArm(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+        _hang = gameObject.AddComponent<ConfigurableJoint>();
+        _hang.autoConfigureConnectedAnchor = false;
+        _hang.anchor = transform.InverseTransformPoint(_chest.position);
+        _hang.connectedBody = _chest;
+        _hang.connectedAnchor = Vector3.zero;
+        _hang.rotationDriveMode = RotationDriveMode.Slerp;
+        SetHangDrives(false);
+        return true;
+    }
+
+    private void FindArm(HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones hand)
+    {
+        Rigidbody BodyOf(HumanBodyBones bone)
+        {
+            Transform t = _animator.GetBoneTransform(bone);
+            return t != null && t.TryGetComponent(out Rigidbody body) && System.Array.IndexOf(_bones, body) >= 0 ? body : null;
+        }
+        Rigidbody upperBody = BodyOf(upper), lowerBody = BodyOf(lower);
+        Transform handBone = _animator.GetBoneTransform(hand);
+        if (upperBody == null || lowerBody == null || handBone == null || _head == null)
+        {
+            Debug.LogWarning($"{name}: no ragdoll bodies on the {upper} and {lower} (or no {hand} or head bone), so that arm hangs free on the chain instead of bound to the side.", this);
+            return;
+        }
+        _arms.Add((upperBody, lowerBody, handBone));
+        if (upperBody.TryGetComponent(out CharacterJoint shoulder)) _shoulders.Add((shoulder, shoulder.swing1Limit));
+        else Debug.LogWarning($"{name}: {upperBody.name} has no CharacterJoint, so its swing can't be opened to hang at the side on the chain.", this);
+    }
+
+    private void SetHangDrives(bool on)
+    {
+        float mass = 0f;
+        foreach (Rigidbody bone in _bones) mass += bone.mass;
+        float omega = 2f * Mathf.PI * _hangFrequency;
+        var linear = new JointDrive
+        {
+            positionSpring = on ? mass * omega * omega : 0f,
+            positionDamper = on ? 2f * _hangDamping * mass * omega : 0f,
+            maximumForce = float.MaxValue,
+        };
+        _hang.xDrive = linear;
+        _hang.yDrive = linear;
+        _hang.zDrive = linear;
+        _hang.slerpDrive = new JointDrive
+        {
+            positionSpring = on ? mass * _hangAngularSpring : 0f,
+            positionDamper = on ? mass * _hangAngularDamper : 0f,
+            maximumForce = float.MaxValue,
+        };
     }
 
     // The root's own solid colliders (its capsule), and how far its origin stands above their feet.
@@ -179,11 +288,128 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         return nearest;
     }
 
-    // Tied upright on the chain: stood up in one piece on the capsule, posed by the Animator, as a
-    // living officer on the chain is. A limp body was tried and dropped: the chain pulls one body,
-    // and a limp one dragged its limbs along the floor, ground the spin down, and stretched when
-    // driven round fast enough to clear the floor.
-    public void Hold() => Recover();
+    // Hung on the chain. The chain pulls one body, so it pulls the capsule, stood where the body lies at full weight,
+    // and the limp body hangs from it. A limp body pulled itself was tried and dropped: it dragged its limbs, ground
+    // the spin down and stretched. Here the limbs are light and slide over the floor on the capsule's frictionless
+    // material, so they don't drag; they trail no faster than Hang Limb Speed, so they don't whip; and the arms are
+    // held at the sides.
+    public void Hold()
+    {
+        if (!_ready || _held) return;
+        Wake();
+        _ragdolling = false;
+        _slowTimer = 0f;
+        _held = true;
+
+        if (!_live)
+        {
+            _live = true;
+            _animator.enabled = false;
+            SetBones(true);
+        }
+        Carry(false);
+
+        // The capsule stands where the body lies, at full weight, for the chain to move; the bones hang off it.
+        Vector3 standAt = StandingPointOver(_pelvis.position);
+        Vector3 forward = transform.forward;
+        forward.y = 0f;
+        if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+        Quaternion upright = Quaternion.LookRotation(forward.normalized, Vector3.up);
+        transform.SetPositionAndRotation(standAt, upright);
+        _root.position = standAt;
+        _root.rotation = upright;
+        _root.linearVelocity = Vector3.zero;
+        _root.angularVelocity = Vector3.zero;
+        _root.mass = TotalMass;
+        _root.interpolation = RigidbodyInterpolation.None;
+        for (int i = 0; i < _standing.Length; i++) _standing[i].enabled = _standingEnabled[i];
+
+        float total = TotalMass;
+        for (int i = 0; i < _bones.Length; i++) _bones[i].mass = total * (1f - RootShare) * _shares[i] * _hangBoneMass;
+
+        // The limbs slide over the floor on the capsule's own frictionless material rather than catching.
+        PhysicsMaterial slide = _standing[0].sharedMaterial;
+        if (slide == null) Debug.LogWarning($"{name}: their capsule has no Physics Material, so their limbs keep their own friction on the chain. Give the capsule No Friction.", this);
+        for (int i = 0; i < _boneColliders.Length; i++)
+        {
+            _boneMaterials[i] = _boneColliders[i].sharedMaterial;
+            if (slide != null) _boneColliders[i].sharedMaterial = slide;
+            foreach (Collider standing in _standing) Physics.IgnoreCollision(_boneColliders[i], standing, true);
+        }
+        SetHangDrives(true);
+        foreach ((CharacterJoint joint, SoftJointLimit swing) in _shoulders)
+        {
+            SoftJointLimit open = swing;
+            open.limit = AttentionSwing;
+            joint.swing1Limit = open;
+        }
+
+        // A limb striking something isn't the body hitting it: the capsule's hits count, as on any held body.
+        for (int i = 0; i < _bones.Length; i++)
+        {
+            _bones[i].TryGetComponent(out _boneImpacts[i]);
+            if (_boneImpacts[i] != null && _boneImpacts[i].enabled) _boneImpacts[i].enabled = false;
+            else _boneImpacts[i] = null;   // off already (misconfigured, said by itself): left off on release
+            _boneMaxSpin[i] = _bones[i].maxAngularVelocity;
+            _bones[i].maxAngularVelocity = _hangLimbSpin;
+        }
+    }
+
+    private void HoldLimbs()
+    {
+        Vector3 carried = _root.linearVelocity;
+        foreach (Rigidbody bone in _bones) bone.linearVelocity = TrailingVelocity(bone.linearVelocity, carried, _hangLimbSpeed);
+
+        if (_arms.Count == 0) return;
+        float omega = 2f * Mathf.PI * _armBindFrequency;
+        float spring = omega * omega;
+        float damper = 2f * _armBindDamping * omega;
+        Vector3 down = (_hips.position - _head.position).normalized;
+        foreach ((Rigidbody upper, Rigidbody lower, Transform hand) in _arms)
+        {
+            // Upper arm down along the body; forearm straight on from it, elbow locked.
+            Vector3 upperDir = (lower.position - upper.position).normalized;
+            Pull(upper, upperDir, down, spring, damper);
+            Pull(lower, (hand.position - lower.position).normalized, upperDir, spring, damper);
+        }
+    }
+
+    /// <summary>
+    /// A hung limb's velocity: its own, but no more than `limit` (m/s) off the capsule's, so it trails the body rather
+    /// than whipping round at several times its speed and striking at it.
+    /// </summary>
+    public static Vector3 TrailingVelocity(Vector3 limb, Vector3 carried, float limit) =>
+        carried + Vector3.ClampMagnitude(limb - carried, limit);
+
+    /// <summary>The turn, as axis times angle in radians, that brings unit direction `from` round to unit direction `to`.</summary>
+    public static Vector3 TurnToward(Vector3 from, Vector3 to)
+    {
+        Vector3 axis = Vector3.Cross(from, to);
+        float sin = axis.magnitude;
+        return sin > 0.0001f ? axis / sin * Mathf.Atan2(sin, Vector3.Dot(from, to)) : Vector3.zero;
+    }
+
+    private void Pull(Rigidbody bone, Vector3 from, Vector3 to, float spring, float damper)
+    {
+        Vector3 turn = TurnToward(from, to);
+        Vector3 relativeSpin = bone.angularVelocity - _chest.angularVelocity;
+        bone.AddTorque(turn * spring - relativeSpin * damper, ForceMode.Acceleration);
+    }
+
+    // Off the chain: the spring lets go, and the limbs get their own material, limits and hits back. The bones stay live.
+    private void EndHold()
+    {
+        if (!_held) return;
+        _held = false;
+        SetHangDrives(false);
+        foreach ((CharacterJoint joint, SoftJointLimit swing) in _shoulders) joint.swing1Limit = swing;
+        for (int i = 0; i < _boneColliders.Length; i++) _boneColliders[i].sharedMaterial = _boneMaterials[i];
+        for (int i = 0; i < _bones.Length; i++)
+        {
+            if (_boneImpacts[i] != null) _boneImpacts[i].enabled = true;
+            _bones[i].maxAngularVelocity = _boneMaxSpin[i];
+        }
+    }
 
     public void Rest()
     {
@@ -217,6 +443,7 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         // Back on her feet she is sensed by sight, not as a moving object. A held body is stamped
         // again by the chain every step, so a smash on the chain still makes noise.
         Disturbance.Clear(transform);
+        EndHold();
         if (!_live) return;
         _live = false;
 
@@ -226,11 +453,7 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         // She gets up where her body lies, on whatever is under her pelvis (or under the placement, at the pelvis's height).
         Vector3 pelvis = _pelvis.position;
         Vector3 over = position.HasValue ? new Vector3(position.Value.x, pelvis.y, position.Value.z) : pelvis;
-        float ground = Physics.Raycast(over + Vector3.up * GroundProbeLift, Vector3.down, out RaycastHit hit,
-                                       GroundProbeLift + GroundProbeDepth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-            ? hit.point.y
-            : over.y;
-        Vector3 standAt = new(over.x, ground + _rootAboveFeet, over.z);
+        Vector3 standAt = StandingPointOver(over);
 
         Vector3 forward = facing.HasValue ? facing.Value * Vector3.forward : transform.forward;
         forward.y = 0f;
@@ -250,8 +473,27 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         _animator.Update(0f);   // poses the bones now, so the mesh doesn't flash its ragdoll pose for a frame
     }
 
+    private Vector3 StandingPointOver(Vector3 over)
+    {
+        int count = Physics.RaycastNonAlloc(over + Vector3.up * GroundProbeLift, Vector3.down, GroundHits,
+                                            GroundProbeLift + GroundProbeDepth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        if (count == GroundHits.Length)
+            Debug.LogWarning($"{name}: {count} or more colliders lie under their pelvis, so they may be stood on the wrong one.", this);
+        // Their own limbs are solid by now, and taken for the ground they stood a grabbed enemy a metre up on their own thighs.
+        float ground = float.NegativeInfinity;
+        for (int i = 0; i < count; i++)
+            if (!GroundHits[i].transform.IsChildOf(transform)) ground = Mathf.Max(ground, GroundHits[i].point.y);
+        if (float.IsNegativeInfinity(ground)) ground = over.y;
+        return new Vector3(over.x, ground + _rootAboveFeet, over.z);
+    }
+
     private void FixedUpdate()
     {
+        if (_held)
+        {
+            HoldLimbs();
+            return;
+        }
         if (!_ragdolling) return;
 
         SetCalm(AllSlowerThan(_calmSpeed));
@@ -291,6 +533,12 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
     private void GoLive()
     {
         Wake();
+        // Let go from the chain: the body is already live, and goes through the whole hand-over to the bones.
+        if (_held)
+        {
+            EndHold();
+            _live = false;
+        }
         if (_live) return;
         _live = true;
 
@@ -343,8 +591,7 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
     }
 
     // A joint carries the root on the pelvis, so the camera, the AI and the grab point, which follow
-    // the root, follow the body. (It was a joint so the chain could pull a limp body by its root;
-    // nothing does now, since a body on the chain is stood up first.)
+    // the root, follow the body. Held on the chain, it lets go: the root leads and the body hangs from it.
     private void Carry(bool on)
     {
         if (_carry == null)
