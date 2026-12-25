@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "Ruby.Game",
+        "Ruby.Core",
         "Ruby.Pathing",
         "Ruby.Animation",
         "Ruby.Animation.Editor",
