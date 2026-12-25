@@ -20,6 +20,10 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
     [Tooltip("Every bone must also turn slower than this, in rad/s.")]
     [SerializeField, Min(0f)] private float _settleAngularSpeed = 0.5f;
     [SerializeField, Min(0f)] private float _settleTime = 0.75f;
+    [Tooltip("Once every bone is slower than this, in m/s, the body is coming to rest and its bones take Calm Angular Damping. A limb swinging inside its joint's limits, or a head or limb rolling on the floor, loses almost nothing on its own, and kept a body from ever settling (and so from getting up). Faster than this, it tumbles freely.")]
+    [SerializeField, Min(0f)] private float _calmSpeed = 1f;
+    [Tooltip("The bones' angular damping while the body is calm (see Calm Speed). Their own damping, from the Ragdoll Wizard, holds while it tumbles, so a throw spins as it did.")]
+    [SerializeField, Min(0f)] private float _calmAngularDamping = 2f;
     [Tooltip("The share of a hit (a bullet's push) that lands on the limb it struck, turning the body. The rest moves the whole body, so no single joint takes all of it.")]
     [SerializeField, Range(0f, 1f)] private float _hitLocalShare = 0.3f;
 
@@ -31,6 +35,8 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
     private Rigidbody[] _bones;
     private float[] _shares;
     private CollisionDetectionMode[] _boneModes;
+    private float[] _boneDamping;    // each bone's own angular damping, put back whenever the body isn't calm
+    private bool _calm;
     private Collider[] _boneColliders;
     private Collider[] _standing;
     private bool[] _standingEnabled;
@@ -104,11 +110,13 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
 
         _shares = new float[_bones.Length];
         _boneModes = new CollisionDetectionMode[_bones.Length];
+        _boneDamping = new float[_bones.Length];
         var colliders = new List<Collider>();
         for (int i = 0; i < _bones.Length; i++)
         {
             _shares[i] = _bones[i].mass / sum;
             _boneModes[i] = _bones[i].collisionDetectionMode;
+            _boneDamping[i] = _bones[i].angularDamping;
             foreach (Collider collider in _bones[i].GetComponents<Collider>())
                 if (!collider.isTrigger) colliders.Add(collider);
         }
@@ -140,6 +148,7 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         GoLive();
         _ragdolling = true;
         _slowTimer = 0f;
+        SetCalm(false);   // every fall starts on the bones' own damping, however the last one ended
         SetVelocity(launchVelocity);
     }
 
@@ -194,7 +203,12 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         foreach (Collider collider in _boneColliders) collider.isTrigger = true;
     }
 
-    public void Recover()
+    public void Recover() => Stand(null, null);
+
+    public void Recover(Vector3 position, Quaternion facing) => Stand(position, facing);
+
+    // Without a placement she stands on her pelvis, facing the way the root faces; with one, where and how it says.
+    private void Stand(Vector3? position, Quaternion? facing)
     {
         if (!_ready) return;
         Wake();
@@ -209,15 +223,16 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         Carry(false);
         SetBones(false);
 
-        // She gets up where her body lies, on whatever is under her pelvis.
+        // She gets up where her body lies, on whatever is under her pelvis (or under the placement, at the pelvis's height).
         Vector3 pelvis = _pelvis.position;
-        float ground = Physics.Raycast(pelvis + Vector3.up * GroundProbeLift, Vector3.down, out RaycastHit hit,
+        Vector3 over = position.HasValue ? new Vector3(position.Value.x, pelvis.y, position.Value.z) : pelvis;
+        float ground = Physics.Raycast(over + Vector3.up * GroundProbeLift, Vector3.down, out RaycastHit hit,
                                        GroundProbeLift + GroundProbeDepth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
             ? hit.point.y
-            : pelvis.y;
-        Vector3 standAt = new(pelvis.x, ground + _rootAboveFeet, pelvis.z);
+            : over.y;
+        Vector3 standAt = new(over.x, ground + _rootAboveFeet, over.z);
 
-        Vector3 forward = transform.forward;
+        Vector3 forward = facing.HasValue ? facing.Value * Vector3.forward : transform.forward;
         forward.y = 0f;
         if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
         Quaternion upright = Quaternion.LookRotation(forward.normalized, Vector3.up);
@@ -239,8 +254,27 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
     {
         if (!_ragdolling) return;
 
+        SetCalm(AllSlowerThan(_calmSpeed));
         // A bouncing body passes through near-zero speed at the top of each bounce, so slowness must last.
         _slowTimer = AllSlow() ? _slowTimer + Time.fixedDeltaTime : 0f;
+    }
+
+    private bool AllSlowerThan(float speed)
+    {
+        float limit = speed * speed;
+        foreach (Rigidbody bone in _bones)
+            if (bone.linearVelocity.sqrMagnitude > limit) return false;
+        return true;
+    }
+
+    // Calm, the bones bleed off what's left of their spin: a limb rocking inside its joint's limits or a head rolling on
+    // the floor had nothing to stop it at the Wizard's damping, and the body never settled. Moving again (a hit, a
+    // shove, a new throw), they get their own damping back.
+    private void SetCalm(bool calm)
+    {
+        if (calm == _calm) return;
+        _calm = calm;
+        for (int i = 0; i < _bones.Length; i++) _bones[i].angularDamping = calm ? _calmAngularDamping : _boneDamping[i];
     }
 
     // Every bone, not just the pelvis: a limb still swinging means the body hasn't settled.

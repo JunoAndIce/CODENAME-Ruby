@@ -17,6 +17,7 @@ public class EnemySenses
     private readonly HashSet<EnemyController> _noticedHeld = new();
     private readonly HashSet<EnemyController> _sawDie = new();
     private float _nextScan;
+    private bool _warnedNoSource;   // IsRubysNoise's warning, once per officer
 
     public EnemySenses(EnemyController enemy)
     {
@@ -37,13 +38,20 @@ public class EnemySenses
     /// </summary>
     public void Hear(in Stimulus stimulus)
     {
+        PlayerController ruby = stimulus.Source != null ? stimulus.Source.GetComponentInParent<PlayerController>() : null;
+
+        // Before the row, and whatever the map says of it: an officer holding the pocket turns to her noise even where
+        // the map ignores it (a masked range), because what snaps their eyes back is the sound, not its worth. Only while
+        // the watch is on (HoldsPocket): one about to leave to search has no pocket to look away from.
+        if (_enemy.Cover != null && _enemy.Cover.HoldsPocket && IsRubysNoise(stimulus, ruby))
+            _enemy.Cover.OnNoise(stimulus.Position, ruby != null ? ruby.transform.position : (Vector3?)null);
+
         // The row first: a sound the map ignores, or has no row for, was not heard as anything worth
         // knowing. Learning before the lookup had Ruby firing inside a busy range's mask teach every
         // hearer where she was, though the shot itself was masked as practice. TryGetRow only returns a
         // row that applies (Only While In Use is already judged there).
         if (!_enemy.Intel.TryGetRow(stimulus.Position, stimulus.Kind, true, out BehaviourMap.Row row)) return;
 
-        PlayerController ruby = stimulus.Source != null ? stimulus.Source.GetComponentInParent<PlayerController>() : null;
         // Where Ruby was when she fired or whipped, not where the sound landed: a whip's stimulus
         // sits at its anchor (up to a chain's length from her, or on the enemy she grabbed), and
         // teaching that would send the hunt to the wrong place.
@@ -52,6 +60,33 @@ public class EnemySenses
 
         DebugLog.Info($"{_enemy.name} hears {stimulus.Kind} from {stimulus.Position}: {row.Response} at priority {row.Priority}.", _enemy);
         _enemy.Reactions.Investigate(new Incident(stimulus.Position, row.Response, row.Priority, mobilises: stimulus.Kind == StimulusKind.Gunshot, kind: stimulus.Kind, source: stimulus.Source));
+    }
+
+    // Her own noise (spec 2026-11-25-crate-fight): her gunshot or whip, or a thing landing hard that is no bullet (the
+    // crate she threw, a body she swung). An officer's own gunshot never counts, or their fire at the crate would snap
+    // every mate's eyes round each time.
+    // `ruby` is the PlayerController above the Source, which Hear has already looked up. Every one of these kinds is emitted
+    // with a source, so one without can't be told from an officer's: it counts as nobody's and warns once per officer.
+    private bool IsRubysNoise(in Stimulus stimulus, PlayerController ruby)
+    {
+        switch (stimulus.Kind)
+        {
+            case StimulusKind.Gunshot:
+            case StimulusKind.WhipLanding:
+            case StimulusKind.Impact:
+                if (stimulus.Source == null)
+                {
+                    if (!_warnedNoSource)
+                    {
+                        _warnedNoSource = true;
+                        Debug.LogWarning($"{_enemy.name} heard a {stimulus.Kind} at {stimulus.Position} with no source, so can't tell whether it is Ruby's: it doesn't snap their eyes round (said once per officer).", _enemy);
+                    }
+                    return false;
+                }
+                return stimulus.Kind == StimulusKind.Impact ? stimulus.Source.GetComponentInParent<Bullet>() == null : ruby != null;
+            default:
+                return false;
+        }
     }
 
     /// <summary>

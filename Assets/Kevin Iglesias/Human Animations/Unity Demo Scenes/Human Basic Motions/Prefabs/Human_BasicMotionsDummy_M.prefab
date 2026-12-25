@@ -49,9 +49,9 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -2717395650310496025, guid: 2faa610713d3b3c439473daa55e8c60a, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: df81ddc38bae7e945a835735059fe898, type: 2}
+      objectReference: {fileID: 2100000, guid: e312c3c9ee945bf4ba3262346bdf3507, type: 2}
     - target: {fileID: 919132149155446097, guid: 2faa610713d3b3c439473daa55e8c60a, type: 3}
       propertyPath: m_Name
       value: Human_BasicMotionsDummy_M
@@ -87,9 +87,3 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   originalSpine: {fileID: 1276916528950122260}
-  root: {fileID: 6252586626395246932}
---- !u!4 &6252586626395246932 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8575875495617118170, guid: 2faa610713d3b3c439473daa55e8c60a, type: 3}
-  m_PrefabInstance: {fileID: 6789731437364269426}
-  m_PrefabAsset: {fileID: 0}

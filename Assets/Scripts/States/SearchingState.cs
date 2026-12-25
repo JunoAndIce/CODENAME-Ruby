@@ -502,7 +502,7 @@ public class SearchingState : EnemyStateBase
 
         // The job's clock, not their own, so a late arrival joins the sweep where it is and every
         // member ends it facing the spot together.
-        Enemy.Movement.LookAround(_lookBaseYaw, job.StepElapsed, Enemy.Intel.StepDuration(job));
+        Enemy.Movement.LookAround(_lookBaseYaw, job.StepElapsed, job.StepLength);
     }
 
     // Walks to what they were sent to check, and look at it for Look Time (decision 4: the scout walk, per member).
@@ -781,11 +781,10 @@ public class SearchingState : EnemyStateBase
         // Floors are independent, and the cells a flood reads are found by X and Z only, so a member on
         // another floor could read the place as reachable (or, once a start is stored, walk at it) from their
         // own floor. They can't reach it: checked first, on every walk-in step, not only for the first asker.
-        PathGrid ownFloor = PathGrid.At(Enemy.transform.position);
-        if (ownFloor == null || ownFloor != job.Area.Floor)
+        if (!job.Area.IsOnFloor(Enemy.transform.position, out PathGrid ownFloor))
         {
-            string where = ownFloor == null ? "they are on no PathGrid" : $"they are on {ownFloor.name}";
-            string floor = job.Area.Floor != null ? job.Area.Floor.name : "no PathGrid";
+            string where = $"they are on {PathGrid.NameOf(ownFloor)}";
+            string floor = PathGrid.NameOf(job.Area.Floor);
             Debug.LogWarning($"{Enemy.name} can't reach the source of {job}: {where} and its place is on {floor}; they are taken off it.", Enemy);
             Enemy.Intel.DropFromSearch(Enemy, $"they can't reach the source ({where}, and its place is on {floor})");
             return false;

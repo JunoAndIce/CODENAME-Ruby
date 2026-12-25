@@ -11,8 +11,7 @@ scene when that's empty. The Main Camera is **orthographic**: Size 6.25 (a 12.5 
 framing, measured from the Police Station, where a character fills about 1/12.5 of the screen.
 
 - Normal play leans slightly toward `AimPoint` (Lead Fraction), smoothed by `SmoothDamp` — that
-  damping *is* the drag. A target that jumps more than 5 m in one frame was teleported (Ruby's
-  revive), and the view snaps there instead of gliding across the level.
+  damping *is* the drag. A target that jumps more than 5 m in one frame was teleported, and the view snaps there instead of gliding across the level.
 - **Peek (Shift)** throws the view to the **frame's edge in the cursor's direction**: only the
   direction counts, so the view can't be held near centre. It uses its own faster Peek Damping and
   zooms out to Peek Height.

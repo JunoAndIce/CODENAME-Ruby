@@ -43,7 +43,6 @@ public class Room : MonoBehaviour
     /// <summary>The GameObject's name, so the Hierarchy and the warnings can't disagree.</summary>
     public string Name => name;
     public int RectCount => _rects.Count;
-    public float InUseTime => _inUseTime;
     private float _lastPractice = float.NegativeInfinity;
 
     /// <summary>True for In Use Time after the last NotePractice, so a row marked Only While In Use applies only while someone is using the room.</summary>

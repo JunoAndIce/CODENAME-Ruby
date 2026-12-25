@@ -54,7 +54,6 @@ public class HuntPlan
 
     private readonly List<HuntRoute> _routes = new();
     private readonly List<Vector3> _ground = new();
-    private readonly List<float> _groundMetres = new();
 
     private HuntPlan(Vector3 from, Vector3 heading, float factTime)
     {
@@ -78,11 +77,17 @@ public class HuntPlan
     /// <summary>The ground she could have reached, thinned to about a metre apart: where hunters past the routes spread.</summary>
     public IReadOnlyList<Vector3> Ground => _ground;
 
-    /// <summary>Path metres from From to each Ground point, parallel to Ground.</summary>
-    public IReadOnlyList<float> GroundMetres => _groundMetres;
 
     /// <summary>True when the flood never reached Guess Distance: she vanished somewhere with no way on, and everyone spreads through it.</summary>
     public bool DeadEnd { get; private set; }
+
+    /// <summary>
+    /// Made from news of where she is now, not where she vanished (the user's pick B, 2026-11-26, spec 2026-11-26-converge):
+    /// her gunshot or whip heard, a grab seen, or a mate who has her in sight. The routes are then ways in, not ways out:
+    /// each hunter runs to theirs at Chase Speed and pushes on to From (AggroState.Converge), so they come at her from several
+    /// sides instead of standing at the rim looking away from her.
+    /// </summary>
+    public bool Converge { get; private set; }
 
     /// <summary>
     /// Whether this plan was made from that fact. Position as well as time: two facts in one frame (a sighting and a
@@ -121,9 +126,12 @@ public class HuntPlan
     /// within a route's width are kept first, so a call-out that moves the vanish point a little doesn't swap which
     /// six openings are covered (and send their holders across the room).
     /// </summary>
-    public static bool TryBuild(RubyFact fact, float guessDistance, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, null, logContext, out plan);
+    public static bool TryBuild(RubyFact fact, float guessDistance, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, null, false, logContext, out plan);
 
-    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, Object logContext, out HuntPlan plan)
+    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, Object logContext, out HuntPlan plan) => TryBuild(fact, guessDistance, previous, false, logContext, out plan);
+
+    /// <summary>As above; converge marks a plan made from news of where she is now (Converge). The flood and the routes are the same.</summary>
+    public static bool TryBuild(RubyFact fact, float guessDistance, HuntPlan previous, bool converge, Object logContext, out HuntPlan plan)
     {
         plan = null;
         Vector3 from = fact.Position;
@@ -148,9 +156,9 @@ public class HuntPlan
         Vector3 heading = fact.Velocity;
         heading.y = 0f;
         // The same threshold as the guess: slower than this she was standing still.
-        heading = heading.magnitude < 0.5f ? Vector3.zero : heading.normalized;
+        heading = heading.magnitude < EnemyAwareness.MinHeadingSpeed ? Vector3.zero : heading.normalized;
 
-        plan = new HuntPlan(from, heading, fact.Time);
+        plan = new HuntPlan(from, heading, fact.Time) { Converge = converge };
         plan.FindRoutes(PathGrid.At(from), guessDistance, previous);
         plan.ThinGround();
         plan.Log(guessDistance, logContext);
@@ -262,13 +270,11 @@ public class HuntPlan
 
     private static bool OpenBeyond(PathGrid grid, Vector2Int cell)
     {
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++)
-            {
-                if (dx == 0 && dz == 0) continue;
-                var next = new Vector2Int(cell.x + dx, cell.y + dz);
-                if (!CellIndex.ContainsKey(next) && grid.IsWalkable(next)) return true;
-            }
+        foreach (Vector2Int step in PathGrid.Steps)
+        {
+            Vector2Int next = cell + step;
+            if (!CellIndex.ContainsKey(next) && grid.IsWalkable(next)) return true;
+        }
         return false;
     }
 
@@ -327,7 +333,6 @@ public class HuntPlan
             }
             if (crowded) continue;
             _ground.Add(point);
-            _groundMetres.Add(ReachedMetres[i]);
         }
     }
 
@@ -338,7 +343,7 @@ public class HuntPlan
 #if RUBY_DEBUG_LOGS
         var routes = new System.Text.StringBuilder();
         foreach (HuntRoute route in _routes) routes.Append($" {route.Rank}:{route.Spot}");
-        DebugLog.Info($"Hunt plan from {From} ({(Heading == Vector3.zero ? "no heading" : $"heading {Heading}")}): {_routes.Count} way(s) out{routes}; {_ground.Count} spread point(s).", logContext);
+        DebugLog.Info($"{(Converge ? "Converge plan on where Ruby is" : "Hunt plan from")} {From} ({(Heading == Vector3.zero ? "no heading" : $"heading {Heading}")}): {_routes.Count} way(s) {(Converge ? "in" : "out")}{routes}; {_ground.Count} spread point(s).", logContext);
 #endif
     }
 

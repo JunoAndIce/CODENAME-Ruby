@@ -12,6 +12,13 @@ enemy), pull and reel along the rope, and throw what you hold at the cursor. A t
 ragdolls. **Impact damage** (anything that hits fast enough hurting and knocking down what it
 hits) is the payoff (see [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md)).
 
+**The fights lean toward bullet hell, further than Hotline Miami does.** Enemy fire is meant to be read and
+dodged, not reacted to after the fact: bullets travel slowly enough to see and step out of, an enemy gives a beat
+before their first shot, and a hit should come from a mistake the player could have avoided. Hotline Miami's
+instant, one-hit gunfire is not the model. Weigh every change to bullet speed, fire rate, spread, enemy speed or
+Ruby's speed against this, and keep the chase fast through enemy movement and pressure rather than through
+bullets nobody can dodge.
+
 **The game aims for snappy, smooth movement and controls.** Verbs answer the press at once and
 never take the player's movement away. Grab and release are quick right clicks that leave the
 player where they are: no recoil dash, no lunge. Treat anything that slows a verb down, or moves the
@@ -52,10 +59,18 @@ Hub, or `UNITY_EDITOR=/path/to/Editor/Data`. It reads package assemblies from
 `Library/ScriptAssemblies`, so the project must have been opened in Unity once. Exit 0 means
 everything compiles.
 
-**There are no tests yet.** `com.unity.test-framework` is installed but nothing uses it. Now that
-the code is split into assemblies, an EditMode test assembly can reference `Ruby.Pathing` directly.
-It's pure logic and the natural first candidate. Don't claim a change is "tested": verification
-here means compiling and playing the scene.
+**EditMode tests** live in `Assets/Tests/EditMode/` (assembly `Ruby.Tests.EditMode`, editor-only, outside
+`Assets/Scripts`, so the offline check skips it and Unity compiles it). They cover the grid, the flood and A\* on
+small built floors (`TestFloor` places static walls far from the origin and bakes through `PathGrid.Bake`, internal
+for the tests), and the shared spot rules (`PickCadence`, `HeldSpot`). With the editor open and not in Play mode:
+
+```bash
+unity command test run --caller plugin --skill unity-cli --mode editor --filter Ruby.Tests.EditMode --filter-type assembly
+```
+
+The runner swaps in an untitled scene of its own and restores the open one after; a test must not create scenes.
+Passing tests cover only what they test: behaviour is still verified by compiling and playing the scene, so
+don't call a change "tested" on the tests alone. Pure logic that a refactor could break belongs here.
 
 Scene and prefab wiring lives in YAML that is impractical to hand-edit. When a change needs
 Inspector work (assigning a reference, adding a component, retuning a serialized value), say so and
@@ -171,9 +186,14 @@ never also fires a bullet.
 ### `AimPoint` is the shared aim truth
 
 `PlayerController` computes `_aimPoint` in **both** control-scheme branches — mouse via a
-ground-plane raycast, gamepad synthesised as `position + forward * _gamepadAimDistance` — so
-consumers never branch on control scheme. `CameraFocus` and `GrappleController` both read it,
-through `ICameraTarget` and `IGrappleUser`.
+ground-plane raycast, gamepad as a reticle on a ring at the grapple's max chain length that the
+right stick turns round (`AimWithStick`; holding Aim/L2 frees it to be pushed like a cursor, and
+letting go of the stick snaps it back to the ring, as in Hotline Miami) — so consumers never branch
+on control scheme. `CameraFocus` and
+`GrappleController` both read it, through `ICameraTarget` and `IGrappleUser`. `PlayerReticle` draws
+it (a ring built in code, no collider) and replaces the hidden system pointer: the reticle **is**
+the aim point, so anything that aims, picks a node or starts a spin (its direction) reads
+`AimPoint`, never the mouse.
 
 ### Topic docs: read the one you're touching first
 
@@ -190,7 +210,7 @@ belong here.
 | [enemy-ai.md](docs/architecture/enemy-ai.md) | who owns what, update order, sight and detection, Aggro, fights and firing spots, Rearm, Patrol, rooms, Idle, firing range, knowledge and the pool, speech, stimuli and origins, the behaviour map, senses, debug overlays |
 | [enemy-searching-and-jobs.md](docs/architecture/enemy-searching-and-jobs.md) | `SearchingState`, group jobs (matching, steps, search areas and coverage, merging, telling, serious things, sending one to check, invariants), distraction and the provoked enemy |
 | [pathing.md](docs/architecture/pathing.md) | `PathGrid`, clearance and corner margin, flow fields, A\*, `GridNavigator`, personal space, `Steering` |
-| [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md) | `ImpactDamage`, knockdowns and getting up, corpses, Ruby's knockdown and revive, the ragdoll seam and `SkeletonRagdollBody` |
+| [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md) | `ImpactDamage`, knockdowns and getting up, corpses, Ruby's knockdown and the restart on her death, the ragdoll seam and `SkeletonRagdollBody` |
 | [weapons.md](docs/architecture/weapons.md) | guns, bullets, held vs loose, `GunHolder`, drops, Ruby's revolver, pooling |
 | [animation.md](docs/architecture/animation.md) | `CharacterAnimator`, stances, the animation set and Build Controller, legs, aim and the gun arm |
 | [project-history.md](docs/architecture/project-history.md) | which specs and plans built what, and what is next |
@@ -200,6 +220,11 @@ belong here.
 - **Never write a character's Rigidbody velocity directly to push it.** Characters author their own
   velocity (`VelocityUtil.SetFlatVelocity`); the one push is knockback, explicit, carried on top of the
   move and faded on its own. Anything that steers by `transform.forward` flattens its target first.
+- **Move or turn an interpolated Rigidbody through the Rigidbody, never its Transform** (Ruby turns by
+  `MoveRotation` in `FixedUpdate`). A Transform write is pushed back into the body at the next physics
+  step with the interpolated position, which trails the real one, and the body jitters against the
+  camera (measured at about 3 px of frame-to-frame wobble at full speed). A deliberate teleport sets
+  both.
 - **The tether never moves Ruby.** Where the host can't follow, the rope limits her walk instead.
 - **Masses are real kilograms** from `Weight` and the shared `WeightTable`; a character's whole weight
   is `Weight.MassOf`, never `Rigidbody.mass` (a ragdolled root carries 2%).

@@ -30,9 +30,15 @@ speed (Ruby 15 + an enemy's chase, about 25), and a swing only hurts once Spin S
 Damage is big from the threshold on purpose: fast enough to knock a character down usually kills.
 
 `EnemyController.KnockDown` ragdolls the enemy at the velocity the hit left it with; held on the
-chain or already down, the hit only hurts, so a swung enemy keeps swinging. **Getting up:** once a
-survivor's body settles, `RagdollState` stands it up and holds it still for Get Up Time (1 s, the
-stand-in for a get-up clip's length) before the table sends it hunting. Getting up, it's standing
+chain or already down, the hit only hurts, so a swung enemy keeps swinging. **`KnockDown(launchVelocity)`**
+does the same at a given velocity instead, under the same guards: the chain's clothesline (see `grapple.md`)
+floors an enemy along its sweep, and nothing outside a character writes its velocity, so the owner launches it.
+`KnockDown()` is that with the body's own velocity; Ruby implements both, though nothing calls the second on her. **Getting up:** once a
+survivor's body settles, `RagdollState` stands it up and holds it still for Get Up Time (1 s) before the
+table sends it hunting, while the officer set's get-up clip that best fits how the body lies is scrubbed across
+that time. The model's `CharacterAnimator.TryPlaceGetUp` picks it and says where to stand the officer and which
+way to face them so the clip starts on the body, through `IRagdollBody.Recover(position, facing)`; plain
+`Recover()` stands it on the pelvis facing the root's way (Ruby, a grab mid-tumble, no match). See `animation.md`. Getting up, it's standing
 again: a hit at Knockdown Speed floors it once more (`RagdollState.Relaunch`, since `SetState` can't
 re-enter Ragdoll and would drop the knockdown silently). `RagdollState.Standing`
 covers the get-up and the moment after it before the table moves on: done in a physics step, it's
@@ -56,11 +62,15 @@ gun (`CanShoot`), and `IGrappleUser.CanAct` makes the grapple stand down (`Stand
 whatever it holds, calls back a whip in flight, clears the trail and any charge). The grapple checks
 it in `FixedUpdate` too, because a knockdown lands in a collision callback that can fall between a
 physics step and the next `Update`. Alive, she gets up once the ragdoll settles. **Dead, she
-revives early:** she lies where she fell for Revive Delay (2 s), then stands at the Revive Point
-(a scene object on her PlayerController; empty, where she stood when the level started, with her
-feet on it), at full health (`Health.Revive`) and with the bullets she started with. The level is
-left as it is. A stand-in until a proper death and restart; a death without a knockdown still
-knocks her down, so the revive always starts. A body that never quite settles (a limb jittering
+restarts the level:** she lies where she fell for Restart Delay (2 s), then
+`PlayerController.RestartLevel` loads her scene again by its Build Settings index, so everything is as it began:
+officers, bodies, props, guns, what the AI knows, and Ruby where she was placed with her health and bullets (the
+user's ruling, 2026-11-26). Reloading rather than putting each thing back, which would miss whatever a later system
+adds. It replaced an early revive at a Revive Point that left the level as it was, so officers who had killed her lost
+sight of her and searched. A scene missing from Build Settings can't be reloaded: an error, and she stays down. The
+pool's holder survives a load (`DontDestroyOnLoad`), so the new `ObjectPoolManager` switches the old one off and
+destroys it, bullets in flight and all, before making its own. A death without a knockdown still knocks her down, so
+the restart always comes. A body that never quite settles (a limb jittering
 at rest) keeps a living Ruby down; it's rare, and there's no time limit on getting up yet.
 
 #### Ragdoll seam
@@ -106,9 +116,19 @@ bone. The wizard's masses only set proportions.
     body touching several limbs is several contacts, so a crate across two limbs hurts her twice
     (the per-contact rule, applied per limb). `PushLimit` reads it too, so an officer walking into
     her shoves her limbs aside rather than being blocked by her 60 kg.
+- **Calm:** once every bone is slower than Calm Speed (1 m/s), the bones take Calm Angular Damping
+  (2) in place of the wizard's own (0.05); any bone faster again, a hit or a shove, gives them their
+  own back, and every `Ragdoll` starts on it. The wizard's damping let a limb rock inside its joint's
+  limits, or a head roll on the floor, almost forever, so bodies never settled and never got up
+  (measured: 12 of 30 thrown officers still unsettled at 9 s, 3 of 30 with calm damping, and those
+  settled later). Only linear speed decides calm, so a throw tumbles and spins as before. What's
+  left of a slow settle (most bodies by 3 s, the odd one at 8–9 s) is limbs rocking slowly on their
+  hinges, reversing every few tenths of a second; it isn't elbows or knees chattering on their 0°
+  limit. Joint limit Contact Distance 5 instead of the automatic 0 didn't help (15 bodies each way).
 - **Settled:** every bone stays below Settle Speed and Settle Angular Speed for Settle Time. Only
   the pelvis being still isn't enough, because a limb still swinging means she hasn't landed.
-- **`Recover`** stands the root up on the ground under the pelvis, facing as before, restores the
+- **`Recover`** stands the root up on the ground under the pelvis, facing as before (or, given a
+  position and facing, on the ground under that point, turned that way: a matched get-up), restores the
   weight and the capsule, then evaluates the Animator at once, so the mesh doesn't flash its ragdoll
   pose for a frame.
 - **`ApplyHit`** lands Hit Local Share (0.3) of the impulse on the limb nearest the point, so a

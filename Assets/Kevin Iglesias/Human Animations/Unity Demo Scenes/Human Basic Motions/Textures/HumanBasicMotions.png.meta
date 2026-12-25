@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 2c8e7f499d401414b8215275b03a4c66
+guid: f7c1aa5f6042da9479096494a87df3c0
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -140,9 +140,9 @@ TextureImporter:
   assetBundleVariant: 
 AssetOrigin:
   serializedVersion: 1
-  productId: 154271
-  packageName: Human Basic Motions FREE
-  packageVersion: 2.4.2
+  productId: 162341
+  packageName: Human Mega Animations Pack
+  packageVersion: 2.2
   assetPath: Assets/Kevin Iglesias/Human Animations/Unity Demo Scenes/Human Basic
     Motions/Textures/HumanBasicMotions.png
-  uploadId: 908942
+  uploadId: 1058342
