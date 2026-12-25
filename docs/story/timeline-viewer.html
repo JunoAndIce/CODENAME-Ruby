@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parabellum timeline</title>
+<meta name="claude:search" content="An interactive, zoomable timeline of a fictional world, from the first people with elemental powers in 2035 through a kingdom’s fall and the years after it. Drag and zoom across five coloured lanes of events, open any event for its details, sources and fix numbers, and read every character’s age at any year. Dark night-city look; like a history chart, a story timeline or a zoomable chronology.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Chakra+Petch:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0f19;--pane:#141626;--pane2:#1b1e33;--ink:#eceef6;--mut:#a3a8bf;--line:rgba(236,238,246,.1);--acc:#b9a6ff}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;justify-content:space-between;padding:12px max(2vw,16px) 8px}
+h1{font:600 clamp(26px,3.4vw,40px)/1.05 'Chakra Petch',system-ui,sans-serif;margin:0}
+.sub{margin:6px 0 0;color:var(--mut);font-size:14px;max-width:78ch}
+.sub a{color:var(--acc)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:0 max(2vw,16px) 8px}
+.grp{display:flex;gap:6px;flex-wrap:wrap}
+button{font:600 14px Archivo,system-ui,sans-serif;color:var(--ink);background:var(--pane2);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{background:#262a45}
+button[aria-pressed=false]{color:var(--mut);background:transparent}
+button:focus-visible,input:focus-visible,tr:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ev:focus{outline:none}
+.ev:focus-visible .hit{stroke:var(--acc);stroke-width:2}
+.zoom button{min-width:44px;padding:0 12px;font-size:19px}
+.zoom #zf{font-size:14px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:8px}
+button[aria-pressed=false] .sw{background:transparent!important;box-shadow:inset 0 0 0 2px currentColor}
+.srch{display:flex;align-items:center;gap:8px}
+input{font:16px Archivo,system-ui,sans-serif;color:var(--ink);background:var(--pane);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:min(300px,62vw)}
+.qn{color:var(--mut);font-size:13px;min-width:6ch}
+nav{display:flex;gap:6px;overflow-x:auto;padding:0 max(2vw,16px) 10px;scrollbar-width:thin}
+nav button{flex:none;border-radius:22px}
+main{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+svg{display:block}
+#axis{flex:none;height:60px;cursor:ew-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+#scroller{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;scrollbar-width:thin;overscroll-behavior:contain;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+#scroller.drag,#axis.drag{cursor:grabbing}
+#lives{background:var(--pane)}
+.rng{flex:none;color:var(--mut);font-size:13px;white-space:nowrap;padding:0 4px}
+.lb0{fill:transparent}.lb1{fill:rgba(255,255,255,.022)}
+.gut{fill:var(--bg)}
+.gut2{fill:var(--pane)}
+.era0{fill:rgba(185,166,255,.045)}.era1{fill:transparent}
+.era0o{fill:rgba(185,166,255,.12)}.era1o{fill:rgba(255,255,255,.04)}
+.eran{fill:var(--mut);font:600 13px 'Chakra Petch',system-ui,sans-serif}
+.tick{fill:var(--mut);font:13px Archivo,system-ui,sans-serif}
+.grid{stroke:var(--line)}
+.mk{stroke:var(--ink);stroke-dasharray:4 4;opacity:.55}
+.mkt{fill:var(--ink);font:600 13px Archivo,system-ui,sans-serif}
+.mk2{stroke:var(--acc);stroke-dasharray:4 4}
+.mk2t{fill:var(--acc);font:600 13px Archivo,system-ui,sans-serif}
+.ev{cursor:pointer}
+.ev.dim{opacity:.16}
+.hit{fill:transparent}
+.evt{fill:var(--ink);font:600 13px Archivo,system-ui,sans-serif}
+.evi{fill:#0e0f19;font:600 13px Archivo,system-ui,sans-serif}
+.ev:hover .evt,.ev:hover .evi{text-decoration:underline}
+.ev.sel .mark{stroke:#ffffff;stroke-width:2.5}
+.ev.sel .evt{fill:#ffffff}
+.lane{fill:var(--ink);font:600 13px 'Chakra Petch',system-ui,sans-serif}
+/* The year line follows the mouse, so it is always right under the pointer: it must never take it, or hovering and clicking an event stop working. */
+.cur,#cura,#curg{pointer-events:none}
+.cur{stroke:var(--ink);opacity:.55}
+.curb{fill:var(--ink)}
+.curt{fill:var(--bg);font:600 13px Archivo,system-ui,sans-serif}
+.lhd{fill:var(--ink);font:600 13px 'Chakra Petch',system-ui,sans-serif}
+.lname{fill:var(--mut);font:13px Archivo,system-ui,sans-serif}
+.age{fill:var(--ink);font:600 13px Archivo,system-ui,sans-serif}
+.agem{fill:var(--mut);font:13px Archivo,system-ui,sans-serif}
+.empty{fill:var(--mut);font:15px Archivo,system-ui,sans-serif}
+.ovw{fill:rgba(185,166,255,.2);stroke:var(--acc);stroke-width:1.5}
+.ovt{fill:var(--mut);font:13px Archivo,system-ui,sans-serif}
+#more{position:absolute;right:24px;z-index:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(420px,70%);border-radius:22px;background:#262a45;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#tip{position:absolute;pointer-events:none;background:#262a45;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.45;max-width:340px;z-index:4;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#tip b{display:block;font-size:14px}#tip span{display:block}#tip .td{color:var(--mut)}#tip .tx{margin-top:6px}#tip .tm{margin-top:6px;color:var(--acc)}
+#panel{position:absolute;top:0;right:0;bottom:0;width:min(410px,100%);background:var(--pane2);border-left:1px solid var(--line);padding:14px 18px 18px;overflow-y:auto;box-shadow:-16px 0 36px rgba(0,0,0,.45);z-index:5}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pl{font-size:14px;color:var(--mut)}
+#panel h2{font:600 26px/1.1 'Chakra Petch',system-ui,sans-serif;margin:6px 0 4px}
+.pdate{color:var(--mut);margin:0 0 12px;font-size:14px}
+#pb{margin:0 0 12px}
+.pq{border-left:3px solid var(--acc);padding:6px 10px;background:rgba(185,166,255,.09);font-size:14px;margin:0 0 12px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px;margin:0}
+dt{color:var(--mut)}dd{margin:0}
+.pbtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+#listwrap{position:absolute;inset:0;overflow:auto;background:var(--bg);z-index:3;padding:0 max(2vw,16px) 16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--bg)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--pane)}
+td b{font-weight:600}
+footer{border-top:1px solid var(--line);padding:6px max(2vw,16px) 8px}
+#ov{width:100%;height:46px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+.keys{margin:2px 0 0;color:var(--mut);font-size:13px}
+@media(max-width:900px){
+ .tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:6px}
+ .tools .grp{flex-wrap:nowrap;flex:none}
+ .tools button{flex:none}
+}
+@media(max-width:600px){
+ .keys,.sub{display:none}
+ header{padding-bottom:6px}
+ .srch{width:100%}.srch input{flex:1;width:auto}
+
+ #panel{top:auto;height:64%;width:100%;border-left:0;border-top:1px solid var(--line)}
+ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+ .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}
+ .stack td:empty{display:none}
+ .stack td::before{content:attr(data-label);float:inline-start;margin-inline-start:-7.5em;width:7em;color:var(--mut)}
+}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <h1>Parabellum timeline</h1>
+  <p class="sub">From the first awakening in 2035 to Ruby’s game, with the author’s notes and duo notes of 23 December and the answers to fixes 1–149 applied. Hollow marks are proposed dates; an “Open” note names a question still to answer. <a href="https://claude.ai/artifact/QCVRMEHNCvP9pvioHKxyHC">Fix list</a></p>
+ </div>
+ <div class="srch">
+  <label for="q" class="vh">Search events</label>
+  <input id="q" type="search" placeholder="Search: Jarvan, Sumptia, fix 62" autocomplete="off">
+  <span id="qn" class="qn" aria-live="polite"></span>
+ </div>
+</header>
+<div class="tools">
+ <div class="grp zoom"><button type="button" id="zo" aria-label="Zoom out">−</button><button type="button" id="zi" aria-label="Zoom in">+</button><button type="button" id="zf">Fit all</button></div>
+ <span id="rng" class="rng"></span>
+ <div class="grp"><button type="button" id="tc" aria-pressed="false">Years from the coup</button><button type="button" id="tl" aria-pressed="true">Lives</button><button type="button" id="tt" aria-pressed="false">List</button></div>
+ <div class="grp" id="lanes" aria-label="Lanes"></div>
+</div>
+<nav id="eras" aria-label="Jump to a period"></nav>
+<main id="stage">
+ <svg id="axis" aria-label="Year ruler: scroll over it to zoom, drag it to move through time"></svg>
+ <div id="scroller"><svg id="plot" aria-label="Timeline lanes"></svg><svg id="lives" aria-label="Lifespans and ages"></svg></div>
+ <button type="button" id="more" hidden></button>
+ <div id="tip" hidden></div>
+ <div id="listwrap" hidden>
+  <table class="stack"><thead><tr><th>Year</th><th>From the coup</th><th>Lane</th><th>What happens</th><th>Source</th></tr></thead><tbody id="tb"></tbody></table>
+ </div>
+ <aside id="panel" hidden aria-live="polite">
+  <div class="ph"><span id="pl" class="pl"></span><button type="button" id="px" aria-label="Close">Close</button></div>
+  <h2 id="pt"></h2>
+  <p id="pd" class="pdate"></p>
+  <p id="pb"></p>
+  <p id="pq" class="pq" hidden></p>
+  <dl><dt>Source</dt><dd id="ps"></dd><dt>Fixes</dt><dd id="pf"></dd></dl>
+  <div class="pbtn"><button type="button" id="pp">Previous</button><button type="button" id="pz">Zoom here</button><button type="button" id="pn">Next</button></div>
+ </aside>
+</main>
+<footer>
+ <svg id="ov" aria-label="The whole timeline; drag the window to move the view"></svg>
+ <p class="keys">Scroll to go up and down · drag or Shift + scroll to move through time · Ctrl + scroll, pinch, or scroll over the year ruler to zoom · ← → move · + − zoom · 0 fit all · J K step through events · / search</p>
+</footer>
+<script>
+{
+const C=2535,G=C+19,c=n=>C+n,MIN=2030,MAX=2560,MINUS='\u2212';
+const LANES=[
+ {k:'w',n:'The world',c:'#338ced'},
+ {k:'k',n:'Ison and the crown',c:'#e76624'},
+ {k:'p',n:'Parabellum',c:'#00a888'},
+ {k:'a',n:'Abraxas and police',c:'#d28e05'},
+ {k:'c',n:'The eight',c:'#e24d8b'}
+];
+const LN=Object.fromEntries(LANES.map((l,i)=>[l.k,Object.assign({i},l)]));
+const EV=[
+ {y:2035,l:'w',t:'The first awakening',d:'A 22-year-old undocumented man bursts into lightning, kills almost 40% of Ukraine and overthrows its government. The “United Nation Private Military” kills him within the week, and Russia takes what is left of Ukraine. He was abnormally strong for an early elementalist: an awakening is as big as the emotion that sets it off, since the power is already there, dormant. The Uprising Era begins.',s:'Doc p.5; Author',f:[5,10]},
+ {y:2038,e:2040,l:'w',t:'Five more awaken',d:'In Montepulciano, Italy (hides), the Dodecanese (arrested, killed in testing), Beijing (a girl of 13, arrested and killed, to public uproar), Tijuana (hides, later a resistance leader) and Bozeman, Montana (killed in testing). Anti-elementalist technology and propaganda begin; Europe issues report-on-sight alerts; Germany offers safety in return for testing rights.',s:'Doc p.5',f:[6,7]},
+ {y:2040,l:'w',t:'São Paulo',d:'A mob kills a woman with water blood; her child awakens and kills at least 200 before being put down. Tests on newborns find latent blood in four more.',s:'Doc p.5–6',f:[8]},
+ {y:2041,l:'w',t:'A Fire child in Berlin',d:'A Fire elementalist is born in Berlin, then protected and studied for ten years. Germany is the one nation on good terms with elementalists; Russia’s quiet hides the cruellest camps.',s:'Doc p.6–7'},
+ {y:2043,e:2048,l:'w',t:'Hundreds of thousands',d:'Elementalists number in the hundreds of thousands. Pantheism widens to take them in; its Pantheists, or Naturalists, are loudest where elementalists aren’t prosecuted, by now the US, Canada, Europe and island nations. Radicals work miracles, the major religions struggle, poorer nations fall into anarchy. Camps open; others hide in support groups.',s:'Doc p.6',f:[9]},
+ {y:2049,l:'w',t:'Saatori founded',d:'A roundtable that preaches equality while its founders want elementalists on top. Powers used on purpose are still rudimentary, though some elements reach higher strengths than others. The strongest elementalist is Everest, an Earth user.',s:'Doc p.8; Author',f:[1,4,5]},
+ {y:2050,l:'w',t:'Global anarchy',d:'The first element blockers appear. The cause is found: a new evolution of blood cells.',s:'Doc p.7'},
+ {y:2050,e:2055,l:'w',t:'Saatori grows',d:'Saatori grows, splits from within, and is a recognised nation by the end of 2055.',s:'Doc p.8',f:[2]},
+ {y:2050,e:2060,l:'w',t:'The Ukraine zone',d:'Elementalists seize Russia’s containment zone in Ukraine and fight border wars from it; it becomes Saatori’s first homeland. Camp elementalists break free. An unknown Earth elementalist walls off Taiwan.',s:'Doc p.7',f:[3]},
+ {y:2065,l:'w',t:'E-Blockers',d:'Dr. Robert Belarus advances blocking: E-Blockers, the E-Vac, E-Blockers II.',s:'Doc p.7–8'},
+ {y:2070,l:'w',t:'Moscow falls',d:'Saatori takes Russia, and the Uprising Era ends.',s:'Doc p.8',f:[3,10]},
+ {y:2070,e:2250,l:'w',t:'The long collapse',d:'The old nations break apart; their cities survive as ruins and rebuilt shells, so Chicago, Paris, or places in China, Nigeria or Argentina can still be glimpsed. Nothing is written for these years yet.',s:'Author (the glimpses); Proposal (the dates)',p:1},
+
+ {y:2250,l:'k',t:'Ison founded',d:'Ison, named from Isong, the Ibibio word for land, is founded. Sumptia and Aegis, in the north, are its oldest villages; Sumptia has burned since the first Fire elementalist was born there.',s:'Doc p.20, p.23; Author (the name); Proposal (the date)',f:[23,26],p:1},
+ {y:2250,e:c(-42),l:'k',t:'Ison’s centuries',d:'Central City rises, choosing its rulers by election every four years; the Gaio family grows into Aegis’s line of fighters.',s:'Doc p.20, p.23; Proposal (the dates)',p:1},
+ {y:c(-42),e:c(-34),l:'k',t:'The old king’s strike',d:'An old king rules the eight years before Orion. Under him Ison bombs Newport and seizes a small part of it: the war’s first strike.',s:'Notes',f:[83]},
+ {y:c(-34),e:c(-9),l:'k',t:'Orion’s reign',d:'Orion Gaio takes the throne and holds it almost 25 years, winning about six elections in a row. He is the war king the notes call Gron: he sees only war, ranks the elements, and believes a king with only superior elements by his side can never lose. Power rules all, to him: he looks for strong people and for anything that can make the military stronger, to make Ison the strongest there has ever been. It turns people’s minds to fighting and achievement: if you are not a scholar or a fighter you are worth little, and many want to be famous, by being strong, very smart or a celebrity. His Royal Guard is powerful and his military more so, while the city suffers: the poor fish for scraps and families are broken. His queen dies of a sickness partway through his reign, and he reigns on alone, which is allowed, though the throne is meant for a king and a queen. He uses assassins heavily and kills anyone who flees his rule. The police are corrupt.',s:'Doc p.3; Notes; Author',f:[25,29,82]},
+ {y:c(-24),e:c(-5),l:'k',t:'War with Newport',d:'The war with Newport breaks out in full under Orion and runs two decades. Newport takes Sumptia.',s:'Doc p.3; Author (Newport); Notes; Proposal (the start)',f:[24,28,83],p:1},
+ {y:c(-9),l:'k',t:'Orion executed',d:'Orion’s approval has fallen since the bombings. He is caught using Silver Ash assassins against his rivals in an election, so that ballot is void, and he is executed. Aiden is his kin.',s:'Doc p.3; Author',f:[25,29,30,46,105,129]},
+ {y:c(-9),e:c(-5),l:'k',t:'The drought',d:'Four years with no king at all: nobody holds the throne, no advisor and no voted-in king, until the next ballot. The military and the police carry on, and the military wages the war. With the reign that follows, about nine years pass from Orion’s death to the coup.',s:'Doc p.3; Author',f:[30,84,105,111]},
+ {y:c(-5),l:'k',t:'Sumptia retaken',d:'Early in the year, with Zachary’s element-infused weapons, the military sweeps Newport at Sumptia, takes it back and ends the war.',s:'Doc p.3; Notes; Author',f:[28,85,103]},
+ {y:c(-5),l:'a',t:'Jarvan dies in Sumptia',d:'Jarvan, the last of the Freedom Fighters, dies on the battlefield in Sumptia, and Parabellum immortalises him as a hero. He falls in the war’s last battle, when the military takes Sumptia back with Zachary’s weapons, fighting for its people rather than for the army he would have defunded.',s:'Author',f:[38,81,128]},
+ {y:c(-5),l:'k',t:'Vincent and Lorena crowned',d:'Just after the war’s end, Vincent and Lorena take the throne: Vincent’s family, the Steeles for now, has rigged the ballot for their son and his wife of choice. Good by the rich’s measure, the family rigs it to put their kind son, and Lorena, whom they set up for him, on the throne rather than let a worse family take it. The crown takes over the military’s partnership with Parabellum. Vex is about 17, so Doc p.27’s “once Vex had turned 16” holds.',s:'Doc p.3, p.27, p.32; Author',f:[29,85,96,105,120,121,132]},
+ {y:c(-5),e:c(0),l:'k',t:'Vincent and Lorena reign',d:'They are meant to make the city better. They have the partnership and Sumptia retaken, and after the war effort Parabellum moves up for a while. Vincent clears out the dirty officers who are obvious, but not all of them: many pass themselves off as clean to get away, and know how to clean their records, and Rector is good at being dirty. He makes cybernetics cheaper for the poor, pushes Parabellum to make more for them, and defunds the military to strengthen the police, caring more for aid at home than abroad. The stronger police annoys the public, but life is getting better. Kind, and closer to the people than the rest, he has bigger plans to save the city that he never gets to: the real tragic hero, he sets up much that later helps Kaz and his friends. Lorena, abused in an orphanage and then on the streets with Mori, who escaped with her, until his family took her in, wants a lot of regulation, above all around the slums: the police grow harsher on slum people, the middle class feels it too, and she is disliked early. What she wants most is to stay queen for good, and she lays plans so that she never leaves the throne, even if Vincent dies. Vex catches wind of it and passes her off as someone who wants unlimited power; to Aiden, Mia and the slums she is truly evil. As king and queen, the two are blamed together for the state of the city, and Vex has already set his coup in motion. Corrupt police abuse the harsher rules: many officers, the Omega Slumber Wolves among them, just want to fight and to lord their power over the weak, though Julian and May try their best to be good cops, and never turn corrupt themselves. So to the Abraxas and the slums the city has not improved, though it has. She is not worse than Orion: the change is slow, life stays the same for most people, and the time it needs never comes, because they are killed. Mori, Anzu and Nora are the royal advisors; Julian and May are police.',s:'Doc p.4; Author',f:[32,51,131,133,135,147]},
+ {y:c(0),l:'k',t:'The coup',d:'Kino and Bari kill the king and queen, and the Royal Guard falls; Vincent dies before his bigger plans come to anything. To Vex the monarchy as a whole is the problem, whoever sits on the throne. The Gamma Hawks die in the raid on the castle; only Crow survives. Vex kills Zachary. Mori and Andin die; Ai and Armaya fight; Nora is crippled, and won’t use her legs again until she gets cybernetics in the final fight. Starfall, Kino and Bari’s game, never names the people behind the coup: the player sees only their faces and titles.',s:'Author; Notes; Old timeline',f:[40,52,61,62,95,148]},
+ {y:c(0),e:G,l:'k',t:'Strings behind the walls',d:'The rich families pull strings through a secret society and fight nonstop for the crown, an emblem whose hiding place only the king and queen knew. The Uryuu make test subjects of their own twins, Hawk and Wolf.',s:'Author; Notes',f:[59]},
+
+ {y:c(-46),l:'p',t:'Parabellum founded',d:'Before Zachary is born, George and Marilyn Bellum found Parabellum, a hospital for dual-element disorders. Nearly 9 in 10 dual elements bring a disability, which is why it exists.',s:'Author; Proposal (the date)',f:[13],p:1},
+ {y:c(-44),l:'p',t:'Zachary born',d:'Zachary Bellum is born; Lumina Hestania, called Lumi, a year later, to parents who wanted another child like her older sisters Ai and Armaya.',s:'Zach bio; Doc p.26',f:[36,73,77]},
+ {y:c(-38),e:c(-26),l:'p',t:'A childhood in the hospital',d:'Lumi, about 5, has used her power once, to revive a child from the village she came from, never named, and is bedridden for good; her family leaves her at the hospital, where Zachary, 6, meets her. He grows up there as his parents’ student, and the two share a childhood. To him she is powerless, too frail to use her power, though something about her element calms the other patients. He neglects his duties for her; when he misses a scheduled brain transplant while the patient is near death, he is severely punished and banned from her wing.',s:'Zach bio p.1; Doc p.28; Author (fix 118); Proposal (the years)',f:[74,112,117,118],p:1},
+ {y:c(-26),l:'p',t:'Rai born',d:'Rai is born with the Astral power of projection and with paranoid schizophrenia, which makes him project horrors at random. The projections are harmless, but their grotesqueness makes him a danger. His parents keep him locked up, and he drives them insane; no one can stay in a room with him more than six hours. He is born both Astral and Dark, a dual element like the hospital’s patients, and a sociopath who doesn’t understand how to process emotions. He uses the two together: Dark to lock people in a dark void, Astral to project his wildest imaginings onto them. The horrors drive his parents, several neighbours and even doctors mad, and kill doctors and his own parents: by terror, not by touch. The kingdom sees his power as a destructive weapon.',s:'Notes; Author',f:[87,88,113,115,124]},
+ {y:c(-22),e:c(-20),l:'p',t:'Vex, Aiden and Mia born',d:'Vex is born with paralysed legs; Aiden, blind, a year later; Mia, with asthma, a year after him. They come from three different families, siblings only by Zachary’s raising. Vex is about 8 at the bombing and 19 when the Abraxas is made, which sets these years.',s:'Doc p.27–29; Author (Vex 8 at the bombing, 19 at the Abraxas)',f:[33,69,119,121,129]},
+ {y:c(-20),l:'p',t:'Rai euthanised',d:'Rai is euthanised at 6, and his body is kept in the hospital for the government’s use. He was not the first elementalist; that was an old idea.',s:'Notes',f:[87]},
+ {y:c(-28),l:'p',t:'First cybernetics',d:'Zachary, 16, builds element-infused cybernetics. His early weapon prototypes are shelved when his mother objects.',s:'Doc p.26',f:[77,103]},
+ {y:c(-26),l:'p',t:'8th in his class',d:'His parents wanted him valedictorian; he graduates 8th. “My mission was to save lives, and that began with Lumina.” Still banned from her wing, he starts a club in his first year of college.',s:'Zach bio p.1; Proposal (the year)',p:1},
+ {y:c(-18),l:'p',t:'Tonawa and Aegis',d:'Zachary, 26, four years out of college and more mature, ready to take on saving three children’s lives, spends a lot of time out of the city, helping many small villages against his parents’ wishes. In Tonawa and Aegis he lives with families, and brings back Vex (about 4), Aiden (3) and Mia (2). His serum of Zweilide, donated element blood and nanotechnology gives them new elements and wipes their memories; each keeps an ailment of their own. They are the Bellum children, the three survivors of the first compound, which worked about 35% of the time and left most of the rest braindead. Their families are told they died; the outer villages exile him as “the bringer of doom”.',s:'Doc p.26, p.29; Author',f:[20,21,26,33,35,77,89,119]},
+ {y:c(-17),l:'p',t:'The Bellum name',d:'The three take the name Bellum and move from the underground labs to the main hospital, where they meet Lumina.',s:'Doc p.26'},
+ {y:c(-16),l:'p',t:'Zachary takes over',d:'In the middle of the long war, Zachary takes over the hospital and takes it into cybernetics: upgrades only, while his mother lives.',s:'Doc p.27; Author',f:[72,103,121]},
+ {y:c(-14),l:'p',t:'The hospital bombed',d:'In the war, five years before Orion’s execution, Orion, looking for strong people to make his military stronger, sends his closest advisor to learn whether Lumi’s power can serve the crown. He comes to the hospital with two Royal Guardsmen, and his dead sister, who was 10, is the test: he asks Lumi to revive her. Lumi tries until she coughs blood, but can’t without destroying herself; when she asks to stop, he berates her under his breath. Fire elementalists from a Newport village attack with magma: he dies at once, and George and Marilyn fall through the collapsing building. Zachary carries Lumi down to George and Marilyn’s secret labs under the hospital, which the children know, with Vex, Aiden and Mia, about 8, 7 and 6, behind him, and goes on with the procedure though she mouths no. He starts treating her with the Astral blood of Rai’s body, stolen from the hospital’s keeping, and she sleeps from then on. Later, a little before the Abraxas starts, he moves her, alone, to labs he has set up in the eastern villages, where Vex never finds her. The bombing retires Zachary from active duty with the Freedom Fighters, and with his parents dead he goes back to the cyber-weapons he shelved at 16. Vex, Aiden and Mia spend most of their time learning from him and helping him. The bombings bring Orion’s approval down. The notes had put this one in the drought’s first year; Vex’s ages move it here.',s:'Doc p.3, p.27; Notes; Author',f:[72,86,97,103,116,119,121,127,129,134,138]},
+ {y:c(-5),l:'p',t:'Weapons for the crown',d:'Early in the year, with the war won by its weapons and just before Vincent’s crowning, Parabellum partners with the kingdom, the military signing for it while the throne is empty: its weapons supplier, the military’s official maker of cybernetics and the nation’s top seller of them.',s:'Doc p.27, p.32; Notes; Author',f:[85,103,105]},
+ {y:c(-5),l:'p',t:'Zachary’s plan',d:'Zachary, now a power in the kingdom, plans to bring Rai back with the serum, to further his studies and give Lumi a better life. He tests it on many prisoners and villagers, some kidnapped, some handed to him by the kingdom. Before Vex kills him he completes the experiment: it saves Lumi, which needs Rai’s blood, and gives back a test-tube version of Rai that doesn’t work, which Vex later “perfects”.',s:'Notes; Author',f:[20,85,87,112]},{y:c(-4),l:'p',t:'Lumi moved east',d:'A little before the Abraxas starts, sometime after the bombing, Zachary moves Lumi, alone, to labs he has set up in the eastern villages, where Vex never finds her. He sees Vex growing more unhinged and less tolerant of the state, but takes it for ordinary radicalization against organized government: he doesn’t really agree with the kingdom’s ways and methods himself, and works with it because it is business.',s:'Author; Proposal (the year)',f:[127,138,142],p:1},
+ {y:c(-3),l:'p',t:'Vex at court',d:'Vex, about 19, becomes Parabellum’s face and its envoy at court: he sits in on the advisors’ council as the partner’s voice, but isn’t an advisor.',s:'Old timeline (2085); Author',f:[104,121]},
+ {y:c(0),l:'p',t:'Vex kills Zachary',d:'At the fall, Vex, about 22, kills Zachary, who is about 44.',s:'Author',f:[40,121]},
+ {y:c(0),e:G,l:'p',t:'The secret king',d:'Parabellum effectively runs the city. Vex likes it lawless, lives as he pleases, and tests on people, the queen’s body among them. From the missions on, the test subjects Kai and Yuta let loose from Zachary’s labs overrun the outer villages.',s:'Author; Notes',f:[108]},
+  {y:G,l:'p',t:'Lumi found',d:'In their own game Kai and Yuta clear Zachary’s labs one by one, and reach Lumi through other labs in the area and their underground passageways. She has slept since the bombing, about 33 years, and is about 62. She wakes cured, “basically god mode”, as Zachary’s finished experiment left her: the third act, as the author means it. Then she joins Anzu’s odd jobs, to hide and to find the family she never had. She stays with the group, and in Kaz and Koharu’s game, which comes after, she is the story’s reason they come back when they die: her power works only near her, so one carries the other’s body back to her.',s:'Author; Notes',f:[86,112,116,117,125,127,138,141]},
+
+ {y:c(-19),l:'a',t:'Kino and Bari born',d:'Kino is born an Astral elementalist to two government officials, who flee with him to the slums so he won’t become a lab rat: they know what was done to Rai, and that a second projector would get the same. Kino’s power is his own. Bari is born in the slums, with no element. It is a year after Rai’s death.',s:'Author; Duo notes; Proposal (the year)',f:[58,87,102],p:1},
+ {y:c(-15),l:'a',t:'Kino meets Bari',d:'Bari’s mother, one of the slum people the kingdom tested to force Synergy on demand, took Fusion X to escape the trauma. She overdoses when he is four, and he weeps for a week. Then he hears another child crying and finds Kino sitting in a charred area where his family was killed: his parents were hunted down for fleeing the government. The cloaked assassin, Nox, a Magma user who kills for Orion in the Silver Ash, the military’s assassins, sinks into the ground. He kills with magma that melts skin, so precisely that it reaches nothing else, and too fast to leave a trace. The two grow up stealing to eat, become infamous in the slums, and a gang’s scout brings them into its largest gang.',s:'Duo notes; Author; Proposal (the year)',f:[99,100,101,109,110,139],p:1},
+ {y:c(-24),l:'a',t:'Jarvan',d:'At the end of the first semester of his third year, about to dissolve his one-member club, Zachary runs into Jarvan (6′7″) on the way to the counselor’s office. “I want to save the world.” Jarvan runs the events and brings in Mollo, Beisha and Klein; in Zachary’s last year a first-year, Victor, joins. Their one task: make lives better.',s:'Zach bio p.1–2; Proposal (the year)',p:1},
+ {y:c(-22),e:c(-12),l:'a',t:'The Freedom Fighters',d:'After graduation the six take the club outside the university as an activist group: the Parabellum Freedom Fighters, the first Abraxas. The Sumptia Revolution is in full force, and the era of warring is long. For years they work in and around the city and outside it, helping small villages. That is how Jarvan becomes a well-known name in Central City and a symbol of hope, mostly for the outer regions he helps so much; not the symbol of Central City as a whole. He hates organized government, meddling in village affairs and organized military, and would vote to defund the military. Zachary stays in the group after the outer villages exile him over the Bellum children, until the bombing retires him from active duty; then he gives what logistical support he can from home. A couple of years after the bombing most members drop off, and Jarvan is the last of them. He loves a woman in the group who has eyes only for Zachary, whose eyes are only for Lumi.',s:'Zach bio p.2; Doc p.26; Author',f:[38,75,76,78,79,80,121,122,129],q:'Which woman Jarvan loves (fix 80); the Sumptia Revolution (fix 76).'},
+ {y:c(-3),l:'a',t:'The Abraxas recreated',d:'Vex, Aiden and Mia, about 19, 18 and 17, recreate the Abraxas behind a support-group cover, take Jarvan’s face and likeness as its symbol, and recruit in the slums: if you’re tired of injustice, join us. The bombing makes Vex feel justified in starting it. Its first targets are the police. Jarvan, who hated organized force, would not have liked it. The State Mandate ID Act; police drones.',s:'Old timeline (2085); Author',f:[38,39,48,121,123]},
+ {y:c(-1),l:'a',t:'Julian, then May',d:'After Kino and Bari, about 18, kill several officers, a mysterious woman brings them to the Abraxas, and Aiden, about 20, hires them. They kill Julian on his solo mission, which Rector does nothing to help, then May, in a fight set up for them by the Abraxas and Rector, the old timeline’s Jetson: an officer under Julian, with a vendetta against him that goes back to school, where Rector competed with Julian, lost and felt cheated.',s:'Doc p.32–37 (Starfall); Author; Old timeline',f:[49,50,58,99,121]},
+ {y:c(-1),e:c(0),l:'a',t:'Mia’s purge',d:'Mia, about 19, has Raven killed and Crystal poisoned. A day after Crystal, Kino and Bari kill Nox, the Magma user who killed Kino’s family, still in the Silver Ash and so one of the military’s Bounties in Starfall, a legend despite the brittle bone disease his own element gave him; his one regret is never raising Tetra. He is Ai, Armaya and Lumi’s much older brother: their father had two wives, so Tetra is Lumi’s niece. Kino learns that Nox killed his family only after they have killed him. Aiden takes the military by force.',s:'Old timeline (2088); World Building; Author',f:[54,55,60,101,109]},
+ {y:c(0),e:G,l:'a',t:'The squads rule',d:'Mia disbands the Abraxas. Each police squad rules its own district: Rector’s Omega Slumber Wolves the slums, the Elephant Squad the middle class. Nobody is left to check them.',s:'Author'},
+ {y:c(14),l:'a',t:'Osiris',d:'Osiris, a new police force, sets up its headquarters, 14 years after the fall of the kingdom. Osiris is only ideas for now.',s:'Notes; Author',f:[94]},
+
+ {y:c(-5),l:'c',t:'Lynn and Titania born',d:'Lynn, Nora and Uther’s daughter, and Titania, Mori and Andin’s, are born two years before the eldest of the eight: the two eldest of the children. They are raised with the eight, but aren’t main kids.',s:'Author; old timeline, a year earlier',f:[19,53,114,149]},
+ {y:c(-3),e:c(-1),l:'c',t:'The eight are born',d:'Ruby, Kaz and Yuta (C−3); Koharu, Taka and Tetra (C−2); Hide and Kai (C−1). Ruby is Julian and May’s; Kaz and Kai are Vincent and Lorena’s; Yuta and Hide are Anzu and Howzer’s; Koharu is Nora’s, by a different father from her sister Lynn’s; Taka is Raven and Marquin’s; Tetra is Nox and Crystal’s.',s:'Old timeline, each birth a year earlier; Author',f:[53,54,55,56,57,114],p:1},
+ {y:c(0),l:'c',t:'Into hiding',d:'Anzu and Nora escape the fall with the eight, and Lynn and Titania with them, and hide them in the slums. Titania, a Metal user and Lynn’s girlfriend, is the anchor of the eight.',s:'Author; Notes',f:[19,53,63,114,143]},
+  {y:c(0),e:c(14),l:'c',t:'Raised to retake the throne',d:'Anzu and Nora train the children to be ready to retake the throne and rebuild Ison. It is mostly Nora’s goal: she hates living in the slums, and the life they must lead to keep out of Parabellum’s watchful eye. She raises the eight to fill the posts Starfall left: Kaz and Koharu as king and queen, Ruby and Taka as the two officers, Kai and Yuta as the two military and Hide and Tetra as the two Silver Ash. It ends up otherwise, as Kaz and Koharu don’t want the crown: Hide and Tetra become king and queen, Kaz and Koharu lead the military instead, and Kai and Yuta join the Silver Ash. Their mentors: Bari for Kaz and Koharu, Crow for Ruby and Taka, Ai and Armaya for Hide and Tetra, Skylar for Kai and Yuta.',s:'Author',f:[106,137,140]},
+  {y:c(8),e:c(14),l:'c',t:'Lynn runs away',d:'Lynn refuses her mother’s teachings to retake the throne. Nora neglects her for it and gives all her attention to Koharu, who also takes up Nora’s weapon, and Lynn hates them both from then on. In her teens she runs away, looking for a family, and joins a desert cult outside the city. It worships the god of elements, who they believe gave humans their powers, and holds Zachary’s formula to be the holy serum that brings them closer to that god; it tests the serum on townspeople it kidnaps, and Lynn goes along. The cult first got the serum by robbing a Parabellum convoy out for delivery: it got early samples, saw the power they held, and has tried to copy them ever since.',s:'Author; Proposal (the years, from her teens)',f:[106],p:1},
+ {y:c(12),e:c(14),l:'c',t:'Odd jobs',d:'From about 15, the eight work in Anzu’s odd-jobs business, inside the walls and out, keeping in touch by radio.',s:'Author; Proposal (the years)',p:1},
+ {y:c(14),l:'c',t:'The missions',d:'Anzu sends the eight out in pairs: Kaz and Koharu to the western villages and Kai and Yuta to the eastern, for wellness checks and fast-travel links; Ruby and Taka and Hide and Tetra to the inner city, to meet old police and Royal Guard friends. They are 15 to 17. Every pair loses touch with Anzu, Kaz on purpose.',s:'Author; Notes',f:[62,91]},
+ {y:c(14),l:'c',t:'Kai and Yuta',d:'Stuck in one of Zachary’s old labs, they learn what was done to the queen. In a raid on the lab they steal the serum, and Yuta takes it to gain Dark. Yuta abandons Kai, and she has to fight her mother alone, with Yuta’s scythe and her spear. They don’t find Lumi, who is in another lab; Kai will face her mother again in their game. On this first trip underground, when Yuta abandons Kai, something they do there lets out a huge number of test subjects held in tubes and cages, which spread through the outer villages and cause havoc. Vex has no part in it, and learns of it only later.',s:'Author; Notes',f:[62,107,108,116,126]},
+ {y:c(14),l:'c',t:'Kaz and Koharu',d:'On their first visit to the desert Bari trains them, and tells Kaz that Nora raised him to be king. Kaz tells Anzu and Nora he will do nothing for them and never wants to be king, and breaks his radio on purpose to cut himself off from Anzu. They run into a gang of kids from Urako Village, all younger than them, who rob Parabellum’s convoys: first as enemies, and then they become friends. From the villages and a cult Kaz learns that Bari killed his family; he stops trusting him and goes aimless, wanting not revenge but to do something, and crashes out against Koharu’s sister Lynn, who has joined the cult. Lynn takes his arm and an eye. He fights on with a new arm of ice for almost 10 minutes, to her surprise, until he passes out, and Koharu saves him and escapes with him, fighting off a wave of the test subjects Kai and Yuta let loose. The fight makes Koharu more confident, so that in their own game she stands up to Lynn, its second-to-last boss. They lose the trust of every small village around.',s:'Author; World Building (the Urako kids)',f:[62,106,108,144,145,146]},
+ {y:c(14),l:'c',t:'Hide and Tetra',d:'Kidnapped by a rich family for their rare elements and made to fight in its gauntlet, they bring down the kingdom building, which floats above the city and can be seen from far outside it, and what remains of the kingdom with it. They survive: the only pair to finish their mission. This is their game, the second of the five duos’, and it tells what the kingdom was doing, and Queen Lorena’s past.',s:'Author',f:[62,98]},
+ {y:c(14),l:'c',t:'Ruby and Taka',d:'Working the slums beside the police, Ruby naively helps both the police and the gangs, hoping they will stop. They don’t, and she is blamed for everything. Rector shoots Zahra, the youngest of the Elephant Squad’s three, about 18 and a year older than Ruby, in the back of the head; Taka runs a one-man gauntlet against the Wolves and is captured and jailed, in a police precinct run down since the coup. Ruby is forced into hiding.',s:'Author',f:[62,130]},
+{y:c(14),l:'c',t:'Titania',d:'Titania goes her own way, everywhere, helping people: beating bad guys and cult members, and helping villages. In the city she helps Ruby and Taka; outside it, Kaz and Koharu, mostly early on. Her job, from Anzu and Nora, is to help the pairs when they lose touch with Anzu, but when they all do, people get in her way and she comes too late. On the way she meets Garrett, a man from a village, who becomes one of her allies. She is one of the strongest people in the story, and her main mission, all along, is to help Lynn, her girlfriend, without ever fighting her.',s:'Author; World Building (Garrett)',f:[143]},
+ {y:c(14),e:G,l:'c',t:'Five years apart',d:'Each pair goes home and regroups. Though they are all at home, the group splits up: each of them deals with depression in their own way, and Ruby worst. She lives alone in an old apartment surrounded by trash. Crow, who trained her before Taka was taken, trains her again through these years; he is about 52.',s:'Author',f:[62]},
+ {y:G,l:'c',t:'Ruby’s game',d:'Ruby’s game is how she and Taka reunite. Her goal is to find him and kill everything in her way; with no plan for finding him, she storms everything, starting with the precinct on Floor 1, one of Rector’s buildings. She still wears her red hood. The other pairs set out to right their wrongs, each in its own game, Hide and Tetra supporting them; Kai and Yuta’s takes them back into the labs to clean up their mess: Yuta faces his fears, and steps up when Kai is injured; they find Lumi, who stays with the group, and Kai faces her mother’s body, remade by Vex’s tests. Ruby is about 22; Kai, the youngest of the eight, about 20. Each game tells part of the past: this one, the inner city, its politics and what really happened to it over time; Kai and Yuta’s, Zachary’s experiments, Lumi, Rai and what dual elements do to people; Kaz and Koharu’s, the real people behind Starfall’s fighting. Each game is a roguelike boss rush. Kai and Yuta’s comes first in the story’s time, and what brings them back before they find her they just don’t know; Lumi, whose power works only near her, is then the story’s reason Kaz and Koharu come back in theirs, as one can carry the other’s body back to her. She isn’t in Ruby’s game, which is only her raid on the police, and in its story Ruby never dies: she dies only in the final fight, where Lumi revives her. In Kaz and Koharu’s, Lynn, its second-to-last boss, takes a serum for Dark before she fights Koharu: it works, but takes her voice for good, and Koharu, seeing what she has done, vows to save her from the cult. Lynn fights with Dark and her own Lightning; Koharu, who has to prove to her sister that she is the stronger, beats her, and Titania, Lynn’s girlfriend, comes to deal with what follows. Kaz and Koharu also have a sparring match against the Urako kids, their friends since the missions: one of the game’s mini-bosses, the four fought together. The final fight comes long after all the eight’s games, off the end of this chart. Rai is unleashed against the city and its levels of defense, and kills everyone in it but Lumi and the last two left alive, Kaz and Koharu, who face him two on one: the whole fight imagined to Asian Kung-Fu Generation’s “Senseless”. Nora gets her cybernetics there, and Lumi gives her life to revive everyone killed; after it, at the very end, the eight take up their posts.',s:'Author',f:[62,93,98,107,114,116,126,141,144,145,148]}
+];
+EV.forEach((e,i)=>{e.i=i});
+const ORDER=EV.slice().sort((p,q)=>p.y-q.y||LN[p.l].i-LN[q.l].i).map(e=>e.i);
+const ERAS=[{a:2035,b:2070,n:'The Uprising Era'},{a:2070,b:2250,n:'The long collapse'},{a:2250,b:c(-42),n:'Ison’s centuries'},{a:c(-42),b:c(-34),n:'The old king'},{a:c(-34),b:c(-9),n:'Orion'},{a:c(-9),b:c(-5),n:'The drought'},{a:c(-5),b:C,n:'Vincent and Lorena'},{a:C,b:G,n:'After the coup'}];
+const MARKS=[{y:C,n:'Coup',c:'mk'},{y:c(14),n:'The missions',c:'mk2'},{y:G,n:'Ruby’s game',c:'mk2'}];
+const LIVES=[
+ {n:'Zachary',l:'p',b:c(-44),d:c(0)},{n:'Lumina',l:'p',b:c(-43),u:1},{n:'Rai',l:'p',b:c(-26),d:c(-20)},{n:'Vex',l:'p',b:c(-22)},{n:'Aiden',l:'p',b:c(-21)},{n:'Mia',l:'p',b:c(-20)},
+ {n:'Vincent',l:'k',b:c(-32),d:c(0)},{n:'Lorena',l:'k',b:c(-31),d:c(0)},{n:'Nora',l:'k',b:c(-33)},{n:'Anzu',l:'k',b:c(-31)},
+ {n:'Omara',l:'a',b:c(-29)},{n:'Gensha',l:'a',b:c(-23)},{n:'Zahra',l:'a',b:c(-4),d:c(14)},{n:'Kino and Bari',l:'a',b:c(-19),u:1},
+ {n:'Ruby',l:'c',b:c(-3)},{n:'Kaz',l:'c',b:c(-3)},{n:'Yuta',l:'c',b:c(-3)},{n:'Koharu',l:'c',b:c(-2)},{n:'Taka',l:'c',b:c(-2)},{n:'Tetra',l:'c',b:c(-2)},{n:'Hide',l:'c',b:c(-1)},{n:'Kai',l:'c',b:c(-1)}
+];
+const PRESETS=[
+ {id:'story',n:'The story',a:2490,b:2557},{id:'zachary',n:'Zachary’s life',a:c(-48),b:c(2)},{id:'coup',n:'The coup',a:c(-6),b:c(2)},{id:'after',n:'After the coup',a:c(-2),b:G+2},
+ {id:'uprising',n:'The Uprising',a:2031,b:2074},{id:'collapse',n:'The long collapse',a:2060,b:2262},{id:'ison',n:'Ison’s centuries',a:2240,b:2506},{id:'all',n:'Everything',a:MIN,b:MAX}
+];
+const EVF="600 13px Archivo, system-ui, sans-serif",HF="600 13px 'Chakra Petch', system-ui, sans-serif";
+const RH=26,LP=8,CAP=8,AXH=60,LRH=22;
+const S={a:2490,b:2557,lanes:{w:1,k:1,p:1,a:1,c:1},coup:0,lives:1,list:0,sel:-1,q:''};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const mctx=document.createElement('canvas').getContext('2d');
+const tw=(s,f)=>{mctx.font=f;return mctx.measureText(s).width};
+const rel=y=>y===C?'C':'C'+(y>C?'+':MINUS)+Math.abs(y-C);
+const fy=y=>S.coup?rel(y):String(y);
+let GUT=140,W=800,PH=120,LH=0,cur=null,LAY=[],fontsOK=0;
+const PW=()=>W-GUT-20;
+const X=y=>GUT+8+(y-S.a)/(S.b-S.a)*PW();
+const iX=px=>S.a+(px-GUT-8)/PW()*(S.b-S.a);
+function measure(){W=Math.max(260,$('scroller').clientWidth);GUT=W<600?96:140}
+function dateLine(e){
+ const yrs=e.e!==undefined?`${e.y}–${e.e}`:`${e.y}`;
+ let s=(e.p?'about ':'')+yrs;
+ if(e.y>=2490)s+=' · '+(e.e!==undefined?`${rel(e.y)} to ${rel(e.e)}`:rel(e.y));
+ return s;
+}
+const curYear=()=>Math.floor(cur);
+const curLabel=()=>{const y=curYear();return y>=2400?`${y} · ${rel(y)}`:String(y)};
+function terms(){return S.q.toLowerCase().split(/\s+/).filter(Boolean)}
+function match(e,q){const h=[e.t,e.d,e.s,...(e.f||[]).map(n=>'fix '+n)].join(' ').toLowerCase();return q.every(t=>h.includes(t))}
+function fit(a,b){
+ const s=Math.min(Math.max(b-a,3),MAX-MIN);
+ if(a<MIN)a=MIN;
+ b=a+s;
+ if(b>MAX){b=MAX;a=MAX-s}
+ return [a,b];
+}
+function clamp(){[S.a,S.b]=fit(S.a,S.b)}
+function ticks(){
+ const span=S.b-S.a;
+ const st=[1,2,5,10,20,25,50,100,250,500].find(s=>PW()*s/span>=72)||500;
+ const base=S.coup?C:0,out=[];
+ for(let y=base+Math.ceil((S.a-base)/st)*st;y<=S.b;y+=st)out.push(y);
+ return out;
+}
+function wrapWords(s,max,font){
+ const out=[];let line='';
+ for(const w of s.split(' ')){const t=line?line+' '+w:w;if(tw(t,font)>max&&line){out.push(line);line=w}else line=t}
+ out.push(line);return out;
+}
+function fitText(t,max){
+ if(max<=0)return '';
+ if(tw(t,EVF)<=max)return t;
+ let lo=0,hi=t.length;
+ while(lo<hi){const m=(lo+hi+1)>>1;if(tw(t.slice(0,m).trimEnd()+'…',EVF)<=max)lo=m;else hi=m-1}
+ return lo>=3?t.slice(0,lo).trimEnd()+'…':'';
+}
+function visMarks(){
+ const R=W-12;
+ return MARKS.map(m=>({m,x:X(m.y)})).filter(o=>o.x>=GUT&&o.x<=R+2);
+}
+// Rows are packed once, at the scale of the story view, and kept while zooming:
+// zooming only decides which labels fit, so events never hop between rows.
+let PK=null,PKkey='';
+function packed(){
+ const key=[W,GUT,fontsOK,LANES.map(l=>S.lanes[l.k]?1:0).join('')].join('|');
+ if(key===PKkey)return PK;
+ const k=Math.max(PW()/61,10),gap=10/k,out=[];
+ for(const l of LANES){
+  if(!S.lanes[l.k])continue;
+  // over: the overflow rows past CAP. They hold marks only, and still keep marks apart,
+  // or two events in the same year would sit on one dot and only one could be hovered.
+  const ends=[],items=[],over=[];
+  const list=EV.filter(e=>e.l===l.k).sort((p,q)=>p.y-q.y||((q.e===undefined?q.y:q.e)-(p.e===undefined?p.y:p.e)));
+  for(const e of list){
+   const lw=tw(e.t,EVF),sp=e.e!==undefined;
+   const start=e.y-7/k,markEnd=sp?e.e:e.y+7/k;
+   const labEnd=sp?((e.e-e.y)*k>=lw+20?e.e:e.e+(8+lw)/k):e.y+(11+lw)/k;
+   let r=ends.findIndex(v=>v+gap<=start),end=labEnd;
+   if(r<0&&ends.length<CAP){r=ends.length;ends.push(-Infinity)}
+   if(r<0){r=ends.findIndex(v=>v+4/k<=start);end=markEnd}
+   if(r<0){let c=over.findIndex(v=>v+4/k<=start);if(c<0){c=over.length;over.push(-Infinity)}over[c]=markEnd;items.push({e,r:-1-c});continue}
+   ends[r]=Math.max(ends[r],end);
+   items.push({e,r});
+  }
+  const nr=ends.length;
+  items.forEach(it=>{if(it.r<0)it.r=nr-1-it.r});
+  const names=wrapWords(l.n,GUT-30,HF),rows=Math.max(1,nr+over.length);
+  out.push({l,items,names,rows,h:Math.max(rows*RH+LP*2,names.length*17+18)});
+ }
+ PK=out;PKkey=key;return out;
+}
+function drawAxis(){
+ const svg=$('axis'),R=W-12;
+ svg.setAttribute('viewBox',`0 0 ${W} ${AXH}`);svg.style.width=W+'px';
+ let h=`<defs><clipPath id="cpa"><rect x="${GUT}" y="0" width="${W-GUT}" height="${AXH}"/></clipPath></defs><g clip-path="url(#cpa)">`;
+ ERAS.forEach((er,i)=>{
+  const x1=X(er.a),x2=X(er.b);if(x2<GUT||x1>R)return;
+  h+=`<rect x="${x1}" y="0" width="${Math.max(0,x2-x1)}" height="${AXH}" class="era${i%2}"/>`;
+  const a=Math.max(x1,GUT+8),b=Math.min(x2,R);
+  if(b-a>tw(er.n,HF)+14)h+=`<text x="${(a+b)/2}" y="16" class="eran" text-anchor="middle">${esc(er.n)}</text>`;
+ });
+ ticks().forEach(y=>{const x=X(y);h+=`<text x="${x}" y="36" class="tick" text-anchor="middle">${esc(fy(y))}</text><line x1="${x}" x2="${x}" y1="42" y2="${AXH}" class="grid"/>`});
+ const vm=visMarks();
+ vm.forEach((o,i)=>{
+  const nx=vm[i+1]?vm[i+1].x:Infinity,end=o.x>R-110;
+  h+=`<line x1="${o.x}" x2="${o.x}" y1="44" y2="${AXH}" class="${o.m.c}"/>`;
+  if(nx-o.x<tw(o.m.n,EVF)+100)return;
+  h+=`<text x="${end?o.x-5:o.x+5}" y="56" text-anchor="${end?'end':'start'}" class="${o.m.c}t">${esc(o.m.n)}</text>`;
+ });
+ h+='</g>';
+ h+=`<text x="14" y="36" class="tick">${S.coup?'From the coup':'Year'}</text>`;
+ h+=`<g id="cura">${curAxis()}</g>`;
+ svg.innerHTML=h;
+}
+function curAxis(){
+ if(cur===null)return '';
+ const x=X(cur);if(x<GUT||x>W-8)return '';
+ const t=curLabel(),w=tw(t,EVF)+16,bx=Math.min(Math.max(x-w/2,GUT+2),W-w-4);
+ return `<line x1="${x}" x2="${x}" y1="44" y2="${AXH}" class="cur"/><rect x="${bx}" y="22" width="${w}" height="22" rx="6" class="curb"/><text x="${bx+w/2}" y="38" text-anchor="middle" class="curt">${esc(t)}</text>`;
+}
+function curPlot(){
+ if(cur===null)return '';
+ const x=X(cur);if(x<GUT||x>W-8)return '';
+ return `<line x1="${x}" x2="${x}" y1="0" y2="${PH}" class="cur"/>`;
+}
+// Where each label goes at this zoom: right of its mark, else left if that side is clear,
+// else shortened to the room there is, else hidden (it still shows on hover and in the panel).
+function placeRow(row,R){
+ const geo=row.map(it=>{
+  const e=it.e,x1=X(e.y);
+  if(e.e!==undefined){const x2=X(e.e);return {it,sp:1,x1,x2,m0:x1,m1:Math.max(x1+8,x2)}}
+  return {it,sp:0,x1,m0:x1-7,m1:x1+7};
+ });
+ let prev=-Infinity;
+ geo.forEach((g,j)=>{
+  const t=g.it.e.t,lw=tw(t,EVF),next=geo[j+1]?geo[j+1].m0:Infinity,limit=Math.min(next-8,R);
+  g.side='';g.text='';
+  if(g.sp){
+   const vx1=Math.max(g.x1,GUT+8),vx2=Math.min(g.m1,R);g.vx1=vx1;g.vx2=vx2;
+   if(vx2-vx1>=lw+20){g.side='in';g.text=t;g.s0=vx1;g.s1=vx2}
+   else if(vx2+8+lw<=limit){g.side='r';g.text=t;g.s0=vx2+8;g.s1=vx2+8+lw}
+   else if(vx1-8-lw>=Math.max(prev+8,GUT+8)){g.side='l';g.text=t;g.s0=vx1-8-lw;g.s1=vx1-8}
+   else{const s=fitText(t,limit-vx2-8);if(s){g.side='r';g.text=s;g.s0=vx2+8;g.s1=vx2+8+tw(s,EVF)}}
+  }else{
+   if(g.x1+11+lw<=limit){g.side='r';g.text=t;g.s0=g.x1+11;g.s1=g.x1+11+lw}
+   else if(g.x1-11-lw>=Math.max(prev+8,GUT+8)){g.side='l';g.text=t;g.s0=g.x1-11-lw;g.s1=g.x1-11}
+   else{const s=fitText(t,limit-g.x1-11);if(s){g.side='r';g.text=s;g.s0=g.x1+11;g.s1=g.x1+11+tw(s,EVF)}}
+  }
+  prev=Math.max(g.m1,g.side==='r'?g.s1:-Infinity);
+ });
+ return geo;
+}
+function drawPlot(){
+ const svg=$('plot'),P=packed(),q=terms(),R=W-12,pad=14/PW()*(S.b-S.a);
+ // A lane with nothing in view shrinks to one slim row. That changes only when a whole
+ // lane leaves or enters the view, never row by row while zooming.
+ let H=0;P.forEach(p=>{
+  p.empty=!p.items.some(it=>(it.e.e===undefined?it.e.y:it.e.e)>=S.a-pad&&it.e.y<=S.b+pad);
+  p.dh=p.empty?Math.max(RH+LP*2,p.names.length*17+18):p.h;
+  p.y0=H;H+=p.dh;
+ });
+ if(!P.length)H=120;
+ PH=H;LAY=P;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.width=W+'px';svg.style.height=H+'px';
+ let h=`<defs><clipPath id="cp"><rect x="${GUT}" y="0" width="${W-GUT}" height="${H}"/></clipPath></defs>`;
+ P.forEach((p,i)=>{h+=`<rect x="0" y="${p.y0}" width="${W}" height="${p.dh}" class="lb${i%2}"/>`});
+ h+='<g clip-path="url(#cp)">';
+ ERAS.forEach((er,i)=>{const x1=X(er.a),x2=X(er.b);if(x2<GUT||x1>R)return;h+=`<rect x="${x1}" y="0" width="${Math.max(0,x2-x1)}" height="${H}" class="era${i%2}"/>`});
+ ticks().forEach(y=>{const x=X(y);h+=`<line x1="${x}" x2="${x}" y1="0" y2="${H}" class="grid"/>`});
+ visMarks().forEach(o=>{h+=`<line x1="${o.x}" x2="${o.x}" y1="0" y2="${H}" class="${o.m.c}"/>`});
+ if(!P.length)h+=`<text x="${(GUT+R)/2}" y="64" text-anchor="middle" class="empty">Turn on a lane above to see its events.</text>`;
+ for(const p of P){
+  const col=p.l.c;
+  if(p.empty){h+=`<text x="${GUT+12}" y="${p.y0+LP+RH/2+4.5}" class="agem">Nothing in this lane between ${Math.round(S.a)} and ${Math.round(S.b)}</text>`;continue}
+  for(let r=0;r<p.rows;r++){
+   const row=p.items.filter(it=>it.r===r);if(!row.length)continue;
+   const cy=p.y0+LP+RH/2+r*RH;
+   for(const g of placeRow(row,R)){
+    if(g.m1<GUT-14||g.m0>W+14)continue;
+    const e=g.it.e,pr=!!e.p;
+    const cls='ev'+(q.length&&!match(e,q)?' dim':'')+(e.i===S.sel?' sel':'');
+    const h0=(g.side?Math.min(g.s0,g.m0):g.m0)-4,h1=(g.side?Math.max(g.s1,g.m1):g.m1)+4;
+    let o=`<g class="${cls}" data-i="${e.i}" tabindex="0" role="button" aria-label="${esc(e.t+', '+dateLine(e))}"><rect class="hit" x="${h0}" y="${cy-12}" width="${h1-h0}" height="24" rx="6"/>`;
+    if(g.sp){
+     const bx1=Math.max(g.x1,GUT-14),bx2=Math.max(bx1+8,Math.min(g.m1,W+14));
+     o+=`<rect class="mark" x="${bx1}" y="${cy-9}" width="${bx2-bx1}" height="18" rx="${Math.min(9,(bx2-bx1)/2)}" fill="${col}" fill-opacity="${pr?0.26:1}" stroke="${pr?col:'none'}" stroke-width="1.5"/>`;
+     if(g.side==='in')o+=`<text x="${g.vx1+10}" y="${cy+4.5}" class="${pr?'evt':'evi'}">${esc(g.text)}</text>`;
+     else if(g.side==='r')o+=`<text x="${g.s0}" y="${cy+4.5}" class="evt">${esc(g.text)}</text>`;
+     else if(g.side==='l')o+=`<text x="${g.s1}" y="${cy+4.5}" class="evt" text-anchor="end">${esc(g.text)}</text>`;
+    }else{
+     o+=`<circle class="mark" cx="${g.x1}" cy="${cy}" r="5.5" fill="${pr?'#0e0f19':col}" stroke="${pr?col:'#0e0f19'}" stroke-width="2"/>`;
+     if(g.side==='r')o+=`<text x="${g.s0}" y="${cy+4.5}" class="evt">${esc(g.text)}</text>`;
+     else if(g.side==='l')o+=`<text x="${g.s1}" y="${cy+4.5}" class="evt" text-anchor="end">${esc(g.text)}</text>`;
+    }
+    h+=o+'</g>';
+   }
+  }
+ }
+ h+='</g>';
+ h+=`<rect x="0" y="0" width="${GUT}" height="${H}" class="gut"/>`;
+ P.forEach(p=>{
+  h+=`<rect x="10" y="${p.y0+8}" width="4" height="${Math.max(8,p.dh-16)}" rx="2" fill="${p.l.c}"/>`;
+  p.names.forEach((s,j)=>{h+=`<text x="22" y="${p.y0+24+j*17}" class="lane">${esc(s)}</text>`});
+ });
+ h+=`<g id="curg">${curPlot()}</g>`;
+ svg.innerHTML=h;
+}
+function drawLives(){
+ const svg=$('lives');svg.style.display=S.lives?'':'none';if(!S.lives){LH=0;return}
+ const lv=LIVES.filter(p=>S.lanes[p.l]),H=lv.length*LRH+46,R=W-12;LH=H;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.width=W+'px';svg.style.height=H+'px';
+ let h=`<defs><clipPath id="cp2"><rect x="${GUT}" y="0" width="${W-GUT}" height="${H}"/></clipPath></defs><line x1="0" x2="${W}" y1="0.5" y2="0.5" class="grid"/>`;
+ h+=`<text x="14" y="24" class="lhd">Lives</text><text x="${GUT+8}" y="24" class="agem">${esc(cur===null?'Point at or tap a year to read everyone’s age':'Ages in '+curLabel())}</text>`;
+ if(!lv.length)h+=`<text x="14" y="52" class="agem">No one in the lanes shown.</text>`;
+ h+='<g clip-path="url(#cp2)">';
+ ticks().forEach(y=>{const x=X(y);h+=`<line x1="${x}" x2="${x}" y1="34" y2="${H}" class="grid"/>`});
+ visMarks().forEach(o=>{h+=`<line x1="${o.x}" x2="${o.x}" y1="34" y2="${H}" class="${o.m.c}"/>`});
+ const yr=cur===null?null:curYear(),xc=cur===null?0:X(cur);
+ lv.forEach((p,i)=>{
+  const y=40+i*LRH+LRH/2,col=LN[p.l].c,x1=X(p.b),end=p.d===undefined?G:p.d,x2=X(end);
+  if(p.u){const xm=X(C);h+=`<rect x="${x1}" y="${y-4}" width="${Math.max(0,xm-x1)}" height="8" rx="4" fill="${col}"/><rect x="${xm}" y="${y-4}" width="${Math.max(0,x2-xm)}" height="8" rx="4" fill="${col}" fill-opacity="0.3"/>`}
+  else h+=`<rect x="${x1}" y="${y-4}" width="${Math.max(0,x2-x1)}" height="8" rx="4" fill="${col}"/>`;
+  if(yr!==null&&yr>=p.b&&yr<=G){
+   let t,cl='age';
+   if(p.d!==undefined&&yr>p.d){t=`died at ${p.d-p.b}`;cl='agem'}
+   else{t=String(yr-p.b);if(p.u&&yr>C)t+=', if alive'}
+   const endSide=xc>R-90;
+   h+=`<text x="${endSide?xc-6:xc+6}" y="${y+4.5}" class="${cl}" text-anchor="${endSide?'end':'start'}">${esc(t)}</text>`;
+  }
+ });
+ if(cur!==null)h+=`<line x1="${xc}" x2="${xc}" y1="34" y2="${H}" class="cur"/>`;
+ h+='</g>';
+ lv.forEach((p,i)=>{h+=`<text x="14" y="${40+i*LRH+LRH/2+4.5}" class="lname">${esc(p.n)}</text>`});
+ svg.innerHTML=h;
+}
+let OVX=null;
+function drawOv(){
+ const svg=$('ov'),OW=Math.max(260,svg.getBoundingClientRect().width),H=46,ox=y=>12+(y-MIN)/(MAX-MIN)*(OW-24);
+ svg.setAttribute('viewBox',`0 0 ${OW} ${H}`);
+ let h='';
+ ERAS.forEach((er,i)=>{h+=`<rect x="${ox(er.a)}" y="0" width="${ox(er.b)-ox(er.a)}" height="30" class="era${i%2}o"/>`});
+ [2100,2200,2300,2400,2500].forEach(y=>{h+=`<text x="${ox(y)}" y="44" class="ovt" text-anchor="middle">${y}</text>`});
+ const vis=LANES.filter(l=>S.lanes[l.k]).map(l=>l.k);
+ EV.forEach(e=>{
+  const j=vis.indexOf(e.l);if(j<0)return;
+  const x1=ox(e.y),x2=e.e!==undefined?ox(e.e):x1;
+  h+=`<rect x="${x1}" y="${3+j*5}" width="${Math.max(2,x2-x1)}" height="3" fill="${LN[e.l].c}"/>`;
+ });
+ h+=`<line x1="${ox(C)}" x2="${ox(C)}" y1="0" y2="30" class="mk"/>`;
+ const a=ox(S.a),b=ox(S.b);
+ h+=`<rect x="${a}" y="1" width="${Math.max(6,b-a)}" height="28" rx="3" class="ovw"/>`;
+ svg.innerHTML=h;
+ OVX={inv:px=>MIN+(px-12)/(OW-24)*(MAX-MIN)};
+}
+function renderList(){
+ const q=terms();
+ const rows=ORDER.map(i=>EV[i]).filter(e=>S.lanes[e.l]&&(!q.length||match(e,q)));
+ $('tb').innerHTML=rows.length?rows.map(e=>`<tr data-i="${e.i}" tabindex="0"><td data-label="Year">${esc((e.p?'about ':'')+(e.e!==undefined?e.y+'–'+e.e:e.y))}</td><td data-label="From the coup">${e.y>=2490?esc(rel(e.y)+(e.e!==undefined?' to '+rel(e.e):'')):''}</td><td data-label="Lane"><span class="sw" style="background:${LN[e.l].c}"></span>${esc(LN[e.l].n)}</td><td data-label="What happens"><b>${esc(e.t)}</b><br>${esc(e.d)}${e.q?'<br><i>Open: '+esc(e.q)+'</i>':''}</td><td data-label="Source">${esc(e.s)}${e.f?'<br>Fixes '+esc(e.f.join(', ')):''}</td></tr>`).join(''):'<tr><td colspan="5">No events match. Clear the search or turn on more lanes.</td></tr>';
+}
+// The first lines of an entry, cut at a word, for the hover card.
+function excerpt(s,max){if(s.length<=max)return s;const cut=s.lastIndexOf(' ',max);return s.slice(0,cut>0?cut:max).replace(/[,;:.]$/,'')+'…'}
+function updateCount(){
+ const q=terms();
+ $('qn').textContent=q.length?`${EV.filter(e=>S.lanes[e.l]&&match(e,q)).length} found`:'';
+}
+function moreHint(){
+ const sc=$('scroller'),m=$('more'),bot=sc.scrollTop+sc.clientHeight;
+ if(S.list||sc.scrollHeight<=bot+4){m.hidden=true;return}
+ const below=LAY.filter(p=>!p.empty&&p.y0+30>=bot).map(p=>p.l.n);
+ if(S.lives&&PH+30>=bot)below.push('Lives');
+ m.textContent='↓ '+(below.length?'Below: '+below.join(', '):'More below');
+ m.hidden=false;
+ m.style.top=(sc.offsetTop+sc.clientHeight-m.offsetHeight-10)+'px';
+}
+function render(){
+ measure();drawAxis();drawPlot();drawLives();drawOv();if(S.list)renderList();moreHint();
+ $('rng').textContent=`${Math.round(S.a)} – ${Math.round(S.b)}`;
+}
+let raf=0;
+function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render()})}
+function drawCursor(){
+ const a=document.getElementById('cura'),g=document.getElementById('curg');
+ if(a)a.innerHTML=curAxis();if(g)g.innerHTML=curPlot();drawLives();
+}
+let anim=0,T=null;
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+function go(a,b){
+ [a,b]=fit(a,b);
+ cancelAnimationFrame(anim);
+ if(RM.matches){S.a=a;S.b=b;T=null;render();return}
+ T={a,b};
+ const a0=S.a,b0=S.b,t0=performance.now();
+ const stepF=t=>{const k=Math.min(1,(t-t0)/260),e=1-(1-k)**3;S.a=a0+(a-a0)*e;S.b=b0+(b-b0)*e;render();if(k<1)anim=requestAnimationFrame(stepF);else T=null};
+ anim=requestAnimationFrame(stepF);
+}
+function stopAnim(){if(T){cancelAnimationFrame(anim);T=null}}
+function zoomAt(y,f){
+ stopAnim();
+ const s0=S.b-S.a,s=Math.min(Math.max(s0*f,3),MAX-MIN);
+ S.a=y-(y-S.a)*s/s0;S.b=S.a+s;clamp();draw();
+}
+function zoomStep(f){
+ const base=T||S,m=(base.a+base.b)/2,s=Math.min(Math.max((base.b-base.a)*f,3),MAX-MIN);
+ go(m-s/2,m+s/2);
+}
+function panBy(years){stopAnim();S.a+=years;S.b+=years;clamp();draw()}
+const panPx=px=>panBy(px/PW()*(S.b-S.a));
+// One wheel notch is about 100; a trackpad pinch sends many small steps. Capping each
+// step keeps a notch near 1.25x while a pinch still follows the fingers.
+function zoomWheel(d,x){d=Math.max(-22,Math.min(22,d));zoomAt(iX(x),Math.exp(d*0.01))}
+function pressed(id,on){$(id).setAttribute('aria-pressed',String(!!on))}
+function select(i,focusPanel){
+ const e=EV[i];if(!e)return;
+ S.sel=i;
+ const l=LN[e.l];
+ $('pl').innerHTML=`<span class="sw" style="background:${l.c}"></span>`;
+ $('pl').append(document.createTextNode(l.n));
+ $('pt').textContent=e.t;
+ $('pd').textContent=dateLine(e)+(e.p?' (proposed date)':'');
+ $('pb').textContent=e.d;
+ $('pq').hidden=!e.q;$('pq').textContent=e.q?'Open: '+e.q:'';
+ $('ps').textContent=e.s;
+ $('pf').textContent=e.f?e.f.join(', '):'none';
+ $('panel').hidden=false;
+ const end=e.e===undefined?e.y:e.e;
+ if(end<S.a||e.y>S.b){const s=S.b-S.a,m=(e.y+end)/2;go(m-s/2,m+s/2)}else render();
+ if(focusPanel)$('px').focus();
+}
+function closePanel(){
+ const i=S.sel;S.sel=-1;$('panel').hidden=true;render();
+ const g=document.querySelector(`.ev[data-i="${i}"]`);if(g)g.focus();
+}
+function step(d){
+ const ord=ORDER.filter(i=>S.lanes[EV[i].l]);if(!ord.length)return;
+ let k=ord.indexOf(S.sel);
+ k=k<0?(d>0?0:ord.length-1):(k+d+ord.length)%ord.length;
+ select(ord[k]);
+}
+function zoomHere(){
+ const e=EV[S.sel];if(!e)return;
+ const a=e.y,b=e.e===undefined?e.y:e.e,pad=Math.max(4,(b-a)*0.25);
+ go(a-pad,b+pad);
+}
+function fromHash(){const p=PRESETS.find(p=>'#'+p.id===location.hash);if(p)go(p.a,p.b)}
+function start(d){
+ if(d&&typeof d.a==='number'&&typeof d.b==='number'){
+  Object.assign(S,d);
+  S.lanes=Object.assign({w:1,k:1,p:1,a:1,c:1},d.lanes||{});
+  if(typeof S.q!=='string')S.q='';
+ }
+ const p0=PRESETS.find(p=>'#'+p.id===location.hash);if(p0){S.a=p0.a;S.b=p0.b}
+ clamp();
+ $('lanes').innerHTML=LANES.map(l=>`<button type="button" id="ln-${l.k}" data-k="${l.k}" aria-pressed="${!!S.lanes[l.k]}"><span class="sw" style="background:${l.c}"></span>${esc(l.n)}</button>`).join('');
+ $('eras').innerHTML=PRESETS.map(p=>`<button type="button" id="era-${p.id}" data-id="${p.id}">${esc(p.n)}</button>`).join('');
+ $('q').value=S.q;
+ pressed('tc',S.coup);pressed('tl',S.lives);pressed('tt',S.list);
+ const stage=$('stage'),sc=$('scroller'),axis=$('axis'),tip=$('tip'),ov=$('ov');
+ $('listwrap').hidden=!S.list;
+ sc.addEventListener('scroll',moreHint,{passive:true});
+ $('more').addEventListener('click',()=>sc.scrollBy({top:sc.clientHeight*0.8,behavior:RM.matches?'auto':'smooth'}));
+ $('lanes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;S.lanes[k]=S.lanes[k]?0:1;pressed(b.id,S.lanes[k]);updateCount();render()});
+ $('eras').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(location.hash==='#'+b.dataset.id)fromHash();else location.hash=b.dataset.id});
+ addEventListener('hashchange',fromHash);
+ $('zo').addEventListener('click',()=>zoomStep(1.6));
+ $('zi').addEventListener('click',()=>zoomStep(1/1.6));
+ $('zf').addEventListener('click',()=>go(MIN,MAX));
+ $('tc').addEventListener('click',()=>{S.coup=S.coup?0:1;pressed('tc',S.coup);render()});
+ $('tl').addEventListener('click',()=>{S.lives=S.lives?0:1;pressed('tl',S.lives);render()});
+ $('tt').addEventListener('click',()=>{S.list=S.list?0:1;pressed('tt',S.list);$('listwrap').hidden=!S.list;render()});
+ $('q').addEventListener('input',()=>{S.q=$('q').value;updateCount();render()});
+ $('q').addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;e.preventDefault();
+  const q=terms();if(!q.length)return;
+  const ord=ORDER.filter(i=>S.lanes[EV[i].l]&&match(EV[i],q));if(!ord.length)return;
+  const k=ord.indexOf(S.sel);select(ord[(k+1)%ord.length]);
+ });
+ $('px').addEventListener('click',closePanel);
+ $('pp').addEventListener('click',()=>step(-1));
+ $('pn').addEventListener('click',()=>step(1));
+ $('pz').addEventListener('click',zoomHere);
+ $('tb').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(tr)select(+tr.dataset.i)});
+ const lx=(e,el)=>e.clientX-el.getBoundingClientRect().left;
+ const hideTip=()=>{tip.hidden=true};
+ // Dragging: the first few pixels decide the direction, then it stays locked to it.
+ // Sideways moves through time; up and down scrolls (a finger's vertical drag is the
+ // browser's own scroll). Two fingers pinch to zoom.
+ const attachDrag=(el,canScroll)=>{
+  const pts=new Map();let d=null,pinch=null;
+  el.addEventListener('pointerdown',e=>{
+   if(e.button>0)return;
+   const x=lx(e,el);pts.set(e.pointerId,x);hideTip();
+   if(pts.size===1){
+    d={id:e.pointerId,x,y:e.clientY,a:S.a,b:S.b,st:sc.scrollTop,mode:null,ev:e.target.closest?e.target.closest('.ev'):null,touch:e.pointerType!=='mouse'};pinch=null;
+    // Hold the mouse from the press, not from the first few pixels of a drag, so a release
+    // anywhere still reaches here; otherwise the next plain move drags the view.
+    if(!d.touch)try{el.setPointerCapture(e.pointerId)}catch(_){}
+   }
+   else if(pts.size===2){stopAnim();const v=[...pts.values()];pinch={d:Math.abs(v[0]-v[1])||1,c:iX((v[0]+v[1])/2),a:S.a,b:S.b};d=null;for(const id of pts.keys())try{el.setPointerCapture(id)}catch(_){}}
+  });
+  el.addEventListener('pointermove',e=>{
+   const x=lx(e,el);
+   if(!pts.has(e.pointerId)){if(e.pointerType==='mouse'){cur=iX(x);drawCursor()}return}
+   pts.set(e.pointerId,x);
+   if(pinch&&pts.size===2){
+    const v=[...pts.values()],dd=Math.abs(v[0]-v[1])||1,s=Math.min(Math.max((pinch.b-pinch.a)*pinch.d/dd,3),MAX-MIN),f=((v[0]+v[1])/2-GUT-8)/PW();
+    S.a=pinch.c-f*s;S.b=S.a+s;clamp();draw();return;
+   }
+   if(!d||d.id!==e.pointerId)return;
+   const dx=x-d.x,dy=e.clientY-d.y;
+   if(!d.mode){
+    if(Math.hypot(dx,dy)<6)return;
+    d.mode=(!canScroll||Math.abs(dx)>=Math.abs(dy))?'x':'y';
+    if(d.mode==='x'||!d.touch){stopAnim();el.setPointerCapture(e.pointerId);el.classList.add('drag')}
+   }
+   if(d.mode==='x'){const yrs=dx/PW()*(d.b-d.a);S.a=d.a-yrs;S.b=d.b-yrs;clamp();if(!d.touch)cur=iX(x);draw()}
+   else if(!d.touch)sc.scrollTop=d.st-dy;
+  });
+  const end=e=>{
+   if(!pts.has(e.pointerId))return;
+   pts.delete(e.pointerId);
+   if(pts.size<2)pinch=null;
+   if(d&&d.id===e.pointerId){
+    if(e.type==='pointerup'&&!d.mode){if(d.ev)select(+d.ev.dataset.i);else if(d.touch){cur=iX(lx(e,el));drawCursor()}}
+    d=null;el.classList.remove('drag');
+   }
+  };
+  el.addEventListener('pointerup',end);
+  el.addEventListener('pointercancel',end);
+  el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!pts.size){cur=null;drawCursor();hideTip()}});
+ };
+ attachDrag(sc,true);
+ attachDrag(axis,false);
+ sc.addEventListener('pointerover',e=>{
+  if(e.pointerType!=='mouse'||sc.classList.contains('drag'))return;
+  const g=e.target.closest?e.target.closest('.ev'):null;if(!g)return;
+  const ev=EV[+g.dataset.i],r=stage.getBoundingClientRect();
+  tip.innerHTML='';
+  const part=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=text;return n};
+  tip.append(part('b','',ev.t),part('span','td',dateLine(ev)),part('span','tx',excerpt(ev.d,240)),part('span','tm','Click to read it all'));
+  tip.hidden=false;
+  const x=e.clientX-r.left,y=e.clientY-r.top;
+  tip.style.left=Math.max(4,Math.min(x+14,r.width-tip.offsetWidth-8))+'px';
+  tip.style.top=(y+18+tip.offsetHeight>r.height?y-tip.offsetHeight-10:y+18)+'px';
+ });
+ sc.addEventListener('pointerout',e=>{const g=e.target.closest?e.target.closest('.ev'):null;if(g&&!g.contains(e.relatedTarget))hideTip()});
+ const unit=e=>e.deltaMode===1?33:e.deltaMode===2?400:1;
+ // In the lanes the wheel scrolls up and down as on any page. Ctrl + wheel (and a
+ // trackpad pinch, which arrives as one) zooms; Shift + wheel or a sideways swipe
+ // moves through time.
+ sc.addEventListener('wheel',e=>{
+  const k=unit(e),dy=e.deltaY*k;let dx=e.deltaX*k;
+  if(e.ctrlKey){e.preventDefault();hideTip();zoomWheel(dy,lx(e,sc));return}
+  if(e.shiftKey&&!dx)dx=dy;
+  if(dx&&(e.shiftKey||Math.abs(dx)>Math.abs(dy))){e.preventDefault();hideTip();panPx(dx)}
+ },{passive:false});
+ // Over the year ruler and the overview the wheel zooms without Ctrl.
+ axis.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const k=unit(e),dy=e.deltaY*k,dx=e.deltaX*k;
+  if(e.shiftKey||Math.abs(dx)>Math.abs(dy)){panPx(dx||dy);return}
+  zoomWheel(dy,lx(e,axis));
+ },{passive:false});
+ ov.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const k=unit(e),dy=e.deltaY*k,dx=e.deltaX*k;
+  if(e.shiftKey||Math.abs(dx)>Math.abs(dy)){panPx(dx||dy);return}
+  zoomWheel(dy,GUT+8+PW()/2);
+ },{passive:false});
+ let od=null;
+ ov.addEventListener('pointerdown',e=>{
+  if(!OVX)return;stopAnim();ov.setPointerCapture(e.pointerId);
+  const y=OVX.inv(lx(e,ov)),s=S.b-S.a;
+  if(y<S.a||y>S.b){S.a=y-s/2;S.b=S.a+s;clamp()}
+  od={off:y-S.a,s};render();
+ });
+ ov.addEventListener('pointermove',e=>{if(!od)return;const y=OVX.inv(lx(e,ov));S.a=y-od.off;S.b=S.a+od.s;clamp();draw()});
+ const oup=()=>{od=null};
+ ov.addEventListener('pointerup',oup);
+ ov.addEventListener('pointercancel',oup);
+ addEventListener('keydown',e=>{
+  const t=e.target;
+  if(t.tagName==='INPUT'){if(e.key==='Escape')t.blur();return}
+  if(e.key==='/'){e.preventDefault();$('q').focus();return}
+  const g=t.closest?t.closest('.ev'):null;
+  if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(+g.dataset.i,true);return}
+  const tr=t.closest?t.closest('tr[data-i]'):null;
+  if(tr&&e.key==='Enter'){select(+tr.dataset.i,true);return}
+  if(t.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' '))return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const s=S.b-S.a;
+  switch(e.key){
+   case 'ArrowLeft':panBy(-s*0.15);break;
+   case 'ArrowRight':panBy(s*0.15);break;
+   case 'ArrowUp':if(S.list)return;sc.scrollTop-=60;break;
+   case 'ArrowDown':if(S.list)return;sc.scrollTop+=60;break;
+   case '+':case '=':zoomStep(1/1.6);break;
+   case '-':case '_':zoomStep(1.6);break;
+   case '0':go(MIN,MAX);break;
+   case 'j':case 'J':step(1);break;
+   case 'k':case 'K':step(-1);break;
+   case 'Escape':if(!$('panel').hidden)closePanel();break;
+   default:return;
+  }
+  e.preventDefault();
+ });
+ const ro=new ResizeObserver(()=>draw());
+ ro.observe(stage);
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{fontsOK=1;render()});
+ updateCount();
+ if(S.sel>=0&&EV[S.sel])select(S.sel);else render();
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>JSON.parse(JSON.stringify(S)));
+if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||{});
+}
+</script>
+</body>
+</html>
