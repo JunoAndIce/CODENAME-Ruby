@@ -126,7 +126,8 @@ with no scene edits. It is safe to run again.
   slots first and repoints the ones that went missing. A scene can't be repointed that way, so a model whose
   embedded materials any scene references directly (`ToonConversion.HoldsReference`, a text search of the scene's
   YAML) isn't extracted at all: the run logs an error naming the scenes, and the model waits until they're reassigned.
-- **Afterwards:** `Bullet.mat` glows at its base colour × 2, so a bullet reads over any floor in any band.
+- **Afterwards:** `Bullet.mat` (Ruby's, red) and `EnemyBullet.mat` (the enemies', amber) glow at their base colour × 2,
+  so a bullet reads over any floor in any band.
 
 Models with no materials of their own (the props, walls and pistol render with URP's default Lit) have nothing to
 extract. The level builder gives those a toon `Prop.mat` as it places them, and makes its floor and outside materials
