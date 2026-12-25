@@ -1013,19 +1013,20 @@ public static partial class PoliceStationBuilder
 
     private const float PatrolPointRadius = 0.75f;
 
-    private static void Officer(Transform parent, string name, float x, float z, float height, params Vector2[] route)
+    private static GameObject Officer(Transform parent, string name, float x, float z, float height, params Vector2[] route)
     {
         GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(_officer, parent);
         go.name = name;
         go.transform.position = new Vector3(S(x), height, S(z));
-        if (route.Length == 0) return;
+        if (route.Length == 0) return go;
 
         EnemyController enemy = go.GetComponentInChildren<EnemyController>(true);
-        if (enemy == null) return;
+        if (enemy == null) return go;
         SerializedObject so = new(enemy);
         SetRoute(so.FindProperty("_safeRoute"), route);
         SetRoute(so.FindProperty("_aggressiveRoute"), new Vector2[0]);
         so.ApplyModifiedPropertiesWithoutUndo();
+        return go;
     }
 
     /// <summary>A Loop route through small circles at each spot, on the floor (y 0).</summary>

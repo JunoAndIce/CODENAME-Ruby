@@ -1,7 +1,7 @@
 {
  "v": 2,
- "W": 32,
- "H": 30,
+ "W": 52,
+ "H": 52,
  "scale": 1.5,
  "floors": [
   {
@@ -9,15 +9,15 @@
    "name": "Floor 1 · Lobby",
    "rooms": [
     {
-     "id": "r1app",
+     "id": "b1",
      "type": "forecourt",
      "name": "Forecourt",
      "zone": "outside",
      "beat": "outside",
      "x1": 0,
-     "z1": -3.5,
-     "x2": 32,
-     "z2": 6,
+     "z1": 0,
+     "x2": 52,
+     "z2": 10,
      "sides": {
       "n": "solid",
       "e": "open",
@@ -27,33 +27,83 @@
      "doors": []
     },
     {
-     "id": "r2qyy",
+     "id": "b2",
+     "type": "restroom",
+     "name": "Restrooms",
+     "zone": "public",
+     "beat": "",
+     "x1": 0,
+     "z1": 10,
+     "x2": 10,
+     "z2": 16,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "e",
+       "at": 3,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "b3",
+     "type": "report",
+     "name": "Report room",
+     "zone": "public",
+     "beat": "ranged",
+     "x1": 0,
+     "z1": 16,
+     "x2": 10,
+     "z2": 22,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "e",
+       "at": 1,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "b4",
      "type": "lobby",
      "name": "Public lobby",
      "zone": "public",
      "beat": "melee",
-     "x1": 6,
-     "z1": 6,
-     "x2": 26,
-     "z2": 12,
+     "x1": 10,
+     "z1": 10,
+     "x2": 38,
+     "z2": 22,
      "sides": {
       "n": "solid",
       "e": "solid",
-      "s": "glass",
+      "s": "solid",
       "w": "solid"
      },
      "doors": []
     },
     {
-     "id": "r3w32",
+     "id": "b5",
      "type": "vestibule",
      "name": "Entry vestibule",
      "zone": "public",
      "beat": "melee",
-     "x1": 13,
-     "z1": 6,
-     "x2": 19,
-     "z2": 9,
+     "x1": 21,
+     "z1": 10,
+     "x2": 27,
+     "z2": 14,
      "sides": {
       "n": "glass",
       "e": "glass",
@@ -76,65 +126,15 @@
      ]
     },
     {
-     "id": "r4jua",
-     "type": "restroom",
-     "name": "Restrooms",
-     "zone": "public",
-     "beat": "",
-     "x1": 0,
-     "z1": 6,
-     "x2": 6,
-     "z2": 12,
-     "sides": {
-      "n": "solid",
-      "e": "solid",
-      "s": "solid",
-      "w": "solid"
-     },
-     "doors": [
-      {
-       "side": "e",
-       "at": 4.5,
-       "w": 1.5,
-       "locked": false
-      }
-     ]
-    },
-    {
-     "id": "r51ug",
-     "type": "report",
-     "name": "Report room",
-     "zone": "public",
-     "beat": "",
-     "x1": 0,
-     "z1": 12,
-     "x2": 6,
-     "z2": 18,
-     "sides": {
-      "n": "solid",
-      "e": "solid",
-      "s": "solid",
-      "w": "solid"
-     },
-     "doors": [
-      {
-       "side": "e",
-       "at": 3,
-       "w": 1.5,
-       "locked": false
-      }
-     ]
-    },
-    {
-     "id": "r64sk",
+     "id": "b6",
      "type": "registry",
      "name": "Implant registry",
      "zone": "public",
-     "beat": "",
-     "x1": 26,
-     "z1": 6,
-     "x2": 32,
-     "z2": 12,
+     "beat": "ranged",
+     "x1": 38,
+     "z1": 10,
+     "x2": 52,
+     "z2": 22,
      "sides": {
       "n": "solid",
       "e": "solid",
@@ -144,26 +144,26 @@
      "doors": [
       {
        "side": "w",
-       "at": 3,
+       "at": 2,
        "w": 1.5,
        "locked": false
       }
      ]
     },
     {
-     "id": "r8exz",
-     "type": "desk",
-     "name": "Front desk",
-     "zone": "check",
-     "beat": "ranged",
-     "x1": 6,
-     "z1": 12,
-     "x2": 16.5,
-     "z2": 15,
+     "id": "b7",
+     "type": "office",
+     "name": "Watch commander",
+     "zone": "staff",
+     "beat": "mixed",
+     "x1": 0,
+     "z1": 22,
+     "x2": 10,
+     "z2": 28,
      "sides": {
       "n": "solid",
       "e": "solid",
-      "s": "glass",
+      "s": "solid",
       "w": "solid"
      },
      "doors": [
@@ -176,15 +176,40 @@
      ]
     },
     {
-     "id": "r9w5l",
+     "id": "b8",
+     "type": "desk",
+     "name": "Front desk",
+     "zone": "check",
+     "beat": "ranged",
+     "x1": 10,
+     "z1": 22,
+     "x2": 22,
+     "z2": 28,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "glass",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "n",
+       "at": 6,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "b9",
      "type": "screening",
      "name": "Security screening",
      "zone": "check",
      "beat": "ranged",
-     "x1": 16.5,
-     "z1": 12,
-     "x2": 26,
-     "z2": 15,
+     "x1": 22,
+     "z1": 22,
+     "x2": 30,
+     "z2": 28,
      "sides": {
       "n": "solid",
       "e": "solid",
@@ -194,93 +219,75 @@
      "doors": [
       {
        "side": "s",
-       "at": 3,
+       "at": 4,
        "w": 2,
        "locked": false
       },
       {
        "side": "n",
-       "at": 3,
+       "at": 4,
        "w": 2,
        "locked": false
       }
      ]
     },
     {
-     "id": "r10bpx",
-     "type": "booking",
-     "name": "Booking intake",
-     "zone": "restricted",
-     "beat": "mixed",
-     "x1": 29,
-     "z1": 12,
-     "x2": 32,
-     "z2": 24,
-     "sides": {
-      "n": "solid",
-      "e": "solid",
-      "s": "solid",
-      "w": "solid"
-     },
-     "doors": []
-    },
-    {
-     "id": "r11o3t",
-     "type": "corridor",
-     "name": "Staff corridor",
-     "zone": "staff",
-     "beat": "mixed",
-     "x1": 6,
-     "z1": 15,
-     "x2": 26,
-     "z2": 24,
-     "sides": {
-      "n": "solid",
-      "e": "solid",
-      "s": "solid",
-      "w": "solid"
-     },
-     "doors": []
-    },
-    {
-     "id": "r128th",
+     "id": "b10",
      "type": "office",
-     "name": "Watch commander",
+     "name": "Records",
      "zone": "staff",
-     "beat": "mixed",
-     "x1": 0,
-     "z1": 18,
-     "x2": 6,
-     "z2": 30,
+     "beat": "",
+     "x1": 30,
+     "z1": 22,
+     "x2": 38,
+     "z2": 28,
      "sides": {
       "n": "solid",
-      "e": "glass",
+      "e": "solid",
       "s": "solid",
       "w": "solid"
      },
      "doors": [
       {
-       "side": "e",
-       "at": 4.5,
+       "side": "n",
+       "at": 4,
        "w": 1.5,
        "locked": false
       }
      ]
     },
     {
-     "id": "r139og",
-     "type": "holding",
-     "name": "E-Blocker holding",
-     "zone": "restricted",
+     "id": "b11",
+     "type": "corridor",
+     "name": "South corridor",
+     "zone": "staff",
      "beat": "mixed",
-     "x1": 6,
-     "z1": 24,
-     "x2": 14,
-     "z2": 30,
+     "x1": 0,
+     "z1": 28,
+     "x2": 38,
+     "z2": 31,
      "sides": {
       "n": "solid",
       "e": "solid",
-      "s": "bars",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": []
+    },
+    {
+     "id": "b12",
+     "type": "office",
+     "name": "Interview",
+     "zone": "staff",
+     "beat": "mixed",
+     "x1": 0,
+     "z1": 31,
+     "x2": 8,
+     "z2": 41,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
       "w": "solid"
      },
      "doors": [
@@ -293,40 +300,15 @@
      ]
     },
     {
-     "id": "r14zfx",
-     "type": "muster",
-     "name": "Muster room",
+     "id": "b13",
+     "type": "lockers",
+     "name": "Locker room",
      "zone": "staff",
      "beat": "mixed",
-     "x1": 14,
-     "z1": 24,
-     "x2": 24,
-     "z2": 30,
-     "sides": {
-      "n": "solid",
-      "e": "solid",
-      "s": "glass",
-      "w": "solid"
-     },
-     "doors": [
-      {
-       "side": "s",
-       "at": 5,
-       "w": 3,
-       "locked": false
-      }
-     ]
-    },
-    {
-     "id": "r1513m",
-     "type": "stairs",
-     "name": "Stairwell",
-     "zone": "staff",
-     "beat": "",
-     "x1": 24,
-     "z1": 24,
-     "x2": 28,
-     "z2": 30,
+     "x1": 8,
+     "z1": 31,
+     "x2": 18,
+     "z2": 41,
      "sides": {
       "n": "solid",
       "e": "solid",
@@ -336,7 +318,162 @@
      "doors": [
       {
        "side": "s",
-       "at": 1,
+       "at": 5,
+       "w": 1.5,
+       "locked": false
+      },
+      {
+       "side": "n",
+       "at": 5,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "b14",
+     "type": "muster",
+     "name": "Muster room",
+     "zone": "staff",
+     "beat": "mixed",
+     "x1": 18,
+     "z1": 31,
+     "x2": 32,
+     "z2": 41,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 1.5,
+       "w": 2,
+       "locked": false
+      },
+      {
+       "side": "n",
+       "at": 11,
+       "w": 2,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "b15",
+     "type": "armory",
+     "name": "Armory",
+     "zone": "restricted",
+     "beat": "mixed",
+     "x1": 32,
+     "z1": 31,
+     "x2": 38,
+     "z2": 41,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "w",
+       "at": 5,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "b16",
+     "type": "corridor",
+     "name": "North corridor",
+     "zone": "staff",
+     "beat": "mixed",
+     "x1": 0,
+     "z1": 41,
+     "x2": 38,
+     "z2": 44,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": []
+    },
+    {
+     "id": "b17",
+     "type": "custom",
+     "name": "Evidence store",
+     "zone": "restricted",
+     "beat": "mixed",
+     "x1": 0,
+     "z1": 44,
+     "x2": 12,
+     "z2": 52,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 6,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "b18",
+     "type": "office",
+     "name": "Break room",
+     "zone": "staff",
+     "beat": "mixed",
+     "x1": 12,
+     "z1": 44,
+     "x2": 24,
+     "z2": 52,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 6,
+       "w": 1.5,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "b19",
+     "type": "stairs",
+     "name": "Stairwell",
+     "zone": "staff",
+     "beat": "",
+     "x1": 24,
+     "z1": 44,
+     "x2": 29,
+     "z2": 52,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 2.5,
        "w": 1.5,
        "locked": false
       }
@@ -344,15 +481,41 @@
      "link": "core-stairs"
     },
     {
-     "id": "r169pa",
+     "id": "b20",
      "type": "lift",
      "name": "Freight lift",
      "zone": "staff",
      "beat": "",
-     "x1": 28,
-     "z1": 24,
-     "x2": 32,
-     "z2": 30,
+     "x1": 29,
+     "z1": 44,
+     "x2": 34,
+     "z2": 52,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "s",
+       "at": 2.5,
+       "w": 2,
+       "locked": false
+      }
+     ],
+     "link": "core-lift"
+    },
+    {
+     "id": "b21",
+     "type": "custom",
+     "name": "Janitor",
+     "zone": "staff",
+     "beat": "",
+     "x1": 34,
+     "z1": 44,
+     "x2": 38,
+     "z2": 52,
      "sides": {
       "n": "solid",
       "e": "solid",
@@ -363,22 +526,21 @@
       {
        "side": "s",
        "at": 2,
-       "w": 2,
+       "w": 1.5,
        "locked": false
       }
-     ],
-     "link": "core-lift"
+     ]
     },
     {
-     "id": "r61igt",
+     "id": "b22",
      "type": "booking",
-     "name": "Booking intake 2",
+     "name": "Booking intake",
      "zone": "restricted",
-     "beat": "mixed",
-     "x1": 26,
-     "z1": 12,
-     "x2": 29,
-     "z2": 24,
+     "beat": "ranged",
+     "x1": 38,
+     "z1": 22,
+     "x2": 52,
+     "z2": 36,
      "sides": {
       "n": "solid",
       "e": "solid",
@@ -387,374 +549,539 @@
      },
      "doors": [
       {
-       "side": "e",
-       "at": 1.5,
+       "side": "w",
+       "at": 7.5,
        "w": 2,
+       "locked": false
+      }
+     ]
+    },
+    {
+     "id": "b24",
+     "type": "holding",
+     "name": "E-Blocker holding",
+     "zone": "restricted",
+     "beat": "mixed",
+     "x1": 38,
+     "z1": 36,
+     "x2": 52,
+     "z2": 52,
+     "sides": {
+      "n": "solid",
+      "e": "solid",
+      "s": "solid",
+      "w": "solid"
+     },
+     "doors": [
+      {
+       "side": "w",
+       "at": 6.5,
+       "w": 1.5,
        "locked": false
       },
       {
        "side": "s",
-       "at": 1.5,
-       "w": 2,
-       "locked": false
-      },
-      {
-       "side": "w",
        "at": 5,
-       "w": 2.5
+       "w": 1.5,
+       "locked": false
       }
      ]
     }
    ],
    "props": [
     {
-     "id": "p17e71",
+     "id": "b25",
+     "k": "ruby",
+     "x": 24,
+     "z": 3,
+     "rot": 0
+    },
+    {
+     "id": "b26",
+     "k": "exit",
+     "x": 26.5,
+     "z": 48,
+     "rot": 0
+    },
+    {
+     "id": "b27",
      "k": "officer",
-     "x": 7.4,
-     "z": 4.2,
+     "x": 17,
+     "z": 8.5,
      "rot": 0
     },
     {
-     "id": "p18ash",
+     "id": "b28",
      "k": "officer",
-     "x": 25,
-     "z": 4.5,
+     "x": 31,
+     "z": 8.5,
      "rot": 0
     },
     {
-     "id": "p1942v",
-     "k": "crate_t",
-     "x": 10,
-     "z": 2,
-     "rot": 0
-    },
-    {
-     "id": "p20fie",
-     "k": "crate_t",
-     "x": 11.2,
-     "z": 1.4,
-     "rot": 0
-    },
-    {
-     "id": "p21rr3",
+     "id": "b29",
      "k": "crate_s",
-     "x": 21,
-     "z": 2.2,
+     "x": 14,
+     "z": 4,
      "rot": 0
     },
     {
-     "id": "p22qro",
+     "id": "b30",
      "k": "crate_t",
-     "x": 22.3,
-     "z": 1.5,
+     "x": 15.2,
+     "z": 3.4,
      "rot": 0
     },
     {
-     "id": "p23dl4",
+     "id": "b31",
+     "k": "crate_s",
+     "x": 33,
+     "z": 4,
+     "rot": 0
+    },
+    {
+     "id": "b32",
+     "k": "crate_t",
+     "x": 34.2,
+     "z": 4.6,
+     "rot": 0
+    },
+    {
+     "id": "b33",
+     "k": "planter",
+     "x": 8,
+     "z": 6,
+     "rot": 0
+    },
+    {
+     "id": "b34",
+     "k": "planter",
+     "x": 40,
+     "z": 6,
+     "rot": 0
+    },
+    {
+     "id": "b37",
      "k": "rusher",
-     "x": 11.2,
-     "z": 9.9,
+     "x": 16,
+     "z": 16,
      "rot": 180
     },
     {
-     "id": "p244rf",
+     "id": "b38",
      "k": "rusher",
-     "x": 20.4,
-     "z": 10,
+     "x": 33,
+     "z": 18,
      "rot": 180
     },
     {
-     "id": "p25l6e",
+     "id": "b39",
      "k": "rusher",
-     "x": 13.3,
-     "z": 14.3,
-     "rot": 180,
-     "gun": "shotgun"
+     "x": 24,
+     "z": 20.5,
+     "rot": 180
     },
     {
-     "id": "p2619k",
+     "id": "b40",
      "k": "bench",
-     "x": 9.5,
-     "z": 11,
+     "x": 16,
+     "z": 13,
      "rot": 0
     },
     {
-     "id": "p27si9",
+     "id": "b41",
      "k": "bench",
-     "x": 9.5,
-     "z": 14,
+     "x": 32,
+     "z": 13,
      "rot": 0
     },
     {
-     "id": "p28nzx",
+     "id": "b42",
      "k": "bench",
-     "x": 22.5,
-     "z": 11,
+     "x": 16,
+     "z": 19,
      "rot": 0
     },
     {
-     "id": "p29iuc",
+     "id": "b43",
      "k": "bench",
-     "x": 22.5,
-     "z": 14,
+     "x": 32,
+     "z": 19,
      "rot": 0
     },
     {
-     "id": "p30k4f",
+     "id": "b44",
      "k": "pillar",
-     "x": 12,
-     "z": 8.5,
-     "rot": 0
-    },
-    {
-     "id": "p317bu",
-     "k": "pillar",
-     "x": 20,
-     "z": 8.5,
-     "rot": 0
-    },
-    {
-     "id": "p32dze",
-     "k": "planter",
-     "x": 7,
-     "z": 7,
-     "rot": 0
-    },
-    {
-     "id": "p330a6",
-     "k": "planter",
-     "x": 25,
-     "z": 7,
-     "rot": 0
-    },
-    {
-     "id": "p34z7s",
-     "k": "photowall",
-     "x": 6.2,
-     "z": 14,
-     "rot": 90
-    },
-    {
-     "id": "p35gjc",
-     "k": "vending",
-     "x": 25.2,
-     "z": 13.7,
-     "rot": 90
-    },
-    {
-     "id": "p366id",
-     "k": "cooler",
-     "x": 7,
-     "z": 17.3,
-     "rot": 0
-    },
-    {
-     "id": "p37dkd",
-     "k": "extinguisher",
-     "x": 6.4,
-     "z": 8,
-     "rot": 0
-    },
-    {
-     "id": "p386yi",
-     "k": "kiosk",
-     "x": 31.4,
-     "z": 9,
-     "rot": 90
-    },
-    {
-     "id": "p391ve",
-     "k": "officer",
-     "x": 16.3,
-     "z": 22.1,
-     "rot": 180,
-     "gun": "shotgun"
-    },
-    {
-     "id": "p4036h",
-     "k": "officer",
-     "x": 9.3,
-     "z": 17.5,
-     "rot": 180,
-     "gun": "pistol"
-    },
-    {
-     "id": "p41sse",
-     "k": "counter",
-     "x": 11.2,
-     "z": 13.1,
-     "rot": 0
-    },
-    {
-     "id": "p42os4",
-     "k": "scanner",
-     "x": 18.8,
-     "z": 13.4,
-     "rot": 0
-    },
-    {
-     "id": "p43gd7",
-     "k": "turnstile",
-     "x": 17.5,
-     "z": 13.3,
-     "rot": 0
-    },
-    {
-     "id": "p440v1",
-     "k": "turnstile",
-     "x": 20.6,
-     "z": 13.4,
-     "rot": 0
-    },
-    {
-     "id": "p45was",
-     "k": "officer",
-     "x": 30.2,
-     "z": 21,
-     "rot": 270,
-     "gun": "carbine"
-    },
-    {
-     "id": "p46nzx",
-     "k": "crate_l",
-     "x": 30.5,
-     "z": 22.5,
-     "rot": 0
-    },
-    {
-     "id": "p47flq",
-     "k": "officer",
-     "x": 27.2,
-     "z": 12.9,
-     "rot": 90
-    },
-    {
-     "id": "p481b9",
-     "k": "crate_h",
-     "x": 31,
-     "z": 14.5,
-     "rot": 0
-    },
-    {
-     "id": "p49j0n",
-     "k": "crate",
-     "x": 31,
+     "x": 19,
      "z": 16,
      "rot": 0
     },
     {
-     "id": "p5040c",
-     "k": "officer",
-     "x": 2.3,
-     "z": 20.2,
+     "id": "b45",
+     "k": "pillar",
+     "x": 29,
+     "z": 16,
+     "rot": 0
+    },
+    {
+     "id": "b46",
+     "k": "planter",
+     "x": 11,
+     "z": 11,
+     "rot": 0
+    },
+    {
+     "id": "b47",
+     "k": "planter",
+     "x": 37,
+     "z": 11,
+     "rot": 0
+    },
+    {
+     "id": "bphotos",
+     "k": "photowall",
+     "x": 33,
+     "z": 21.8,
+     "rot": 0
+    },
+    {
+     "id": "b48",
+     "k": "vending",
+     "x": 37.4,
+     "z": 20.5,
      "rot": 90
     },
     {
-     "id": "p516nd",
-     "k": "desk",
-     "x": 3,
-     "z": 27.5,
+     "id": "b49",
+     "k": "extinguisher",
+     "x": 10.4,
+     "z": 14,
      "rot": 0
     },
     {
-     "id": "p5231n",
-     "k": "chair",
-     "x": 3,
-     "z": 28.6,
-     "rot": 0
-    },
-    {
-     "id": "p53kjo",
+     "id": "b50",
      "k": "officer",
-     "x": 17,
-     "z": 27.5,
-     "rot": 180
+     "x": 2,
+     "z": 21,
+     "rot": 90
     },
     {
-     "id": "p543pj",
+     "id": "b51",
      "k": "table",
-     "x": 20,
-     "z": 27,
+     "x": 5,
+     "z": 17.5,
      "rot": 0
     },
     {
-     "id": "p55elc",
-     "k": "chair",
-     "x": 18.6,
-     "z": 28.4,
+     "id": "b52",
+     "k": "cooler",
+     "x": 1,
+     "z": 11,
      "rot": 0
     },
     {
-     "id": "p565bx",
-     "k": "chair",
-     "x": 21.4,
-     "z": 28.4,
+     "id": "b53",
+     "k": "officer",
+     "x": 45,
+     "z": 19,
+     "rot": 270
+    },
+    {
+     "id": "b54",
+     "k": "kiosk",
+     "x": 51,
+     "z": 14,
+     "rot": 90
+    },
+    {
+     "id": "b55",
+     "k": "desk",
+     "x": 44,
+     "z": 13,
      "rot": 0
     },
     {
-     "id": "p57s0k",
-     "k": "rusher",
-     "x": 10,
-     "z": 26.5,
+     "id": "b56",
+     "k": "officer",
+     "x": 13.5,
+     "z": 25.5,
+     "rot": 180,
+     "gun": "carbine"
+    },
+    {
+     "id": "b57",
+     "k": "officer",
+     "x": 18.5,
+     "z": 25.5,
      "rot": 180
     },
     {
-     "id": "p58ng6",
-     "k": "eblocker",
-     "x": 13.7,
-     "z": 27,
-     "rot": 90
-    },
-    {
-     "id": "p59ykl",
-     "k": "ruby",
+     "id": "b58",
+     "k": "counter",
      "x": 16,
-     "z": -1.5,
+     "z": 23.2,
      "rot": 0
     },
     {
-     "id": "p604f6",
-     "k": "exit",
+     "id": "b59",
+     "k": "officer",
      "x": 26,
-     "z": 28,
-     "rot": 0
-    },
-    {
-     "id": "p6238o",
-     "k": "officer",
-     "x": 29.8,
-     "z": 17.1,
-     "rot": 90
-    },
-    {
-     "id": "p63ggx",
-     "k": "officer",
-     "x": 27.1,
-     "z": 7,
-     "rot": 90
-    },
-    {
-     "id": "p642pl",
-     "k": "officer",
-     "x": 2.6,
-     "z": 7.4,
-     "rot": 90,
+     "z": 25.6,
+     "rot": 180,
      "gun": "shotgun"
     },
     {
-     "id": "p65i1b",
+     "id": "b60",
+     "k": "scanner",
+     "x": 24.5,
+     "z": 24,
+     "rot": 0
+    },
+    {
+     "id": "b61",
+     "k": "turnstile",
+     "x": 27.5,
+     "z": 24,
+     "rot": 0
+    },
+    {
+     "id": "b62",
+     "k": "crate_l",
+     "x": 35.5,
+     "z": 25,
+     "rot": 0
+    },
+    {
+     "id": "b63",
+     "k": "crate",
+     "x": 33,
+     "z": 26.5,
+     "rot": 0
+    },
+    {
+     "id": "b64",
      "k": "officer",
-     "x": 2.4,
-     "z": 15.8,
+     "x": 3,
+     "z": 25.5,
      "rot": 90
     },
     {
-     "id": "p66xso",
-     "k": "rusher",
-     "x": 23.5,
-     "z": 17.3,
+     "id": "b65",
+     "k": "desk",
+     "x": 6.5,
+     "z": 24,
+     "rot": 0
+    },
+    {
+     "id": "b66",
+     "k": "chair",
+     "x": 6.5,
+     "z": 23.2,
+     "rot": 0
+    },
+    {
+     "id": "b67",
+     "k": "officer",
+     "x": 4,
+     "z": 39,
+     "rot": 180
+    },
+    {
+     "id": "b68",
+     "k": "table",
+     "x": 4,
+     "z": 35,
+     "rot": 0
+    },
+    {
+     "id": "b69",
+     "k": "officer",
+     "x": 10.5,
+     "z": 38.5,
+     "rot": 90
+    },
+    {
+     "id": "b70",
+     "k": "bench",
+     "x": 13,
+     "z": 33.5,
+     "rot": 0
+    },
+    {
+     "id": "b71",
+     "k": "bench",
+     "x": 13,
+     "z": 38.5,
+     "rot": 0
+    },
+    {
+     "id": "b72",
+     "k": "officer",
+     "x": 23,
+     "z": 37,
      "rot": 180,
+     "gun": "shotgun"
+    },
+    {
+     "id": "b73",
+     "k": "officer",
+     "x": 27,
+     "z": 39,
+     "rot": 180
+    },
+    {
+     "id": "b74",
+     "k": "officer",
+     "x": 29.5,
+     "z": 35,
+     "rot": 180
+    },
+    {
+     "id": "b75",
+     "k": "table",
+     "x": 25,
+     "z": 35,
+     "rot": 0
+    },
+    {
+     "id": "b76",
+     "k": "chair",
+     "x": 23.6,
+     "z": 35.8,
+     "rot": 0
+    },
+    {
+     "id": "b77",
+     "k": "chair",
+     "x": 26.4,
+     "z": 35.8,
+     "rot": 0
+    },
+    {
+     "id": "b78",
+     "k": "crate_h",
+     "x": 36.5,
+     "z": 39.5,
+     "rot": 0
+    },
+    {
+     "id": "b79",
+     "k": "crate_s",
+     "x": 35,
+     "z": 40.2,
+     "rot": 0
+    },
+    {
+     "id": "b80",
+     "k": "officer",
+     "x": 43,
+     "z": 26,
+     "rot": 270,
      "gun": "carbine"
+    },
+    {
+     "id": "b81",
+     "k": "officer",
+     "x": 44.5,
+     "z": 32,
+     "rot": 270
+    },
+    {
+     "id": "b82",
+     "k": "crate_l",
+     "x": 50.5,
+     "z": 27,
+     "rot": 0
+    },
+    {
+     "id": "b83",
+     "k": "crate",
+     "x": 50.5,
+     "z": 29,
+     "rot": 0
+    },
+    {
+     "id": "b84",
+     "k": "rusher",
+     "x": 43,
+     "z": 46,
+     "rot": 270
+    },
+    {
+     "id": "b85",
+     "k": "eblocker",
+     "x": 51.6,
+     "z": 44,
+     "rot": 90
+    },
+    {
+     "id": "b86",
+     "k": "eblocker",
+     "x": 51.6,
+     "z": 48,
+     "rot": 90
+    },
+    {
+     "id": "b87",
+     "k": "officer",
+     "x": 14.5,
+     "z": 49.5,
+     "rot": 180
+    },
+    {
+     "id": "b88",
+     "k": "officer",
+     "x": 21.5,
+     "z": 50,
+     "rot": 180
+    },
+    {
+     "id": "b89",
+     "k": "table",
+     "x": 18.5,
+     "z": 50,
+     "rot": 0
+    },
+    {
+     "id": "b90",
+     "k": "vending",
+     "x": 23.4,
+     "z": 48,
+     "rot": 90
+    },
+    {
+     "id": "b91",
+     "k": "crate_h",
+     "x": 3,
+     "z": 49,
+     "rot": 0
+    },
+    {
+     "id": "b92",
+     "k": "crate_l",
+     "x": 6,
+     "z": 50,
+     "rot": 0
+    },
+    {
+     "id": "b93",
+     "k": "crate",
+     "x": 9,
+     "z": 49,
+     "rot": 0
+    },
+    {
+     "id": "b94",
+     "k": "cooler",
+     "x": 1,
+     "z": 29.5,
+     "rot": 0
+    },
+    {
+     "id": "b95",
+     "k": "extinguisher",
+     "x": 0.4,
+     "z": 42.5,
+     "rot": 0
     }
    ]
   }

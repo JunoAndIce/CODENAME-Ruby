@@ -16,7 +16,8 @@ using Object = UnityEngine.Object;
 /// crates and furniture keep their own size, as in the other levels. A plan may reach past its own origin (a forecourt
 /// at negative Z), so it is moved to start at (0, 0); names and warnings give the planner's own coordinates.
 ///
-/// Anything the plan asks for that can't be built, or won't work as drawn, is logged. Enemies are counted and left out.
+/// Anything the plan asks for that can't be built, or won't work as drawn, is logged. Enemies are officers on the plan's
+/// posts (see PlanOfficers).
 /// </summary>
 public static partial class PoliceStationBuilder
 {
@@ -45,7 +46,7 @@ public static partial class PoliceStationBuilder
     [Serializable] private class PlanFloor { public string name; public PlanRoom[] rooms; public PlanProp[] props; }
     [Serializable] private class PlanSides { public string n, e, s, w; }
     [Serializable] private class PlanDoor { public string side; public float at, w; public bool locked; }
-    [Serializable] private class PlanProp { public string k; public float x, z, rot; }
+    [Serializable] private class PlanProp { public string k, gun; public float x, z, rot; }
 
     [Serializable]
     private class PlanRoom
@@ -173,6 +174,7 @@ public static partial class PoliceStationBuilder
             Walls = PlanWalls,
             Furniture = PlanProps,
             Decorate = PlanPaving,
+            Officers = PlanOfficers,
             Lights = root =>
             {
                 BaseLight();
@@ -338,7 +340,6 @@ public static partial class PoliceStationBuilder
         Transform fixtures = Group(root, "Fixtures"), props = Group(root, "Props"), decor = Group(root, "Decor");
         Dictionary<string, int> placed = new();
         List<string> standIns = new();
-        int enemies = 0;
 
         foreach (PlanProp p in _plan.props)
         {
@@ -372,7 +373,7 @@ public static partial class PoliceStationBuilder
             }
             switch (p.k)
             {
-                case "officer" or "rusher" or "rector": enemies++; break;
+                case "officer" or "rusher" or "rector": break;   // PlanOfficers, after every wall and prop is in
                 case "ruby": break;   // the layout's Start
                 case "exit": ExitMarker(decor, p); break;
 
@@ -408,8 +409,69 @@ public static partial class PoliceStationBuilder
         MarkFixtures(fixtures);
         CheckDoorwaysClear(fixtures, props);
         if (standIns.Count > 0) Debug.Log($"{_layout.Title}: plain boxes stand in for models the project doesn't have: {string.Join(", ", standIns)}.");
-        if (enemies > 0) Debug.Log($"{_layout.Title}: the plan's {enemies} enemies were left out. This build places none.");
     }
+
+    // ---------------------------------------------------------------- enemies
+
+    /// <summary>
+    /// Every enemy on the plan is an officer from the officer prefab, on the plan's spot and facing its arrow, with no
+    /// route: an officer with no route idles at their post, which is what the planner draws. The planner's rushers and its
+    /// shotgun and carbine are things the game doesn't have yet, so those are plain officers with the prefab's pistol, and
+    /// the log names them; Rector isn't an enemy on this floor and is left out.
+    /// </summary>
+    private static void PlanOfficers(float height)
+    {
+        Transform enemies = new GameObject("Enemies").transform;
+        var posts = _plan.props.Where(p => p.k is "officer" or "rusher").Select(p => (Prop: p, Room: PlanRoomAt(new Vector2(p.x, p.z)))).ToList();
+        foreach (PlanProp rector in _plan.props.Where(p => p.k == "rector"))
+            Debug.LogWarning($"{_layout.Title}: Captain Rector at {PlanPoint(rector)} was left out: Rector isn't an enemy on this floor.");
+
+        Dictionary<string, int> named = new();
+        List<string> rushers = new(), planGuns = new();
+        foreach (var (p, room) in posts)
+        {
+            // Named by room, numbered only where a room holds several, so they can be found against the plan.
+            string place = room != null ? room.name : "Outside";
+            named.TryGetValue(place, out int before);
+            named[place] = before + 1;
+            string name = posts.Count(other => other.Room == room) > 1 ? $"{place} Officer {before + 1}" : $"{place} Officer";
+            if (room == null) Debug.LogWarning($"{_layout.Title}: {name} at {PlanPoint(p)} stands outside every room, so no search or map covers their post.");
+
+            GameObject officer = Officer(enemies, name, p.x, p.z, height);
+            // The planner's 0 faces north (+Z) and turns clockwise seen from above, as Unity's yaw does.
+            officer.transform.rotation = Quaternion.Euler(0f, p.rot, 0f);
+            if (p.k == "rusher") rushers.Add(name);
+            else if (!string.IsNullOrEmpty(p.gun) && p.gun != "pistol") planGuns.Add($"{name} ({p.gun})");
+        }
+
+        CheckPostsClear(enemies);
+        Debug.Log($"{_layout.Title}: placed {posts.Count} officers, each idling at their post.");
+        if (rushers.Count > 0)
+            Debug.Log($"{_layout.Title}: there are no rushers yet, so {rushers.Count} hold their post as officers with a pistol: {string.Join(", ", rushers)}.");
+        if (planGuns.Count > 0)
+            Debug.Log($"{_layout.Title}: only the pistol is in the game, so these officers carry it in place of the plan's gun: {string.Join(", ", planGuns)}.");
+    }
+
+    /// <summary>Says which officers stand in something solid, which would shove them out or jam them at the start of play.</summary>
+    private static void CheckPostsClear(Transform enemies)
+    {
+        Physics.SyncTransforms();
+        foreach (Transform officer in enemies)
+        {
+            if (!officer.TryGetComponent(out CapsuleCollider body)) continue;
+            Bounds b = body.bounds;
+            // Lifted off the ground, which every body touches.
+            Vector3 centre = b.center + Vector3.up * 0.1f, half = b.extents - Vector3.up * 0.1f;
+            string[] inside = Physics.OverlapBox(centre, half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)
+                .Where(hit => !hit.transform.IsChildOf(officer))
+                .Select(hit => hit.attachedRigidbody != null ? hit.attachedRigidbody.name : hit.name).Distinct().ToArray();
+            if (inside.Length > 0)
+                Debug.LogWarning($"{_layout.Title}: {officer.name} at {PlanPoint(officer.position)} stands in {string.Join(", ", inside)}. Move the post in the plan.");
+        }
+    }
+
+    private static string PlanPoint(PlanProp p) => $"({p.x + _planOrigin.x:0.##}, {p.z + _planOrigin.y:0.##})";
+    private static string PlanPoint(Vector3 world) => $"({world.x / _layout.Scale + _planOrigin.x:0.##}, {world.z / _layout.Scale + _planOrigin.y:0.##})";
 
     private static void CheckDoorwaysClear(params Transform[] groups)
     {
