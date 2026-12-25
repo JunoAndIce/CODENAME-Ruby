@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -140,12 +141,7 @@ public static partial class PoliceStationBuilder
         _prop = null;
         _chiefsDesk = null;
 
-        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null) AssetDatabase.DeleteAsset(ScenePath);
-        if (!AssetDatabase.CopyAsset(TemplatePath, ScenePath))
-        {
-            Debug.LogError($"{_layout.Title}: couldn't copy {TemplatePath} to {ScenePath}.");
-            return;
-        }
+        if (!StartFromTemplate()) return;
         Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
         // Measure before clearing: how high Ruby's and an officer's pivots stood above SampleScene's floor, so they
@@ -215,6 +211,26 @@ public static partial class PoliceStationBuilder
         AddToBuildSettings();
         Debug.Log($"{_layout.Title}: saved {ScenePath} with {_wallCount} wall pieces." +
                   (_missingModels > 0 ? $" {_missingModels} decoration models weren't found and were skipped (see the warnings)." : ""));
+    }
+
+    /// <summary>
+    /// Puts the template at ScenePath. A scene that's already there has its file written over rather than deleted and
+    /// copied, so its .meta, and with it the scene's GUID, stays: deleting gave every rebuild a new GUID, which left the
+    /// build list's entry naming a scene that no longer existed. Nothing may be open while the file is replaced, or
+    /// Unity finds the open scene changed underneath it.
+    /// </summary>
+    private static bool StartFromTemplate()
+    {
+        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null)
+        {
+            if (AssetDatabase.CopyAsset(TemplatePath, ScenePath)) return true;
+            Debug.LogError($"{_layout.Title}: couldn't copy {TemplatePath} to {ScenePath}.");
+            return false;
+        }
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        File.Copy(TemplatePath, ScenePath, overwrite: true);
+        AssetDatabase.ImportAsset(ScenePath, ImportAssetOptions.ForceUpdate);
+        return true;
     }
 
     // ---------------------------------------------------------------- floor and grid

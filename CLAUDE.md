@@ -43,7 +43,13 @@ The editor for this project version is at `E:\Unity\6000.5.10f1\Editor\Unity.exe
 
 # Play tests (see caveat below)
 & "E:\Unity\6000.5.10f1\Editor\Unity.exe" -runTests -batchmode -projectPath "E:\Unity\Projects\CODENAME-Ruby" -testPlatform PlayMode -testResults "$env:TEMP\results.xml"
+
+# Internal playable for testers, to Builds/Internal (editor closed; with it open, Tools > Ruby > Build Internal Playable)
+& "E:\Unity\6000.5.10f1\Editor\Unity.exe" -quit -batchmode -projectPath "E:\Unity\Projects\CODENAME-Ruby" -executeMethod InternalBuild.Build -logFile -
 ```
+
+`InternalBuild` makes a Windows player that opens in PrecinctFloor1 (moved to the front of the build list if it isn't
+there) and leaves the play-test log defines out of that build only. Any other build warns if they're still in.
 
 With the editor open (or closed), use the offline check instead. Use `python`, not `python3`, here:
 on this machine `python3` is the Windows Store stub.
@@ -102,7 +108,7 @@ The scripts are split into assembly definitions so the systems can be lifted int
 | `Ruby.Game` | the root, `States/` and `Enemies/` | all of the above, Input System | player, enemy, Ruby's revolver and bullets, every state, and in `Enemies/` the squad's brain (`Intel` and the plain classes it owns) and each enemy's parts: the full list is under *Enemy AI* in [enemy-ai.md](docs/architecture/enemy-ai.md) |
 | `Ruby.Rendering` | `Rendering/` | URP, Core RP | `ToonOutlineFeature`, the ink-line renderer feature |
 | `Ruby.Rendering.Editor` | `Rendering/Editor/` | none | `ToonConversion` and the Convert Materials To Toon menu |
-| `Ruby.Game.Editor` | `Editor/` | Game, Pathing, Animation, Animation.Editor, Rendering.Editor, Core RP | `EnemyControllerEditor`, `RoomEditor`, `AreaHandles` (the outline and edge dragging both share), the level builder |
+| `Ruby.Game.Editor` | `Editor/` | Game, Core, Pathing, Animation, Animation.Editor, Rendering.Editor, Core RP | `EnemyControllerEditor`, `RoomEditor`, `AreaHandles` (the outline and edge dragging both share), the level builder, the internal build |
 
 The systems reach the game only through interfaces declared in their own assembly, which the
 game implements:
@@ -254,7 +260,8 @@ belong here.
   lines go through it too. The stimulus bus and each enemy's answer to it (`STIMULUS`, hears,
   ignores) go through `DebugLog.Stimulus` on its own define, `RUBY_STIMULUS_LOGS`, because one
   gunshot writes a line per enemy and buries the fight's decisions. Turn either on by adding its symbol under Project Settings > Player >
-  Scripting Define Symbols. Without it the calls compile away, message and all. Real problems (a skipped patrol point, a missing
+  Scripting Define Symbols. Without it the calls compile away, message and all. The internal build leaves both out
+  whatever the settings say. Real problems (a skipped patrol point, a missing
   component) stay `Debug.LogWarning` / `LogError`, always on. Code inside `#if RUBY_DEBUG_LOGS`
   isn't compiled by `tools/compile_check.py`, so say so when a change touches any. Unity 6 writes
   the live editor log to the project's `Logs/Editor.log`, not `%LOCALAPPDATA%`, so read that for a
