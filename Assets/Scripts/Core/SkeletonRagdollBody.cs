@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -78,6 +79,7 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
     // Each arm as three bones: shoulder (upper arm body), elbow (forearm body), the hand it points at.
     private readonly List<(Rigidbody upper, Rigidbody lower, Transform hand)> _arms = new();
     private readonly List<(CharacterJoint joint, SoftJointLimit swing)> _shoulders = new();
+    private LimbKeeper _limbs;
     private Transform _hips;
     private Transform _head;
 
@@ -123,6 +125,7 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
 
         _rootInterpolation = _root.interpolation;
         _rootConstraints = _root.constraints;
+        _limbs = new LimbKeeper(_root, _pelvis, _bones);
         _ready = true;
 
         // Parked whatever the prefab says: live bones would fight the Animator and shove the capsule.
@@ -447,6 +450,7 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         if (!_live) return;
         _live = false;
 
+        _limbs.Clear();
         Carry(false);
         SetBones(false);
 
@@ -492,6 +496,7 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         if (_held)
         {
             HoldLimbs();
+            _limbs.FreeCaught();
             return;
         }
         if (!_ragdolling) return;
@@ -499,6 +504,25 @@ public class SkeletonRagdollBody : MonoBehaviour, IRagdollBody
         SetCalm(AllSlowerThan(_calmSpeed));
         // A bouncing body passes through near-zero speed at the top of each bounce, so slowness must last.
         _slowTimer = AllSlow() ? _slowTimer + Time.fixedDeltaTime : 0f;
+        _limbs.FreeCaught();
+    }
+
+    private void OnEnable() => StartCoroutine(AfterEachStep());
+
+    private IEnumerator AfterEachStep()
+    {
+        var step = new WaitForFixedUpdate();
+        while (true)
+        {
+            yield return step;
+            AfterPhysics();
+        }
+    }
+
+    // Internal for the tests: edit mode runs no coroutines.
+    internal void AfterPhysics()
+    {
+        if (_ready && _live && !_resting) _limbs.Mend(rootRides: !_held);
     }
 
     private bool AllSlowerThan(float speed)
