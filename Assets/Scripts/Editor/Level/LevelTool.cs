@@ -19,7 +19,7 @@ public enum LevelMode { Select, Room, Wall, Opening, Item, Enemy, Marker }
 public sealed class LevelTool : EditorTool
 {
     // How far the mouse goes before a press is a drag, and how near a line a click must be (pixels).
-    private const float DragStarts = 4f, LineReach = 6f;
+    internal const float DragStarts = 4f, LineReach = 6f;
     private static readonly int ControlHint = "RubyLevelTool".GetHashCode();
     private static readonly Quaternion StraightDown = Quaternion.Euler(90f, 0f, 0f);
     // What draws over the whole floor by itself: the grid's cells, there since every edit bakes them, and the room names.
@@ -226,7 +226,7 @@ public sealed class LevelTool : EditorTool
         SceneView.RepaintAll();
     }
 
-    private static void Select(IEnumerable<LevelRef> elements)
+    internal static void Select(IEnumerable<LevelRef> elements)
     {
         Selection.Clear();
         Selection.AddRange(elements);
@@ -267,7 +267,13 @@ public sealed class LevelTool : EditorTool
             case EventType.Layout:
                 HandleUtility.AddDefaultControl(id);
                 break;
-            case EventType.MouseDown when e.button == 0 && !e.alt && HandleUtility.nearestControl == id:
+            case EventType.MouseMove when Mode != LevelMode.Select:
+                // What would be placed follows the cursor.
+                LevelPlacing.Hover(e, _cursor);
+                view.Repaint();
+                break;
+            // Alt is Unity's for moving the view, except over a room, where it cuts.
+            case EventType.MouseDown when e.button == 0 && (!e.alt || Mode == LevelMode.Room) && HandleUtility.nearestControl == id:
                 GUIUtility.hotControl = id;
                 Press(e);
                 e.Use();
@@ -294,6 +300,7 @@ public sealed class LevelTool : EditorTool
             case EventType.Repaint:
                 LevelDrawing.Draw(Plan, Catalog, Selection, _drag == Drag.Move ? _dragMetres : Vector2.zero);
                 if (_drag == Drag.Box) LevelDrawing.Area(Between(_pressedAt, _cursor), Color.yellow);
+                if (Mode != LevelMode.Select) LevelPlacing.Draw(Mode);
                 break;
         }
     }
@@ -306,21 +313,25 @@ public sealed class LevelTool : EditorTool
         return new Vector2(at.x, at.z);
     }
 
-    private static float Metres(float pixels) => pixels * HandleUtility.GetHandleSize(Vector3.zero) / 80f;
+    internal static float Metres(float pixels) => pixels * HandleUtility.GetHandleSize(Vector3.zero) / 80f;
 
-    private static Rect Between(Vector2 a, Vector2 b)
+    internal static Rect Between(Vector2 a, Vector2 b)
     {
         Vector2 min = Vector2.Min(a, b);
         return new Rect(min, Vector2.Max(a, b) - min);
     }
 
-    private static SnapMode SnapOf(Event e) => !e.control ? SnapMode.Half : e.shift ? SnapMode.Free : SnapMode.Quarter;
+    internal static SnapMode SnapOf(Event e) => !e.control ? SnapMode.Half : e.shift ? SnapMode.Free : SnapMode.Quarter;
 
     // ---------------------------------------------------------------- selecting and moving
 
     private static void Press(Event e)
     {
-        if (Mode != LevelMode.Select) return;
+        if (Mode != LevelMode.Select)
+        {
+            LevelPlacing.Press(e, _cursor);
+            return;
+        }
         _drag = Drag.Pressed;
         _pressPixel = e.mousePosition;
         _pressedAt = _cursor;
@@ -329,6 +340,7 @@ public sealed class LevelTool : EditorTool
 
     private static void Dragged(Event e)
     {
+        if (Mode != LevelMode.Select) LevelPlacing.Hover(e, _cursor);
         if (_drag == Drag.Pressed && Vector2.Distance(e.mousePosition, _pressPixel) >= DragStarts) _drag = StartDrag();
         if (_drag != Drag.Move) return;
         bool onTicks = Selection.Any(element => element.Kind is LevelElement.Room or LevelElement.Wall or LevelElement.Opening);
@@ -356,6 +368,11 @@ public sealed class LevelTool : EditorTool
 
     private static void Release(Event e)
     {
+        if (Mode != LevelMode.Select)
+        {
+            LevelPlacing.Release(e, _cursor, Mode);
+            return;
+        }
         Drag drag = _drag;
         Vector2Int ticks = _dragTicks;
         Vector2 metres = _dragMetres;
@@ -385,6 +402,7 @@ public sealed class LevelTool : EditorTool
 
     private static void CancelDrag()
     {
+        LevelPlacing.Cancel();
         _drag = Drag.None;
         _dragTicks = Vector2Int.zero;
         _dragMetres = Vector2.zero;
@@ -461,6 +479,11 @@ public sealed class LevelTool : EditorTool
     [Shortcut("Ruby Level Editor/Turn", typeof(Keys), KeyCode.R)]
     private static void TurnKey()
     {
+        if (Mode == LevelMode.Item)
+        {
+            LevelPlacing.TurnItem();
+            return;
+        }
         LevelEdits.Turn(Plan, Selection, out string why);
         Edited(why);
     }
@@ -468,17 +491,31 @@ public sealed class LevelTool : EditorTool
     [Shortcut("Ruby Level Editor/Mirror", typeof(Keys), KeyCode.F)]
     private static void MirrorKey()
     {
+        if (Mode == LevelMode.Item)
+        {
+            LevelPlacing.MirrorItem();
+            return;
+        }
         LevelEdits.Mirror(Plan, Selection, out string why);
         Edited(why);
     }
 
-    [Shortcut("Ruby Level Editor/Delete", typeof(Keys), KeyCode.Backspace)] private static void DeleteKey() => Delete();
+    [Shortcut("Ruby Level Editor/Delete", typeof(Keys), KeyCode.Backspace)] private static void DeleteKey()
+    {
+        // While a route is being drawn it takes back the last point; the Delete key still removes the enemy.
+        if (Mode == LevelMode.Enemy && LevelPlacing.ChosenEnemy is LevelEnemy enemy)
+        {
+            LevelEdits.RemoveLastRoutePoint(Plan, enemy, out string why);
+            Edited(why);
+        }
+        else Delete();
+    }
 
     // An event rather than a shortcut: Unity won't bind Escape to one. Drops the drag, then the selection, then the mode;
     // false when none was left, and then Unity's own Escape leaves the tool.
     private static bool Cancel()
     {
-        if (_drag != Drag.None) GUIUtility.hotControl = 0;
+        if (_drag != Drag.None || LevelPlacing.IsPressed) GUIUtility.hotControl = 0;
         else if (Selection.Count > 0) Selection.Clear();
         else if (Mode != LevelMode.Select) Mode = LevelMode.Select;
         else return false;

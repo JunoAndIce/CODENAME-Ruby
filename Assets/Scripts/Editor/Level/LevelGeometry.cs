@@ -112,6 +112,26 @@ public static class LevelGeometry
         return runs;
     }
 
+    /// <summary>The wall nearest a point, within `reach` (m), and only those running one way when asked.</summary>
+    internal static bool WallNear(IEnumerable<WallRun> runs, Vector2 at, float reach, bool? alongX, out WallRun wall)
+    {
+        wall = default;
+        float nearest = reach;
+        bool found = false;
+        foreach (WallRun run in runs)
+        {
+            if (alongX.HasValue && run.AlongX != alongX) continue;
+            float along = run.AlongX ? at.x : at.y;
+            Vector2 closest = OnLine(run.AlongX, ToMetres(run.At), Mathf.Clamp(along, ToMetres(run.From), ToMetres(run.To)));
+            float distance = Vector2.Distance(at, closest);
+            if (distance > nearest || found && distance == nearest) continue;
+            nearest = distance;
+            wall = run;
+            found = true;
+        }
+        return found;
+    }
+
     // Line by line and along each, so that a segment follows the one it joins.
     private static List<(int x, int z, bool alongX)> InOrder(HashSet<(int x, int z, bool alongX)> segments)
     {

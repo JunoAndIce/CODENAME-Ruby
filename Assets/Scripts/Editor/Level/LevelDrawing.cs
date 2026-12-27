@@ -90,6 +90,16 @@ internal static class LevelDrawing
         Handles.DrawSolidRectangleWithOutline(corners, new Color(colour.r, colour.g, colour.b, 0.12f), colour);
     }
 
+    /// <summary>A size or an angle beside what is being drawn.</summary>
+    public static void Label(Vector2 at, string text) => Handles.Label(OnFloor(at), text, EditorStyles.whiteBoldLabel);
+
+    /// <summary>Where the next press would land.</summary>
+    public static void Point(Vector2 at)
+    {
+        Handles.color = Color.yellow;
+        Handles.DrawSolidDisc(OnFloor(at), Vector3.up, 0.12f);
+    }
+
     public static void Line(Color colour, float width, bool alongX, int at, int from, int to, Vector2 offset)
     {
         Handles.color = colour;

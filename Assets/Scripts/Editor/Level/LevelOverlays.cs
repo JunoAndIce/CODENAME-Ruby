@@ -35,6 +35,7 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
 
         LevelTool.Mode = (LevelMode)GUILayout.SelectionGrid((int)LevelTool.Mode, ModeButtons, 4, EditorStyles.miniButton);
         EditorGUILayout.Space(4f);
+        LevelPalette.Draw(LevelTool.Mode);
         LevelPlan plan = LevelTool.Plan;
         switch (LevelTool.Selection.Count)
         {

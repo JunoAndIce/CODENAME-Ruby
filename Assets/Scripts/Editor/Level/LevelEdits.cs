@@ -81,6 +81,14 @@ public static class LevelEdits
         return Done(out why);
     }
 
+    /// <summary>The first "Room n" no room has.</summary>
+    internal static string NextRoomName(LevelPlan p)
+    {
+        int n = 1;
+        while (p.Rooms.Any(room => room.Name == $"Room {n}")) n++;
+        return $"Room {n}";
+    }
+
     public static bool AddRect(LevelPlan p, LevelRoom room, RectInt rect, out string why)
     {
         if (rect.width <= 0 || rect.height <= 0) return Refuse(out why, "That rectangle has no floor.");
@@ -174,6 +182,27 @@ public static class LevelEdits
         return Done(out why);
     }
 
+    /// <summary>One stroke of the wall tool: paints the walls along the line, or builds one of that kind where there are none.</summary>
+    public static bool DrawWall(LevelPlan p, bool alongX, int at, int from, int to, WallKind kind, out string why)
+    {
+        Order(ref from, ref to);
+        if (from == to) return Refuse(out why, "That wall has no length.");
+        HashSet<(int, int, bool)> walls = LevelGeometry.Segments(p);
+        List<(int, int, bool)> line = Enumerable.Range(from, to - from).Select(i => Segment(alongX, at, i)).ToList();
+        if (line.Any(walls.Contains))
+        {
+            PaintWall(p, alongX, at, from, to, kind);
+            return Done(out why);
+        }
+        if (kind == WallKind.Open) return Refuse(out why, "There is no wall there to open.");
+        Change(p, "Add wall", LevelGroups.Shell, () =>
+        {
+            p.Walls.Add(new LevelWall { Id = p.NextId(), AlongX = alongX, At = at, From = from, To = to });
+            if (kind != WallKind.Solid) p.Paints.AddRange(line.Select(segment => Paint(segment, kind)));
+        });
+        return Done(out why);
+    }
+
     public static bool AddOpening(LevelPlan p, bool alongX, int at, int from, int to, OpeningKind kind, out LevelOpening opening, out string why)
     {
         opening = null;
@@ -206,9 +235,9 @@ public static class LevelEdits
 
     // ---- Items, enemies, markers
 
-    public static LevelItem AddItem(LevelPlan p, string catalogId, Vector2 at, float yaw)
+    public static LevelItem AddItem(LevelPlan p, string catalogId, Vector2 at, float yaw, bool mirror = false)
     {
-        var item = new LevelItem { CatalogId = catalogId, Position = at, Yaw = yaw };
+        var item = new LevelItem { CatalogId = catalogId, Position = at, Yaw = yaw, Mirror = mirror };
         Change(p, "Add item", LevelGroups.Items, () =>
         {
             item.Id = p.NextId();
@@ -226,6 +255,16 @@ public static class LevelEdits
             p.Enemies.Add(enemy);
         });
         return enemy;
+    }
+
+    public static void AddRoutePoint(LevelPlan p, LevelEnemy enemy, Vector2 at) =>
+        Change(p, "Add route point", LevelGroups.Enemies, () => enemy.Route.Add(at));
+
+    public static bool RemoveLastRoutePoint(LevelPlan p, LevelEnemy enemy, out string why)
+    {
+        if (enemy.Route.Count == 0) return Refuse(out why, "They have no route left to take back. Delete removes the enemy.");
+        Change(p, "Remove route point", LevelGroups.Enemies, () => enemy.Route.RemoveAt(enemy.Route.Count - 1));
+        return Done(out why);
     }
 
     /// <summary>Puts a kind's marker here. A level has one of each kind, so a second placing moves the first.</summary>
