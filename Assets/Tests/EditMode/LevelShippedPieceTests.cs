@@ -13,6 +13,7 @@ public class LevelShippedPieceTests
     {
         "Armory", "Break room", "Corridor", "Evidence", "Holding cells", "Interrogation", "Lobby", "Lockers", "Muster", "Offices", "Restroom", "Stair core",
     };
+    private static readonly string[] PatternNames = { "Blind corner", "Cover pocket", "Glass gallery", "Long hall", "Loop", "Lure corner" };
 
     /// <summary>A piece on its own with a street all round it, which Ruby starts and leaves by.</summary>
     internal sealed class Yard : IDisposable
@@ -70,10 +71,36 @@ public class LevelShippedPieceTests
 
         public Room Room(string name) => Scene.Rooms.Single(room => room.name == name);
         public LevelRoomView View(string name) => LevelRoomView.Of(Room(name), Scene);
+        public EnemyController Enemy => Scene.Enemies.Single();
         public Transform Group(string name) => _root.transform.Find(name);
 
+        /// <summary>Whether they would notice Ruby standing there.</summary>
+        public bool Notices(EnemyController enemy, float x, float z)
+        {
+            Vector3 at = World(x, z) + Vector3.up * Scene.Ruby.position.y;
+            var vision = new EnemyVision(enemy);
+            return vision.InView(at) && vision.HasClearSight(at, Scene.Ruby);
+        }
+
+        /// <summary>What the Sight and Hiding overlays would paint.</summary>
+        public LevelSightMap Sight()
+        {
+            var map = new LevelSightMap(Grid, Scene.Enemies, Scene.Ruby, Scene.Intel.PocketReach);
+            while (!map.Done) map.Step(1000d);
+            return map;
+        }
+
+        /// <summary>How far it is on foot (m), along the flood the Sound overlay draws. Infinity when there is no way.</summary>
+        public float Walk(Vector3 from, Vector3 to)
+        {
+            Earshot flood = LevelEars.Sound(Scene, from, 200f);
+            Assert.AreEqual(FloorReach.Status.Reached, flood.Status, $"nobody can walk from {from - World(0f, 0f)}");
+            int nearest = Enumerable.Range(0, flood.Ground.Count).OrderBy(i => VelocityUtil.FlatDistance(flood.Ground[i], to)).First();
+            return VelocityUtil.FlatDistance(flood.Ground[nearest], to) <= Grid.CellSize ? flood.Metres[nearest] : float.PositiveInfinity;
+        }
+
         /// <summary>Every cell that can be walked to from the start on a calm walk, with the furniture standing where it stands.</summary>
-        public HashSet<Vector2Int> Reached(Vector3? from = null)
+        public HashSet<Vector2Int> Reached(Vector3? from = null, Func<Vector3, bool> shut = null)
         {
             using var _ = new PlayGrid(Grid);
             Assert.IsTrue(Grid.WorldToCell(from ?? World(-2f, -2f), out Vector2Int start));
@@ -83,7 +110,8 @@ public class LevelShippedPieceTests
             {
                 Vector2Int cell = next.Dequeue();
                 foreach (Vector2Int step in PathGrid.Steps)
-                    if (!seen.Contains(cell + step) && Grid.CanStep(cell, step, PropRule.Careful))
+                    if (!seen.Contains(cell + step) && Grid.CanStep(cell, step, PropRule.Careful)
+                        && (shut == null || !shut(Grid.CellToWorld(cell + step) - World(0f, 0f))))
                     {
                         seen.Add(cell + step);
                         next.Enqueue(cell + step);
@@ -121,7 +149,7 @@ public class LevelShippedPieceTests
 
     private static string[] Under(string heading) => LevelPieces.All().Where(piece => piece.Category == heading).Select(piece => piece.name).ToArray();
 
-    private static readonly string[] Standing = RoomNames;
+    private static readonly string[] Standing = RoomNames.Concat(PatternNames).ToArray();
 
     [Test]
     public void ShippedRooms_AreAllHere() => CollectionAssert.IsSubsetOf(RoomNames, Under(LevelPieces.Rooms));
@@ -192,4 +220,89 @@ public class LevelShippedPieceTests
     [Test]
     public void ShippedRooms_HoldNoEnemies([ValueSource(nameof(RoomNames))] string name) =>
         Assert.IsEmpty(Piece(name).Content.Enemies, "who stands where is the level's to say");
+
+    [Test]
+    public void ShippedPatterns_AreAllHere() => CollectionAssert.IsSubsetOf(PatternNames, Under(LevelPieces.Patterns));
+
+    [Test]
+    public void Loop_EitherDoorLetsHerOut()
+    {
+        using var yard = new Yard(Piece("Loop"));
+        List<Vector3> ways = yard.View("Store").WaysOut.Select(way => way - Yard.World(0f, 0f)).OrderBy(way => way.x).ToList();
+        Assert.AreEqual(2, ways.Count);
+        Assert.AreEqual(5f, ways[1].x - ways[0].x, 0.3f);
+        foreach (Vector3 door in ways)
+        {
+            Assert.IsTrue(yard.Room("Corridor").Contains(Yard.World(door.x, door.z - 1f)), "a way out that isn't onto the corridor");
+            HashSet<Vector2Int> reached = yard.Reached(null, at => Mathf.Abs(at.x - door.x) < 1.2f && Mathf.Abs(at.z - door.z) < 0.4f);
+            Assert.Greater(yard.Floor(yard.Room("Store")).Count(reached.Contains), 0, $"shutting the door at {door} shuts the room");
+        }
+    }
+
+    [Test]
+    public void Loop_IsWalkedPast()
+    {
+        using var yard = new Yard(Piece("Loop"));
+        Assert.GreaterOrEqual(yard.Enemy.SafeRoute.Count, 2);
+        Assert.IsTrue(yard.Room("Corridor").Contains(yard.Enemy.transform.position));
+    }
+
+    [Test]
+    public void BlindCorner_ShowsHerOnlyOnceSheIsIn()
+    {
+        using var yard = new Yard(Piece("Blind corner"));
+        Vector3 door = yard.View("Side room").WaysOut.Single() - Yard.World(0f, 0f);
+        Assert.IsFalse(yard.Notices(yard.Enemy, door.x + 1f, door.z), "they see her before she is through the door");
+        Assert.IsTrue(yard.Notices(yard.Enemy, door.x - 1.5f, door.z), "she is past them and they never saw her");
+    }
+
+    [Test]
+    public void LongHall_IsSeenAllTheWayButForItsAlcoves()
+    {
+        using var yard = new Yard(Piece("Long hall"));
+        Assert.Greater(yard.View("Long hall").LongView?.Metres ?? 0f, yard.Enemy.ViewRange);
+        foreach (Vector2 alcove in new[] { new Vector2(8.75f, 5.75f), new Vector2(15.25f, 0.75f) })
+        {
+            Assert.IsFalse(yard.Notices(yard.Enemy, alcove.x, alcove.y), $"the alcove at {alcove} hides nobody");
+            // In the open beside it, on the enemy's side of their range.
+            if (alcove.x > 9f) Assert.IsTrue(yard.Notices(yard.Enemy, alcove.x, 3.25f), "nobody watches the hall");
+        }
+    }
+
+    [Test]
+    public void CoverPocket_HidesHerNearTheMiddle()
+    {
+        using var yard = new Yard(Piece("Cover pocket"));
+        LevelSightMap map = yard.Sight();
+        List<Vector3> pocket = Enumerable.Range(0, yard.Grid.CellCount).Where(cell => map[cell] == Cover.Pocket)
+            .Select(cell => yard.Grid.CellToWorld(yard.Grid.CellOf(cell)) - Yard.World(0f, 0f)).Where(at => Vector3.Distance(at, new Vector3(6f, at.y, 4.5f)) < 3f).ToList();
+        Assert.Greater(pocket.Count * yard.Grid.CellSize * yard.Grid.CellSize, 1f, "no room to stand hidden");
+        Assert.IsTrue(pocket.All(at => VelocityUtil.FlatDistance(at + Yard.World(0f, 0f), yard.Enemy.transform.position) < yard.Enemy.ViewRange));
+    }
+
+    [Test]
+    public void LureCorner_IsHeardAndNotSeen()
+    {
+        using var yard = new Yard(Piece("Lure corner"));
+        StimulusRules rules = yard.Scene.Intel.Rules;
+        Earshot thud = LevelEars.Sound(yard.Scene, Yard.World(9.25f, 0.75f), rules.ImpactLoudness(rules.NoticeSpeed));
+        Assert.AreEqual(FloorReach.Status.Reached, thud.Status);
+        Assert.That(thud.Hearers.Count, Is.InRange(1, 2));
+        foreach (EnemyController enemy in yard.Scene.Enemies)
+        {
+            Assert.IsFalse(yard.Notices(enemy, 9.25f, 0.75f), $"{enemy.name} sees what made the noise");
+            Assert.IsFalse(yard.Notices(enemy, 2f, 0.75f), $"{enemy.name} sees her come in to throw");
+        }
+    }
+
+    [Test]
+    public void GlassGallery_IsSeenIntoLongBeforeItIsReached()
+    {
+        using var yard = new Yard(Piece("Glass gallery"));
+        Vector3 ruby = new(2.5f, 0f, 1.5f), enemy = yard.Enemy.transform.position;
+        Assert.IsTrue(yard.Notices(yard.Enemy, ruby.x, ruby.z), "nobody sees her through the glass");
+        float straight = VelocityUtil.FlatDistance(enemy, Yard.World(ruby.x, ruby.z)), walk = yard.Walk(enemy, Yard.World(ruby.x, ruby.z));
+        Assert.Less(walk, float.PositiveInfinity, "there is no way to her at all");
+        Assert.GreaterOrEqual(walk, 3f * straight);
+    }
 }

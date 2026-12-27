@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Lure corner
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: AI patterns
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Back room
+      Kind: plain
+      Rects:
+      - x: 0
+        y: 0
+        width: 40
+        height: 32
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Seed: 0
+    Walls:
+    - Id: 2
+      AlongX: 1
+      At: 12
+      From: 28
+      To: 40
+    Paints: []
+    Openings:
+    - Id: 3
+      AlongX: 1
+      At: 0
+      From: 4
+      To: 12
+      Kind: 0
+    - Id: 4
+      AlongX: 1
+      At: 32
+      From: 24
+      To: 32
+      Kind: 0
+    Items:
+    - Id: 5
+      CatalogId: crate
+      Position: {x: 4.75, y: 1.1}
+      Yaw: 8
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 6
+      CatalogId: shelving
+      Position: {x: 0.5, y: 5.4}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 7
+      CatalogId: bin
+      Position: {x: 9.5, y: 3.6}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    Enemies:
+    - Id: 8
+      Kind: 0
+      Position: {x: 5.2, y: 6.8}
+      Yaw: 90
+      Gun: pistol
+      Route: []
+    - Id: 9
+      Kind: 0
+      Position: {x: 8.7, y: 6.7}
+      Yaw: 310
+      Gun: pistol
+      Route: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 40, y: 32}
