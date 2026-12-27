@@ -61,6 +61,21 @@ public static class LevelDresser
             }
         }
 
+        // Last, so it lies round what the room has and leaves ways to it.
+        if (arrangement.State == RoomState.RubbleFilled && !wolves)
+        {
+            if (LevelRubble.Missing(catalog) is string missing) done.Faults.Add($"{room.Name} isn't filled with rubble: the catalog has no \"{missing}\", or it has no prefab.");
+            else
+            {
+                foreach (LevelItem item in LevelRubble.Fill(floor, arrangement, dice, catalog))
+                {
+                    item.Id = -2 - done.Items.Count;
+                    done.Items.Add(item);
+                }
+                if (!done.Items.Exists(LevelRubble.IsHeap)) done.LeftOut.Add("The rubble is left out: there is no room for it beside the ways through.");
+            }
+        }
+
         foreach (LevelItem item in done.Items) (item.FromState, item.ForWolves, item.RoomId) = (true, wolves, room.Id);
         foreach (IGrouping<string, (string why, int items)> reason in leftOut.GroupBy(left => left.why))
         {

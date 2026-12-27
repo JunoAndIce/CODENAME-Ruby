@@ -8,12 +8,15 @@ internal sealed class Way
 {
     public readonly string Name;
     public readonly LevelOpening Opening;
+    /// <summary>A way into the room, and not only a place in it.</summary>
+    public readonly bool IsEntrance;
     /// <summary>The cells of it that lie in the room.</summary>
     public readonly List<int> Cells = new();
 
-    public Way(string name, LevelOpening opening = null)
+    public Way(string name, bool isEntrance, LevelOpening opening = null)
     {
         Name = name;
+        IsEntrance = isEntrance;
         Opening = opening;
     }
 }
@@ -47,8 +50,8 @@ internal sealed class LevelRoomFloor
     private const float Roomy = 0.5f;
     // Half the narrowest the grid lets a body through (m). A way that tight already is kept too, and not made worse.
     private const float Tight = 0.35f;
-    // What things side by side may share, as in the problems list.
-    private const float Skin = 0.02f;
+    // What things side by side may share. Half what the problems list lets pass, so that rounding can't tip one over.
+    private const float Skin = 0.01f;
     // How near a post or marker the ground counts as being at it (m).
     private const float AtPost = 0.75f;
 
@@ -64,7 +67,7 @@ internal sealed class LevelRoomFloor
     private readonly RectInt _bounds;
     private readonly bool[] _inRoom;
     private readonly bool[][] _shut = new bool[Views][];
-    private readonly List<FloorBox> _walls = new(), _solids = new(), _kept = new();
+    private readonly List<FloorBox> _walls = new(), _solids = new(), _rubble = new(), _kept = new(), _fixtures = new();
     private readonly List<(FloorBox box, Way way)> _doorways = new();
     private readonly List<Way> _ways = new();
     // Ways that could be walked between when the room was as it is in the plan, and in which view.
@@ -74,9 +77,13 @@ internal sealed class LevelRoomFloor
     private readonly int[] _seen;
     private int _look;
     private readonly int[] _queue;
+    // The cell each one was first reached from.
+    private readonly int[] _cameFrom;
     private readonly List<(int view, int cell)> _justShut = new();
 
     public IReadOnlyList<Way> Ways => _ways;
+    /// <summary>What stands in the room and can't be moved, but for the rubble.</summary>
+    public IReadOnlyList<FloorBox> Fixtures => _fixtures;
     public readonly List<WallStretch> Stretches = new();
     /// <summary>The cells of the room, by index.</summary>
     public readonly List<int> Cells = new();
@@ -96,6 +103,7 @@ internal sealed class LevelRoomFloor
         for (int view = 0; view < Views; view++) _shut[view] = new bool[cells];
         _seen = new int[cells];
         _queue = new int[cells];
+        _cameFrom = new int[cells];
 
         foreach (WallRun run in LevelDrawing.Runs(plan)) AddWall(run);
         foreach (LevelEnemy enemy in plan.Enemies) AddPost(enemy);
@@ -103,7 +111,11 @@ internal sealed class LevelRoomFloor
         foreach (LevelItem item in plan.Items)
         {
             (bool solid, bool loose) = HeftOf(item);
-            if (solid) AddSolid(FloorBox.Of(item, catalog), loose);
+            if (!solid) continue;
+            var box = FloorBox.Of(item, catalog);
+            _solids.Add(box);
+            Shut(box, loose);
+            if (!loose && LevelGeometry.RoomAt(plan, item.Position) == room) _fixtures.Add(box);
         }
         _justShut.Clear();
         for (int view = 0; view < Views; view++) FindJoined(view);
@@ -124,6 +136,96 @@ internal sealed class LevelRoomFloor
         float nearest = float.MaxValue;
         foreach (FloorBox wall in _walls) nearest = Mathf.Min(nearest, wall.DistanceTo(at));
         return nearest;
+    }
+
+    /// <summary>Whether a wide body can stand with its middle there.</summary>
+    public bool IsOpen(Vector2 at) => CellAt(at) is int cell && IsOpen(cell);
+
+    /// <summary>The nearest open spot to a point, or null when there is none within that far.</summary>
+    public Vector2? NearestOpen(Vector2 to, float within)
+    {
+        Vector2? nearest = null;
+        foreach (int cell in Cells)
+        {
+            float distance = Vector2.Distance(MiddleOf(cell), to);
+            if (distance > within || !IsOpen(cell)) continue;
+            within = distance;
+            nearest = MiddleOf(cell);
+        }
+        return nearest;
+    }
+
+    /// <summary>Every open spot that can be walked to from one.</summary>
+    public List<Vector2> ReachedFrom(Vector2 from)
+    {
+        if (CellAt(from) is int start) Flood(0, new[] { start });
+        return Cells.Where(cell => _seen[cell] == _look).Select(MiddleOf).ToList();
+    }
+
+    /// <summary>
+    /// A way from one spot to another round what is there, corner by corner, both ends included. Empty when there is none.
+    /// </summary>
+    public List<Vector2> PathBetween(Vector2 from, Vector2 to)
+    {
+        var path = new List<Vector2>();
+        if (CellAt(from) is not int start || CellAt(to) is not int end) return path;
+        if (!IsLineOpen(from, to))
+        {
+            // Back from the far end, so that following what led to each cell runs forward.
+            Flood(0, new[] { end });
+            if (_seen[start] != _look) return path;
+            var cells = new List<Vector2>();
+            for (int cell = start; ; cell = _cameFrom[cell])
+            {
+                cells.Add(MiddleOf(cell));
+                if (cell == end) break;
+            }
+            path.Add(from);
+            for (int at = 0; at < cells.Count - 1;)
+            {
+                int next = cells.Count - 1;
+                while (next > at + 1 && !IsLineOpen(cells[at], cells[next])) next--;
+                path.Add(cells[at = next]);
+            }
+            return path;
+        }
+        path.Add(from);
+        path.Add(to);
+        return path;
+    }
+
+    private bool IsLineOpen(Vector2 from, Vector2 to)
+    {
+        int steps = Mathf.CeilToInt(Vector2.Distance(from, to) / (LevelPlan.Tick * 0.5f));
+        for (int i = 0; i <= steps; i++) if (!IsOpen(Vector2.Lerp(from, to, steps == 0 ? 0f : i / (float)steps))) return false;
+        return true;
+    }
+
+    /// <summary>The room's cells whose middle a box covers.</summary>
+    public List<int> CellsUnder(in FloorBox box)
+    {
+        var under = new List<int>();
+        (Vector2Int low, Vector2Int high) = CellsWithin(box, 0f);
+        for (int z = low.y; z < high.y; z++)
+            for (int x = low.x; x < high.x; x++)
+                if (_inRoom[IndexOf(x, z)] && box.DistanceTo(MiddleOf(IndexOf(x, z))) <= 0f) under.Add(IndexOf(x, z));
+        return under;
+    }
+
+    private bool IsOpen(int cell) => _inRoom[cell] && !_shut[0][cell];
+
+    private int? CellAt(Vector2 at)
+    {
+        Vector2Int cell = Vector2Int.FloorToInt(at / LevelPlan.Tick);
+        return HasCell(cell.x, cell.y) ? IndexOf(cell.x, cell.y) : null;
+    }
+
+    // The part of the room's bounds that a box can reach into, going `further` all round.
+    private (Vector2Int low, Vector2Int high) CellsWithin(in FloorBox box, float further)
+    {
+        Vector2 reach = box.Reach + Vector2.one * further;
+        return (Vector2Int.Max(Vector2Int.FloorToInt((box.Centre - reach) / LevelPlan.Tick), _bounds.min),
+            Vector2Int.Min(Vector2Int.CeilToInt((box.Centre + reach) / LevelPlan.Tick), _bounds.max));
     }
 
     // ---- What is there
@@ -148,10 +250,10 @@ internal sealed class LevelRoomFloor
             {
                 if (!(side < 0 ? low : high)) continue;
                 string direction = low && high ? "inner" : run.AlongX ? side < 0 ? "north" : "south" : side < 0 ? "east" : "west";
-                if (open) AddWay(new Way($"open {direction} side"), run.AlongX, run.At, from, to, side, 1);
+                if (open) AddWay(new Way($"open {direction} side", true), run.AlongX, run.At, from, to, side, 1);
                 foreach (LevelOpening gap in gaps)
                 {
-                    var way = new Way($"{direction} {LevelProblems.Name(gap.Kind)}", gap);
+                    var way = new Way($"{direction} {LevelProblems.Name(gap.Kind)}", true, gap);
                     int depth = LevelGeometry.ToTicks(DoorwayDepth);
                     AddWay(way, run.AlongX, run.At, gap.From, gap.To, side, depth);
                     int near = side < 0 ? run.At - depth : run.At;
@@ -209,7 +311,7 @@ internal sealed class LevelRoomFloor
     {
         if (LevelGeometry.RoomAt(_plan, at) != _room) return;
         _kept.Add(new FloorBox(at, Vector2.one * LevelGeometry.PostRadius));
-        var way = new Way(name);
+        var way = new Way(name, false);
         way.Cells.AddRange(Cells.Where(cell => Vector2.Distance(MiddleOf(cell), at) < AtPost));
         _ways.Add(way);
     }
@@ -224,19 +326,12 @@ internal sealed class LevelRoomFloor
         return _hefts[item.CatalogId] = (heft != ItemHeft.Decor, heft == ItemHeft.Loose);
     }
 
-    private void AddSolid(FloorBox box, bool loose)
-    {
-        _solids.Add(box);
-        Shut(box, loose);
-    }
-
     // Marks the cells a body's middle can't be in any more, and notes which those are.
     private void Shut(FloorBox box, bool loose)
     {
-        Vector2 reach = box.Reach + Vector2.one * Roomy;
-        Vector2Int low = Vector2Int.FloorToInt((box.Centre - reach) / LevelPlan.Tick), high = Vector2Int.CeilToInt((box.Centre + reach) / LevelPlan.Tick);
-        for (int z = Mathf.Max(low.y, _bounds.yMin); z < Mathf.Min(high.y, _bounds.yMax); z++)
-            for (int x = Mathf.Max(low.x, _bounds.xMin); x < Mathf.Min(high.x, _bounds.xMax); x++)
+        (Vector2Int low, Vector2Int high) = CellsWithin(box, Roomy);
+        for (int z = low.y; z < high.y; z++)
+            for (int x = low.x; x < high.x; x++)
             {
                 int cell = IndexOf(x, z);
                 if (!_inRoom[cell]) continue;
@@ -257,7 +352,7 @@ internal sealed class LevelRoomFloor
         var left = new List<Way>(_ways);
         while (left.Count > 0)
         {
-            Flood(view, left[0]);
+            Flood(view, left[0].Cells);
             List<Way> together = left.FindAll(way => way == left[0] || Reached(way));
             left.RemoveAll(together.Contains);
             // Joined in a stricter view is joined in this one, for as long as that one holds.
@@ -271,25 +366,26 @@ internal sealed class LevelRoomFloor
         return false;
     }
 
-    private void Flood(int view, Way from)
+    private void Flood(int view, IReadOnlyList<int> from)
     {
         _look++;
         bool[] shut = _shut[view];
         int head = 0, tail = 0, width = _bounds.width;
-        void Step(int cell)
+        void Step(int cell, int cameFrom)
         {
             if (_seen[cell] == _look || shut[cell] || !_inRoom[cell]) return;
             _seen[cell] = _look;
+            _cameFrom[cell] = cameFrom;
             _queue[tail++] = cell;
         }
-        foreach (int cell in from.Cells) Step(cell);
+        foreach (int cell in from) Step(cell, cell);
         while (head < tail)
         {
             int cell = _queue[head++], x = cell % width;
-            if (x > 0) Step(cell - 1);
-            if (x < width - 1) Step(cell + 1);
-            if (cell >= width) Step(cell - width);
-            if (cell < _inRoom.Length - width) Step(cell + width);
+            if (x > 0) Step(cell - 1, cell);
+            if (x < width - 1) Step(cell + 1, cell);
+            if (cell >= width) Step(cell - width, cell);
+            if (cell < _inRoom.Length - width) Step(cell + width, cell);
         }
     }
 
@@ -298,7 +394,7 @@ internal sealed class LevelRoomFloor
     {
         foreach ((int view, List<Way> ways) in _joined)
         {
-            Flood(view, ways[0]);
+            Flood(view, ways[0].Cells);
             foreach (Way way in ways)
                 if (!Reached(way)) return way;
         }
@@ -309,18 +405,20 @@ internal sealed class LevelRoomFloor
 
     /// <summary>
     /// Stands things on the floor together, or none of them and says why. They may touch each other. A `why` in the
-    /// doorway's name means there was room, but not without shutting a way through.
+    /// doorway's name means there was room, but not without shutting a way through. Rubble may lie into other rubble.
     /// </summary>
-    public bool Take(IEnumerable<LevelItem> items, out string why)
+    public bool Take(IEnumerable<LevelItem> items, out string why, bool rubble = false)
     {
         why = NoRoom;
-        var solids = new List<FloorBox>();
+        List<FloorBox> solids = new(), fixtures = new();
         foreach (LevelItem item in items)
         {
             FloorBox box = FloorBox.Of(item, _catalog);
             if (!IsOnTheFloor(box)) return false;
             if (!HeftOf(item).solid) continue;
+            if (!HeftOf(item).loose) fixtures.Add(box);
             foreach (FloorBox there in _solids) if (box.Overlaps(there, Skin)) return false;
+            if (!rubble) foreach (FloorBox heap in _rubble) if (box.Overlaps(heap, Skin)) return false;
             foreach (FloorBox kept in _kept) if (box.Overlaps(kept, Skin)) return false;
             solids.Add(box);
         }
@@ -335,9 +433,10 @@ internal sealed class LevelRoomFloor
         if (FindParted() is Way parted)
         {
             foreach ((int view, int cell) in _justShut) _shut[view][cell] = false;
-            return Refuse(out why, $"they would block the way to {(parted.Opening != null || parted.Name.StartsWith("open ") ? "the " : "")}{parted.Name}");
+            return Refuse(out why, $"they would block the way to {(parted.IsEntrance ? "the " : "")}{parted.Name}");
         }
-        _solids.AddRange(solids);
+        (rubble ? _rubble : _solids).AddRange(solids);
+        if (!rubble) _fixtures.AddRange(fixtures);
         return true;
     }
 

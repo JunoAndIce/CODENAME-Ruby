@@ -42,6 +42,10 @@ public class Arrangement
     public List<string> Kinds = new();
     [Tooltip("Laid in this order, so what needs the most room goes first.")]
     public List<DressingPart> Parts = new();
+    [Tooltip("Rubble-filled only: how often each way through the rubble bends on its way to the middle, where there is room to.")]
+    [Min(0)] public int Bends = 1;
+    [Tooltip("Rubble-filled only: how wide the ways through the rubble are, in metres.")]
+    [Min(1.25f)] public float WayWidth = 1.5f;
 }
 
 /// <summary>What the room states are made of. A new look is a new arrangement or set here, never code.</summary>

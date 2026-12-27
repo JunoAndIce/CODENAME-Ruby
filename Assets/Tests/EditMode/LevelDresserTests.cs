@@ -20,8 +20,8 @@ public class LevelDresserTests : LevelFixture
     {
         Entry("worktable", "Folding Table", StandIns + "Folding Table.prefab", top: 0.75f);
         Entry("mug", "Mug", StandIns + "Mug.prefab", small: true);
-        Entry("heap", "Rubble Heap", StandIns + "Rubble Heap.prefab");
-        Entry("low", "Rubble, Low", StandIns + "Rubble, Low.prefab");
+        Entry("rubble_l", "Rubble Heap", StandIns + "Rubble Heap.prefab");
+        Entry("rubble_s", "Rubble, Low", StandIns + "Rubble, Low.prefab");
         Entry("debris", "Debris", StandIns + "Debris.prefab");
         Entry("barricade", "Barricade", StandIns + "Barricade.prefab");
         Entry("bin", "Bin", StandIns + "Bin.prefab");
@@ -97,7 +97,7 @@ public class LevelDresserTests : LevelFixture
     {
         LevelPiece table = Set("Table", ("worktable", 0f, 0f), ("mug", 0.3f, 0f));
         table.Content.Items[1].On = 1;
-        Arrange("One", Part(Spot.Wall, 2, Set("Slump", ("heap", 0f, 1f))), Part(Spot.Middle, 4, Set("Debris", ("debris", 0f, 0f)), table));
+        Arrange("One", Part(Spot.Wall, 2, Set("Slump", ("rubble_l", 0f, 1f))), Part(Spot.Middle, 4, Set("Debris", ("debris", 0f, 0f)), table));
         LevelRoom room = Wrecked(0, 0, 40, 40);
         string first = Described(Dress(room, 7).Items);
         Assert.IsNotEmpty(first);
@@ -108,7 +108,7 @@ public class LevelDresserTests : LevelFixture
     [Test]
     public void Dress_ChangesNothingInThePlan()
     {
-        LevelPiece slump = Set("Slump", ("heap", 0f, 1f));
+        LevelPiece slump = Set("Slump", ("rubble_l", 0f, 1f));
         Arrange("One", Part(Spot.Wall, 2, slump));
         LevelRoom room = Wrecked(0, 0, 40, 40);
         room.Seed = 3;
@@ -145,13 +145,13 @@ public class LevelDresserTests : LevelFixture
     public void Dress_AWallSet_HasItsBackToTheWall(bool lShaped)
     {
         // Off its own middle, so a set put down by its middle would show.
-        Arrange("One", Part(Spot.Wall, 1, Set("Slump", ("low", 3f, 5f), ("debris", 3f, 5.5f))));
+        Arrange("One", Part(Spot.Wall, 1, Set("Slump", ("rubble_s", 3f, 5f), ("debris", 3f, 5.5f))));
         LevelRoom room = Wrecked(0, 0, 40, 40);
         if (lShaped) Assert.IsTrue(LevelEdits.CutRect(Plan, room, new RectInt(Far + 20, Far + 20, 20, 20), out string why), why);
         var faced = new HashSet<int>();
         ForEachSeed(room, (seed, made) =>
         {
-            LevelItem low = made.Single(item => item.CatalogId == "low");
+            LevelItem low = made.Single(item => item.CatalogId == "rubble_s");
             Vector2 back = low.Position + LevelGeometry.Turned(Vector2.down * (Deep(low) * 0.5f + WallHalf), low.Yaw);
             Assert.IsTrue(IsAWallAt(room, back), $"seed {seed}: the back is at {back - At(0f, 0f)}, turned {low.Yaw}");
             faced.Add(Mathf.RoundToInt(Mathf.Repeat(low.Yaw, 360f)));
@@ -200,7 +200,7 @@ public class LevelDresserTests : LevelFixture
     [Test]
     public void Dress_NeverCoversWhatIsPlacedByHand()
     {
-        Arrange("One", Part(Spot.Wall, 3, Set("Slump", ("heap", 0f, 1f))), Part(Spot.Middle, 4, Set("Bins", ("bin", 0f, 0f), ("low", 1.2f, 0f))));
+        Arrange("One", Part(Spot.Wall, 3, Set("Slump", ("rubble_l", 0f, 1f))), Part(Spot.Middle, 4, Set("Bins", ("bin", 0f, 0f), ("rubble_s", 1.2f, 0f))));
         LevelRoom room = Wrecked(0, 0, 48, 40);
         LevelEdits.AddItem(Plan, "counter", At(3f, 2f), 0f);
         LevelEdits.AddItem(Plan, "worktable", At(9f, 3f), 30f);
@@ -227,7 +227,7 @@ public class LevelDresserTests : LevelFixture
     [Test]
     public void Dress_KeepsEveryDoorwayClear()
     {
-        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("low", 0f, 0f))), Part(Spot.Middle, 6, Set("Heap", ("low", 0f, 0f))));
+        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("rubble_s", 0f, 0f))), Part(Spot.Middle, 6, Set("Heap", ("rubble_s", 0f, 0f))));
         LevelRoom room = Wrecked(0, 0, 32, 32);
         Door(true, 0, 12, 20);
         Door(true, 32, 4, 10);
@@ -243,7 +243,7 @@ public class LevelDresserTests : LevelFixture
     [Test]
     public void Dress_KeepsClearOfPostsAndRoutes()
     {
-        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("low", 0f, 0f))), Part(Spot.Middle, 8, Set("Heap", ("low", 0f, 0f))));
+        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("rubble_s", 0f, 0f))), Part(Spot.Middle, 8, Set("Heap", ("rubble_s", 0f, 0f))));
         LevelRoom room = Wrecked(0, 0, 32, 32);
         LevelEnemy enemy = LevelEdits.AddEnemy(Plan, EnemyKind.Officer, At(2f, 2f), 0f);
         LevelEdits.AddRoutePoint(Plan, enemy, At(6f, 5f));
@@ -259,7 +259,7 @@ public class LevelDresserTests : LevelFixture
     [Test]
     public void Dress_KeepsEveryWayJoined()
     {
-        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("heap", 0f, 0f))), Part(Spot.Middle, 6, Set("Heap", ("heap", 0f, 0f)), Set("Low", ("low", 0f, 0f))));
+        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("rubble_l", 0f, 0f))), Part(Spot.Middle, 6, Set("Heap", ("rubble_l", 0f, 0f)), Set("Low", ("rubble_s", 0f, 0f))));
         LevelRoom room = Wrecked(0, 0, 16, 56);
         Door(true, 0, 5, 11);
         Door(true, 56, 5, 11);
@@ -280,12 +280,12 @@ public class LevelDresserTests : LevelFixture
     [Test]
     public void Dress_AWayThatIsShutAlready_ShutsNothingElse()
     {
-        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("heap", 0f, 0f))), Part(Spot.Middle, 6, Set("Heap", ("heap", 0f, 0f))));
+        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("rubble_l", 0f, 0f))), Part(Spot.Middle, 6, Set("Heap", ("rubble_l", 0f, 0f))));
         LevelRoom room = Wrecked(0, 0, 16, 56);
         Door(true, 0, 5, 11);
         Door(true, 56, 5, 11);
         // Narrower than the metre the dresser keeps, and wide enough to walk through.
-        LevelEdits.AddItem(Plan, "heap", At(1.7f, 7f), 0f).Scale = new Vector3(0.95f, 1f, 1f);
+        LevelEdits.AddItem(Plan, "rubble_l", At(1.7f, 7f), 0f).Scale = new Vector3(0.95f, 1f, 1f);
         Rebuild();
         Grid.Bake();
         Vector3 south = new(FarM + 2f, 0f, FarM + 0.6f), north = new(FarM + 2f, 0f, FarM + 13.4f);
@@ -302,7 +302,7 @@ public class LevelDresserTests : LevelFixture
     [Test]
     public void Dress_AFullRoom_CountsWhatItLeftOut()
     {
-        Arrange("One", Part(Spot.Middle, 1, Set("Two heaps", ("heap", 0f, 0f), ("heap", 0f, 2.2f))));
+        Arrange("One", Part(Spot.Middle, 1, Set("Two heaps", ("rubble_l", 0f, 0f), ("rubble_l", 0f, 2.2f))));
         LevelRoom room = Wrecked(0, 0, 32, 32);
         for (int x = 1; x < 8; x += 2)
             for (int z = 1; z < 8; z += 2) LevelEdits.AddItem(Plan, "bin", At(x, z), 0f);
@@ -385,6 +385,163 @@ public class LevelDresserTests : LevelFixture
         Assert.AreEqual(12, Dress(Wrecked(200, 0, 80, 40, "Huge"), 1).Items.Count);
     }
 
+    // ---- Rooms full of rubble
+
+    private LevelRoom Filled(int width, int depth, int bends = 1, float wayWidth = 1.5f)
+    {
+        Arrangement rubble = Arrange("Rubble");
+        (rubble.State, rubble.Bends, rubble.WayWidth) = (RoomState.RubbleFilled, bends, wayWidth);
+        LevelRoom room = Room(0, 0, width, depth, "Office");
+        room.State = RoomState.RubbleFilled;
+        return room;
+    }
+
+    private static bool IsHeap(LevelItem item) => item.CatalogId.StartsWith("rubble");
+
+    [Test]
+    public void Fill_LeavesAWayBetweenAllDoorways([Values(1, 2, 3, 4)] int doors, [Values] bool lShaped)
+    {
+        LevelRoom room = Filled(40, 40, 2);
+        if (lShaped) Assert.IsTrue(LevelEdits.CutRect(Plan, room, new RectInt(Far + 20, Far + 20, 20, 20), out string why), why);
+        var ways = new List<Vector2>();
+        void Way(bool alongX, int at, int from, Vector2 inside)
+        {
+            if (ways.Count == doors) return;
+            Door(alongX, at, from, from + 6);
+            ways.Add(inside);
+        }
+        Way(true, 0, 28, At(7.75f, 0.6f));
+        Way(true, 40, 6, At(2.25f, 9.4f));
+        Way(false, 0, 10, At(0.6f, 3.25f));
+        Way(false, 40, 8, At(9.4f, 2.75f));
+        ForEachSeed(room, (seed, made) =>
+        {
+            Assert.That(made.Count(IsHeap), Is.GreaterThan(5), $"seed {seed}");
+            HasNone(Check(), "standing in it");
+            foreach (Vector2 to in ways)
+                Assert.IsTrue(Grid.Reaches(new Vector3(ways[0].x, 0f, ways[0].y), new Vector3(to.x, 0f, to.y), PropRule.Careful), $"seed {seed}");
+        });
+    }
+
+    [Test]
+    public void Fill_TheWayBends([Values(1, 2)] int bends)
+    {
+        LevelRoom room = Filled(40, 40, bends);
+        Door(true, 0, 17, 23);
+        Door(true, 40, 17, 23);
+        Vector3 south = new(FarM + 5f, 0f, FarM + 0.5f), north = new(FarM + 5f, 0f, FarM + 9.5f);
+        ForEachSeed(room, (seed, made) =>
+        {
+            Rebuild();
+            Grid.Bake();
+            Assert.IsTrue(Grid.FloodFrom(south, 90f).TryGetDistance(north, out float metres), $"seed {seed}");
+            Assert.That(metres, Is.GreaterThan(9f * 1.25f), $"seed {seed}");
+        });
+    }
+
+    [Test]
+    public void Fill_CoversMostOfTheRest()
+    {
+        LevelRoom room = Filled(40, 40);
+        Door(true, 0, 17, 23);
+        Door(true, 40, 17, 23);
+        ForEachSeed(room, (seed, made) =>
+        {
+            List<LevelItem> heaps = made.FindAll(IsHeap);
+            // Not the outermost ones, which are half under the walls.
+            int open = 0;
+            for (int x = 1; x < 39; x++)
+                for (int z = 1; z < 39; z++)
+                    if (!heaps.Exists(heap => LevelGeometry.Covers(heap, Catalog, At((x + 0.5f) * 0.25f, (z + 0.5f) * 0.25f)))) open++;
+            Assert.That(open / (38f * 38f), Is.LessThan(0.45f), $"seed {seed}");
+            Assert.That(heaps.Count, Is.LessThan(70), $"seed {seed}: heaps piled on heaps");
+        });
+    }
+
+    [Test]
+    public void Fill_GoesRoundWhatIsThere()
+    {
+        LevelRoom room = Filled(48, 40);
+        Door(true, 0, 6, 12);
+        LevelItem counter = LevelEdits.AddItem(Plan, "counter", At(8.5f, 7f), 90f);
+        FloorBox box = FloorBox.Of(counter, Catalog);
+        Vector3 door = new(FarM + 2.25f, 0f, FarM + 0.6f), at = new(counter.Position.x, 0f, counter.Position.y);
+        ForEachSeed(room, (seed, made) =>
+        {
+            Assert.That(made.Count(IsHeap), Is.GreaterThan(10), $"seed {seed}");
+            foreach (LevelItem heap in made.Where(IsHeap)) Assert.IsFalse(FloorBox.Of(heap, Catalog).Overlaps(box, 0.03f), $"seed {seed}");
+            Rebuild();
+            Grid.Bake();
+            Assert.IsTrue(Grid.NearestReachable(door, at, Mathf.Min(box.Half.x, box.Half.y) + 0.75f, PropRule.Careful, out _), $"seed {seed}: nobody can get to it");
+        });
+    }
+
+    [Test]
+    public void Fill_ARoomTooSmall_SaysSo()
+    {
+        LevelRoom room = Filled(8, 8);
+        Door(true, 0, 1, 7);
+        Dressed dressed = Dress(room, 1);
+        Assert.IsFalse(dressed.Items.Any(IsHeap));
+        CollectionAssert.AreEqual(new[] { "The rubble is left out: there is no room for it beside the ways through." }, dressed.LeftOut);
+    }
+
+    [Test]
+    public void Fill_WithoutTheHeaps_IsAFault()
+    {
+        LevelRoom room = Filled(40, 40);
+        Catalog.Entries.RemoveAll(entry => entry.Id == "rubble_s");
+        Dressed dressed = Dress(room, 1);
+        Assert.IsEmpty(dressed.Items);
+        StringAssert.Contains("\"rubble_s\"", dressed.Faults.Single());
+    }
+
+    [Test]
+    public void Fill_GoesRoundTheRestOfTheArrangement()
+    {
+        LevelRoom room = Filled(48, 48);
+        Door(true, 0, 6, 12);
+        Vector2 half = LevelGeometry.HalfSize(new LevelItem { CatalogId = "counter" }, Catalog);
+        _dressing.Arrangements[0].Parts.Add(Part(Spot.Middle, 2, Set("Counter", ("counter", 0f, 0f))));
+        ForEachSeed(room, (seed, made) =>
+        {
+            List<LevelItem> counters = made.FindAll(item => item.CatalogId == "counter");
+            Assert.AreEqual(2, counters.Count, $"seed {seed}");
+            Assert.That(made.Count(IsHeap), Is.GreaterThan(12), $"seed {seed}");
+            Assert.IsTrue(made.All(item => item.FromState && item.RoomId == room.Id));
+            Assert.AreEqual(made.Count, made.Select(item => item.Id).Distinct().Count());
+            Rebuild();
+            Grid.Bake();
+            foreach (LevelItem counter in counters)
+                Assert.IsTrue(Grid.NearestReachable(new Vector3(FarM + 2.25f, 0f, FarM + 0.6f), new Vector3(counter.Position.x, 0f, counter.Position.y), Mathf.Min(half.x, half.y) + 0.75f, PropRule.Careful, out _), $"seed {seed}: nobody can get to a counter");
+        });
+    }
+
+    [Test]
+    public void Take_KeepsWhatTheProblemsListWouldCallADoorway()
+    {
+        LevelRoom room = Room(0, 0, 40, 40, "Office");
+        Door(true, 0, 17, 23);
+        float half = LevelGeometry.HalfSize(new LevelItem { CatalogId = "barricade" }, Catalog).x;
+        bool Fits(float into) => new LevelRoomFloor(Plan, room, Catalog).Take(new[] { new LevelItem { CatalogId = "barricade", Position = At(5.75f + half - into, 0.7f) } }, out _);
+        Assert.IsTrue(Fits(0.005f));
+        Assert.IsFalse(Fits(0.018f));
+    }
+
+    [Test]
+    public void Fill_IsQuick()
+    {
+        LevelRoom room = Filled(96, 36, 2);
+        Door(true, 0, 10, 18);
+        Door(true, 36, 60, 68);
+        Door(false, 0, 10, 18);
+        Assert.That(Dress(room, 0).Items.Count, Is.GreaterThan(20));
+        var watch = Stopwatch.StartNew();
+        for (int seed = 1; seed <= 5; seed++) Dress(room, seed);
+        TestContext.WriteLine($"{watch.Elapsed.TotalMilliseconds / 5:0.0} ms a filled room");
+        Assert.That(watch.Elapsed.TotalMilliseconds / 5, Is.LessThan(100));
+    }
+
     [Test]
     public void NextSeed_PicksAnArrangementNoOtherRoomHas()
     {
@@ -422,8 +579,8 @@ public class LevelDresserTests : LevelFixture
     [Test]
     public void Dress_IsQuick()
     {
-        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("heap", 0f, 0f), ("low", 2f, 0f), ("debris", 1f, 1f))),
-            Part(Spot.Middle, 6, Set("Collapse", ("heap", 0f, 0f), ("low", 2f, 0f), ("low", -2f, 0f))), Part(Spot.Corner, 4, Set("Corner", ("heap", 0f, 0f))));
+        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("rubble_l", 0f, 0f), ("rubble_s", 2f, 0f), ("debris", 1f, 1f))),
+            Part(Spot.Middle, 6, Set("Collapse", ("rubble_l", 0f, 0f), ("rubble_s", 2f, 0f), ("rubble_s", -2f, 0f))), Part(Spot.Corner, 4, Set("Corner", ("rubble_l", 0f, 0f))));
         LevelRoom room = Wrecked(0, 0, 96, 36);
         Door(true, 0, 10, 18);
         Door(true, 36, 60, 68);
