@@ -83,7 +83,7 @@ public class EnemySenses
     private bool JoinSeenMate(EnemyController mate)
     {
         if (mate.Health.IsDead || mate.CurrentState is not AggroState) return false;
-        if (!_enemy.Vision.InView(mate.transform.position) || !_enemy.Vision.HasClearSight(mate.EyePosition, mate.transform)) return false;
+        if (!_enemy.Vision.SeesMate(mate)) return false;
         if (!mate.Awareness.TryGetNewestRedFact(out RubyFact fact)) return false;
         if (_enemy.IsOverridden || _enemy.CurrentState is AggroState) return true;
         _enemy.Memory.Learn(fact.WithSource(Knowledge.Told));

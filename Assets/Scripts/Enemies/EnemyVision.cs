@@ -237,6 +237,9 @@ public class EnemyVision
     /// </summary>
     public bool HasClearSight(Vector3 point, Transform target) => FindSightBlocker(_enemy.EyePosition, point, target) == null;
 
+    /// <summary>Whether they have a mate in view with a clear line, so would see them fire.</summary>
+    public bool SeesMate(EnemyController mate) => InView(mate.transform.position) && HasClearSight(mate.EyePosition, mate.transform);
+
     /// <summary>
     /// The same test from an eye somewhere else, such as a firing spot they are thinking of walking to.
     /// </summary>

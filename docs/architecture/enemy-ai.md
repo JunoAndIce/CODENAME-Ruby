@@ -830,8 +830,9 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
 
 - **The level editor's overlays** (see [level-editor.md](level-editor.md)) draw what enemies would see and hear on a level
   being drawn, by asking this code in edit mode. **A change to sight, speech or hearing shows there by itself only while it
-  stays inside `EnemyVision` and `FloorReach`,** with its numbers on the enemy, `Intel` or `StimulusRules`. A rule added
-  anywhere else has to be added to `LevelSightMap` or `LevelEars` too. Edit mode runs no `Awake`, so `enemy.Vision` and
+  stays inside `EnemyVision`, `HidingPocket.IsBehindObject` and `FloorReach`,** with its numbers on the enemy, `Intel` or `StimulusRules`. A rule added
+  anywhere else has to be added to `LevelSightMap` or `LevelEars` too: `LevelEars` already repeats that seeing a mate fire
+  (`EnemySenses.JoinSeenMate`) brings an enemy in. Edit mode runs no `Awake`, so `enemy.Vision` and
   `enemy.Memory` are null there: `EnemyVision` has to go on working when it is built for an enemy who never woke.
 - **Debug overlays**, only in the editor, and the heavy ones off by default: `PathGrid`'s Always
   Show Grid and Show Open Cells draw the whole floor, and `Intel`'s Show Sound Range draws each

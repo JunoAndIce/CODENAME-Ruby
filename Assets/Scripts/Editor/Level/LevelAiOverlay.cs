@@ -30,8 +30,8 @@ internal sealed class LevelAiOverlay : IMGUIOverlay, ITransientOverlay
         }
         if (Switch(AiView.Hiding, HidingToggle))
         {
-            Key(LevelAiDrawing.Pocket, "behind an object: hidden in a fight too");
-            Key(LevelAiDrawing.Unseen, "only out of view for now");
+            Key(LevelAiDrawing.Pocket, "just behind an object: hidden in a fight too");
+            Key(LevelAiDrawing.Unseen, "out of view for now");
         }
         if (Switch(AiView.Sound, SoundToggle)) Sound();
         if (Switch(AiView.Fight, FightToggle)) Fight();
@@ -65,7 +65,7 @@ internal sealed class LevelAiOverlay : IMGUIOverlay, ITransientOverlay
         if (LevelAi.Fight is not FightSpread fight) return;
         Note(Said(fight));
         Astray(fight.OffFloor.Count);
-        if (fight.AtOnce.Count + fight.Later.Count > 0) Note("Solid lines join at once. Dotted ones join only if whoever tells them has seen Ruby.");
+        if (fight.AtOnce.Count + fight.Later.Count > 0) Note("They join by being told, or by seeing a mate fire. Solid lines join at once, dotted ones only if whoever they join has seen Ruby.");
     }
 
     /// <summary>A fight in one sentence or two.</summary>
@@ -151,11 +151,11 @@ internal static class LevelAiDrawing
     [InitializeOnLoadMethod]
     private static void Hook() => AssemblyReloadEvents.beforeAssemblyReload += Dispose;
 
-    public static void Draw(SceneView view)
+    public static void Draw()
     {
-        DrawMap(view);
+        DrawMap();
         if ((LevelAi.On & AiView.Rooms) != 0) foreach (LevelRoomView room in LevelAi.Rooms) DrawRoom(room);
-        if ((LevelAi.On & AiView.Sound) != 0 && LevelAi.Heard is Earshot heard) DrawSound(view, heard);
+        if ((LevelAi.On & AiView.Sound) != 0 && LevelAi.Heard is Earshot heard) DrawSound(heard);
         if ((LevelAi.On & AiView.Fight) != 0 && LevelAi.Fight is FightSpread fight) DrawFight(fight);
         if ((LevelAi.On & (AiView.Sound | AiView.Fight)) == 0 || LevelAi.Point is not Vector2 at) return;
         Handles.color = Color.white;
@@ -182,7 +182,7 @@ internal static class LevelAiDrawing
         Handles.Label(OnFloor(view.Room.AreaOf(0).Centre), LevelAiOverlay.Said(view), _roomNote);
     }
 
-    private static void DrawSound(SceneView view, Earshot heard)
+    private static void DrawSound(Earshot heard)
     {
         if (heard.Grid == null) return;
         if (heard != _heard)
@@ -190,7 +190,7 @@ internal static class LevelAiDrawing
             _heard = heard;
             _soundVersion++;
         }
-        if (Refill(view, _soundCells, heard.Grid, _soundVersion))
+        if (Refill(_soundCells, new CellLayout(heard.Grid), _soundVersion))
         {
             Color32[] pixels = _soundCells.Pixels;
             System.Array.Clear(pixels, 0, pixels.Length);
@@ -204,7 +204,7 @@ internal static class LevelAiDrawing
             }
             _soundCells.Upload();
         }
-        Lay(_soundCells, heard.Grid);
+        Lay(_soundCells, new CellLayout(heard.Grid));
         foreach (EnemyController hearer in heard.Hearers) Ring(hearer, SoundAmber, HearerRing, RingLine);
     }
 
@@ -244,36 +244,39 @@ internal static class LevelAiDrawing
     private static Vector3 OnFloor(EnemyController enemy) => OnFloor(enemy.transform.position);
     private static Vector3 OnFloor(Vector3 at) => LevelDrawing.OnFloor(new Vector2(at.x, at.z));
 
-    private static void DrawMap(SceneView view)
+    private static void DrawMap()
     {
         AiView on = LevelAi.On & (AiView.Sight | AiView.Hiding);
         LevelSightMap map = LevelAi.Sight;
+        // The panel says why in place of the greens' key. Sight, on the same map, doesn't need what Hiding lacks.
+        if (LevelAi.Missing(AiView.Hiding).Length > 0) on &= ~AiView.Hiding;
         if (on == 0 || map == null || map.Grid == null) return;
+        Paint(map, on);
+        Lay(_cells, map.Layout);
+    }
+
+    /// <summary>A colour for each of the map's cells, painted again only when the map or what is on has changed.</summary>
+    internal static Color32[] Paint(LevelSightMap map, AiView on)
+    {
         if (map != _shown)
         {
             _shown = map;
             _version++;
         }
-
-        if (Refill(view, _cells, map.Grid, _version * 4L + (long)on)) Fill(map, on);
-        Lay(_cells, map.Grid);
+        if (Refill(_cells, map.Layout, _version * 4L + (long)on)) Fill(map, on);
+        return _cells.Pixels;
     }
 
-    private static bool Refill(SceneView view, GridOverlay cells, PathGrid grid, long key)
+    private static bool Refill(GridOverlay cells, CellLayout layout, long key)
     {
-        Vector2Int last = grid.CellOf(grid.CellCount - 1);
-        bool refill = cells.NeedsRebuild(key, last.x + 1, last.y + 1);
+        bool refill = cells.NeedsRebuild(key, layout.Width, layout.Depth);
         // It refills only so often, and nothing else would ask for the repaint that shows a switch flicked in between.
-        if (!cells.Shows(key)) view.Repaint();
+        if (!cells.Shows(key)) SceneView.RepaintAll();
         return refill;
     }
 
-    private static void Lay(GridOverlay cells, PathGrid grid)
-    {
-        Vector2Int last = grid.CellOf(grid.CellCount - 1);
-        Vector3 half = new Vector3(grid.CellSize, 0f, grid.CellSize) * 0.5f;
-        cells.Draw(grid.CellToWorld(Vector2Int.zero) - half, new Vector2(last.x + 1, last.y + 1) * grid.CellSize);
-    }
+    private static void Lay(GridOverlay cells, CellLayout layout) =>
+        cells.Draw(layout.Corner, new Vector2(layout.Width, layout.Depth) * layout.CellSize);
 
     private static void Fill(LevelSightMap map, AiView on)
     {

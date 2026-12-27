@@ -50,6 +50,16 @@ public class LevelAiTests
     }
 
     [Test]
+    public void Missing_NoIntel_IsNamedForHiding()
+    {
+        _scene.Intel = null;
+        StringAssert.Contains("no Intel", _scene.Missing(AiView.Hiding));
+        LevelAi.Begin(_scene);
+        LevelAi.Tick(double.PositiveInfinity);
+        Assert.IsNotNull(LevelAi.Sight, "Sight doesn't need it, and both are one map");
+    }
+
+    [Test]
     public void Missing_NoRuby_IsNamedForSight()
     {
         _scene.Ruby = null;

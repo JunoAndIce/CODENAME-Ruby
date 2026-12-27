@@ -48,6 +48,8 @@ internal sealed class AiScene
         if (Grid == null) return "This scene has no PathGrid, so there is no floor to measure on.";
         if (Enemies.Count == 0) return "This level has no enemies yet.";
         if ((sight || view == AiView.Fight) && Ruby == null) return "This scene has no Ruby, so there is nobody to see.";
+        // Asked together with Sight it is about the map they share, which Sight can use without.
+        if (view == AiView.Hiding && Intel == null) return "This scene has no Intel, so nothing says how near an object Ruby has to be to hide behind it.";
         if (sound && Intel == null) return "This scene has no Intel, so nobody hears anything.";
         if (sound && Intel.Rules == null) return $"{Intel.name} has no Stimulus Rules, so nobody hears anything.";
         if (view == AiView.Rooms && Rooms.Count == 0) return "This level has no rooms yet.";
@@ -251,7 +253,9 @@ internal static class LevelAi
         _wanted = false;
         _scene = scene;
         _mapScene = scene;
-        _pass = scene.Missing(Mapped).Length == 0 ? new LevelSightMap(scene.Grid, scene.Enemies, scene.Ruby) : null;
+        // Without one Hiding isn't drawn, and Missing says why.
+        float reach = scene.Intel != null ? scene.Intel.PocketReach : 0f;
+        _pass = scene.Missing(Mapped).Length == 0 ? new LevelSightMap(scene.Grid, scene.Enemies, scene.Ruby, reach) : null;
         // An old map of a level that can't have one now would only mislead.
         if (_pass == null) Sight = null;
         SceneView.RepaintAll();

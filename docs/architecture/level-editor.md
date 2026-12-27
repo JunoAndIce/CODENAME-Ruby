@@ -142,31 +142,36 @@ scene or an asset. What is on and the asked point live in `SessionState`.
 | Overlay | On the floor | In the panel |
 | --- | --- | --- |
 | Sight | blue where an enemy at their post would notice Ruby | how many enemies, and how many walk a route |
-| Hiding | bright green: a pocket. Pale green: only out of view for now | the two greens |
+| Hiding | bright green: a pocket. Pale green: out of view for now | the two greens |
 | Sound | amber out to where it carries, fading; hearers ringed | how far it carries and how many hear it |
-| Fight | a line from each caller to each hearer, solid at once and dotted later; dim rings for who hears only the shots | how many it pulls in, how many of them at once, how many more hear the shooting |
+| Fight | a line from each enemy to whoever they bring in, solid at once and dotted later; dim rings for who hears only the shots | how many it pulls in, how many of them at once, how many more hear the shooting |
 | Rooms | a mark at each way out, orange when it is the only one; the longest view | on the room: its ways out, and its view when longer than View Range |
 
 **They ask the game's own code, never a copy of its rules:** `EnemyVision` for sight and what hides her,
-`HidingPocket.IsObject` for pockets, `FloorReach` with `StimulusRules` and `Intel.SpeechRange` for what carries. An overlay
+`HidingPocket.IsBehindObject` for pockets, `FloorReach` with `StimulusRules` and `Intel.SpeechRange` for what carries. An overlay
 with a rule of its own would drift from the game and mislead. Where a rule couldn't be called, the game got a small seam it
-goes through itself (`EnemyVision.WhatHides`, split out of `WhatHidPlayer`). The numbers come from the enemies and the
+goes through itself (`EnemyVision.WhatHides`, split out of `WhatHidPlayer`; `EnemyVision.SeesMate`, out of `EnemySenses.JoinSeenMate`). The numbers come from the enemies and the
 `Intel` in the scene.
 
 Three meanings that aren't obvious:
 
-- **A pocket** is behind an object and out of every line within View Range, whichever way they face, so it holds in a
-  fight. Pale green is only behind a back, behind a wall or far away, and one step by an enemy undoes it.
-- **At once and as it spreads.** Someone told of Ruby joins at once, but calls out themselves only when *they* see her
-  (`EnemyAwareness.UpdateKnowledge`). So the first ring is certain, and every later one depends on her being seen.
+- **A pocket** is within `Intel`'s Pocket Reach of the object that hides it and out of every line within View Range,
+  whichever way they face, so it holds in a fight. Pale green is behind a back, behind a wall, far away, or in a crate's long
+  shadow, where the game doesn't say she ducked behind it, and one step by an enemy may undo it.
+- **At once and as it spreads.** An enemy joins when a mate tells them of Ruby, or when they see a mate fire: in view, with a
+  clear line, and near enough along the floor to hear the shot, which carries further than a shout. They join at once, but
+  call out and shoot themselves only when *they* see her (`EnemyAwareness.UpdateKnowledge`). So the first ring is certain,
+  and every later one depends on her being seen.
 - **A fight at a point** means Ruby standing there. It starts with whoever would notice her, and with nobody to notice her
-  there is no fight. **Hear the shooting** is counted apart, because gunfire carries further than a shout.
+  there is no fight. **Hear the shooting** is who hears a shot and sees nobody fire: they come looking and don't join.
 
 **What they leave out:**
 
 - **Patrols.** Everyone is asked where they stand in the drawing. The panel says how many walk a route.
 - **Rooms' behaviour maps,** which can tell enemies to ignore a sound they hear. The panel says so when a room has one.
-- **Shots from who joins later.** They are heard from the starters' posts and Ruby's point.
+- **Who only hears the shots of someone who joins later.** Hear the shooting counts from the starters' posts and Ruby's
+  point.
+- **Enemies brought by seeing a mate grabbed, thrown or killed,** and anything that comes of enemies moving.
 - **A room other rooms sit under** (Floor Plan, laid over the whole level) isn't a room to get out of or into. The hierarchy
   says so, not `RoomIndex.Holds`, which misses it in a level with one room of the same size.
 
@@ -180,6 +185,9 @@ for the asked point has an update of its own, because it puts the props on the g
 [pathing.md](pathing.md)) and they can't stay there between updates: the problems list judges the bare bake. On Precinct
 Floor 1 everything takes about 0.4 s in all, with one update near 40 ms for the answer and one near 25 ms as the passes
 start. Anything newer drops a pass that is half done, and each pass keeps the scene it began with.
+
+The map keeps the size and place its grid had (`CellLayout`), so the last one still shows right while a bigger floor's is
+worked out.
 
 **What doesn't start them again:** an object moved by hand in the scene, or a number changed in the Inspector (`Intel`,
 `StimulusRules`, an enemy). They catch up at the next edit.

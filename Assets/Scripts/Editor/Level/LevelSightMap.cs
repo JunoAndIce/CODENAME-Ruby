@@ -6,9 +6,31 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// What a spot is to Ruby. A pocket hides her in a fight too: enemies who are after her keep their eyes on her whichever
-/// way they face, so a spot behind someone's back is only unseen.
+/// way they face, so a spot behind someone's back is only unseen. So is one too far behind an object for the game to say
+/// she ducked behind it.
 /// </summary>
 internal enum Cover : byte { NoFloor, Seen, Unseen, Pocket }
+
+/// <summary>
+/// Where a grid's cells lay when something was worked out on them. The grid can be made bigger or moved under an answer that
+/// is still showing.
+/// </summary>
+internal readonly struct CellLayout
+{
+    public readonly int Width, Depth;
+    public readonly float CellSize;
+    /// <summary>The first cell's outer corner.</summary>
+    public readonly Vector3 Corner;
+
+    public CellLayout(PathGrid grid)
+    {
+        Vector2Int last = grid.CellOf(grid.CellCount - 1);
+        Width = last.x + 1;
+        Depth = last.y + 1;
+        CellSize = grid.CellSize;
+        Corner = grid.CellToWorld(Vector2Int.zero) - new Vector3(CellSize, 0f, CellSize) * 0.5f;
+    }
+}
 
 /// <summary>
 /// Which of a floor's cells the enemies at their posts would notice Ruby on, and which she can hide on. Every answer is
@@ -20,14 +42,16 @@ internal sealed class LevelSightMap
 
     private readonly (EnemyController body, EnemyVision vision)[] _enemies;
     private readonly Transform _ruby;
-    private readonly float _height;
+    private readonly float _height, _pocketReach;
     private readonly Cover[] _cells;
     private int _next;
 
     /// <summary>Asks the grid's bare bake what is floor, so not inside a PlayGrid: a prop's skin is where she hides.</summary>
-    public LevelSightMap(PathGrid grid, IReadOnlyList<EnemyController> enemies, Transform ruby)
+    public LevelSightMap(PathGrid grid, IReadOnlyList<EnemyController> enemies, Transform ruby, float pocketReach)
     {
         Grid = grid;
+        Layout = new CellLayout(grid);
+        _pocketReach = pocketReach;
         // Awake hasn't run, so their own Vision isn't there yet.
         _enemies = enemies.Select(enemy => (enemy, new EnemyVision(enemy))).ToArray();
         _ruby = ruby;
@@ -44,6 +68,7 @@ internal sealed class LevelSightMap
     }
 
     public PathGrid Grid { get; }
+    public CellLayout Layout { get; }
     public bool Done => _next == _cells.Length;
     public Cover this[int cell] => _cells[cell];
 
@@ -76,7 +101,7 @@ internal sealed class LevelSightMap
                 if (inView) return Cover.Seen;
                 open = true;
             }
-            else if (HidingPocket.IsObject(hides)) behindObject = true;
+            else if (HidingPocket.IsBehindObject(hides, point, _pocketReach)) behindObject = true;
         }
         return behindObject && !open ? Cover.Pocket : Cover.Unseen;
     }

@@ -302,7 +302,7 @@ public sealed class LevelTool : EditorTool
                 e.Use();
                 break;
             case EventType.Repaint:
-                LevelAiDrawing.Draw(view);
+                LevelAiDrawing.Draw();
                 LevelDrawing.Draw(Plan, Catalog, Selection, _drag == Drag.Move ? _dragMetres : Vector2.zero);
                 if (_drag == Drag.Box) LevelDrawing.Area(Between(_pressedAt, _cursor), Color.yellow);
                 if (Mode != LevelMode.Select) LevelPlacing.Draw(Mode);

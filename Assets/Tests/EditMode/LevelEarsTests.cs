@@ -1,5 +1,6 @@
 using System.Linq;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 /// <summary>LevelEars: who hears a sound, and who a fight pulls in.</summary>
@@ -114,6 +115,66 @@ public class LevelEarsTests
         FightSpread fight = FightFrom(a);
         CollectionAssert.AreEqual(new[] { e }, fight.HearShots);
         Assert.AreEqual(2, fight.Total);
+    }
+
+    [Test]
+    public void Fight_PullsInWhoSeesThemFire()
+    {
+        EnemyController a = Officer(0f, 0f), b = Officer(0f, 12f, 180f);   // past a shout, inside View Range
+        FightSpread fight = FightFrom(a);
+        CollectionAssert.AreEqual(new[] { (a, b) }, fight.AtOnce);
+        Assert.IsEmpty(fight.HearShots);
+    }
+
+    [Test]
+    public void Fight_WhoFacesAwayFromTheShooter_OnlyHearsTheShots()
+    {
+        EnemyController a = Officer(0f, 0f), b = Officer(0f, 12f);
+        FightSpread fight = FightFrom(a);
+        Assert.AreEqual(1, fight.Total);
+        CollectionAssert.AreEqual(new[] { b }, fight.HearShots);
+    }
+
+    [Test]
+    public void Fight_WhoCantSeeTheShooterForAWall_OnlyHearsTheShots()
+    {
+        _ai.Floor.Wall(0f, 6f, 4f, 0.3f);
+        EnemyController a = Officer(0f, 0f), b = Officer(0f, 12f, 180f);
+        FightSpread fight = FightFrom(a);
+        Assert.AreEqual(1, fight.Total);
+        CollectionAssert.AreEqual(new[] { b }, fight.HearShots);
+    }
+
+    [Test]
+    public void Fight_WhoSeesTheShooterButCantHearThem_StaysOut()
+    {
+        _ai.Floor.Block(0f, 6f, 60f, 0.5f, 0f, 1f);   // they see over it, and the way round is far past a gunshot
+        EnemyController a = Officer(0f, 0f);
+        Officer(0f, 12f, 180f);
+        FightSpread fight = FightFrom(a);
+        Assert.AreEqual(1, fight.Total);
+        Assert.IsEmpty(fight.HearShots);
+    }
+
+    [Test]
+    public void Fight_WhoSeesALaterOneFire_JoinsLater()
+    {
+        EnemyController a = Officer(0f, 0f), b = Officer(0f, 12f, 180f), c = Officer(0f, 25f, 180f);
+        FightSpread fight = FightFrom(a);
+        CollectionAssert.AreEqual(new[] { (a, b) }, fight.AtOnce);
+        CollectionAssert.AreEqual(new[] { (b, c) }, fight.Later);
+    }
+
+    [Test]
+    public void Fight_StartedByOneWithoutAGun_IsHeardByNobody()
+    {
+        EnemyController a = Officer(0f, 0f);
+        Officer(0f, 12f, 180f);
+        PrefabUtility.UnpackPrefabInstance(PrefabUtility.GetOutermostPrefabInstanceRoot(a), PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        Object.DestroyImmediate(a.GetComponentInChildren<Gun>().gameObject);
+        FightSpread fight = FightFrom(a);
+        Assert.AreEqual(1, fight.Total);
+        Assert.IsEmpty(fight.HearShots, "nobody is shooting");
     }
 
     [Test]

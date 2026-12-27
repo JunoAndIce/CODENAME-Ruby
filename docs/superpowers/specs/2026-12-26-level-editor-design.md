@@ -76,7 +76,7 @@ Overlays run the game's own sight, sound and pathing code, so what they show is 
 - **Generated levels are plain scene objects.** The game and builds read nothing from the plan at run time, so the plan
   and the catalog are editor-only.
 - **The game's numbers are fixed by the game, never by the editor.**
-  - Sight: a 135° cone, 15 m View Range, a 3 m Close Radius, cut by anything solid except characters and `SeeThrough`.
+  - Sight: a 135° cone, 15 m View Range, a 2.5 m Close Radius, cut by anything solid except characters and `SeeThrough`.
   - Speech: `Intel.SpeechRange`, 9 m along the floor.
   - Sounds: loudness from `Assets/StimulusRules.asset`, currently gunshot 20, impact up to 20, whip 5.
   - The grid: `PathGrid` at 0.25 m cells.

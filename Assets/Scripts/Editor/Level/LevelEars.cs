@@ -16,7 +16,7 @@ internal sealed class Earshot
     public List<EnemyController> OffFloor = new();
 }
 
-/// <summary>Who a fight pulls in, by who tells whom.</summary>
+/// <summary>Who a fight pulls in, by whose shout or shots bring them.</summary>
 internal sealed class FightSpread
 {
     /// <summary>Anything but Reached means there is no floor there to fight on, and the rest is empty.</summary>
@@ -24,9 +24,9 @@ internal sealed class FightSpread
     /// <summary>Started by the enemy asked about, rather than by whoever sees Ruby at a point.</summary>
     public bool ByEnemy;
     public List<EnemyController> Starters = new();
-    /// <summary>Told by a starter, so in the fight from the first shout.</summary>
+    /// <summary>Told by a starter, or saw them fire, so in the fight from its start.</summary>
     public List<(EnemyController From, EnemyController To)> AtOnce = new();
-    /// <summary>Told by someone who was told. They pass it on only once they see her themselves, so these may never come.</summary>
+    /// <summary>Brought by someone who joined. Those shout and shoot only once they see her themselves, so these may never come.</summary>
     public List<(EnemyController From, EnemyController To)> Later = new();
     /// <summary>In none of the above, but near enough to hear the first shots.</summary>
     public List<EnemyController> HearShots = new();
@@ -71,7 +71,7 @@ internal static class LevelEars
         using var _ = new PlayGrid(scene.Grid);
         var fight = new FightSpread { ByEnemy = true };
         fight.Starters.Add(who);
-        fight.Status = Hear(scene, who.transform.position, scene.Intel.Rules.GunshotLoudness, fight.HearShots, fight.OffFloor);
+        fight.Status = Shots(scene, who, fight.HearShots, fight.OffFloor);
         if (fight.Status == FloorReach.Status.Reached) Spread(scene, fight);
         return fight;
     }
@@ -94,7 +94,7 @@ internal static class LevelEars
         // Nobody to shoot or be shot at.
         if (fight.Starters.Count == 0) fight.HearShots.Clear();
         foreach (EnemyController starter in fight.Starters)
-            Hear(scene, starter.transform.position, scene.Intel.Rules.GunshotLoudness, fight.HearShots, fight.OffFloor);
+            Shots(scene, starter, fight.HearShots, fight.OffFloor);
         Spread(scene, fight);
         return fight;
     }
@@ -105,7 +105,7 @@ internal static class LevelEars
         var told = new HashSet<EnemyController>(fight.Starters);
         var callers = new Queue<EnemyController>(fight.Starters);
         int starters = fight.Starters.Count;
-        var hearers = new List<EnemyController>();
+        List<EnemyController> hearers = new(), watchers = new(), shots = new();
         for (int called = 0; callers.Count > 0; called++)
         {
             EnemyController caller = callers.Dequeue();
@@ -113,14 +113,34 @@ internal static class LevelEars
             // Someone can see her from where no floor is; their shout then carries nowhere, which the panel has to say.
             if (Hear(scene, caller.transform.position, scene.Intel.SpeechRange, hearers, fight.OffFloor) != FloorReach.Status.Reached
                 && !fight.OffFloor.Contains(caller)) fight.OffFloor.Add(caller);
-            foreach (EnemyController hearer in hearers)
+            foreach (EnemyController hearer in hearers) Join(hearer);
+
+            // Whoever sees a mate fire joins them, and shots carry further than a shout. Looked for first, because a shot is
+            // the longest flood there is and most callers have nobody left to see them.
+            watchers.Clear();
+            foreach (EnemyController enemy in scene.Enemies)
+                if (!told.Contains(enemy) && new EnemyVision(enemy).SeesMate(caller)) watchers.Add(enemy);
+            if (watchers.Count == 0) continue;
+            shots.Clear();
+            Shots(scene, caller, shots, fight.OffFloor);
+            foreach (EnemyController watcher in watchers) if (shots.Contains(watcher)) Join(watcher);
+
+            void Join(EnemyController joiner)
             {
-                if (!told.Add(hearer)) continue;
-                (called < starters ? fight.AtOnce : fight.Later).Add((caller, hearer));
-                callers.Enqueue(hearer);
+                if (!told.Add(joiner)) return;
+                (called < starters ? fight.AtOnce : fight.Later).Add((caller, joiner));
+                callers.Enqueue(joiner);
             }
         }
         fight.HearShots.RemoveAll(told.Contains);
+    }
+
+    // Who hears this enemy shoot: nobody when they carry no gun. The gun is looked for as GunHolder does, whose Awake hasn't
+    // run. The status is the floor's under them either way.
+    private static FloorReach.Status Shots(AiScene scene, EnemyController shooter, List<EnemyController> hearers, List<EnemyController> offFloor)
+    {
+        bool armed = shooter.GetComponentInChildren<Gun>() != null;
+        return Hear(scene, shooter.transform.position, scene.Intel.Rules.GunshotLoudness, armed ? hearers : new List<EnemyController>(), offFloor);
     }
 
     // One flood, read and ended before the next can begin: a grid has only one to lend. Adds to the lists whoever isn't

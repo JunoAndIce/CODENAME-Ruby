@@ -36,6 +36,14 @@ public sealed class TestFloor : IDisposable
         PathGrid.All.Add(Grid);
     }
 
+    /// <summary>Makes the floor `size` metres across round the same centre. It answers so from the next Bake.</summary>
+    public void Resize(float size)
+    {
+        var settings = new SerializedObject(Grid);
+        settings.FindProperty("_size").vector2Value = new Vector2(size, size);
+        settings.ApplyModifiedPropertiesWithoutUndo();
+    }
+
     /// <summary>A point on the floor, x and z metres from its centre.</summary>
     public Vector3 At(float x, float z) => Origin + new Vector3(x, 0f, z);
 

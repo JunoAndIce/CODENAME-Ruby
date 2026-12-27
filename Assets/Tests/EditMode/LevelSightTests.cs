@@ -5,6 +5,8 @@ using UnityEngine;
 /// <summary>LevelSightMap: where on a floor an enemy at their post notices Ruby, and where she can hide.</summary>
 public class LevelSightTests
 {
+    private const float PocketReach = 5f;
+
     private AiFloor _ai;
     private TestFloor _floor;
     private readonly List<EnemyController> _enemies = new();
@@ -27,7 +29,7 @@ public class LevelSightTests
     private LevelSightMap Map()
     {
         _floor.Bake();
-        return new LevelSightMap(_floor.Grid, _enemies, _ruby);
+        return new LevelSightMap(_floor.Grid, _enemies, _ruby, PocketReach);
     }
 
     private Cover At(float x, float z)
@@ -53,6 +55,30 @@ public class LevelSightTests
     {
         TallCrate();
         Assert.AreEqual(Cover.Pocket, At(0f, 5.5f));
+    }
+
+    [Test]
+    public void FarBehindATallCrate_IsUnseenButNoPocket()
+    {
+        TallCrate();   // its far side is at 4.5
+        Assert.AreEqual(Cover.Pocket, At(0f, 4.5f + PocketReach - 0.5f));
+        Assert.AreEqual(Cover.Unseen, At(0f, 4.5f + PocketReach + 0.5f), "the game wouldn't say she ducked behind it");
+    }
+
+    [Test]
+    public void Paint_AfterTheFloorIsResized_StillShowsTheMapAsItWas([Values(20f, 60f)] float size)
+    {
+        LevelSightMap map = Map();
+        map.Step(double.PositiveInfinity);
+        int cells = _floor.Grid.CellCount, seen = _floor.Grid.Index(_floor.CellAt(0f, 5f));
+        _floor.Resize(size);
+        _floor.Bake();
+
+        LevelAiDrawing.Dispose();
+        Color32[] painted = LevelAiDrawing.Paint(map, AiView.Sight);
+        LevelAiDrawing.Dispose();
+        Assert.AreEqual(cells, painted.Length);
+        Assert.AreEqual((Color32)LevelAiDrawing.Seen, painted[seen]);
     }
 
     [Test]

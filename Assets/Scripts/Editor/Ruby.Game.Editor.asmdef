@@ -5,6 +5,7 @@
         "Ruby.Game",
         "Ruby.Core",
         "Ruby.Pathing",
+        "Ruby.Weapons",
         "Ruby.Animation",
         "Ruby.Animation.Editor",
         "Ruby.Rendering.Editor",
