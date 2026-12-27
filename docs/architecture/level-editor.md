@@ -1,8 +1,9 @@
 # Level editor
 
 Read this before changing the level editor or the builders it calls, and keep it current when you do. The design is
-`docs/superpowers/specs/2026-12-26-level-editor-design.md`; the plan that built stage 1 is
-`docs/superpowers/plans/2026-12-26-level-editor-core.md`.
+`docs/superpowers/specs/2026-12-26-level-editor-design.md`; the plans that built it
+are `docs/superpowers/plans/2026-12-26-level-editor-core.md` (stage 1) and
+`docs/superpowers/plans/2026-12-27-level-editor-overlays.md` (stage 2).
 
 A level is drawn by hand in the Scene view, from straight above, and the scene is built from the drawing. **The drawing
 (the plan) is the original; what stands in the scene is made from it and made again.** The game reads nothing from the
@@ -21,7 +22,7 @@ Things land on the half metre. **Ctrl** makes it a quarter, and **Ctrl+Shift** l
 
 | Key | Does |
 | --- | --- |
-| 1 to 7 | Select, Room, Wall, Opening, Item, Enemy, Marker |
+| 1 to 8 | Select, Room, Wall, Opening, Item, Enemy, Marker, Ask |
 | R, F | turn a quarter, mirror: the selection, or in Item mode the item about to be placed |
 | Backspace | delete, as the panel's Delete button does; in Enemy mode, take back the last route point |
 | P | play with Ruby starting under the cursor, this once |
@@ -37,6 +38,7 @@ Things land on the half metre. **Ctrl** makes it a quarter, and **Ctrl+Shift** l
 | Item | click to place what the palette has chosen |
 | Enemy | click to place, drag to face; Shift+click adds a point to the selected enemy's route |
 | Marker | click to place, drag to face; each kind is there once, and placing it again moves it |
+| Ask | click the floor to ask Sound and Fight about that point, or an enemy for a fight they start; it changes nothing in the level |
 
 All of them except Escape are Unity shortcuts under *Ruby Level Editor*, and can be rebound.
 
@@ -56,6 +58,9 @@ and so is in `Ruby.Game`.
 | `LevelTool`, `LevelPlacing`, `LevelDrawing` | the tool: selecting and keys, the drawing modes, what it draws |
 | `LevelOverlays`, `LevelPalette`, `LevelHeaderNote` | the panels, and the note on a built object's Inspector |
 | `LevelPlay` | Play and Play from here |
+| `LevelAi`, `LevelAiOverlay` | which AI overlays are on and when each is worked out; the Level AI panel and the drawing |
+| `PlayGrid` | the scope in which the edit-mode grid answers as in play |
+| `LevelSightMap`, `LevelEars`, `LevelRoomView` | the answers: sight and hiding, sound and fights, ways out and long views |
 
 The building itself is `PoliceStationBuilder`, shared with the older menu builders: `.Level` (a plan's groups),
 `.Import`, `.NewLevel` and `.Catalog`.
@@ -129,6 +134,58 @@ again. The check must not lean on anything a build leaves behind in `PoliceStati
 Props aren't on the grid in edit mode: they join it at Start. So **a way blocked only by
 crates counts as open.**
 
+## Overlays
+
+The **Level AI** panel switches on five views of what the enemies make of the level. They write nothing: not the plan, the
+scene or an asset. What is on and the asked point live in `SessionState`.
+
+| Overlay | On the floor | In the panel |
+| --- | --- | --- |
+| Sight | blue where an enemy at their post would notice Ruby | how many enemies, and how many walk a route |
+| Hiding | bright green: a pocket. Pale green: only out of view for now | the two greens |
+| Sound | amber out to where it carries, fading; hearers ringed | how far it carries and how many hear it |
+| Fight | a line from each caller to each hearer, solid at once and dotted later; dim rings for who hears only the shots | how many it pulls in, how many of them at once, how many more hear the shooting |
+| Rooms | a mark at each way out, orange when it is the only one; the longest view | on the room: its ways out, and its view when longer than View Range |
+
+**They ask the game's own code, never a copy of its rules:** `EnemyVision` for sight and what hides her,
+`HidingPocket.IsObject` for pockets, `FloorReach` with `StimulusRules` and `Intel.SpeechRange` for what carries. An overlay
+with a rule of its own would drift from the game and mislead. Where a rule couldn't be called, the game got a small seam it
+goes through itself (`EnemyVision.WhatHides`, split out of `WhatHidPlayer`). The numbers come from the enemies and the
+`Intel` in the scene.
+
+Three meanings that aren't obvious:
+
+- **A pocket** is behind an object and out of every line within View Range, whichever way they face, so it holds in a
+  fight. Pale green is only behind a back, behind a wall or far away, and one step by an enemy undoes it.
+- **At once and as it spreads.** Someone told of Ruby joins at once, but calls out themselves only when *they* see her
+  (`EnemyAwareness.UpdateKnowledge`). So the first ring is certain, and every later one depends on her being seen.
+- **A fight at a point** means Ruby standing there. It starts with whoever would notice her, and with nobody to notice her
+  there is no fight. **Hear the shooting** is counted apart, because gunfire carries further than a shout.
+
+**What they leave out:**
+
+- **Patrols.** Everyone is asked where they stand in the drawing. The panel says how many walk a route.
+- **Rooms' behaviour maps,** which can tell enemies to ignore a sound they hear. The panel says so when a room has one.
+- **Shots from who joins later.** They are heard from the starters' posts and Ruby's point.
+- **A room other rooms sit under** (Floor Plan, laid over the whole level) isn't a room to get out of or into. The hierarchy
+  says so, not `RoomIndex.Holds`, which misses it in a level with one room of the same size.
+
+**A way out** is a stretch of floor that leads to another room. Floor no room covers counts when another room can be reached
+over it, so a door onto an unnamed corridor is a way out and one into a walled-off pocket isn't. Crates in the doorway don't
+count against it: the problems list reports those.
+
+**When they are worked out.** The grid has to be baked first, so an edit clears the way for the problems list's bake, and
+`LevelProblems.Changed` starts the passes. The rooms go first, then the map, in slices of 8 ms per editor update. The answer
+for the asked point has an update of its own, because it puts the props on the grid (`PlayGrid`, see
+[pathing.md](pathing.md)) and they can't stay there between updates: the problems list judges the bare bake. On Precinct
+Floor 1 everything takes about 0.4 s in all, with one update near 40 ms for the answer and one near 25 ms as the passes
+start. Anything newer drops a pass that is half done, and each pass keeps the scene it began with.
+
+**What doesn't start them again:** an object moved by hand in the scene, or a number changed in the Inspector (`Intel`,
+`StimulusRules`, an enemy). They catch up at the next edit.
+
+**No overlay may be red,** which is Ruby's colour. Enemies' sight is the enemies' blue.
+
 ## Play
 
 **Play from here never touches the scene.** The point is kept in `SessionState`, which outlives the script reload on the
@@ -151,13 +208,13 @@ why New Level and the import add it.
 ## What's tested
 
 EditMode tests cover the plan's geometry, every edit and its undo, the catalog, the build, the import, the problems and
-where Play may start (`Level*Tests.cs` in `Assets/Tests/EditMode/`). The mouse, the keys and the panels aren't covered:
+where Play may start (`Level*Tests.cs` in `Assets/Tests/EditMode/`), and the overlays' answers and passes on small built
+floors (`LevelSightTests`, `LevelEarsTests`, `LevelRoomViewTests`, `LevelAiTests`, `PlayGridTests`). Whether an overlay's
+answer matches what enemies then do is a play-test. The mouse, the keys and the panels aren't covered:
 check those by hand.
 
 ## Not built yet
 
-- **Stage 2, overlays:** enemies' sight, how far a sound carries, who a fight pulls in, where Ruby can hide. They must
-  call the game's own code, or they will drift from it.
 - **Stage 3, pieces:** stamps of saved rooms and patterns, damage (blast holes, shattered glass, caved-in walls), and
   stand-in art. `LevelClipboard` already carries a selection relative to a corner, which is what a stamp needs.
 - **Stage 4, states:** dressing a room as worn, wrecked or filled with rubble, and the Wolves' things.

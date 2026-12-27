@@ -1,7 +1,7 @@
 # Level editor: design
 
 **Status:** approved by the user 2026-12-26, with the recommended stage order (core, overlays, pieces, states). Stage 1
-(core) built 2026-12-27; how it works is in `docs/architecture/level-editor.md`
+(core) and stage 2 (overlays) built 2026-12-27; how they work is in `docs/architecture/level-editor.md`
 
 ## Why
 
@@ -76,8 +76,8 @@ Overlays run the game's own sight, sound and pathing code, so what they show is 
 - **Generated levels are plain scene objects.** The game and builds read nothing from the plan at run time, so the plan
   and the catalog are editor-only.
 - **The game's numbers are fixed by the game, never by the editor.**
-  - Sight: a 135° cone, 12.5 m View Range, a 3 m Close Radius, cut by anything solid except characters and `SeeThrough`.
-  - Speech: `Intel.SpeechRange`, 15 m along the floor.
+  - Sight: a 135° cone, 15 m View Range, a 3 m Close Radius, cut by anything solid except characters and `SeeThrough`.
+  - Speech: `Intel.SpeechRange`, 9 m along the floor.
   - Sounds: loudness from `Assets/StimulusRules.asset`, currently gunshot 20, impact up to 20, whip 5.
   - The grid: `PathGrid` at 0.25 m cells.
 - **The grid bakes only in play mode** (`PathGrid.Start` → `Bake`, internal, visible only to the EditMode tests). The
@@ -238,7 +238,7 @@ The first set comes from what Precinct Floor 1 needs.
 
 - **a loop:** two doors onto one corridor, so Ruby can circle round
 - **a blind-corner door**
-- **a long hall,** longer than the 12.5 m View Range
+- **a long hall,** longer than the 15 m View Range
 - **a tall-cover pocket:** lockers or cabinets to duck behind, inside View Range
 - **a lure corner:** a crate placed where throwing it pulls one or two enemies off a door
 - **a glass gallery:** a run where they see her but must path round to reach her

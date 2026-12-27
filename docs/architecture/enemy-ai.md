@@ -828,6 +828,11 @@ and cannot interfere with sight or bullets. Its font or shader setup reports one
   seen even when they're too busy to investigate it (Aggro, Rearm, or a search at equal or higher priority). Ruby is never a moving body: she's the
   one being hunted, and sight of her is Aggro.
 
+- **The level editor's overlays** (see [level-editor.md](level-editor.md)) draw what enemies would see and hear on a level
+  being drawn, by asking this code in edit mode. **A change to sight, speech or hearing shows there by itself only while it
+  stays inside `EnemyVision` and `FloorReach`,** with its numbers on the enemy, `Intel` or `StimulusRules`. A rule added
+  anywhere else has to be added to `LevelSightMap` or `LevelEars` too. Edit mode runs no `Awake`, so `enemy.Vision` and
+  `enemy.Memory` are null there: `EnemyVision` has to go on working when it is built for an enemy who never woke.
 - **Debug overlays**, only in the editor, and the heavy ones off by default: `PathGrid`'s Always
   Show Grid and Show Open Cells draw the whole floor, and `Intel`'s Show Sound Range draws each
   recent sound's reach (the cells its flood covered, shaded by distance, beside the circle the same

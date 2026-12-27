@@ -161,5 +161,12 @@ corridors and crowding on search walks, then the grabbed enemy's bound pose.
 `docs/superpowers/plans/2026-12-26-level-editor-core.md`). Levels are drawn by hand in the Scene view and the scene is built
 from the drawing: rooms, walls, openings, items, enemies and markers, with undo, a problems list, Play from here and New
 Level. It came from hand editing being too slow and generated layouts being generic. Precinct Floor 1 was imported into
-`PrecinctFloor1Level.unity`; `PrecinctFloor1.unity` was left as it was. See [level-editor.md](level-editor.md). Next: the
-overlays, then pieces, then room states, and with them the redesign of Precinct Floor 1. Awaiting the user's try-out.
+`PrecinctFloor1Level.unity`; `PrecinctFloor1.unity` was left as it was. See [level-editor.md](level-editor.md). Awaiting
+the user's try-out.
+
+**2026-12-27: the level editor, stage 2, overlays** (same spec, `docs/superpowers/plans/2026-12-27-level-editor-overlays.md`).
+Five views drawn on the level as it is edited: what enemies see, where Ruby can hide, how far a sound carries, who a fight
+pulls in, and how each room opens and looks out. They ask the game's own sight and floor code, so they show the rules the
+enemies follow and not a copy. The one check against Play itself, a gunshot's hearers in TestPrecinct, hasn't been run. See
+[level-editor.md](level-editor.md). Next: pieces, then room states, and with them the redesign of Precinct Floor 1.
+Awaiting the user's try-out.

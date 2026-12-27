@@ -16,6 +16,10 @@ query made in a later `Start` find it baked. A query before the bake throws, rat
 `Ruby.Game.Editor`, where the level editor bakes to check a level as it is drawn (see [level-editor.md](level-editor.md)).
 Props join the grid in their own `Start`, so an edit-mode bake has walls and fixtures but no props.
 
+**`PlayGrid`** (in the level editor) is a scope in which that bake answers as in play, for the editor's overlays. It lists
+the grid in `PathGrid.All`, which edit mode doesn't, and marks the props at rest (`GridObstacle.MarkAtRest`), so a shout
+stops at a crate in a doorway. Leaving the scope undoes both. Nothing else in edit mode should see props on the grid.
+
 ## The grid
 
 **[PathGrid.cs](../../Assets/Scripts/Pathing/PathGrid.cs)**, one per floor. Floors are independent; each grid owns a
@@ -99,6 +103,8 @@ cells. Its marks go in a **`PropMarks`** it hands back unchanged to unmark, what
 since. Each mark re-fits the cells it touched, redoes clearance and `Best` around them, and bumps the changed rule's
 version.
 
+- It finds its body in **`OnEnable`, not `Awake`**. It runs in edit mode, where a script reload enables it again without
+  waking it, and what `Awake` found would be gone.
 - It marks once it **rests**: under Rest Speed (0.2 m/s, spin included as the speed its corners sweep at) for Settle
   Time (0.01 s, one step at 100 Hz). A resting prop asleep costs nothing per step; one that creeps re-marks once its
   footprint shifts half a cell.
