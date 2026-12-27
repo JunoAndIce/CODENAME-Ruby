@@ -396,7 +396,7 @@ public static class LevelGeometry
         (catalog.Find(item.CatalogId)?.TopHeight ?? 0f) * item.Scale.y;
 
     // The builder stands an item with its footprint's middle on its position, so only the size and the turn matter.
-    private static Vector2 HalfSize(LevelItem item, LevelCatalog catalog)
+    internal static Vector2 HalfSize(LevelItem item, LevelCatalog catalog)
     {
         CatalogEntry entry = catalog != null ? catalog.Find(item.CatalogId) : null;
         if (entry == null || entry.Prefab == null) return Vector2.one * (LostItemSize * 0.5f);
@@ -405,7 +405,7 @@ public static class LevelGeometry
     }
 
     // As the builder turns it.
-    private static float YawOf(LevelItem item, LevelCatalog catalog)
+    internal static float YawOf(LevelItem item, LevelCatalog catalog)
     {
         float offset = (catalog != null ? catalog.Find(item.CatalogId) : null)?.YawOffset ?? 0f;
         return item.Yaw + (item.Mirror ? -offset : offset);

@@ -173,20 +173,30 @@ public static partial class PoliceStationBuilder
             .transform.localRotation = turn;
     }
 
+    /// <summary>How thick a wall of that kind stands (m), and 0 for one that bodies walk through.</summary>
+    internal static float ThicknessOf(WallKind kind) => kind switch
+    {
+        WallKind.Glass or WallKind.Frosted or WallKind.Bars => GlassThickness,
+        WallKind.Half => HalfWallThickness,
+        WallKind.CavedIn => CavedInThickness,
+        _ => LevelGeometry.LetsBodiesThrough(kind) ? 0f : WallThickness,
+    };
+
     /// <summary>
     /// What an explosion leaves of a doorway: the gap itself is cut by the wall, and this breaks its edges and strews what
     /// came out of it on both sides. Only drawn, so the way through is as wide as the opening.
     /// </summary>
     private static void BlastHole(Transform parent, Edge run, WallKind kind, float from, float to)
     {
-        (float height, float thickness, Material material) = kind switch
+        float thickness = ThicknessOf(kind);
+        (float height, Material material) = kind switch
         {
-            WallKind.Glass => (GlassHeight, GlassThickness, GlassMaterial()),
-            WallKind.Frosted => (GlassHeight, GlassThickness, GlassMaterial(frosted: true)),
-            WallKind.Bars => (GlassHeight, GlassThickness, Steel()),
-            WallKind.Half => (HalfWallHeight, HalfWallThickness, _blockMaterial),
-            WallKind.CavedIn => (WallHeight / 2f, CavedInThickness, Concrete()),
-            _ => (WallHeight, WallThickness, _blockMaterial),
+            WallKind.Glass => (GlassHeight, GlassMaterial()),
+            WallKind.Frosted => (GlassHeight, GlassMaterial(frosted: true)),
+            WallKind.Bars => (GlassHeight, Steel()),
+            WallKind.Half => (HalfWallHeight, _blockMaterial),
+            WallKind.CavedIn => (WallHeight / 2f, Concrete()),
+            _ => (WallHeight, _blockMaterial),
         };
         System.Random dice = Dice(run.AlongX, run.At, from);
         Vector2 middle = run.Point((from + to) / 2f);

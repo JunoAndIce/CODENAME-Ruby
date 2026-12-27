@@ -1,0 +1,438 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>Dressing a room from sets: where they go, what they keep clear of, and what it says when they don't fit.</summary>
+public class LevelDresserTests : LevelFixture
+{
+    private const string StandIns = "Assets/Prefabs/StandIns/";
+    private const int Seeds = 50;
+    private const float WallHalf = 0.2f;
+
+    private LevelDressing _dressing;
+
+    [SetUp]
+    public void SetUp()
+    {
+        Entry("worktable", "Folding Table", StandIns + "Folding Table.prefab", top: 0.75f);
+        Entry("mug", "Mug", StandIns + "Mug.prefab", small: true);
+        Entry("heap", "Rubble Heap", StandIns + "Rubble Heap.prefab");
+        Entry("low", "Rubble, Low", StandIns + "Rubble, Low.prefab");
+        Entry("debris", "Debris", StandIns + "Debris.prefab");
+        Entry("barricade", "Barricade", StandIns + "Barricade.prefab");
+        Entry("bin", "Bin", StandIns + "Bin.prefab");
+        Entry("counter", "Front Counter", "Assets/Prefabs/Level/Front Counter.prefab", top: 1.1f);
+        _dressing = Make(ScriptableObject.CreateInstance<LevelDressing>());
+        _dressing.Kinds.Add(new RoomKind { Name = "plain", LiesAbout = { Set("Bin", ("bin", 0f, 0f)) } });
+    }
+
+    // ---- What the tests build
+
+    private LevelPiece Set(string name, params (string id, float x, float z)[] items)
+    {
+        LevelPiece piece = Make(ScriptableObject.CreateInstance<LevelPiece>());
+        piece.name = name;
+        foreach ((string id, float x, float z) in items)
+            piece.Content.Items.Add(new LevelItem { Id = piece.Content.Items.Count + 1, CatalogId = id, Position = new Vector2(x, z) });
+        return piece;
+    }
+
+    private static DressingPart Part(Spot where, int many, params LevelPiece[] anyOf) =>
+        new() { AnyOf = anyOf.ToList(), Where = where, AtLeast = many, AtMost = many };
+
+    private Arrangement Arrange(string name, params DressingPart[] parts)
+    {
+        var arrangement = new Arrangement { Name = name, State = RoomState.Wrecked, Parts = parts.ToList() };
+        _dressing.Arrangements.Add(arrangement);
+        return arrangement;
+    }
+
+    private LevelRoom Wrecked(int x, int z, int width, int depth, string name = "Office")
+    {
+        LevelRoom room = Room(x, z, width, depth, name);
+        room.State = RoomState.Wrecked;
+        return room;
+    }
+
+    private void Door(bool alongX, int at, int from, int to) =>
+        Assert.IsTrue(LevelEdits.AddOpening(Plan, alongX, Far + at, Far + from, Far + to, OpeningKind.Doorway, out _, out string why), why);
+
+    private Dressed Dress(LevelRoom room, int seed, bool wolves = false)
+    {
+        room.Seed = seed;
+        return LevelDresser.Dress(Plan, room, Catalog, _dressing, wolves);
+    }
+
+    // Each seed's dressing in the plan and built, with only that in it beside what was there.
+    private void ForEachSeed(LevelRoom room, Action<int, List<LevelItem>> look)
+    {
+        List<LevelItem> byHand = Plan.Items.ToList();
+        for (int seed = 0; seed < Seeds; seed++)
+        {
+            List<LevelItem> made = Dress(room, seed).Items;
+            Plan.Items.AddRange(made);
+            look(seed, made);
+            Plan.Items = byHand.ToList();
+        }
+    }
+
+    private static string Described(IEnumerable<LevelItem> items) => string.Join("\n", items.Select(JsonUtility.ToJson));
+    private static bool IsAWallAt(LevelRoom room, Vector2 at) =>
+        LevelGeometry.Outline(room).Any(line => DistanceTo(line, at) < 0.03f);
+    private static float DistanceTo((Vector2 from, Vector2 to) line, Vector2 at)
+    {
+        Vector2 along = line.to - line.from;
+        return Vector2.Distance(at, line.from + along * Mathf.Clamp01(Vector2.Dot(at - line.from, along) / along.sqrMagnitude));
+    }
+    private float Deep(LevelItem item) => LevelCatalog.Footprint(Catalog.Find(item.CatalogId).Prefab).size.z;
+
+    // ---- The tests
+
+    [Test]
+    public void Dress_SameSeed_SameItems()
+    {
+        LevelPiece table = Set("Table", ("worktable", 0f, 0f), ("mug", 0.3f, 0f));
+        table.Content.Items[1].On = 1;
+        Arrange("One", Part(Spot.Wall, 2, Set("Slump", ("heap", 0f, 1f))), Part(Spot.Middle, 4, Set("Debris", ("debris", 0f, 0f)), table));
+        LevelRoom room = Wrecked(0, 0, 40, 40);
+        string first = Described(Dress(room, 7).Items);
+        Assert.IsNotEmpty(first);
+        Assert.AreEqual(first, Described(Dress(room, 7).Items));
+        Assert.AreNotEqual(first, Described(Dress(room, 8).Items));
+    }
+
+    [Test]
+    public void Dress_ChangesNothingInThePlan()
+    {
+        LevelPiece slump = Set("Slump", ("heap", 0f, 1f));
+        Arrange("One", Part(Spot.Wall, 2, slump));
+        LevelRoom room = Wrecked(0, 0, 40, 40);
+        room.Seed = 3;
+        string plan = EditorJsonUtility.ToJson(Plan), set = EditorJsonUtility.ToJson(slump);
+        Assert.AreEqual(2, LevelDresser.Dress(Plan, room, Catalog, _dressing, false).Items.Count);
+        Assert.AreEqual(plan, EditorJsonUtility.ToJson(Plan));
+        Assert.AreEqual(set, EditorJsonUtility.ToJson(slump));
+    }
+
+    [Test]
+    public void Dress_MarksWhatItMade()
+    {
+        LevelPiece table = Set("Table", ("mug", 0.3f, 0f), ("worktable", 0f, 0f));
+        table.Content.Items[0].On = 2;
+        Arrange("One", Part(Spot.Middle, 2, table));
+        Arrange("Theirs", Part(Spot.Middle, 1, table)).Wolves = true;
+        LevelRoom room = Wrecked(0, 0, 60, 60);
+        room.Wolves = true;
+
+        List<LevelItem> made = Dress(room, 1).Items;
+        Assert.AreEqual(4, made.Count);
+        Assert.IsTrue(made.All(item => item.FromState && !item.ForWolves && item.RoomId == room.Id));
+        Assert.AreEqual(4, made.Select(item => item.Id).Distinct().Count());
+        foreach (LevelItem mug in made.Where(item => item.CatalogId == "mug"))
+        {
+            LevelItem under = made.Single(item => item.Id == mug.On);
+            Assert.AreEqual("worktable", under.CatalogId);
+            Assert.That(Vector2.Distance(under.Position, mug.Position), Is.EqualTo(0.3f).Within(0.001f));
+        }
+        Assert.IsTrue(Dress(room, 1, wolves: true).Items.All(item => item.FromState && item.ForWolves));
+    }
+
+    [TestCase(false), TestCase(true)]
+    public void Dress_AWallSet_HasItsBackToTheWall(bool lShaped)
+    {
+        // Off its own middle, so a set put down by its middle would show.
+        Arrange("One", Part(Spot.Wall, 1, Set("Slump", ("low", 3f, 5f), ("debris", 3f, 5.5f))));
+        LevelRoom room = Wrecked(0, 0, 40, 40);
+        if (lShaped) Assert.IsTrue(LevelEdits.CutRect(Plan, room, new RectInt(Far + 20, Far + 20, 20, 20), out string why), why);
+        var faced = new HashSet<int>();
+        ForEachSeed(room, (seed, made) =>
+        {
+            LevelItem low = made.Single(item => item.CatalogId == "low");
+            Vector2 back = low.Position + LevelGeometry.Turned(Vector2.down * (Deep(low) * 0.5f + WallHalf), low.Yaw);
+            Assert.IsTrue(IsAWallAt(room, back), $"seed {seed}: the back is at {back - At(0f, 0f)}, turned {low.Yaw}");
+            faced.Add(Mathf.RoundToInt(Mathf.Repeat(low.Yaw, 360f)));
+        });
+        CollectionAssert.AreEquivalent(new[] { 0, 90, 180, 270 }, faced);
+    }
+
+    [Test]
+    public void Dress_ACornerSet_IsInACorner()
+    {
+        Arrange("One", Part(Spot.Corner, 1, Set("Corner", ("bin", 4f, 4f), ("debris", 5.5f, 5.5f))));
+        LevelRoom room = Wrecked(0, 0, 40, 30);
+        var corners = new HashSet<(bool, bool)>();
+        ForEachSeed(room, (seed, made) =>
+        {
+            Vector2[] outline = LevelGeometry.Outline(made.Single(item => item.CatalogId == "bin"), Catalog);
+            float west = outline.Min(p => p.x) - FarM, east = FarM + 10f - outline.Max(p => p.x);
+            float south = outline.Min(p => p.y) - FarM, north = FarM + 7.5f - outline.Max(p => p.y);
+            Assert.That(Mathf.Min(west, east), Is.LessThan(0.5f), $"seed {seed}");
+            Assert.That(Mathf.Min(south, north), Is.LessThan(0.5f), $"seed {seed}");
+            corners.Add((west < east, south < north));
+        });
+        Assert.AreEqual(4, corners.Count);
+    }
+
+    [Test]
+    public void Dress_ADoorwaySet_IsBesideADoorway()
+    {
+        Arrange("One", Part(Spot.Doorway, 1, Set("Post", ("barricade", 0f, 0f))));
+        LevelRoom room = Wrecked(0, 0, 40, 40);
+        Door(true, 0, 16, 24);
+        Door(false, 40, 16, 24);
+        var beside = new HashSet<(bool, bool)>();
+        ForEachSeed(room, (seed, made) =>
+        {
+            Vector2 at = made.Single().Position - At(0f, 0f);
+            bool south = at.y < 1f;
+            Assert.IsTrue(south || at.x > 9f, $"seed {seed}: at {at}");
+            float off = Mathf.Abs((south ? at.x : at.y) - 5f);
+            Assert.That(off, Is.InRange(2f, 2.8f), $"seed {seed}: 1 m of doorway, 1 m of barricade");
+            beside.Add((south, (south ? at.x : at.y) > 5f));
+        });
+        Assert.AreEqual(4, beside.Count);
+    }
+
+    [Test]
+    public void Dress_NeverCoversWhatIsPlacedByHand()
+    {
+        Arrange("One", Part(Spot.Wall, 3, Set("Slump", ("heap", 0f, 1f))), Part(Spot.Middle, 4, Set("Bins", ("bin", 0f, 0f), ("low", 1.2f, 0f))));
+        LevelRoom room = Wrecked(0, 0, 48, 40);
+        LevelEdits.AddItem(Plan, "counter", At(3f, 2f), 0f);
+        LevelEdits.AddItem(Plan, "worktable", At(9f, 3f), 30f);
+        LevelEdits.AddItem(Plan, "worktable", At(6f, 6f), 90f);
+        LevelEdits.AddItem(Plan, "bin", At(1f, 8f), 0f);
+        int byHand = Plan.Items.Count, placed = 0;
+        ForEachSeed(room, (seed, made) =>
+        {
+            Rebuild();
+            Transform items = Root.transform.Find("Items");
+            Physics.SyncTransforms();
+            for (int i = 0; i < items.childCount; i++)
+                for (int j = Mathf.Max(i + 1, byHand); j < items.childCount; j++)
+                    foreach (Collider a in items.GetChild(i).GetComponentsInChildren<Collider>())
+                        foreach (Collider b in items.GetChild(j).GetComponentsInChildren<Collider>())
+                            if (Physics.ComputePenetration(a, a.transform.position, a.transform.rotation, b, b.transform.position, b.transform.rotation, out _, out float deep) && deep > 0.03f)
+                                // What is in one set may touch: its maker put it so.
+                                if (i < byHand || Mathf.Abs(i - j) > 1) Assert.Fail($"seed {seed}: {items.GetChild(j).name} is {deep:0.00} m inside {items.GetChild(i).name}");
+            placed += made.Count;
+        });
+        Assert.That(placed, Is.GreaterThan(Seeds * 6), "most of it should find room");
+    }
+
+    [Test]
+    public void Dress_KeepsEveryDoorwayClear()
+    {
+        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("low", 0f, 0f))), Part(Spot.Middle, 6, Set("Heap", ("low", 0f, 0f))));
+        LevelRoom room = Wrecked(0, 0, 32, 32);
+        Door(true, 0, 12, 20);
+        Door(true, 32, 4, 10);
+        Door(false, 0, 12, 18);
+        Door(false, 32, 20, 28);
+        ForEachSeed(room, (seed, made) =>
+        {
+            Assert.IsNotEmpty(made, $"seed {seed}");
+            HasNone(Check(), "standing in it");
+        });
+    }
+
+    [Test]
+    public void Dress_KeepsClearOfPostsAndRoutes()
+    {
+        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("low", 0f, 0f))), Part(Spot.Middle, 8, Set("Heap", ("low", 0f, 0f))));
+        LevelRoom room = Wrecked(0, 0, 32, 32);
+        LevelEnemy enemy = LevelEdits.AddEnemy(Plan, EnemyKind.Officer, At(2f, 2f), 0f);
+        LevelEdits.AddRoutePoint(Plan, enemy, At(6f, 5f));
+        ForEachSeed(room, (seed, made) =>
+        {
+            Assert.IsNotEmpty(made, $"seed {seed}");
+            foreach (LevelItem item in made)
+                for (float along = 0f; along <= 1f; along += 0.02f)
+                    Assert.IsFalse(LevelGeometry.Covers(item, Catalog, Vector2.Lerp(At(2f, 2f), At(6f, 5f), along)), $"seed {seed}");
+        });
+    }
+
+    [Test]
+    public void Dress_KeepsEveryWayJoined()
+    {
+        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("heap", 0f, 0f))), Part(Spot.Middle, 6, Set("Heap", ("heap", 0f, 0f)), Set("Low", ("low", 0f, 0f))));
+        LevelRoom room = Wrecked(0, 0, 16, 56);
+        Door(true, 0, 5, 11);
+        Door(true, 56, 5, 11);
+        Door(false, 0, 24, 32);
+        LevelEdits.AddEnemy(Plan, EnemyKind.Officer, At(3f, 10f), 0f);
+        Vector3[] ways = new[] { At(2f, 0.6f), At(2f, 13.4f), At(0.6f, 7f), At(3f, 10f) }.Select(at => new Vector3(at.x, 0f, at.y)).ToArray();
+        ForEachSeed(room, (seed, made) =>
+        {
+            Assert.That(made.Count, Is.GreaterThan(1), $"seed {seed}");
+            Rebuild();
+            Grid.Bake();
+            foreach (Vector3 from in ways)
+                foreach (Vector3 to in ways)
+                    Assert.IsTrue(Grid.Reaches(from, to, PropRule.Careful), $"seed {seed}: {from} to {to}");
+        });
+    }
+
+    [Test]
+    public void Dress_AWayThatIsShutAlready_ShutsNothingElse()
+    {
+        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("heap", 0f, 0f))), Part(Spot.Middle, 6, Set("Heap", ("heap", 0f, 0f))));
+        LevelRoom room = Wrecked(0, 0, 16, 56);
+        Door(true, 0, 5, 11);
+        Door(true, 56, 5, 11);
+        // Narrower than the metre the dresser keeps, and wide enough to walk through.
+        LevelEdits.AddItem(Plan, "heap", At(1.7f, 7f), 0f).Scale = new Vector3(0.95f, 1f, 1f);
+        Rebuild();
+        Grid.Bake();
+        Vector3 south = new(FarM + 2f, 0f, FarM + 0.6f), north = new(FarM + 2f, 0f, FarM + 13.4f);
+        Assert.IsTrue(Grid.Reaches(south, north, PropRule.Careful), "the room as it was");
+        ForEachSeed(room, (seed, made) =>
+        {
+            Assert.IsNotEmpty(made, $"seed {seed}");
+            Rebuild();
+            Grid.Bake();
+            Assert.IsTrue(Grid.Reaches(south, north, PropRule.Careful), $"seed {seed}");
+        });
+    }
+
+    [Test]
+    public void Dress_AFullRoom_CountsWhatItLeftOut()
+    {
+        Arrange("One", Part(Spot.Middle, 1, Set("Two heaps", ("heap", 0f, 0f), ("heap", 0f, 2.2f))));
+        LevelRoom room = Wrecked(0, 0, 32, 32);
+        for (int x = 1; x < 8; x += 2)
+            for (int z = 1; z < 8; z += 2) LevelEdits.AddItem(Plan, "bin", At(x, z), 0f);
+        Dressed dressed = Dress(room, 1);
+        Assert.IsEmpty(dressed.Items);
+        CollectionAssert.AreEqual(new[] { "2 items left out: there is no room for them" }, dressed.LeftOut);
+    }
+
+    [Test]
+    public void Dress_ByTheEastDoorway_SaysSo()
+    {
+        Arrange("One", Part(Spot.Middle, 1, Set("Two across", ("barricade", 0f, 0f), ("barricade", 0f, 0.5f))));
+        LevelRoom room = Wrecked(0, 0, 12, 8);
+        Door(false, 12, 1, 7);
+        Dressed dressed = Dress(room, 1);
+        Assert.IsEmpty(dressed.Items);
+        CollectionAssert.AreEqual(new[] { "2 items left out: they would block the east doorway" }, dressed.LeftOut);
+    }
+
+    [Test]
+    public void Dress_WithNoDoorway_SaysSo()
+    {
+        Arrange("One", Part(Spot.Doorway, 1, Set("Post", ("bin", 0f, 0f))));
+        CollectionAssert.AreEqual(new[] { "1 item left out: there is no doorway to put it by" }, Dress(Wrecked(0, 0, 32, 32), 1).LeftOut);
+    }
+
+    [Test]
+    public void Dress_AMissingSet_IsAFault()
+    {
+        Arrange("Blown in", Part(Spot.Wall, 1, new LevelPiece[] { null }), Part(Spot.Middle, 1, Set("Bin", ("bin", 0f, 0f))));
+        Dressed dressed = Dress(Wrecked(0, 0, 32, 32), 1);
+        Assert.AreEqual(1, dressed.Items.Count);
+        StringAssert.Contains("Blown in", dressed.Faults.Single());
+        StringAssert.Contains("part 1", dressed.Faults.Single());
+    }
+
+    [Test]
+    public void Dress_ASetOfSomethingElse_IsAFault()
+    {
+        LevelPiece enemy = Set("Ambush", ("bin", 0f, 0f));
+        enemy.Content.Enemies.Add(new LevelEnemy());
+        Arrange("One", Part(Spot.Middle, 1, enemy), Part(Spot.Middle, 1, Set("Old", ("gone", 0f, 0f))), Part(Spot.Middle, 1, Set("Bin", ("bin", 0f, 0f))));
+        Dressed dressed = Dress(Wrecked(0, 0, 32, 32), 1);
+        Assert.AreEqual(1, dressed.Items.Count);
+        Assert.AreEqual(2, dressed.Faults.Count);
+        StringAssert.Contains("Ambush", dressed.Faults[0]);
+        StringAssert.Contains("\"gone\"", dressed.Faults[1]);
+    }
+
+    [Test]
+    public void Dress_AnUnknownKind_IsAFault()
+    {
+        Arrange("One", new DressingPart { TheKindsOwn = true, Where = Spot.Middle, AtLeast = 1, AtMost = 1 }, Part(Spot.Middle, 1, Set("Debris", ("debris", 0f, 0f))));
+        LevelRoom room = Wrecked(0, 0, 32, 32);
+        Assert.AreEqual(2, Dress(room, 1).Items.Count, "a kind it knows");
+        room.Kind = "cellar";
+        Dressed dressed = Dress(room, 1);
+        Assert.AreEqual("debris", dressed.Items.Single().CatalogId);
+        StringAssert.Contains("Office", dressed.Faults.Single());
+        StringAssert.Contains("\"cellar\"", dressed.Faults.Single());
+    }
+
+    [Test]
+    public void Dress_WithNothingArranged_IsAFault()
+    {
+        Arrange("For lobbies", Part(Spot.Middle, 1, Set("Bin", ("bin", 0f, 0f)))).Kinds.Add("lobby");
+        Dressed dressed = Dress(Wrecked(0, 0, 32, 32), 1);
+        Assert.IsEmpty(dressed.Items);
+        StringAssert.Contains("Office", dressed.Faults.Single());
+    }
+
+    [Test]
+    public void Dress_ScalesWithTheRoom()
+    {
+        DressingPart part = Part(Spot.Middle, 0, Set("Debris", ("debris", 0f, 0f)));
+        (part.PerTenSquareMetres, part.AtLeast, part.AtMost) = (1f, 3, 12);
+        Arrange("One", part);
+        Assert.AreEqual(3, Dress(Wrecked(0, 0, 20, 16, "Small"), 1).Items.Count);
+        Assert.AreEqual(10, Dress(Wrecked(100, 0, 40, 40, "Large"), 1).Items.Count);
+        Assert.AreEqual(12, Dress(Wrecked(200, 0, 80, 40, "Huge"), 1).Items.Count);
+    }
+
+    [Test]
+    public void NextSeed_PicksAnArrangementNoOtherRoomHas()
+    {
+        foreach (string name in new[] { "One", "Two", "Three" }) Arrange(name);
+        var picked = new HashSet<string>();
+        for (int i = 0; i < 3; i++)
+        {
+            LevelRoom room = Wrecked(i * 40, 0, 32, 32, $"Office {i}");
+            room.Seed = LevelDresser.NextSeed(Plan, room, _dressing);
+            picked.Add(LevelDresser.ArrangementOf(room, _dressing, false).Name);
+        }
+        Assert.AreEqual(3, picked.Count);
+    }
+
+    [Test]
+    public void NextSeed_OnAReroll_ChangesTheArrangement()
+    {
+        Arrange("One");
+        Arrange("Two");
+        Arrange("Theirs").Wolves = true;
+        Arrange("Theirs too").Wolves = true;
+        LevelRoom room = Wrecked(0, 0, 32, 32), other = Wrecked(40, 0, 32, 32, "Lobby");
+        room.Wolves = true;
+        other.Seed = LevelDresser.NextSeed(Plan, other, _dressing);
+        room.Seed = LevelDresser.NextSeed(Plan, room, _dressing);
+        for (int i = 0; i < 10; i++)
+        {
+            string damage = LevelDresser.ArrangementOf(room, _dressing, false).Name, theirs = LevelDresser.ArrangementOf(room, _dressing, true).Name;
+            room.Seed = LevelDresser.NextSeed(Plan, room, _dressing);
+            Assert.AreNotEqual(damage, LevelDresser.ArrangementOf(room, _dressing, false).Name);
+            Assert.AreNotEqual(theirs, LevelDresser.ArrangementOf(room, _dressing, true).Name);
+        }
+    }
+
+    [Test]
+    public void Dress_IsQuick()
+    {
+        Arrange("One", Part(Spot.Wall, 6, Set("Slump", ("heap", 0f, 0f), ("low", 2f, 0f), ("debris", 1f, 1f))),
+            Part(Spot.Middle, 6, Set("Collapse", ("heap", 0f, 0f), ("low", 2f, 0f), ("low", -2f, 0f))), Part(Spot.Corner, 4, Set("Corner", ("heap", 0f, 0f))));
+        LevelRoom room = Wrecked(0, 0, 96, 36);
+        Door(true, 0, 10, 18);
+        Door(true, 36, 60, 68);
+        Door(false, 0, 10, 18);
+        for (int i = 0; i < 24; i++) LevelEdits.AddItem(Plan, "bin", At(1f + i % 12 * 2f, 4.2f + i / 12 * 0.6f), 0f);
+        Assert.That(Dress(room, 0).Items.Count, Is.GreaterThan(10));
+        var watch = Stopwatch.StartNew();
+        for (int seed = 1; seed <= 10; seed++) Dress(room, seed);
+        TestContext.WriteLine($"{watch.Elapsed.TotalMilliseconds / 10:0.0} ms a room");
+        Assert.That(watch.Elapsed.TotalMilliseconds / 10, Is.LessThan(50));
+    }
+}
