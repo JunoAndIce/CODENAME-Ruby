@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Debug = UnityEngine.Debug;
+using Object = UnityEngine.Object;
+
+/// <summary>
+/// Keeps a scene matching its level plan: finds the plan, builds it under the scene's LevelRoot, locks what it made, and
+/// builds again when an undo or a reload has left the two apart. Nothing outside the root changes except Ruby's place and
+/// the PathGrid's size.
+/// </summary>
+public static class LevelRebuild
+{
+    private const string Title = "Level Editor";
+    // Past this an edit stops feeling like one.
+    private const long SlowMs = 500;
+
+    private static readonly LevelGroups[] EachGroup = { LevelGroups.Shell, LevelGroups.Items, LevelGroups.Enemies, LevelGroups.Markers };
+
+    // By group, so rebuilding the items doesn't forget what was wrong with the enemies. None holds what's wrong with the scene.
+    private static readonly Dictionary<LevelGroups, List<LevelProblem>> _problems = new();
+    private static LevelPlan _problemsOf;
+
+    /// <summary>Raised after every rebuild.</summary>
+    public static event Action<LevelPlan> Rebuilt;
+
+    /// <summary>What the last build of each group couldn't make as drawn.</summary>
+    public static IReadOnlyList<LevelProblem> LastBuildProblems => _problems.Values.SelectMany(p => p).ToList();
+
+    [InitializeOnLoadMethod]
+    private static void Hook()
+    {
+        Undo.undoRedoPerformed += SyncActiveScene;
+        EditorSceneManager.sceneSaving += OnSceneSaving;
+        // An undo during Play is only acted on after it: the scene in Play is a copy.
+        EditorApplication.playModeStateChanged += change => { if (change == PlayModeStateChange.EnteredEditMode) SyncActiveScene(); };
+    }
+
+    // ---------------------------------------------------------------- finding things
+
+    public static LevelPlan PlanForActiveScene(out string why) => PlanFor(SceneManager.GetActiveScene().path, AllPlans(), out why);
+
+    internal static LevelPlan PlanFor(string scenePath, IEnumerable<LevelPlan> plans, out string why)
+    {
+        why = "";
+        if (string.IsNullOrEmpty(scenePath))
+        {
+            why = "This scene has never been saved, so no level plan can name it.";
+            return null;
+        }
+        List<LevelPlan> found = plans.Where(plan => plan.ScenePath == scenePath).ToList();
+        if (found.Count == 1) return found[0];
+        string scene = System.IO.Path.GetFileNameWithoutExtension(scenePath);
+        why = found.Count == 0 ? $"No level plan names {scene}."
+            : $"{found.Count} level plans name {scene}: {string.Join(", ", found.Select(plan => plan.name))}. Clear the Scene field on all but one.";
+        return null;
+    }
+
+    private static IEnumerable<LevelPlan> AllPlans() => AssetDatabase.FindAssets($"t:{nameof(LevelPlan)}")
+        .Select(guid => AssetDatabase.LoadAssetAtPath<LevelPlan>(AssetDatabase.GUIDToAssetPath(guid))).Where(plan => plan != null);
+
+    public static LevelCatalog Catalog(out string why)
+    {
+        LevelCatalog catalog = AssetDatabase.LoadAssetAtPath<LevelCatalog>(PoliceStationBuilder.CatalogPath);
+        why = catalog != null ? "" : $"There is no catalog at {PoliceStationBuilder.CatalogPath}. Tools > Ruby > Level Editor > Make Catalog Prefabs makes it.";
+        return catalog;
+    }
+
+    private static List<T> InScene<T>(Scene scene) where T : Component
+        => scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>(true)).ToList();
+
+    // ---------------------------------------------------------------- rebuilding
+
+    /// <summary>Rebuilds these groups of the open scene's level. False, with a warning, when it can't.</summary>
+    public static bool Rebuild(LevelPlan plan, LevelGroups groups, out string why)
+    {
+        why = Refusal(plan);
+        LevelCatalog catalog = null;
+        if (why.Length == 0) catalog = Catalog(out why);
+        if (why.Length > 0)
+        {
+            Debug.LogWarning($"{Title}: {why}");
+            return false;
+        }
+
+        Scene scene = SceneManager.GetActiveScene();
+        LevelRoot root = InScene<LevelRoot>(scene).FirstOrDefault();
+        if (root == null)
+        {
+            if (!AdoptScene(plan, scene))
+            {
+                why = "Cancelled: the level in the scene was left as it was.";
+                return false;
+            }
+            root = new GameObject(plan.RootName).AddComponent<LevelRoot>();
+            groups = LevelGroups.All;
+        }
+        RebuildInto(plan, catalog, root, InScene<PathGrid>(scene).FirstOrDefault(), groups);
+        return true;
+    }
+
+    private static string Refusal(LevelPlan plan)
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return "Leave Play mode first: a level built in Play is lost with it.";
+        if (EditorApplication.isCompiling) return "Wait for the scripts to finish compiling.";
+        Scene scene = SceneManager.GetActiveScene();
+        if (plan.ScenePath != scene.path) return $"{plan.name} builds {plan.ScenePath}, and the open scene is {scene.path}.";
+        int roots = InScene<LevelRoot>(scene).Count, grids = InScene<PathGrid>(scene).Count;
+        if (roots > 1) return $"{scene.name} has {roots} level roots, and a plan builds one. Delete the others.";
+        if (grids > 1) return $"{scene.name} has {grids} PathGrids, and a level has one. Delete the others.";
+        return "";
+    }
+
+    /// <summary>Builds the groups under `root`, locks them, and puts Ruby and the grid where the plan has them. Asks nothing.</summary>
+    internal static List<LevelProblem> RebuildInto(LevelPlan plan, LevelCatalog catalog, LevelRoot root, PathGrid grid, LevelGroups groups)
+    {
+        Stopwatch watch = Stopwatch.StartNew();
+        if (_problemsOf != plan) _problems.Clear();
+        _problemsOf = plan;
+
+        // The builder works in scene coordinates.
+        root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        root.transform.localScale = Vector3.one;
+        foreach (LevelGroups group in EachGroup)
+            if (groups.HasFlag(group)) _problems[group] = PoliceStationBuilder.BuildLevel(plan, catalog, root.transform, group);
+        // Locked, so nobody makes a hand edit that the next rebuild throws away.
+        foreach (Transform made in root.GetComponentsInChildren<Transform>(true))
+            if (made != root.transform) made.gameObject.hideFlags |= HideFlags.NotEditable;
+
+        List<LevelProblem> scene = _problems[LevelGroups.None] = new();
+        PlaceRuby(plan, root.gameObject.scene, scene);
+        if (grid == null) scene.Add(new LevelProblem(Severity.Error, "The scene has no PathGrid, so enemies can't find their way.", Vector3.zero));
+        else if (PoliceStationBuilder.LevelArea(plan) is Rect area) PoliceStationBuilder.SizeGrid(grid, area);
+
+        SerializedObject so = new(root);
+        so.FindProperty("_builtRevision").intValue = plan.Revision;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        plan.Dirty &= ~groups;
+        EditorUtility.SetDirty(plan);
+        EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+
+        if (watch.ElapsedMilliseconds > SlowMs) Debug.LogWarning($"{Title}: rebuilding {groups} took {watch.ElapsedMilliseconds} ms.");
+        Rebuilt?.Invoke(plan);
+        return LastBuildProblems.ToList();
+    }
+
+    private static void PlaceRuby(LevelPlan plan, Scene scene, List<LevelProblem> problems)
+    {
+        // A plan with no start is the problems list's to report.
+        LevelMarker start = plan.Marker(MarkerKind.Start);
+        if (start == null) return;
+        Vector3 at = new(start.Position.x, 0f, start.Position.y);
+        PlayerController player = InScene<PlayerController>(scene).FirstOrDefault();
+        if (player == null)
+        {
+            problems.Add(new LevelProblem(Severity.Error, "The scene has no Ruby. Drop the Red prefab in, and the next rebuild puts her on the start.", at));
+            return;
+        }
+        // Her whole prefab, not just the object carrying PlayerController, at the height it already stands.
+        Transform ruby = player.transform.root;
+        at.y = ruby.position.y;
+        ruby.SetPositionAndRotation(at, Quaternion.Euler(0f, start.Yaw, 0f));
+    }
+
+    // ---------------------------------------------------------------- staying in step
+
+    /// <summary>Brings the open scene up to its plan. Does nothing in a scene the level editor hasn't built.</summary>
+    public static void SyncActiveScene()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        Scene scene = SceneManager.GetActiveScene();
+        LevelRoot root = InScene<LevelRoot>(scene).FirstOrDefault();
+        if (root == null) return;
+        LevelPlan plan = PlanForActiveScene(out string why);
+        // What the Rebuild button would refuse, this does too.
+        if (plan != null) why = Refusal(plan);
+        LevelCatalog catalog = null;
+        if (why.Length == 0) catalog = Catalog(out why);
+        if (why.Length > 0)
+        {
+            Debug.LogWarning($"{Title}: the scene wasn't checked against its plan. {why}");
+            return;
+        }
+        SyncToPlan(plan, catalog, root, InScene<PathGrid>(scene).FirstOrDefault());
+    }
+
+    /// <summary>Rebuilds everything if the plan has changed since the last build, and says whether it had. An undo takes the plan's own list of changed groups back too, so only the revision can tell.</summary>
+    internal static bool SyncToPlan(LevelPlan plan, LevelCatalog catalog, LevelRoot root, PathGrid grid)
+    {
+        if (plan.Revision == root.BuiltRevision) return false;
+        RebuildInto(plan, catalog, root, grid, LevelGroups.All);
+        return true;
+    }
+
+    /// <summary>Saves the plan with its scene, or closing Unity could keep one and lose the other.</summary>
+    internal static void OnSceneSaving(Scene scene, string path)
+    {
+        foreach (LevelPlan plan in AllPlans().Where(plan => plan.ScenePath == path)) AssetDatabase.SaveAssetIfDirty(plan);
+    }
+
+    // ---------------------------------------------------------------- taking over a scene an older builder made
+
+    /// <summary>Clears the way for the first build in a scene, asking first when there's a level in it. False when told not to.</summary>
+    private static bool AdoptScene(LevelPlan plan, Scene scene)
+    {
+        GameObject[] roots = scene.GetRootGameObjects();
+        GameObject oldRoot = roots.FirstOrDefault(root => root.name == plan.RootName);
+        GameObject oldEnemies = roots.FirstOrDefault(root => root.name == "Enemies" && root.GetComponentInChildren<EnemyController>(true) != null);
+        if (oldRoot == null && oldEnemies == null) return true;
+
+        string message = $"{scene.name} already has a level. Building {plan.name} here removes:\n";
+        if (oldRoot != null)
+            foreach (Transform child in oldRoot.transform)
+                if (IsBuilders(child)) message += $"\n    {oldRoot.name} / {child.name}" + (child.childCount > 0 ? $" ({child.childCount} inside)" : "");
+        if (oldEnemies != null) message += $"\n    Enemies ({oldEnemies.transform.childCount} inside)";
+        message += "\n\nAnything placed or changed by hand inside those goes too. The saved scene file isn't touched until you save.";
+        if (oldRoot != null && HandPlaced(oldRoot) is { Count: > 0 } kept)
+            message += $"\n\nKept, moved out to the top of the scene: {string.Join(", ", kept.Select(go => go.name))}.";
+        if (!EditorUtility.DisplayDialog(Title, message, "Remove and build", "Cancel")) return false;
+        RemoveOldLevel(oldRoot, oldEnemies);
+        return true;
+    }
+
+    // What the older builder puts straight under a level's root.
+    private static readonly HashSet<string> BuildersOwn = new()
+    {
+        "Floor", "Floor Inside", "Floor Plan", "Outer Walls", "Walls", "Glass Walls", "Bars", "Street Edge", "Fixtures", "Props", "Decor",
+    };
+
+    private static bool IsBuilders(Transform child) => BuildersOwn.Contains(child.name) || child.name.EndsWith(" Pavement");
+
+    /// <summary>What stands straight under an old level's root that no builder made, such as a room's lights.</summary>
+    internal static List<GameObject> HandPlaced(GameObject oldRoot) => oldRoot.transform.Cast<Transform>()
+        .Where(child => !IsBuilders(child) && child.GetComponent<PathGrid>() == null).Select(child => child.gameObject).ToList();
+
+    internal static void RemoveOldLevel(GameObject oldRoot, GameObject oldEnemies)
+    {
+        if (oldRoot != null)
+        {
+            foreach (PathGrid grid in oldRoot.GetComponentsInChildren<PathGrid>(true)) grid.transform.SetParent(null, true);
+            foreach (GameObject kept in HandPlaced(oldRoot)) kept.transform.SetParent(null, true);
+            Object.DestroyImmediate(oldRoot);
+        }
+        if (oldEnemies != null) Object.DestroyImmediate(oldEnemies);
+    }
+}

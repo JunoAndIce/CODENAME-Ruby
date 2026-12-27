@@ -517,26 +517,35 @@ public static partial class PoliceStationBuilder
     /// <summary>Where the plan puts the floor's exit. Only a marker: nothing in the game ends a floor yet.</summary>
     private static void ExitMarker(Transform parent, PlanProp p)
     {
-        Transform exit = Group(parent, "Floor Exit");
-        exit.position = new Vector3(S(p.x), 0f, S(p.z));
-        Visual(exit, "Plate", PrimitiveType.Cube, PlanMaterial("Exit", new Color(0.25f, 0.7f, 0.45f)), Vector3.up * 0.01f, new Vector3(S(1.2f), 0.02f, S(1.2f)));
+        Plate(parent, "Floor Exit", p.x, p.z, ExitMaterial());
         Debug.Log($"{_layout.Title}: Floor Exit is a marker only. Reaching it does nothing yet.");
     }
 
+    /// <summary>A flat square on the floor that marks a spot.</summary>
+    private static void Plate(Transform parent, string name, float x, float z, Material material)
+    {
+        Transform plate = Group(parent, name);
+        plate.position = new Vector3(S(x), 0f, S(z));
+        Visual(plate, "Plate", PrimitiveType.Cube, material, Vector3.up * 0.01f, new Vector3(S(1.2f), 0.02f, S(1.2f)));
+    }
+
+    private static Material ExitMaterial() => PlanMaterial("Exit", new Color(0.25f, 0.7f, 0.45f));
+
     // ---------------------------------------------------------------- paving and parts
 
-    /// <summary>Pavement under every outside room, a hair above the building's floor so it draws on top. Visual only, as that floor is.</summary>
     private static void PlanPaving(Transform root)
+    {
+        foreach (PlanRoom room in _plan.rooms.Where(r => r.zone == OutsideZone)) Pave(root, room.name, R(room.x1, room.z1, room.x2, room.z2));
+    }
+
+    /// <summary>Pavement under an outside room, a hair above the building's floor so it draws on top. Visual only, as that floor is.</summary>
+    private static void Pave(Transform root, string room, Rect area)
     {
         // Not Station/Pavement.mat: that one fades to black, for a street only seen through the glass. This is walked on.
         Material pavement = PlanMaterial("Pavement", new Color(0.353f, 0.365f, 0.4f));
-        foreach (PlanRoom room in _plan.rooms.Where(r => r.zone == OutsideZone))
-        {
-            Rect area = R(room.x1, room.z1, room.x2, room.z2);
-            // A Plane is 10 m square.
-            Visual(root, $"{room.name} Pavement", PrimitiveType.Plane, pavement, new Vector3(area.center.x, 0.004f, area.center.y),
-                new Vector3(area.width / 10f, 1f, area.height / 10f));
-        }
+        // A Plane is 10 m square.
+        Visual(root, $"{room} Pavement", PrimitiveType.Plane, pavement, new Vector3(area.center.x, 0.004f, area.center.y),
+            new Vector3(area.width / 10f, 1f, area.height / 10f));
     }
 
     /// <summary>A shape with no collider, placed in its parent's space.</summary>
@@ -557,7 +566,8 @@ public static partial class PoliceStationBuilder
 
     private static Material PlanMaterial(string name, Color color)
     {
-        if (!_planMaterials.TryGetValue(name, out Material material)) _planMaterials[name] = material = ToonMaterial(name, color);
+        // One that was never saved goes when its scene is closed.
+        if (!_planMaterials.TryGetValue(name, out Material material) || material == null) _planMaterials[name] = material = ToonMaterial(name, color);
         return material;
     }
 }

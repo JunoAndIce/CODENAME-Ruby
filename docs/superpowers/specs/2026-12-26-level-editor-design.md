@@ -351,6 +351,17 @@ The user picks the order. My recommendation:
 3. **Pieces.** Stamping, saving your own, the first set, and the stand-ins those pieces use.
 4. **States.** Dressing, damage, the Wolves flag and the rest of the stand-in art.
 
+### Ideas from the user to come back to
+
+Raised on 2026-12-26, while stage 1 was being built. Neither is part of the four stages yet.
+
+- **Rooms that aren't boxes.** Stage 1 builds L, T, U and stepped rooms out of rectangles. Angled and curved walls need a
+  room outline that isn't made of rectangles, in the plan and in the game's `Room` component, which holds unrotated
+  rectangles only. Pathfinding bakes from the built walls, so it takes any shape.
+- **High ceilings.** The team's early idea: enemies thrown up toward the camera, and Ruby able to grab things out of the
+  air if the player clicks before they are out of range. It is a game mechanic first. The editor's part would be a ceiling
+  height per room.
+
 ## Left to the builder
 
 These are the builder's calls, within the rules above:
