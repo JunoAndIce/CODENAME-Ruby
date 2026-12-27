@@ -67,6 +67,7 @@ internal static class LevelPlacing
             LevelMode.Item => PlaceItem(),
             LevelMode.Enemy => PlaceEnemy(),
             LevelMode.Marker => PlaceMarker(),
+            LevelMode.Stamp => PlaceStamp(),
             _ => Ask(),
         };
         Cancel();
@@ -302,6 +303,24 @@ internal static class LevelPlacing
 
     // ---------------------------------------------------------------- asking
 
+    // ---------------------------------------------------------------- pieces
+
+    private static string PlaceStamp()
+    {
+        List<LevelRef> made = LevelStamping.Stamp(Plan, _cursor, out string why);
+        if (made.Count > 0) LevelTool.Select(made);
+        return why;
+    }
+
+    private static void DrawStamp()
+    {
+        if (LevelStamping.Piece == null) return;
+        bool fits = LevelStamping.Fits(Plan, _cursor, out string why);
+        (LevelClipboard clip, Vector2Int at) = LevelStamping.Placed(Plan, _cursor);
+        LevelDrawing.Ghost(clip, at, LevelTool.Catalog, fits ? Fine : Refused, fits);
+        if (!fits) LevelDrawing.Label(_cursor, why);
+    }
+
     // The one mode that leaves the plan alone.
     private static string Ask()
     {
@@ -321,6 +340,7 @@ internal static class LevelPlacing
             case LevelMode.Item: DrawItem(); break;
             case LevelMode.Enemy: DrawEnemy(); break;
             case LevelMode.Marker: DrawMarker(); break;
+            case LevelMode.Stamp: DrawStamp(); break;
             case LevelMode.Ask: LevelDrawing.Point(_cursor); break;
         }
     }

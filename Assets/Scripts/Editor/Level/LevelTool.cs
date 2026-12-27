@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
-public enum LevelMode { Select, Room, Wall, Opening, Item, Enemy, Marker, Ask }
+public enum LevelMode { Select, Room, Wall, Opening, Item, Enemy, Marker, Ask, Stamp }
 
 /// <summary>
 /// The Scene view tool a level is edited with. While it is on, the view looks straight down as the game does, a click
@@ -217,6 +217,17 @@ public sealed class LevelTool : EditorTool
         SceneView.RepaintAll();
     }
 
+    /// <summary>Saves what is selected as a piece. A name that is taken asks first.</summary>
+    internal static void SaveAsPiece(string name)
+    {
+        LevelPiece taken = LevelPieces.Find(name);
+        if (taken != null && !EditorUtility.DisplayDialog("Save as piece", $"Replace \"{taken.name}\"? Levels already using it keep what they have.", "Replace", "Cancel")) return;
+        LevelPiece saved = LevelPieces.Save(name, LevelPieces.Yours, LevelEdits.Copy(Plan, Selection), taken != null, out string why);
+        if (saved == null || why != null) Edited(why);
+        else Tell($"Saved \"{saved.name}\" under {saved.Category}.");
+        LevelPalette.Forget();
+    }
+
     private static void Tell(string why)
     {
         if (SceneView.lastActiveSceneView != null) SceneView.lastActiveSceneView.ShowNotification(new GUIContent(why), 3f);
@@ -226,6 +237,7 @@ public sealed class LevelTool : EditorTool
     {
         CancelDrag();
         LevelDrawing.Forget();
+        LevelStamping.Forget();
         if (Plan != null) Selection.RemoveAll(element => LevelGeometry.Anchor(Plan, element) == null);
         SceneView.RepaintAll();
     }
@@ -428,9 +440,7 @@ public sealed class LevelTool : EditorTool
                 if (_clipboard.IsEmpty) Edited("Nothing that can be copied is selected.");
                 break;
             case "Paste":
-                // Its middle under the cursor, on the half metre.
-                Vector2 corner = _cursor - (Vector2)_clipboard.Size * (LevelPlan.Tick * 0.5f);
-                Paste(_clipboard, new Vector2Int(LevelGeometry.ToTicks(LevelGeometry.Snap(corner.x, SnapMode.Half)), LevelGeometry.ToTicks(LevelGeometry.Snap(corner.y, SnapMode.Half))));
+                Paste(_clipboard, LevelStamping.Corner(_clipboard.Size, _cursor));
                 break;
             case "Duplicate":
                 Duplicate();
@@ -481,14 +491,15 @@ public sealed class LevelTool : EditorTool
     [Shortcut("Ruby Level Editor/Enemy", typeof(Keys), KeyCode.Alpha6)] private static void EnemyKey() => Mode = LevelMode.Enemy;
     [Shortcut("Ruby Level Editor/Marker", typeof(Keys), KeyCode.Alpha7)] private static void MarkerKey() => Mode = LevelMode.Marker;
     [Shortcut("Ruby Level Editor/Ask", typeof(Keys), KeyCode.Alpha8)] private static void AskKey() => Mode = LevelMode.Ask;
+    [Shortcut("Ruby Level Editor/Stamp", typeof(Keys), KeyCode.Alpha9)] private static void StampKey() => Mode = LevelMode.Stamp;
 
     [Shortcut("Ruby Level Editor/Turn", typeof(Keys), KeyCode.R)]
     private static void TurnKey()
     {
-        if (Mode == LevelMode.Item)
+        switch (Mode)
         {
-            LevelPlacing.TurnItem();
-            return;
+            case LevelMode.Item: LevelPlacing.TurnItem(); return;
+            case LevelMode.Stamp: LevelStamping.Turn(); return;
         }
         LevelEdits.Turn(Plan, Selection, out string why);
         Edited(why);
@@ -497,10 +508,10 @@ public sealed class LevelTool : EditorTool
     [Shortcut("Ruby Level Editor/Mirror", typeof(Keys), KeyCode.F)]
     private static void MirrorKey()
     {
-        if (Mode == LevelMode.Item)
+        switch (Mode)
         {
-            LevelPlacing.MirrorItem();
-            return;
+            case LevelMode.Item: LevelPlacing.MirrorItem(); return;
+            case LevelMode.Stamp: LevelStamping.Mirror(); return;
         }
         LevelEdits.Mirror(Plan, Selection, out string why);
         Edited(why);

@@ -24,6 +24,7 @@ public class LevelPieceTests
     [TearDown]
     public void TearDown()
     {
+        LevelStamping.Piece = null;
         LevelPieces.Folder = _folder;
         AssetDatabase.DeleteAsset(TempFolder);
         Undo.ClearUndo(_plan);
@@ -315,5 +316,241 @@ public class LevelPieceTests
         Assert.AreEqual(before, EditorJsonUtility.ToJson(_plan));
         _plan.Rooms[0].Rects.Clear();
         Assert.AreEqual(1, LevelPieces.Find(TempName).Content.Rooms[0].Rects.Count);
+    }
+
+    // ---- Where a stamp goes
+
+    private LevelPiece Piece(LevelClipboard clip)
+    {
+        var piece = ScriptableObject.CreateInstance<LevelPiece>();
+        piece.Content = clip;
+        LevelStamping.Piece = piece;
+        return piece;
+    }
+
+    // An empty 4 m by 6 m room.
+    private LevelClipboard Plain()
+    {
+        Room(0, 0, 16, 24);
+        LevelClipboard clip = LevelEdits.Copy(_plan, LevelGeometry.Everything(_plan).ToList());
+        Clear(_plan);
+        return clip;
+    }
+
+    // 3 m of wall along X with a crate on its north side.
+    private LevelClipboard WallPiece()
+    {
+        Assert.IsTrue(LevelEdits.AddWall(_plan, true, 40, 4, 16, out string why), why);
+        LevelEdits.PaintWall(_plan, true, 40, 4, 16, WallKind.Glass);
+        LevelEdits.AddItem(_plan, "crate", new Vector2(2.5f, 10.75f), 0f);
+        LevelClipboard clip = LevelEdits.Copy(_plan, LevelGeometry.Everything(_plan).ToList());
+        Clear(_plan);
+        return clip;
+    }
+
+    // Where the wall and the crate of a placed wall piece come to, in the plan.
+    private static (LevelWall wall, Vector2 crate) Landed((LevelClipboard clip, Vector2Int at) placed)
+    {
+        LevelPlan plan = ScriptableObject.CreateInstance<LevelPlan>();
+        LevelEdits.Paste(plan, placed.clip, placed.at, out string why);
+        Assert.IsNull(why);
+        (LevelWall, Vector2) landed = (plan.Walls[0], plan.Items[0].Position);
+        Undo.ClearUndo(plan);
+        Object.DestroyImmediate(plan);
+        return landed;
+    }
+
+    [Test]
+    public void Placed_PutsTheMiddleUnderTheCursor_OnTheHalfMetre()
+    {
+        Piece(Plain());
+        Assert.AreEqual(new Vector2Int(32, 28), LevelStamping.Placed(_plan, new Vector2(10.1f, 10.2f)).atTicks);
+    }
+
+    [Test]
+    public void Placed_TurnedOnce_UsesTheTurnedSize()
+    {
+        Piece(Plain());
+        LevelStamping.Turn();
+        (LevelClipboard clip, Vector2Int at) = LevelStamping.Placed(_plan, new Vector2(10.1f, 10.2f));
+        Assert.AreEqual(new Vector2Int(24, 16), clip.Size);
+        Assert.AreEqual(new Vector2Int(28, 32), at);
+    }
+
+    [Test]
+    public void Turn_OfAMirroredPiece_StillTurnsClockwise()
+    {
+        LevelClipboard clip = Sample();
+        Piece(clip);
+        LevelStamping.Mirror();
+        LevelStamping.Turn();
+        Assert.AreEqual(Text(LevelEdits.Turned(LevelEdits.Mirrored(clip))), Text(LevelStamping.Placed(_plan, Vector2.zero).clip));
+    }
+
+    [Test]
+    public void Mirror_OfATurnedPiece_FlipsItLeftToRight()
+    {
+        LevelClipboard clip = Sample();
+        Piece(clip);
+        LevelStamping.Turn();
+        LevelStamping.Mirror();
+        Assert.AreEqual(Text(LevelEdits.Mirrored(LevelEdits.Turned(clip))), Text(LevelStamping.Placed(_plan, Vector2.zero).clip));
+    }
+
+    [Test]
+    public void Placed_AWallPieceNearAWall_LiesOnIt()
+    {
+        LevelClipboard clip = WallPiece();
+        Room(0, 0, 40, 40);
+        Piece(clip);
+        // 0.8 m inside the west wall.
+        LevelWall wall = Landed(LevelStamping.Placed(_plan, new Vector2(0.8f, 5.1f))).wall;
+        Assert.IsFalse(wall.AlongX);
+        Assert.AreEqual((0, 14, 26), (wall.At, wall.From, wall.To));
+    }
+
+    [Test]
+    public void Turn_OnAWall_SwapsThePiecesSides()
+    {
+        LevelClipboard clip = WallPiece();
+        Room(0, 0, 40, 40);
+        Piece(clip);
+        Vector2 cursor = new(0.8f, 5.1f);
+        float before = Landed(LevelStamping.Placed(_plan, cursor)).crate.x;
+        LevelStamping.Turn();
+        (LevelWall wall, Vector2 crate) = Landed(LevelStamping.Placed(_plan, cursor));
+        Assert.IsFalse(wall.AlongX);
+        Assert.AreEqual(0, wall.At);
+        Assert.AreEqual(-before, crate.x, 1e-3f);
+    }
+
+    [Test]
+    public void Placed_AWallPieceFarFromAnyWall_StaysAtTheCursor()
+    {
+        LevelClipboard clip = WallPiece();
+        Room(0, 0, 40, 40);
+        Piece(clip);
+        (LevelClipboard placed, Vector2Int at) = LevelStamping.Placed(_plan, new Vector2(3f, 5f));
+        Assert.IsTrue(placed.Walls[0].AlongX);
+        Assert.AreEqual(LevelStamping.Corner(placed.Size, new Vector2(3f, 5f)), at);
+    }
+
+    [Test]
+    public void Placed_AWallPiecePastAWallsEnd_StaysWithinTheWall()
+    {
+        LevelClipboard clip = WallPiece();
+        Room(0, 0, 40, 40);
+        Piece(clip);
+        LevelWall wall = Landed(LevelStamping.Placed(_plan, new Vector2(0.5f, 8.9f))).wall;
+        Assert.AreEqual((0, 28, 40), (wall.At, wall.From, wall.To));
+    }
+
+    [Test]
+    public void Placed_OnAWallPartlyGlass_TakesTheWholeWallForItsLength()
+    {
+        LevelClipboard clip = WallPiece();
+        Room(0, 0, 40, 40);
+        LevelEdits.PaintWall(_plan, false, 0, 16, 20, WallKind.Frosted);
+        Piece(clip);
+        // The frosted stretch alone is shorter than the piece.
+        LevelWall wall = Landed(LevelStamping.Placed(_plan, new Vector2(0.5f, 4.5f))).wall;
+        Assert.AreEqual((0, 12, 24), (wall.At, wall.From, wall.To));
+        Assert.IsTrue(LevelStamping.Fits(_plan, new Vector2(0.5f, 4.5f), out string why), why);
+    }
+
+    [Test]
+    public void Stamp_OfAWallPieceLongerThanTheWall_IsRefusedWithBothLengths()
+    {
+        LevelClipboard clip = WallPiece();
+        Assert.IsTrue(LevelEdits.AddWall(_plan, false, 0, 0, 8, out string why), why);
+        Piece(clip);
+        Assert.IsFalse(LevelStamping.Fits(_plan, new Vector2(0.5f, 1f), out why));
+        StringAssert.Contains("3 m", why);
+        StringAssert.Contains("2 m", why);
+        Assert.IsEmpty(LevelStamping.Stamp(_plan, new Vector2(0.5f, 1f), out why));
+        StringAssert.Contains("3 m", why);
+        Assert.AreEqual(1, _plan.Walls.Count);
+    }
+
+    [Test]
+    public void IsWallPiece_OnlyWithoutRoomsAndOnOneLine()
+    {
+        Assert.IsTrue(LevelStamping.IsWallPiece(WallPiece()));
+        Assert.IsFalse(LevelStamping.IsWallPiece(Plain()));
+        Assert.IsTrue(LevelEdits.AddWall(_plan, true, 0, 0, 8, out _) && LevelEdits.AddWall(_plan, false, 0, 0, 8, out _));
+        Assert.IsFalse(LevelStamping.IsWallPiece(LevelEdits.Copy(_plan, LevelGeometry.Everything(_plan).ToList())), "a corner");
+        LevelEdits.AddItem(_plan, "crate", Vector2.zero, 0f);
+        Assert.IsFalse(LevelStamping.IsWallPiece(LevelEdits.Copy(_plan, new[] { new LevelRef(LevelElement.Item, _plan.Items[0].Id) })), "a crate alone");
+    }
+
+    [Test]
+    public void Stamp_MatchesTheGhost([Values(0, 1, 2, 3)] int turns, [Values] bool mirrored)
+    {
+        Piece(Sample());
+        if (mirrored) LevelStamping.Mirror();
+        for (int i = 0; i < turns; i++) LevelStamping.Turn();
+        Vector2 cursor = new(20.3f, 14.6f);
+        (LevelClipboard ghost, Vector2Int at) = LevelStamping.Placed(_plan, cursor);
+        List<LevelRef> made = LevelStamping.Stamp(_plan, cursor, out string why);
+        Assert.IsNull(why);
+        LevelClipboard stamped = LevelEdits.Copy(_plan, made);
+        Assert.AreEqual(at, stamped.Anchor);
+        string there = Text(LevelEdits.Copy(_plan, LevelGeometry.Everything(_plan).ToList()));
+        Assert.AreEqual(there, Text(stamped), "all of it is in what was made");
+
+        // The ghost put down on an empty plan by hand.
+        Clear(_plan);
+        LevelEdits.Paste(_plan, ghost, at, out _);
+        Assert.AreEqual(there, Text(LevelEdits.Copy(_plan, LevelGeometry.Everything(_plan).ToList())));
+    }
+
+    [Test]
+    public void Stamp_WithNoPieceChosen_SaysToPickOne()
+    {
+        LevelStamping.Piece = null;
+        Assert.IsEmpty(LevelStamping.Stamp(_plan, Vector2.zero, out string why));
+        Assert.AreEqual("Pick a piece in the Level panel first.", why);
+    }
+
+    [Test]
+    public void Piece_ChosenAnew_StartsUnturned()
+    {
+        LevelClipboard clip = Plain();
+        Piece(clip);
+        LevelStamping.Turn();
+        Piece(clip);
+        Assert.AreEqual(clip.Size, LevelStamping.Placed(_plan, Vector2.zero).clip.Size);
+    }
+
+    [Test]
+    public void Placed_AfterThePieceIsSavedOver_IsTheNewContent()
+    {
+        LevelPiece piece = Piece(Plain());
+        LevelStamping.Placed(_plan, Vector2.zero);
+        piece.Content = Sample();
+        Assert.AreEqual(piece.Content.Size, LevelStamping.Placed(_plan, Vector2.zero).clip.Size);
+    }
+
+    // ---- How a piece is drawn
+
+    [Test]
+    public void Strokes_ShowWallKindsOpeningsAndItems()
+    {
+        List<LevelDrawing.Stroke> strokes = LevelDrawing.Strokes(Sample(), null);
+        // The glass south wall, 3 m, with a 2 m doorway in it.
+        Assert.IsTrue(strokes.Any(s => s.Colour == LevelDrawing.ColourOf(WallKind.Glass) && s.From == Vector2.zero && s.To == new Vector2(3f, 0f)));
+        Assert.IsTrue(strokes.Any(s => s.Colour == LevelDrawing.DoorGreen && s.From == new Vector2(0.5f, 0f) && s.To == new Vector2(2.5f, 0f)));
+        // Room edges have no colour of their own.
+        Assert.IsTrue(strokes.Any(s => s.Colour == null && s.From == Vector2.zero && s.To == new Vector2(0f, 2f)));
+    }
+
+    [Test]
+    public void Strokes_OfAnItemTheCatalogLost_AreItsOutline()
+    {
+        LevelEdits.AddItem(_plan, "gone for good", new Vector2(5f, 5f), 0f);
+        LevelClipboard clip = LevelEdits.Copy(_plan, LevelGeometry.Everything(_plan).ToList());
+        List<LevelDrawing.Stroke> strokes = LevelDrawing.Strokes(clip, null);
+        Assert.AreEqual(4, strokes.Count);
+        Assert.IsTrue(strokes.All(s => Vector2.Distance(s.From, s.To) > 0.1f));
     }
 }

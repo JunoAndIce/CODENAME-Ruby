@@ -8,7 +8,7 @@ internal static class LevelDrawing
     private static readonly Color Selected = new(1f, 0.85f, 0.1f);
     private static readonly Color RoomLine = new(1f, 1f, 1f, 0.35f);
     private static readonly Color OutsideLine = new(0.6f, 0.75f, 0.6f, 0.35f);
-    private static readonly Color DoorGreen = new(0.3f, 0.95f, 0.4f);
+    internal static readonly Color DoorGreen = new(0.3f, 0.95f, 0.4f);
     private static readonly Color ItemLine = new(0.95f, 0.95f, 0.95f, 0.55f);
     private static readonly Color EnemyBlue = new(0.3f, 0.55f, 1f);
 
@@ -174,6 +174,110 @@ internal static class LevelDrawing
         Handles.color = colour;
         Handles.DrawWireDisc(OnFloor(at), Vector3.up, LevelGeometry.PostRadius, ThickLine);
         Handles.DrawAAPolyLine(ThickLine, OnFloor(at + Facing(marker.Yaw) * LevelGeometry.PostRadius), OnFloor(at + Facing(marker.Yaw) * FacingReach));
+    }
+
+    // ---------------------------------------------------------------- pieces
+
+    /// <summary>One line of a piece's drawing, in metres from its low corner. No colour means whatever plain is there.</summary>
+    internal readonly struct Stroke
+    {
+        public readonly Color? Colour;
+        public readonly float Width;
+        public readonly Vector2 From, To;
+
+        public Stroke(Color? colour, float width, Vector2 from, Vector2 to)
+        {
+            Colour = colour;
+            Width = width;
+            From = from;
+            To = to;
+        }
+    }
+
+    private static readonly Color OpenLine = new(0.6f, 0.6f, 0.6f, 0.6f);
+    // By content, which a piece saved over gets a new one of.
+    private static readonly Dictionary<LevelClipboard, List<Stroke>> _strokes = new();
+
+    // A catalog entry's outline can change, and it is read from the prefab.
+    [InitializeOnLoadMethod]
+    private static void ForgetStrokesWhenAssetsChange() => EditorApplication.projectChanged += _strokes.Clear;
+
+    /// <summary>A piece's drawing, the same for the ghost under the cursor and the small plan in the panel.</summary>
+    internal static List<Stroke> Strokes(LevelClipboard clip, LevelCatalog catalog)
+    {
+        if (_strokes.TryGetValue(clip, out List<Stroke> known)) return known;
+        var strokes = new List<Stroke>();
+        Vector2 corner = (Vector2)clip.Anchor * LevelPlan.Tick;
+        void Add(Color? colour, float width, Vector2 from, Vector2 to) => strokes.Add(new Stroke(colour, width, from - corner, to - corner));
+
+        // As a plan of its own, so its walls join and take their kinds the way they will once stamped.
+        LevelPlan plan = ScriptableObject.CreateInstance<LevelPlan>();
+        plan.Rooms.AddRange(clip.Rooms);
+        plan.Walls.AddRange(clip.Walls);
+        plan.Paints.AddRange(clip.Paints);
+        foreach (WallRun run in LevelGeometry.Runs(plan))
+            Add(run.Kind switch { WallKind.Solid => null, WallKind.Open => OpenLine, _ => ColourOf(run.Kind) }, ThinLine,
+                LevelGeometry.EndOf(run.AlongX, run.At, run.From), LevelGeometry.EndOf(run.AlongX, run.At, run.To));
+        Object.DestroyImmediate(plan);
+
+        foreach (LevelOpening opening in clip.Openings)
+            Add(DoorGreen, ThickLine, LevelGeometry.EndOf(opening.AlongX, opening.At, opening.From), LevelGeometry.EndOf(opening.AlongX, opening.At, opening.To));
+        foreach (LevelItem item in clip.Items)
+        {
+            Vector2[] corners = LevelGeometry.Outline(item, catalog);
+            for (int i = 0; i < corners.Length; i++) Add(ItemLine, ThinLine, corners[i], corners[(i + 1) % corners.Length]);
+        }
+        foreach (LevelEnemy enemy in clip.Enemies)
+        {
+            Add(EnemyBlue, ThickLine, enemy.Position, enemy.Position + Facing(enemy.Yaw) * FacingReach);
+            for (int i = 0; i < 4; i++)
+                Add(EnemyBlue, ThickLine, enemy.Position + Facing(i * 90f) * LevelGeometry.PostRadius, enemy.Position + Facing(i * 90f + 90f) * LevelGeometry.PostRadius);
+            for (int i = 0; i < enemy.Route.Count; i++)
+                Add(EnemyBlue, ThinLine, i == 0 ? enemy.Position : enemy.Route[i - 1], enemy.Route[i]);
+        }
+        return _strokes[clip] = strokes;
+    }
+
+    /// <summary>A piece where a click would put it, all in one colour where it would be refused.</summary>
+    public static void Ghost(LevelClipboard clip, Vector2Int atTicks, LevelCatalog catalog, Color plain, bool fits)
+    {
+        Vector2 corner = (Vector2)atTicks * LevelPlan.Tick;
+        foreach (LevelRoom room in clip.Rooms)
+            foreach (RectInt rect in room.Rects)
+                Area(new Rect(corner + (Vector2)(rect.min - clip.Anchor) * LevelPlan.Tick, (Vector2)rect.size * LevelPlan.Tick), new Color(plain.r, plain.g, plain.b, 0f));
+        foreach (Stroke stroke in Strokes(clip, catalog))
+        {
+            Handles.color = fits ? stroke.Colour ?? plain : plain;
+            Handles.DrawAAPolyLine(stroke.Width, OnFloor(corner + stroke.From), OnFloor(corner + stroke.To));
+        }
+    }
+
+    /// <summary>A piece's plan in a square of a panel, up the screen as in the Scene view.</summary>
+    public static void Thumbnail(Rect square, LevelClipboard clip, LevelCatalog catalog)
+    {
+        List<Stroke> strokes = Strokes(clip, catalog);
+        if (strokes.Count == 0) return;
+        const float margin = 3f;
+        Vector2 min = Vector2.positiveInfinity, max = Vector2.negativeInfinity;
+        foreach (Stroke stroke in strokes)
+        {
+            min = Vector2.Min(min, Vector2.Min(stroke.From, stroke.To));
+            max = Vector2.Max(max, Vector2.Max(stroke.From, stroke.To));
+        }
+        Vector2 size = max - min;
+        float scale = (square.width - 2f * margin) / Mathf.Max(size.x, size.y, LevelPlan.Tick);
+        foreach (Stroke stroke in strokes)
+        {
+            Handles.color = stroke.Colour ?? Color.white;
+            Handles.DrawAAPolyLine(ThinLine, Pixel(stroke.From), Pixel(stroke.To));
+        }
+        Handles.color = Color.white;
+
+        Vector3 Pixel(Vector2 at)
+        {
+            Vector2 fromMiddle = (at - (min + max) * 0.5f) * scale;
+            return new Vector3(square.center.x + fromMiddle.x, square.center.y - fromMiddle.y);
+        }
     }
 
     private static Vector2 Facing(float yaw) => LevelGeometry.Turned(Vector2.up, yaw);

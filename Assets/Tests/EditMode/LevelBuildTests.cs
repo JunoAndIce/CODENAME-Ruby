@@ -210,6 +210,20 @@ public class LevelBuildTests
     }
 
     [Test]
+    public void Stamp_WithARemovedCatalogEntry_IsNamedInProblems()
+    {
+        Room(0, 0, 24, 24, "Lobby");
+        LevelEdits.AddItem(_plan, "gone for good", At(1f, 1f), 0f);
+        var piece = Make(ScriptableObject.CreateInstance<LevelPiece>());
+        piece.Content = LevelEdits.Copy(_plan, new[] { new LevelRef(LevelElement.Item, _plan.Items[0].Id) });
+        _plan.Items.Clear();
+        LevelStamping.Piece = piece;
+        Assert.AreEqual(1, LevelStamping.Stamp(_plan, At(3f, 3f), out string why).Count, why);
+        LevelStamping.Piece = null;
+        Assert.IsTrue(Build().Any(problem => problem.Severity == Severity.Error && problem.Message.Contains("gone for good")));
+    }
+
+    [Test]
     public void Build_UnknownCatalogId_IsAnErrorNamingIt()
     {
         Room(0, 0, 40, 40, "Lobby");

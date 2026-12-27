@@ -8,8 +8,11 @@ using UnityEngine;
 /// <summary>The saved pieces: finding them, and saving a selection as one.</summary>
 public static class LevelPieces
 {
+    public const string Rooms = "Rooms", Patterns = "AI patterns", Damage = "Damage";
     /// <summary>The heading for pieces saved from a level, rather than shipped with the editor.</summary>
     public const string Yours = "Yours";
+    /// <summary>The headings in the order the panel lists them.</summary>
+    internal static readonly string[] Headings = { Rooms, Patterns, Damage, Yours };
 
     internal static string Folder = "Assets/Prefabs/Level/Pieces";
 

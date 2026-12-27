@@ -17,6 +17,9 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
 
     private static readonly GUIContent DeleteButton = new("Delete", "Removes what is selected. Undo brings it back.");
 
+    private static readonly GUIContent PieceButton = new("Save as piece", "Keeps what is selected under this name, to stamp into any level.");
+    private static string _pieceName = "";
+
     public bool visible => LevelTool.IsActive;
 
     public override void OnGUI()
@@ -37,7 +40,7 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
             return;
         }
 
-        LevelTool.Mode = (LevelMode)GUILayout.SelectionGrid((int)LevelTool.Mode, ModeButtons, 4, EditorStyles.miniButton);
+        LevelTool.Mode = (LevelMode)GUILayout.SelectionGrid((int)LevelTool.Mode, ModeButtons, 3, EditorStyles.miniButton);
         if (GUILayout.Button(PlayButton) && !LevelPlay.Play(out why)) LevelTool.Edited(why);
         EditorGUILayout.Space(4f);
         LevelPalette.Draw(LevelTool.Mode);
@@ -50,7 +53,12 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
                 EditorGUILayout.LabelField(string.Join(", ", LevelTool.Selection.GroupBy(e => e.Kind).Select(g => $"{g.Count()} {g.Key.ToString().ToLowerInvariant()}{(g.Count() > 1 ? "s" : "")}")), EditorStyles.boldLabel);
                 break;
         }
-        if (LevelTool.Selection.Count > 0 && GUILayout.Button(DeleteButton)) LevelTool.Delete();
+        if (LevelTool.Selection.Count == 0) return;
+        if (GUILayout.Button(DeleteButton)) LevelTool.Delete();
+        using var row = new GUILayout.HorizontalScope();
+        _pieceName = EditorGUILayout.TextField(_pieceName);
+        // Once the panel is drawn: it can ask a question, and a dialog in the middle of drawing breaks the panel's layout.
+        if (GUILayout.Button(PieceButton, GUILayout.Width(100f))) EditorApplication.delayCall += () => LevelTool.SaveAsPiece(_pieceName);
     }
 
     // ---------------------------------------------------------------- one element's fields

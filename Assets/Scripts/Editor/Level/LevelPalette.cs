@@ -10,12 +10,22 @@ internal static class LevelPalette
     private const float ItemsHeight = 190f;
 
     private static string _filter = "";
-    private static Vector2 _scroll;
+    private static Vector2 _scroll, _pieceScroll;
+    private static GUIStyle _pieceStyle;
     // Reading a prefab's parts for every entry on every repaint is slow.
     private static readonly Dictionary<GameObject, string> _tooltips = new();
 
+    // Finding them searches the project.
+    private static List<IGrouping<string, LevelPiece>> _pieces;
+
     [InitializeOnLoadMethod]
-    private static void ForgetTooltipsWhenAssetsChange() => EditorApplication.projectChanged += _tooltips.Clear;
+    private static void ForgetWhenAssetsChange() => EditorApplication.projectChanged += Forget;
+
+    internal static void Forget()
+    {
+        _tooltips.Clear();
+        _pieces = null;
+    }
 
     public static void Draw(LevelMode mode)
     {
@@ -45,6 +55,10 @@ internal static class LevelPalette
             case LevelMode.Marker:
                 LevelPlacing.Marker = Kinds(LevelPlacing.Marker);
                 Hint("Click to place, and drag to face it. A level has one of each, so placing it again moves it.");
+                break;
+            case LevelMode.Stamp:
+                Pieces();
+                Hint("Click to stamp it. R turns it, F mirrors it. Damage lies along the wall nearest the cursor, and there R swaps its sides.");
                 break;
             case LevelMode.Ask:
                 Hint("Click the floor to hear a sound from there, or to see who a fight there pulls in. Click an enemy for a fight they start. The answer is in the Level AI panel.");
@@ -76,6 +90,46 @@ internal static class LevelPalette
                 if (GUILayout.Toggle(entry.Id == LevelPlacing.ItemId, new GUIContent(entry.Name, Tooltip(entry)), EditorStyles.miniButton)) LevelPlacing.ItemId = entry.Id;
         }
         GUILayout.EndScrollView();
+    }
+
+    private const float PieceRow = 52f, PiecesHeight = 320f, ThumbnailSize = 48f;
+
+    private static void Pieces()
+    {
+        _pieces ??= LevelPieces.All().GroupBy(piece => piece.Category)
+            .OrderBy(group => Array.IndexOf(LevelPieces.Headings, group.Key) is int at && at >= 0 ? at : LevelPieces.Headings.Length).ToList();
+        if (_pieces.Count == 0)
+        {
+            Hint("There are no pieces yet. Select part of the level and press Save as piece.");
+            return;
+        }
+        _pieceScroll = GUILayout.BeginScrollView(_pieceScroll, GUILayout.Height(PiecesHeight));
+        foreach (IGrouping<string, LevelPiece> heading in _pieces)
+        {
+            EditorGUILayout.LabelField(heading.Key, EditorStyles.boldLabel);
+            foreach (LevelPiece piece in heading)
+                if (piece != null) PieceButton(piece);
+        }
+        GUILayout.EndScrollView();
+    }
+
+    private static void PieceButton(LevelPiece piece)
+    {
+        _pieceStyle ??= new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft, fixedHeight = 0f, wordWrap = true, padding = new RectOffset((int)PieceRow + 4, 4, 2, 2) };
+        Rect row = GUILayoutUtility.GetRect(GUIContent.none, _pieceStyle, GUILayout.Height(PieceRow), GUILayout.ExpandWidth(true));
+        Event e = Event.current;
+        if (e.type == EventType.ContextClick && row.Contains(e.mousePosition))
+        {
+            var menu = new GenericMenu();
+            menu.AddItem(new GUIContent("Show in Project"), false, () => EditorGUIUtility.PingObject(piece));
+            menu.ShowAsContext();
+            e.Use();
+        }
+        bool chosen = LevelStamping.Piece == piece;
+        Vector2 size = (Vector2)piece.Content.Size * LevelPlan.Tick;
+        if (GUI.Toggle(row, chosen, $"{piece.name}\n{size.x:0.##} x {size.y:0.##} m", _pieceStyle) && !chosen) LevelStamping.Piece = piece;
+        if (e.type == EventType.Repaint)
+            LevelDrawing.Thumbnail(new Rect(row.x + 4f, row.y + (PieceRow - ThumbnailSize) * 0.5f, ThumbnailSize, ThumbnailSize), piece.Content, LevelTool.Catalog);
     }
 
     private static string Tooltip(CatalogEntry entry)
