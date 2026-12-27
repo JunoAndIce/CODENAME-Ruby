@@ -255,6 +255,46 @@ public class LevelAiTests
     }
 
     [Test]
+    public void Tick_WithAnEnemyOfTheMapDeletedAfterAnAnswer_StartsAgain()
+    {
+        EnemyController gone = _ai.Officer(5f, 5f, 0f);
+        _scene.Enemies.Add(gone);
+        LevelAi.On = AiView.Fight | AiView.Sight;
+        LevelAi.Begin(_scene);
+        LevelAi.Point = Flat(_ai.Floor.At(0f, 5f));
+        Object.DestroyImmediate(gone.gameObject);
+        LevelAi.Answer(new AiScene { Grid = _scene.Grid, Enemies = { _scene.Enemies[0] }, Ruby = _scene.Ruby, Intel = _scene.Intel });
+        for (int i = 0; i < 1000 && LevelAi.Working; i++) LevelAi.Tick(8.0);
+        Assert.IsNull(LevelAi.Sight, "a map with someone deleted on it");
+    }
+
+    [Test]
+    public void Tick_AnswersInAnUpdateOfItsOwn()
+    {
+        LevelAi.On = AiView.Fight | AiView.Rooms;
+        LevelAi.BeginRooms(_scene);
+        LevelAi.Point = Flat(_ai.Floor.At(0f, 5f));
+        LevelAi.Tick(1000.0);
+        Assert.IsEmpty(LevelAi.Rooms, "the answer is slow enough alone");
+        LevelAi.Tick(1000.0);
+        Assert.AreEqual(1, LevelAi.Rooms.Count);
+    }
+
+    [Test]
+    public void Answer_HalfwayThroughTheRooms_LeavesThemBe()
+    {
+        _scene.Rooms.Add(_ai.Floor.AddRoom(10f, 0f, 10f, 10f));
+        LevelAi.On = AiView.Fight | AiView.Rooms;
+        LevelAi.BeginRooms(_scene);
+        LevelAi.Tick(0.0);
+        LevelAi.Point = Flat(_ai.Floor.At(0f, 5f));
+        // Found anew, so its rooms can come in another order.
+        LevelAi.Answer(new AiScene { Grid = _scene.Grid, Enemies = _scene.Enemies, Ruby = _scene.Ruby, Intel = _scene.Intel, Rooms = { _scene.Rooms[1], _scene.Rooms[0] } });
+        for (int i = 0; i < 10 && LevelAi.Working; i++) LevelAi.Tick(0.0);
+        CollectionAssert.AreEqual(_scene.Rooms, LevelAi.Rooms.Select(view => view.Room));
+    }
+
+    [Test]
     public void Tick_WithARoomDeleted_StartsAgain()
     {
         LevelAi.On = AiView.Rooms;

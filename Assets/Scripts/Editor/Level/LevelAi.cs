@@ -70,8 +70,10 @@ internal static class LevelAi
     private static AiScene _scene;
     private static LevelSightMap _pass;
     private static bool _wanted = true;
-    // The rooms worked out so far, of those in _scene, or null when none are being.
+    // The rooms worked out so far, of those in _roomScene, or null when none are being.
     private static List<LevelRoomView> _roomPass;
+    // Each pass keeps the scene it began with: a click finds another while it is under way.
+    private static AiScene _mapScene, _roomScene;
     private static bool _roomsWanted = true;
     private static bool _unanswered = true;
     // Whether the grid was baked since the level last changed. Never true after a script reload, which strips the grid's props.
@@ -210,6 +212,8 @@ internal static class LevelAi
     {
         Restart();
         _scene = null;
+        _mapScene = null;
+        _roomScene = null;
         Sight = null;
         Rooms = new List<LevelRoomView>();
         Heard = null;
@@ -232,6 +236,8 @@ internal static class LevelAi
         _scene = scene;
         RoomMaps = Object.FindObjectsByType<Room>().Count(room => room.Map != null);
         Vector3? at = Point is Vector2 point && scene.Grid != null ? new Vector3(point.x, scene.Grid.transform.position.y, point.y) : null;
+        // One marking for both: each asks inside a PlayGrid of its own, which then finds the props already on the grid.
+        using PlayGrid _ = at != null && (Answers(AiView.Sound) || Answers(AiView.Fight)) ? new PlayGrid(scene.Grid) : null;
         Heard = at != null && Answers(AiView.Sound) ? LevelEars.Sound(scene, at.Value, LoudnessOf(SoundKind, scene.Intel.Rules, ImpactSpeedFor(scene.Intel.Rules))) : null;
         Fight = at != null && Answers(AiView.Fight) ? LevelEars.Fight(scene, at.Value) : null;
         SceneView.RepaintAll();
@@ -244,6 +250,7 @@ internal static class LevelAi
         if (MustWait(scene)) return;
         _wanted = false;
         _scene = scene;
+        _mapScene = scene;
         _pass = scene.Missing(Mapped).Length == 0 ? new LevelSightMap(scene.Grid, scene.Enemies, scene.Ruby) : null;
         // An old map of a level that can't have one now would only mislead.
         if (_pass == null) Sight = null;
@@ -255,6 +262,7 @@ internal static class LevelAi
         if (MustWait(scene)) return;
         _roomsWanted = false;
         _scene = scene;
+        _roomScene = scene;
         _roomPass = scene.Missing(AiView.Rooms).Length == 0 ? new List<LevelRoomView>() : null;
         if (_roomPass == null) Rooms = new List<LevelRoomView>();
         SceneView.RepaintAll();
@@ -263,15 +271,15 @@ internal static class LevelAi
     // One at the least, and more while there is time.
     private static void StepRooms(double milliseconds)
     {
-        if (!_scene.HasItsRooms)
+        if (!_roomScene.HasItsRooms)
         {
             Restart();
             return;
         }
         var clock = Stopwatch.StartNew();
-        do _roomPass.Add(LevelRoomView.Of(_scene.Rooms[_roomPass.Count], _scene));
-        while (_roomPass.Count < _scene.Rooms.Count && clock.Elapsed.TotalMilliseconds < milliseconds);
-        if (_roomPass.Count < _scene.Rooms.Count) return;
+        do _roomPass.Add(LevelRoomView.Of(_roomScene.Rooms[_roomPass.Count], _roomScene));
+        while (_roomPass.Count < _roomScene.Rooms.Count && clock.Elapsed.TotalMilliseconds < milliseconds);
+        if (_roomPass.Count < _roomScene.Rooms.Count) return;
         Rooms = _roomPass;
         _roomPass = null;
         SceneView.RepaintAll();
@@ -279,7 +287,12 @@ internal static class LevelAi
 
     internal static void Tick(double milliseconds)
     {
-        if ((On & Asked) != 0 && _unanswered) Answer(AiScene.Find());
+        // Putting the props on the grid makes the answer slow enough for an update of its own.
+        if ((On & Asked) != 0 && _unanswered)
+        {
+            Answer(AiScene.Find());
+            return;
+        }
         if ((On & Mapped) != 0 && _wanted) Begin(AiScene.Find());
         if ((On & AiView.Rooms) != 0 && _roomsWanted) BeginRooms(AiScene.Find());
         // Rooms first and the map in the updates after, so the two never share one.
@@ -290,7 +303,7 @@ internal static class LevelAi
         }
         if (_pass == null) return;
         // Someone deleted by hand, which no rebuild announces.
-        if (!_scene.IsWhole)
+        if (!_mapScene.IsWhole)
         {
             Restart();
             return;
