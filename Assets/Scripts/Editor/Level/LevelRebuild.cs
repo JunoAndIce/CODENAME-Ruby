@@ -26,6 +26,9 @@ public static class LevelRebuild
     private static readonly Dictionary<LevelGroups, List<LevelProblem>> _problems = new();
     private static LevelPlan _problemsOf;
 
+    /// <summary>Whether this session has built all of the plan, so LastBuildProblems is the whole story. A script reload forgets it.</summary>
+    public static bool KnowsProblemsOf(LevelPlan plan) => _problemsOf == plan && EachGroup.All(_problems.ContainsKey);
+
     /// <summary>Raised after every rebuild.</summary>
     public static event Action<LevelPlan> Rebuilt;
 
@@ -73,6 +76,16 @@ public static class LevelRebuild
 
     private static List<T> InScene<T>(Scene scene) where T : Component
         => scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>(true)).ToList();
+
+    /// <summary>The open scene's level: its plan, what was built from it, and the grid under it (null when there's none). False when it isn't one.</summary>
+    internal static bool ActiveLevel(out LevelPlan plan, out LevelRoot root, out PathGrid grid)
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        root = InScene<LevelRoot>(scene).FirstOrDefault();
+        grid = InScene<PathGrid>(scene).FirstOrDefault();
+        plan = root != null ? PlanForActiveScene(out _) : null;
+        return plan != null;
+    }
 
     // ---------------------------------------------------------------- rebuilding
 
