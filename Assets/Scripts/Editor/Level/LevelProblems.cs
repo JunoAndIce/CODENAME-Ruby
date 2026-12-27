@@ -74,6 +74,7 @@ public static class LevelProblems
 
         CheckWay(plan, grid, Add);
         CheckRooms(plan, Add);
+        CheckDressing(plan, Add);
         CheckWalls(plan, root, Add);
         CheckItems(plan, Add);
         CheckOverlaps(root, Add);
@@ -105,6 +106,21 @@ public static class LevelProblems
                             Vector2 at = new(LevelGeometry.ToMetres(Mathf.Max(a.xMin, b.xMin)), LevelGeometry.ToMetres(Mathf.Max(a.yMin, b.yMin)));
                             add(Severity.Error, $"{plan.Rooms[i].Name} and {plan.Rooms[j].Name} lie over each other at {PoliceStationBuilder.Spot(at)}.", at);
                         }
+    }
+
+    // What dressing the rooms said at the time, kept because nothing in the scene shows what isn't there.
+    private static void CheckDressing(LevelPlan plan, Report add)
+    {
+        foreach (LevelRoom room in plan.Rooms)
+            foreach (bool wolves in new[] { false, true })
+            {
+                RoomDressing half = room.Half(wolves);
+                if (half.Faults.Count + half.LeftOut.Count == 0 || room.Rects.Count == 0) continue;
+                string whose = wolves ? $"{room.Name}, what the Wolves brought" : room.Name;
+                Vector2 at = room.Rects[0].center * LevelPlan.Tick;
+                foreach (string fault in half.Faults) add(Severity.Error, $"{whose}: {fault}", at);
+                foreach (string leftOut in half.LeftOut) add(Severity.Note, $"{whose}: {leftOut}", at);
+            }
     }
 
     // ---------------------------------------------------------------- walls and doorways

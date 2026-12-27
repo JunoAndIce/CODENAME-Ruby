@@ -35,11 +35,11 @@ public static class LevelDresser
         Arrangement arrangement = ArrangementOf(room, dressing, wolves);
         if (arrangement == null)
         {
-            done.Faults.Add($"{room.Name} stays as it is: nothing is arranged for {(wolves ? "the Wolves in" : $"the state {room.State} in")} a room of the kind \"{room.Kind}\".");
+            done.Faults.Add($"Nothing is arranged for {(wolves ? "the Wolves in" : $"the state {room.State} in")} a room of the kind \"{room.Kind}\", so nothing is laid for it.");
             return done;
         }
 
-        System.Random dice = Dice(room.Seed, wolves);
+        System.Random dice = Dice(room.Half(wolves).Seed, wolves);
         dice.Next();   // The first roll chose the arrangement.
         var floor = new LevelRoomFloor(plan, room, catalog);
         var leftOut = new List<(string why, int items)>();
@@ -64,7 +64,7 @@ public static class LevelDresser
         // Last, so it lies round what the room has and leaves ways to it.
         if (arrangement.State == RoomState.RubbleFilled && !wolves)
         {
-            if (LevelRubble.Missing(catalog) is string missing) done.Faults.Add($"{room.Name} isn't filled with rubble: the catalog has no \"{missing}\", or it has no prefab.");
+            if (LevelRubble.Missing(catalog) is string missing) done.Faults.Add($"It isn't filled with rubble: the catalog has no \"{missing}\", or it has no prefab.");
             else
             {
                 foreach (LevelItem item in LevelRubble.Fill(floor, arrangement, dice, catalog))
@@ -87,31 +87,31 @@ public static class LevelDresser
     }
 
     /// <summary>Which arrangement a room's seed gives it, or null when none suits it.</summary>
-    public static Arrangement ArrangementOf(LevelRoom room, LevelDressing dressing, bool wolves) => ArrangementOf(room, dressing, wolves, room.Seed);
+    public static Arrangement ArrangementOf(LevelRoom room, LevelDressing dressing, bool wolves) => ArrangementOf(room, dressing, wolves, room.Half(wolves).Seed);
 
     /// <summary>
-    /// A seed for a room to be dressed by next: one that gives it another arrangement than it has, and one that as few
-    /// other rooms as can be have.
+    /// A seed for that half of a room to be dressed by next: one that gives it another arrangement than it has, and one that
+    /// as few other rooms as can be have.
     /// </summary>
-    public static int NextSeed(LevelPlan plan, LevelRoom room, LevelDressing dressing)
+    public static int NextSeed(LevelPlan plan, LevelRoom room, LevelDressing dressing, bool wolves)
     {
         // Past every other room's, so two that must share an arrangement still don't come out alike.
-        int first = plan.Rooms.Max(other => other.Seed) + 1, best = first;
+        int first = plan.Rooms.Max(other => other.Half(wolves).Seed) + 1, best = first;
         float least = float.MaxValue;
         for (int seed = first; seed < first + SeedsLookedAt; seed++)
         {
-            float cost = Cost(false, seed) + Cost(true, seed);
+            float cost = Cost(seed);
             if (cost >= least) continue;
             least = cost;
             best = seed;
         }
         return best;
 
-        float Cost(bool wolves, int seed)
+        float Cost(int seed)
         {
-            if (!IsDressed(room, wolves) || ArrangementOf(room, dressing, wolves, seed) is not Arrangement next) return 0f;
-            int others = plan.Rooms.Count(other => other != room && other.Seed != 0 && IsDressed(other, wolves) && ArrangementOf(other, dressing, wolves) == next);
-            bool again = room.Seed != 0 && ArrangementOf(room, dressing, wolves) == next;
+            if (ArrangementOf(room, dressing, wolves, seed) is not Arrangement next) return 0f;
+            int others = plan.Rooms.Count(other => other != room && other.Half(wolves).Seed != 0 && IsDressed(other, wolves) && ArrangementOf(other, dressing, wolves) == next);
+            bool again = room.Half(wolves).Seed != 0 && ArrangementOf(room, dressing, wolves) == next;
             return others + (again ? plan.Rooms.Count : 0f);
         }
     }
@@ -146,7 +146,7 @@ public static class LevelDresser
             RoomKind kind = dressing.Kinds.Find(k => k.Name == room.Kind);
             if (kind == null)
             {
-                Fault($"{room.Name} is of the kind \"{room.Kind}\", which the dressing doesn't know, so nothing of its own lies about in it.");
+                Fault($"Its kind \"{room.Kind}\" is one the dressing doesn't know, so nothing of its own lies about in it.");
                 return new List<Shape>();
             }
             from = kind.LiesAbout;

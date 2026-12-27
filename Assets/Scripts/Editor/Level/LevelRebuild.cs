@@ -77,6 +77,16 @@ public static class LevelRebuild
     internal static IEnumerable<LevelPlan> AllPlans() => AssetDatabase.FindAssets($"t:{nameof(LevelPlan)}")
         .Select(guid => AssetDatabase.LoadAssetAtPath<LevelPlan>(AssetDatabase.GUIDToAssetPath(guid))).Where(plan => plan != null);
 
+    internal const string DressingPath = PoliceStationBuilder.CatalogFolder + "/LevelDressing.asset";
+
+    /// <summary>What the room states are made of, or null with a reason.</summary>
+    public static LevelDressing Dressing(out string why)
+    {
+        LevelDressing dressing = AssetDatabase.LoadAssetAtPath<LevelDressing>(DressingPath);
+        why = dressing != null ? "" : $"There is no dressing at {DressingPath}, so no room can be given a state.";
+        return dressing;
+    }
+
     public static LevelCatalog Catalog(out string why)
     {
         LevelCatalog catalog = AssetDatabase.LoadAssetAtPath<LevelCatalog>(PoliceStationBuilder.CatalogPath);

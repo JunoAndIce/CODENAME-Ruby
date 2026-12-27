@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -68,6 +69,7 @@ internal static class LevelPlacing
             LevelMode.Enemy => PlaceEnemy(),
             LevelMode.Marker => PlaceMarker(),
             LevelMode.Stamp => PlaceStamp(),
+            LevelMode.State => PickState(),
             _ => Ask(),
         };
         Cancel();
@@ -83,8 +85,7 @@ internal static class LevelPlacing
     {
         if (!_dragging)
         {
-            LevelRoom under = LevelGeometry.RoomAt(Plan, _cursor);
-            LevelTool.Select(under == null ? new LevelRef[0] : new[] { new LevelRef(LevelElement.Room, under.Id) });
+            LevelTool.Select(PickRoom(Plan, _cursor, LevelTool.Selection, false));
             return "";
         }
         string why;
@@ -97,6 +98,23 @@ internal static class LevelPlacing
         else if (LevelEdits.AddRoom(Plan, Drawn(), LevelEdits.NextRoomName(Plan), out LevelRoom made, out why))
             LevelTool.Select(new[] { new LevelRef(LevelElement.Room, made.Id) });
         return why;
+    }
+
+    /// <summary>The rooms picked after a click there: that one, whatever stands in it, or with `adding` that one as well or no longer.</summary>
+    internal static List<LevelRef> PickRoom(LevelPlan plan, Vector2 at, IEnumerable<LevelRef> now, bool adding)
+    {
+        List<LevelRef> picked = adding ? now.Where(element => element.Kind == LevelElement.Room).ToList() : new List<LevelRef>();
+        if (LevelGeometry.RoomAt(plan, at) is not LevelRoom under) return picked;
+        var room = new LevelRef(LevelElement.Room, under.Id);
+        if (!picked.Remove(room)) picked.Add(room);
+        return picked;
+    }
+
+    // The room it was pressed on: a click that slipped a little still means that one.
+    private static string PickState()
+    {
+        LevelTool.Select(PickRoom(Plan, _from, LevelTool.Selection, _shift));
+        return "";
     }
 
     private static RectInt Drawn()

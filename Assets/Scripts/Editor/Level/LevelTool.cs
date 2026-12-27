@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
-public enum LevelMode { Select, Room, Wall, Opening, Item, Enemy, Marker, Ask, Stamp }
+public enum LevelMode { Select, Room, Wall, Opening, Item, Enemy, Marker, Ask, Stamp, State }
 
 /// <summary>
 /// The Scene view tool a level is edited with. While it is on, the view looks straight down as the game does, a click
@@ -315,7 +315,7 @@ public sealed class LevelTool : EditorTool
                 break;
             case EventType.Repaint:
                 LevelAiDrawing.Draw();
-                LevelDrawing.Draw(Plan, Catalog, Selection, _drag == Drag.Move ? _dragMetres : Vector2.zero);
+                LevelDrawing.Draw(Plan, Catalog, Selection, _drag == Drag.Move ? _dragMetres : Vector2.zero, Mode == LevelMode.State);
                 if (_drag == Drag.Box) LevelDrawing.Area(Between(_pressedAt, _cursor), Color.yellow);
                 if (Mode != LevelMode.Select) LevelPlacing.Draw(Mode);
                 break;
@@ -492,6 +492,7 @@ public sealed class LevelTool : EditorTool
     [Shortcut("Ruby Level Editor/Marker", typeof(Keys), KeyCode.Alpha7)] private static void MarkerKey() => Mode = LevelMode.Marker;
     [Shortcut("Ruby Level Editor/Ask", typeof(Keys), KeyCode.Alpha8)] private static void AskKey() => Mode = LevelMode.Ask;
     [Shortcut("Ruby Level Editor/Stamp", typeof(Keys), KeyCode.Alpha9)] private static void StampKey() => Mode = LevelMode.Stamp;
+    [Shortcut("Ruby Level Editor/State", typeof(Keys), KeyCode.Alpha0)] private static void StateKey() => Mode = LevelMode.State;
 
     [Shortcut("Ruby Level Editor/Turn", typeof(Keys), KeyCode.R)]
     private static void TurnKey()

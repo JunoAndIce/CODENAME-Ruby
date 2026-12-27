@@ -22,6 +22,8 @@ internal static class LevelDrawing
     private static int _cachedRevision;
     private static List<WallRun> _runs;
     private static readonly Dictionary<int, List<(Vector2 from, Vector2 to)>> _outlines = new();
+    // Each room's floor in rectangles that don't lie over each other, or a tint would show twice where they do.
+    private static readonly Dictionary<int, List<RectInt>> _floors = new();
     private static GUIStyle _name;
 
     /// <summary>Forgets the worked-out walls. An undo can bring a revision number round again with other walls under it.</summary>
@@ -34,7 +36,30 @@ internal static class LevelDrawing
         _cachedRevision = plan.Revision;
         _runs = LevelGeometry.Runs(plan);
         _outlines.Clear();
-        foreach (LevelRoom room in plan.Rooms) _outlines[room.Id] = LevelGeometry.Outline(room);
+        _floors.Clear();
+        foreach (LevelRoom room in plan.Rooms)
+        {
+            _outlines[room.Id] = LevelGeometry.Outline(room);
+            _floors[room.Id] = Apart(room.Rects);
+        }
+    }
+
+    /// <summary>The same floor as rectangles that don't lie over each other.</summary>
+    internal static List<RectInt> Apart(IReadOnlyList<RectInt> rects)
+    {
+        var apart = new List<RectInt>();
+        foreach (RectInt rect in rects)
+        {
+            var left = new List<RectInt> { rect };
+            foreach (RectInt taken in apart.ToArray())
+            {
+                var smaller = new List<RectInt>();
+                foreach (RectInt part in left) LevelEdits.AddWithout(part, taken, smaller);
+                left = smaller;
+            }
+            apart.AddRange(left);
+        }
+        return apart;
     }
 
     public static List<WallRun> Runs(LevelPlan plan)
@@ -62,10 +87,11 @@ internal static class LevelDrawing
         _ => new Color(0.6f, 0.6f, 0.6f),
     };
 
-    /// <summary>Draws all of it, and the selection again on top, carried by `offset` (m).</summary>
-    public static void Draw(LevelPlan plan, LevelCatalog catalog, ICollection<LevelRef> selection, Vector2 offset)
+    /// <summary>Draws all of it, and the selection again on top, carried by `offset` (m). With `states`, what state each room is in too.</summary>
+    public static void Draw(LevelPlan plan, LevelCatalog catalog, ICollection<LevelRef> selection, Vector2 offset, bool states)
     {
         WorkOut(plan);
+        if (states) foreach (LevelRoom room in plan.Rooms) State(room);
         foreach (LevelRoom room in plan.Rooms) Room(room, room.Outside ? OutsideLine : RoomLine, Vector2.zero, false);
         foreach (WallRun run in _runs) Run(run);
         foreach (LevelItem item in plan.Items) Item(item, catalog, ItemLine, Vector2.zero);
@@ -80,7 +106,7 @@ internal static class LevelDrawing
         foreach (LevelEnemy enemy in plan.Enemies) if (Has(LevelElement.Enemy, enemy.Id)) Enemy(enemy, Selected, offset);
         foreach (LevelMarker marker in plan.Markers) if (Has(LevelElement.Marker, marker.Id)) Marker(marker, Selected, offset);
 
-        foreach (LevelRoom room in plan.Rooms) Name(room);
+        foreach (LevelRoom room in plan.Rooms) Name(room, states);
 
         bool Has(LevelElement kind, int id) => selection.Contains(new LevelRef(kind, id));
     }
@@ -119,10 +145,26 @@ internal static class LevelDrawing
             Handles.DrawAAPolyLine(filled ? ThickLine : ThinLine, OnFloor(from + offset), OnFloor(to + offset));
     }
 
-    private static void Name(LevelRoom room)
+    // Darker the worse it is, and edged in the enemies' blue where the Wolves are.
+    private static void State(LevelRoom room)
+    {
+        float dark = room.State switch { RoomState.Worn => 0.25f, RoomState.Wrecked => 0.45f, RoomState.RubbleFilled => 0.65f, _ => 0f };
+        Handles.color = new Color(0.12f, 0.12f, 0.13f, dark);
+        if (dark > 0f)
+            foreach (RectInt rect in _floors[room.Id])
+            {
+                Vector2 min = LevelGeometry.EndOf(true, rect.yMin, rect.xMin), max = LevelGeometry.EndOf(true, rect.yMax, rect.xMax);
+                Handles.DrawAAConvexPolygon(OnFloor(min), OnFloor(new Vector2(min.x, max.y)), OnFloor(max), OnFloor(new Vector2(max.x, min.y)));
+            }
+        if (!room.Wolves) return;
+        Handles.color = EnemyBlue;
+        foreach ((Vector2 from, Vector2 to) in _outlines[room.Id]) Handles.DrawAAPolyLine(2f * ThickLine, OnFloor(from), OnFloor(to));
+    }
+
+    private static void Name(LevelRoom room, bool states)
     {
         _name ??= new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.8f) } };
-        if (room.Rects.Count > 0) Handles.Label(OnFloor(room.Rects[0].center * LevelPlan.Tick), room.Name, _name);
+        if (room.Rects.Count > 0) Handles.Label(OnFloor(room.Rects[0].center * LevelPlan.Tick), states ? $"{room.Name}\n{LevelStatePanel.Describe(room)}" : room.Name, _name);
     }
 
     private static void Run(WallRun run)

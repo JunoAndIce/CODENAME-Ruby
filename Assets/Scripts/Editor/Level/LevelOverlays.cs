@@ -11,7 +11,7 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
 {
     internal const float Width = 250f;
     private static readonly string[] ModeNames = Enum.GetNames(typeof(LevelMode));
-    private static readonly GUIContent[] ModeButtons = ModeNames.Select((name, i) => new GUIContent($"{i + 1} {name}", $"Key {i + 1}")).ToArray();
+    private static readonly GUIContent[] ModeButtons = ModeNames.Select((name, i) => new GUIContent($"{(i + 1) % 10} {name}", $"Key {(i + 1) % 10}")).ToArray();
 
     private static readonly GUIContent PlayButton = new("Play", "From Ruby's start. Key P plays from under the cursor instead.");
 
@@ -54,6 +54,7 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
                 break;
         }
         if (LevelTool.Selection.Count == 0) return;
+        LevelStatePanel.Draw(plan);
         if (GUILayout.Button(DeleteButton)) LevelTool.Delete();
         using var row = new GUILayout.HorizontalScope();
         _pieceName = EditorGUILayout.TextField(_pieceName);

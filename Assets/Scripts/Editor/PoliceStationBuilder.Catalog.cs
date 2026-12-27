@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 /// </summary>
 public static partial class PoliceStationBuilder
 {
-    private const string CatalogFolder = "Assets/Prefabs/Level";
+    internal const string CatalogFolder = "Assets/Prefabs/Level";
     private const string CatalogMaterials = CatalogFolder + "/Materials";
     internal const string CatalogPath = CatalogFolder + "/LevelCatalog.asset";
 

@@ -7,49 +7,12 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>Dressing a room from sets: where they go, what they keep clear of, and what it says when they don't fit.</summary>
-public class LevelDresserTests : LevelFixture
+public class LevelDresserTests : DressingFixture
 {
-    private const string StandIns = "Assets/Prefabs/StandIns/";
     private const int Seeds = 50;
     private const float WallHalf = 0.2f;
 
-    private LevelDressing _dressing;
-
-    [SetUp]
-    public void SetUp()
-    {
-        Entry("worktable", "Folding Table", StandIns + "Folding Table.prefab", top: 0.75f);
-        Entry("mug", "Mug", StandIns + "Mug.prefab", small: true);
-        Entry("rubble_l", "Rubble Heap", StandIns + "Rubble Heap.prefab");
-        Entry("rubble_s", "Rubble, Low", StandIns + "Rubble, Low.prefab");
-        Entry("debris", "Debris", StandIns + "Debris.prefab");
-        Entry("barricade", "Barricade", StandIns + "Barricade.prefab");
-        Entry("bin", "Bin", StandIns + "Bin.prefab");
-        Entry("counter", "Front Counter", "Assets/Prefabs/Level/Front Counter.prefab", top: 1.1f);
-        _dressing = Make(ScriptableObject.CreateInstance<LevelDressing>());
-        _dressing.Kinds.Add(new RoomKind { Name = "plain", LiesAbout = { Set("Bin", ("bin", 0f, 0f)) } });
-    }
-
     // ---- What the tests build
-
-    private LevelPiece Set(string name, params (string id, float x, float z)[] items)
-    {
-        LevelPiece piece = Make(ScriptableObject.CreateInstance<LevelPiece>());
-        piece.name = name;
-        foreach ((string id, float x, float z) in items)
-            piece.Content.Items.Add(new LevelItem { Id = piece.Content.Items.Count + 1, CatalogId = id, Position = new Vector2(x, z) });
-        return piece;
-    }
-
-    private static DressingPart Part(Spot where, int many, params LevelPiece[] anyOf) =>
-        new() { AnyOf = anyOf.ToList(), Where = where, AtLeast = many, AtMost = many };
-
-    private Arrangement Arrange(string name, params DressingPart[] parts)
-    {
-        var arrangement = new Arrangement { Name = name, State = RoomState.Wrecked, Parts = parts.ToList() };
-        _dressing.Arrangements.Add(arrangement);
-        return arrangement;
-    }
 
     private LevelRoom Wrecked(int x, int z, int width, int depth, string name = "Office")
     {
@@ -58,13 +21,10 @@ public class LevelDresserTests : LevelFixture
         return room;
     }
 
-    private void Door(bool alongX, int at, int from, int to) =>
-        Assert.IsTrue(LevelEdits.AddOpening(Plan, alongX, Far + at, Far + from, Far + to, OpeningKind.Doorway, out _, out string why), why);
-
     private Dressed Dress(LevelRoom room, int seed, bool wolves = false)
     {
-        room.Seed = seed;
-        return LevelDresser.Dress(Plan, room, Catalog, _dressing, wolves);
+        room.Half(wolves).Seed = seed;
+        return LevelDresser.Dress(Plan, room, Catalog, Dressing, wolves);
     }
 
     // Each seed's dressing in the plan and built, with only that in it beside what was there.
@@ -111,9 +71,9 @@ public class LevelDresserTests : LevelFixture
         LevelPiece slump = Set("Slump", ("rubble_l", 0f, 1f));
         Arrange("One", Part(Spot.Wall, 2, slump));
         LevelRoom room = Wrecked(0, 0, 40, 40);
-        room.Seed = 3;
+        room.Damage.Seed = 3;
         string plan = EditorJsonUtility.ToJson(Plan), set = EditorJsonUtility.ToJson(slump);
-        Assert.AreEqual(2, LevelDresser.Dress(Plan, room, Catalog, _dressing, false).Items.Count);
+        Assert.AreEqual(2, LevelDresser.Dress(Plan, room, Catalog, Dressing, false).Items.Count);
         Assert.AreEqual(plan, EditorJsonUtility.ToJson(Plan));
         Assert.AreEqual(set, EditorJsonUtility.ToJson(slump));
     }
@@ -361,7 +321,6 @@ public class LevelDresserTests : LevelFixture
         room.Kind = "cellar";
         Dressed dressed = Dress(room, 1);
         Assert.AreEqual("debris", dressed.Items.Single().CatalogId);
-        StringAssert.Contains("Office", dressed.Faults.Single());
         StringAssert.Contains("\"cellar\"", dressed.Faults.Single());
     }
 
@@ -371,7 +330,7 @@ public class LevelDresserTests : LevelFixture
         Arrange("For lobbies", Part(Spot.Middle, 1, Set("Bin", ("bin", 0f, 0f)))).Kinds.Add("lobby");
         Dressed dressed = Dress(Wrecked(0, 0, 32, 32), 1);
         Assert.IsEmpty(dressed.Items);
-        StringAssert.Contains("Office", dressed.Faults.Single());
+        StringAssert.Contains("the state Wrecked", dressed.Faults.Single());
     }
 
     [Test]
@@ -502,7 +461,7 @@ public class LevelDresserTests : LevelFixture
         LevelRoom room = Filled(48, 48);
         Door(true, 0, 6, 12);
         Vector2 half = LevelGeometry.HalfSize(new LevelItem { CatalogId = "counter" }, Catalog);
-        _dressing.Arrangements[0].Parts.Add(Part(Spot.Middle, 2, Set("Counter", ("counter", 0f, 0f))));
+        Dressing.Arrangements[0].Parts.Add(Part(Spot.Middle, 2, Set("Counter", ("counter", 0f, 0f))));
         ForEachSeed(room, (seed, made) =>
         {
             List<LevelItem> counters = made.FindAll(item => item.CatalogId == "counter");
@@ -550,29 +509,24 @@ public class LevelDresserTests : LevelFixture
         for (int i = 0; i < 3; i++)
         {
             LevelRoom room = Wrecked(i * 40, 0, 32, 32, $"Office {i}");
-            room.Seed = LevelDresser.NextSeed(Plan, room, _dressing);
-            picked.Add(LevelDresser.ArrangementOf(room, _dressing, false).Name);
+            room.Damage.Seed = LevelDresser.NextSeed(Plan, room, Dressing, false);
+            picked.Add(LevelDresser.ArrangementOf(room, Dressing, false).Name);
         }
         Assert.AreEqual(3, picked.Count);
     }
 
     [Test]
-    public void NextSeed_OnAReroll_ChangesTheArrangement()
+    public void NextSeed_OnAReroll_ChangesTheArrangement([Values] bool wolves)
     {
-        Arrange("One");
-        Arrange("Two");
-        Arrange("Theirs").Wolves = true;
-        Arrange("Theirs too").Wolves = true;
+        foreach (string name in new[] { "One", "Two" }) Arrange(name).Wolves = wolves;
         LevelRoom room = Wrecked(0, 0, 32, 32), other = Wrecked(40, 0, 32, 32, "Lobby");
-        room.Wolves = true;
-        other.Seed = LevelDresser.NextSeed(Plan, other, _dressing);
-        room.Seed = LevelDresser.NextSeed(Plan, room, _dressing);
+        room.Wolves = other.Wolves = wolves;
+        foreach (LevelRoom each in new[] { other, room }) each.Half(wolves).Seed = LevelDresser.NextSeed(Plan, each, Dressing, wolves);
         for (int i = 0; i < 10; i++)
         {
-            string damage = LevelDresser.ArrangementOf(room, _dressing, false).Name, theirs = LevelDresser.ArrangementOf(room, _dressing, true).Name;
-            room.Seed = LevelDresser.NextSeed(Plan, room, _dressing);
-            Assert.AreNotEqual(damage, LevelDresser.ArrangementOf(room, _dressing, false).Name);
-            Assert.AreNotEqual(theirs, LevelDresser.ArrangementOf(room, _dressing, true).Name);
+            string before = LevelDresser.ArrangementOf(room, Dressing, wolves).Name;
+            room.Half(wolves).Seed = LevelDresser.NextSeed(Plan, room, Dressing, wolves);
+            Assert.AreNotEqual(before, LevelDresser.ArrangementOf(room, Dressing, wolves).Name);
         }
     }
 

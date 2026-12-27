@@ -60,6 +60,9 @@ internal static class LevelPalette
                 Pieces();
                 Hint("Click to stamp it. R turns it, F mirrors it. Damage lies along the wall nearest the cursor, and there R swaps its sides.");
                 break;
+            case LevelMode.State:
+                Hint("Click a room, and Shift+click for more, then pick what state it is in. What that puts in it can be moved and deleted, and what you move is yours from then on.");
+                break;
             case LevelMode.Ask:
                 Hint("Click the floor to hear a sound from there, or to see who a fight there pulls in. Click an enemy for a fight they start. The answer is in the Level AI panel.");
                 break;

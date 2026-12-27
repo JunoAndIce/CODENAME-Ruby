@@ -135,6 +135,26 @@ public class LevelDrawTests
         Assert.AreEqual(1, _plan.Enemies.Count);
     }
 
+    // A tint drawn over the same floor twice would look like another state there.
+    [Test]
+    public void Apart_CoversTheSameFloor_OnlyOnce()
+    {
+        var rects = new List<RectInt> { new(0, 0, 40, 20), new(30, 10, 20, 30), new(5, 5, 4, 4), new(0, 15, 60, 10) };
+        List<RectInt> apart = LevelDrawing.Apart(rects);
+        for (int x = -1; x < 61; x++)
+            for (int z = -1; z < 41; z++)
+            {
+                var cell = new Vector2Int(x, z);
+                Assert.AreEqual(rects.Any(rect => rect.Contains(cell)) ? 1 : 0, apart.Count(rect => rect.Contains(cell)), $"{cell}");
+            }
+    }
+
+    [Test]
+    public void EveryState_HasAButton() => Assert.DoesNotThrow(() =>
+    {
+        foreach (RoomState state in System.Enum.GetValues(typeof(RoomState))) LevelStatePanel.Describe(new LevelRoom { State = state });
+    });
+
     [Test]
     public void NextRoomName_TakesTheFirstNumberFree()
     {

@@ -8,12 +8,27 @@ public enum WallKind { Solid, Glass, Frosted, Bars, Half, Open, Shattered, Caved
 public enum OpeningKind { Doorway, DoubleDoor, Locked, BlastHole }
 public enum EnemyKind { Officer, Rusher }
 public enum MarkerKind { Start, Exit, LevelStart, Restart }
-/// <summary>How run down a room is. Kept with the room from the start, though nothing dresses a room by it yet.</summary>
+/// <summary>How run down a room is. Picking one lays the damage in it, and Intact takes that away again.</summary>
 public enum RoomState { Intact, Worn, Wrecked, RubbleFilled }
 
 /// <summary>The parts of a level that rebuild on their own, so moving a crate doesn't rebuild every wall. Shell is the floor, rooms and walls.</summary>
 [Flags]
 public enum LevelGroups { None = 0, Shell = 1, Items = 2, Enemies = 4, Markers = 8, All = 15 }
+
+/// <summary>
+/// What dressing a room last came to, for its damage or for what the Wolves brought. Each has its own, so changing one
+/// leaves the other as it was.
+/// </summary>
+[Serializable]
+public class RoomDressing
+{
+    [Tooltip("The dice it was laid by, or 0 when it never was.")]
+    public int Seed;
+    [Tooltip("What found no room, a line for each reason.")]
+    public List<string> LeftOut = new();
+    [Tooltip("What couldn't be laid because something in the dressing asset is wrong.")]
+    public List<string> Faults = new();
+}
 
 /// <summary>A room: one or more rectangles in ticks. Several make an L, a T or a U.</summary>
 [Serializable]
@@ -26,7 +41,10 @@ public class LevelRoom
     public bool Outside;
     public RoomState State;
     public bool Wolves;
-    public int Seed;
+    public RoomDressing Damage = new();
+    public RoomDressing WolvesThings = new();
+
+    public RoomDressing Half(bool wolves) => wolves ? WolvesThings : Damage;
 }
 
 /// <summary>A wall that isn't a room's outline, such as a partition, in ticks.</summary>
