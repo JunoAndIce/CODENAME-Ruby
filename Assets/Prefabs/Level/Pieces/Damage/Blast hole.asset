@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Blast hole
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Damage
+  Content:
+    Rooms: []
+    Walls:
+    - Id: 1
+      AlongX: 1
+      At: 20
+      From: 0
+      To: 16
+    Paints: []
+    Openings:
+    - Id: 2
+      AlongX: 1
+      At: 20
+      From: 4
+      To: 12
+      Kind: 3
+    Items:
+    - Id: 3
+      CatalogId: debris
+      Position: {x: 1.8, y: 6.1}
+      Yaw: 20
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 4
+      CatalogId: debris
+      Position: {x: 3.1, y: 6.5}
+      Yaw: 140
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 5
+      CatalogId: debris
+      Position: {x: 2.3, y: 3.9}
+      Yaw: 75
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 6
+      CatalogId: crack
+      Position: {x: 2, y: 2.4}
+      Yaw: 80
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 7
+      CatalogId: crack
+      Position: {x: 1.5, y: 7.6}
+      Yaw: 110
+      Mirror: 1
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 9}
+    <Size>k__BackingField: {x: 16, y: 22}

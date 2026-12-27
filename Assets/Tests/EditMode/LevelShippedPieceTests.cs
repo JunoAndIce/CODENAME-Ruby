@@ -14,8 +14,9 @@ public class LevelShippedPieceTests
         "Armory", "Break room", "Corridor", "Evidence", "Holding cells", "Interrogation", "Lobby", "Lockers", "Muster", "Offices", "Restroom", "Stair core",
     };
     private static readonly string[] PatternNames = { "Blind corner", "Cover pocket", "Glass gallery", "Long hall", "Loop", "Lure corner" };
+    private static readonly string[] DamageNames = { "Blast hole", "Caved-in stretch", "Rubble heap", "Wrecked wing" };
 
-    /// <summary>A piece on its own with a street all round it, which Ruby starts and leaves by.</summary>
+    /// <summary>A piece, or a few rooms, on its own with a street all round it, which Ruby starts and leaves by.</summary>
     internal sealed class Yard : IDisposable
     {
         private const int Far = 20000, StreetTicks = 16;
@@ -30,21 +31,24 @@ public class LevelShippedPieceTests
         public PathGrid Grid => Scene.Grid;
 
         /// <summary>Quarter turns first, then the mirror.</summary>
-        public Yard(LevelPiece piece, int turns = 0, bool mirror = false)
-        {
-            LevelClipboard clip = piece.Content;
-            for (int i = 0; i < turns; i++) clip = LevelEdits.Turned(clip);
-            if (mirror) clip = LevelEdits.Mirrored(clip);
+        public Yard(LevelPiece piece, int turns = 0, bool mirror = false) : this(Shaped(piece.Content, turns, mirror), piece.name) { }
 
+        private Yard(LevelClipboard clip, string name) : this(clip.Size, plan =>
+        {
+            LevelEdits.Paste(plan, clip, new Vector2Int(Far, Far), out string why);
+            Assert.IsNull(why, $"{name} was refused");
+        }) { }
+
+        /// <summary>What lay puts in a plan with its low corner at At(0, 0). Size is in ticks.</summary>
+        public Yard(Vector2Int size, Action<LevelPlan> lay)
+        {
             Plan = ScriptableObject.CreateInstance<LevelPlan>();
-            Vector2Int size = clip.Size;
             const int w = StreetTicks;
             Assert.IsTrue(LevelEdits.AddRoom(Plan, new RectInt(Far - w, Far - w, size.x + 2 * w, w), "Street", out LevelRoom street, out string why), why);
             foreach (RectInt side in new[] { new RectInt(Far - w, Far, w, size.y), new RectInt(Far + size.x, Far, w, size.y), new RectInt(Far - w, Far + size.y, size.x + 2 * w, w) })
                 Join(street, side);
             street.Outside = true;
-            LevelEdits.Paste(Plan, clip, new Vector2Int(Far, Far), out why);
-            Assert.IsNull(why, $"{piece.name} was refused");
+            lay(Plan);
             LevelEdits.SetMarker(Plan, MarkerKind.Start, At(-2f, -2f), 0f);
             LevelEdits.SetMarker(Plan, MarkerKind.Exit, At(LevelGeometry.ToMetres(size.x) + 2f, LevelGeometry.ToMetres(size.y) + 2f), 0f);
 
@@ -57,11 +61,20 @@ public class LevelShippedPieceTests
             Scene = new AiScene
             {
                 // With nobody to see her there is no view to ask about.
-                Grid = grid, Ruby = piece.Content.Enemies.Count > 0 ? _ai.Ruby(0f, 0f) : null, Intel = _ai.Intel(9f),
+                Grid = grid, Ruby = Plan.Enemies.Count > 0 ? _ai.Ruby(0f, 0f) : null, Intel = _ai.Intel(9f),
                 Enemies = _root.GetComponentsInChildren<EnemyController>().ToList(),
                 Rooms = _root.GetComponentsInChildren<Room>().Where(room => room.GetComponentsInChildren<Room>(true).Length == 1).ToList(),
             };
         }
+
+        private static LevelClipboard Shaped(LevelClipboard clip, int turns, bool mirror)
+        {
+            for (int i = 0; i < turns; i++) clip = LevelEdits.Turned(clip);
+            return mirror ? LevelEdits.Mirrored(clip) : clip;
+        }
+
+        /// <summary>A tick rect, from metres along the piece's own floor.</summary>
+        public static RectInt Rect(int x, int z, int width, int depth) => new(Far + x * 4, Far + z * 4, width * 4, depth * 4);
 
         private void Join(LevelRoom room, RectInt side) => Assert.IsTrue(LevelEdits.AddRect(Plan, room, side, out string why), why);
 
@@ -100,7 +113,7 @@ public class LevelShippedPieceTests
         }
 
         /// <summary>Every cell that can be walked to from the start on a calm walk, with the furniture standing where it stands.</summary>
-        public HashSet<Vector2Int> Reached(Vector3? from = null, Func<Vector3, bool> shut = null)
+        public HashSet<Vector2Int> Reached(Vector3? from = null, Func<Vector3, bool> shut = null, PropRule rule = PropRule.Careful)
         {
             using var _ = new PlayGrid(Grid);
             Assert.IsTrue(Grid.WorldToCell(from ?? World(-2f, -2f), out Vector2Int start));
@@ -110,7 +123,7 @@ public class LevelShippedPieceTests
             {
                 Vector2Int cell = next.Dequeue();
                 foreach (Vector2Int step in PathGrid.Steps)
-                    if (!seen.Contains(cell + step) && Grid.CanStep(cell, step, PropRule.Careful)
+                    if (!seen.Contains(cell + step) && Grid.CanStep(cell, step, rule)
                         && (shut == null || !shut(Grid.CellToWorld(cell + step) - World(0f, 0f))))
                     {
                         seen.Add(cell + step);
@@ -149,7 +162,8 @@ public class LevelShippedPieceTests
 
     private static string[] Under(string heading) => LevelPieces.All().Where(piece => piece.Category == heading).Select(piece => piece.name).ToArray();
 
-    private static readonly string[] Standing = RoomNames.Concat(PatternNames).ToArray();
+    private static readonly string[] Standing = RoomNames.Concat(PatternNames).Append("Wrecked wing").ToArray();
+    private static readonly string[] Shipped = RoomNames.Concat(PatternNames).Concat(DamageNames).ToArray();
 
     [Test]
     public void ShippedRooms_AreAllHere() => CollectionAssert.IsSubsetOf(RoomNames, Under(LevelPieces.Rooms));
@@ -179,7 +193,7 @@ public class LevelShippedPieceTests
         .Select(cell => yard.Grid.CellToWorld(cell) - Yard.World(0f, 0f)).GroupBy(at => (Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z))).Select(g => $"{g.Key}×{g.Count()}"));
 
     [Test]
-    public void Piece_NamesOnlyCatalogEntries([ValueSource(nameof(Standing))] string name)
+    public void Piece_NamesOnlyCatalogEntries([ValueSource(nameof(Shipped))] string name)
     {
         LevelCatalog catalog = Catalog();
         CollectionAssert.IsEmpty(Piece(name).Content.Items.Select(item => item.CatalogId).Where(id => catalog.Find(id) == null));
@@ -304,5 +318,95 @@ public class LevelShippedPieceTests
         float straight = VelocityUtil.FlatDistance(enemy, Yard.World(ruby.x, ruby.z)), walk = yard.Walk(enemy, Yard.World(ruby.x, ruby.z));
         Assert.Less(walk, float.PositiveInfinity, "there is no way to her at all");
         Assert.GreaterOrEqual(walk, 3f * straight);
+    }
+
+    [Test]
+    public void ShippedDamage_IsAllHere() => CollectionAssert.IsSubsetOf(DamageNames, Under(LevelPieces.Damage));
+
+    // Two rooms with a wall of one kind between them, and a door to the street in the west one only.
+    private static readonly Vector2Int TwoRoomSize = Yard.Rect(0, 0, 16, 12).size;
+
+    private static void TwoRooms(LevelPlan plan, WallKind between)
+    {
+        Assert.IsTrue(LevelEdits.AddRoom(plan, Yard.Rect(0, 0, 8, 12), "West", out _, out string why), why);
+        Assert.IsTrue(LevelEdits.AddRoom(plan, Yard.Rect(8, 0, 8, 12), "East", out _, out why), why);
+        RectInt west = Yard.Rect(0, 0, 8, 12);
+        LevelEdits.PaintWall(plan, false, west.xMax, west.yMin, west.yMax, between);
+        Assert.IsTrue(LevelEdits.AddOpening(plan, false, west.xMin, west.yMin + 16, west.yMin + 24, OpeningKind.Doorway, out _, out why), why);
+    }
+
+    // As a click with it there does, on whatever wall is under the cursor.
+    private static void Click(LevelPlan plan, string piece, float x, float z)
+    {
+        LevelStamping.Piece = Piece(piece);
+        try
+        {
+            LevelStamping.Stamp(plan, Yard.At(x, z), out string why);
+            Assert.IsNull(why);
+        }
+        finally { LevelStamping.Piece = null; }
+    }
+
+    [Test]
+    public void BlastHole_JoinsTheRoomsAndLeavesTheRestOfTheWall([Values(WallKind.Solid, WallKind.Glass, WallKind.Bars)] WallKind kind)
+    {
+        List<WallRun> before = null, after = null;
+        using var yard = new Yard(TwoRoomSize, plan =>
+        {
+            TwoRooms(plan, kind);
+            before = Between(plan);
+            Click(plan, "Blast hole", 8f, 6f);
+            after = Between(plan);
+        });
+        Assert.IsEmpty(yard.Problems, string.Join("\n", yard.Problems));
+        HashSet<Vector2Int> reached = yard.Reached();
+        Assert.IsTrue(yard.Floor(yard.Room("East")).All(reached.Contains), "the far room is still shut");
+        CollectionAssert.AreEqual(before.Select(run => (run.From, run.To, run.Kind)), after.Select(run => (run.From, run.To, run.Kind)));
+        Assert.IsTrue(after.All(run => run.Kind == kind));
+        float wall = Yard.At(8f, 0f).x;
+        Assert.IsTrue(yard.Plan.Items.Any(item => item.Position.x < wall) && yard.Plan.Items.Any(item => item.Position.x > wall), "it fell to one side only");
+    }
+
+    private static List<WallRun> Between(LevelPlan plan) => LevelGeometry.Runs(plan).Where(run => !run.AlongX && run.At == Yard.Rect(8, 0, 1, 1).xMin && run.Kind != WallKind.Open)
+        .Where(run => run.From >= Yard.Rect(0, 0, 1, 1).yMin && run.To <= Yard.Rect(0, 12, 1, 1).yMin).OrderBy(run => run.From).ToList();
+
+    [Test]
+    public void CavedInStretch_ShutsOffTheViewOnlyWhereItLies()
+    {
+        using var yard = new Yard(TwoRoomSize, plan =>
+        {
+            TwoRooms(plan, WallKind.Glass);
+            LevelEdits.AddEnemy(plan, EnemyKind.Officer, Yard.At(5.5f, 6.5f), 90f);
+            Click(plan, "Caved-in stretch", 8f, 3f);
+        });
+        Assert.IsFalse(yard.Notices(yard.Enemy, 10.5f, 1f), "they see through what fell");
+        Assert.IsTrue(yard.Notices(yard.Enemy, 10.5f, 8f), "the glass beside it is gone too");
+    }
+
+    [Test]
+    public void RubbleHeap_ShutsAFourMetreCorridor([Values(PropRule.Careful, PropRule.Forceful)] PropRule rule)
+    {
+        using var yard = new Yard(Yard.Rect(0, 0, 4, 16).size, plan =>
+        {
+            Assert.IsTrue(LevelEdits.AddRoom(plan, Yard.Rect(0, 0, 4, 16), "Corridor", out _, out string why), why);
+            RectInt corridor = Yard.Rect(0, 0, 4, 16);
+            Assert.IsTrue(LevelEdits.AddOpening(plan, true, corridor.yMin, corridor.xMin + 4, corridor.xMin + 12, OpeningKind.Doorway, out _, out why), why);
+            Click(plan, "Rubble heap", 2f, 8f);
+        });
+        // Its own middle under the cursor, or it lies in one wall and leaves a gap at the other.
+        Assert.IsTrue(yard.Plan.Items.Single(item => item.CatalogId == "rubble_l").Position.x == Yard.At(2f, 0f).x, "it isn't stamped in the middle");
+        HashSet<Vector2Int> reached = yard.Reached(null, null, rule);
+        Assert.IsTrue(yard.Grid.WorldToCell(Yard.World(2f, 3f), out Vector2Int near) && yard.Grid.WorldToCell(Yard.World(2f, 13f), out Vector2Int far) && reached.Contains(near) && !reached.Contains(far));
+    }
+
+    [Test]
+    public void WreckedWing_TurnsTheStraightWayIntoABend()
+    {
+        using var yard = new Yard(Piece("Wrecked wing"));
+        Vector3 door = Yard.World(1f, 3.5f), far = Yard.World(14f, 3.5f);
+        Assert.IsTrue(yard.Room("Ruined office").Contains(door) && yard.Room("Ruined store").Contains(far));
+        float walk = yard.Walk(door, far);
+        Assert.Less(walk, float.PositiveInfinity, "there is no way through");
+        Assert.GreaterOrEqual(walk, 1.5f * VelocityUtil.FlatDistance(door, far));
     }
 }

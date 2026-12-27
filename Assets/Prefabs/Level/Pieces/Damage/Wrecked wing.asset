@@ -1,0 +1,470 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Wrecked wing
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Damage
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Ruined office
+      Kind: plain
+      Rects:
+      - x: 0
+        y: 0
+        width: 40
+        height: 28
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Seed: 0
+    - Id: 2
+      Name: Ruined store
+      Kind: plain
+      Rects:
+      - x: 40
+        y: 0
+        width: 32
+        height: 28
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Seed: 0
+    - Id: 3
+      Name: Ruined corridor
+      Kind: plain
+      Rects:
+      - x: 0
+        y: 28
+        width: 72
+        height: 20
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Seed: 0
+    Walls: []
+    Paints:
+    - X: 40
+      Z: 4
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 5
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 6
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 7
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 8
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 9
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 10
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 11
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 12
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 13
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 14
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 15
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 16
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 17
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 18
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 19
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 20
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 21
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 22
+      AlongX: 0
+      Kind: 7
+    - X: 40
+      Z: 23
+      AlongX: 0
+      Kind: 7
+    - X: 2
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 3
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 4
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 5
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 6
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 7
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 8
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 9
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 10
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 11
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 12
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 13
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 14
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    - X: 15
+      Z: 28
+      AlongX: 1
+      Kind: 6
+    Openings:
+    - Id: 4
+      AlongX: 0
+      At: 0
+      From: 10
+      To: 18
+      Kind: 0
+    - Id: 5
+      AlongX: 1
+      At: 28
+      From: 58
+      To: 66
+      Kind: 0
+    - Id: 6
+      AlongX: 1
+      At: 48
+      From: 32
+      To: 40
+      Kind: 3
+    Items:
+    - Id: 7
+      CatalogId: worktable
+      Position: {x: 5.6, y: 1.6}
+      Yaw: 12
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 8
+      CatalogId: officechair
+      Position: {x: 4.1, y: 2.4}
+      Yaw: 70
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 9
+      CatalogId: officechair
+      Position: {x: 6.9, y: 2.9}
+      Yaw: 215
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 10
+      CatalogId: cabinet
+      Position: {x: 5.9, y: 6.4}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 11
+      CatalogId: cabinet
+      Position: {x: 6.5, y: 6.35}
+      Yaw: 168
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 12
+      CatalogId: rubble_s
+      Position: {x: 8.7, y: 3.2}
+      Yaw: 95
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 13
+      CatalogId: rubble_s
+      Position: {x: 8.55, y: 5.4}
+      Yaw: 80
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 14
+      CatalogId: debris
+      Position: {x: 7.5, y: 4.2}
+      Yaw: 30
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 15
+      CatalogId: debris
+      Position: {x: 8.3, y: 1.4}
+      Yaw: 120
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 16
+      CatalogId: shards
+      Position: {x: 2.4, y: 6.2}
+      Yaw: 5
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 17
+      CatalogId: shards
+      Position: {x: 1.5, y: 7.9}
+      Yaw: 170
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 18
+      CatalogId: stain
+      Position: {x: 3.4, y: 3.7}
+      Yaw: 40
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 19
+      CatalogId: rubble_s
+      Position: {x: 11.4, y: 2.2}
+      Yaw: 85
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 20
+      CatalogId: debris
+      Position: {x: 11.9, y: 4.3}
+      Yaw: 200
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 21
+      CatalogId: shelving
+      Position: {x: 17.5, y: 2.3}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 22
+      CatalogId: shelving
+      Position: {x: 14.6, y: 0.52}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 23
+      CatalogId: evidencebox
+      Position: {x: 13.2, y: 2}
+      Yaw: 35
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 24
+      CatalogId: evidencebox
+      Position: {x: 15.6, y: 1.9}
+      Yaw: 80
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 25
+      CatalogId: crate_s
+      Position: {x: 16.9, y: 4.9}
+      Yaw: 20
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 26
+      CatalogId: crack
+      Position: {x: 13.2, y: 3.9}
+      Yaw: 15
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 27
+      CatalogId: rubble_l
+      Position: {x: 6.7, y: 8.4}
+      Yaw: 6
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 28
+      CatalogId: rubble_l
+      Position: {x: 12.6, y: 10.6}
+      Yaw: 175
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 29
+      CatalogId: rubble_s
+      Position: {x: 5, y: 9.7}
+      Yaw: 40
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 30
+      CatalogId: rubble_s
+      Position: {x: 11.3, y: 9.1}
+      Yaw: 110
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 31
+      CatalogId: debris
+      Position: {x: 8.6, y: 10.6}
+      Yaw: 15
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 32
+      CatalogId: debris
+      Position: {x: 9.6, y: 9.6}
+      Yaw: 100
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 33
+      CatalogId: debris
+      Position: {x: 9.2, y: 12.95}
+      Yaw: 60
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 34
+      CatalogId: debris
+      Position: {x: 13.8, y: 8.8}
+      Yaw: 160
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 35
+      CatalogId: crack
+      Position: {x: 9.1, y: 8.6}
+      Yaw: 75
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 36
+      CatalogId: stain
+      Position: {x: 15.8, y: 10.2}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 37
+      CatalogId: bench
+      Position: {x: 16.4, y: 11.1}
+      Yaw: 187
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 38
+      CatalogId: bin
+      Position: {x: 2.6, y: 11.3}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 72, y: 52}
