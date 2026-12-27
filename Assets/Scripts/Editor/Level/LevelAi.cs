@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -19,6 +20,8 @@ internal sealed class AiScene
     public List<EnemyController> Enemies = new();
     public Transform Ruby;
     public Intel Intel;
+    /// <summary>Those someone walks between: not one the others sit under, as they do under the Floor Plan laid over the whole level.</summary>
+    public List<Room> Rooms = new();
 
     public static AiScene Find()
     {
@@ -30,11 +33,13 @@ internal sealed class AiScene
             Enemies = Object.FindObjectsByType<EnemyController>().ToList(),
             Ruby = ruby != null ? ruby.transform : null,
             Intel = Object.FindObjectsByType<Intel>().FirstOrDefault(),
+            Rooms = Object.FindObjectsByType<Room>().Where(room => room.GetComponentsInChildren<Room>(true).Length == 1).ToList(),
         };
     }
 
     /// <summary>Whether everyone found is still there.</summary>
     public bool IsWhole => Grid != null && Ruby != null && Enemies.All(enemy => enemy != null);
+    public bool HasItsRooms => Grid != null && Rooms.All(room => room != null) && Enemies.All(enemy => enemy != null);
 
     /// <summary>Why this can't be worked out here, or "" when it can.</summary>
     public string Missing(AiView view)
@@ -45,14 +50,15 @@ internal sealed class AiScene
         if ((sight || view == AiView.Fight) && Ruby == null) return "This scene has no Ruby, so there is nobody to see.";
         if (sound && Intel == null) return "This scene has no Intel, so nobody hears anything.";
         if (sound && Intel.Rules == null) return $"{Intel.name} has no Stimulus Rules, so nobody hears anything.";
+        if (view == AiView.Rooms && Rooms.Count == 0) return "This level has no rooms yet.";
         return "";
     }
 }
 
 /// <summary>
-/// Which overlays are on, the slow map behind Sight and Hiding, and what Sound and Fight answer at the asked point. All of it
-/// is worked out once the edits have stopped and the grid is freshly baked, the map a slice per editor update, and the last
-/// whole one stays up meanwhile.
+/// Which overlays are on, the slow map behind Sight and Hiding, how each room opens, and what Sound and Fight answer at the
+/// asked point. All of it is worked out once the edits have stopped and the grid is freshly baked, the map and the rooms a
+/// slice per editor update, and the last whole one stays up meanwhile.
 /// </summary>
 internal static class LevelAi
 {
@@ -64,6 +70,9 @@ internal static class LevelAi
     private static AiScene _scene;
     private static LevelSightMap _pass;
     private static bool _wanted = true;
+    // The rooms worked out so far, of those in _scene, or null when none are being.
+    private static List<LevelRoomView> _roomPass;
+    private static bool _roomsWanted = true;
     private static bool _unanswered = true;
     // Whether the grid was baked since the level last changed. Never true after a script reload, which strips the grid's props.
     private static bool _baked;
@@ -145,7 +154,12 @@ internal static class LevelAi
     public static int RoomMaps { get; private set; }
 
     /// <summary>Whether something newer than what is showing is on its way.</summary>
-    public static bool Working => (On & Mapped) != 0 && (_wanted || _pass != null) || (On & Asked) != 0 && Point != null && _unanswered;
+    public static bool Working => (On & Mapped) != 0 && (_wanted || _pass != null) || (On & AiView.Rooms) != 0 && (_roomsWanted || _roomPass != null) || (On & Asked) != 0 && Point != null && _unanswered;
+
+    /// <summary>How each room opens and looks, as last worked out whole.</summary>
+    public static IReadOnlyList<LevelRoomView> Rooms { get; private set; } = new List<LevelRoomView>();
+    /// <summary>Whether there is a Ruby for a long view to end at.</summary>
+    public static bool HasRuby => _scene != null && _scene.Ruby != null;
 
     public static int EnemyCount => _scene?.Enemies.Count ?? 0;
     // The Safe route is what everyone starts on. The active one depends on what they know, and nobody knows anything before Play.
@@ -168,17 +182,19 @@ internal static class LevelAi
         EditorSceneManager.activeSceneChangedInEditMode += (_, _) => Outdate();
         EditorApplication.update += () =>
         {
-            if (!LevelTool.IsActive || (On & (Mapped | Asked)) == 0 || !LevelTool.CanEdit(out string _)) return;
+            if (!LevelTool.IsActive || On == AiView.None || !LevelTool.CanEdit(out string _)) return;
             if (_baked) Tick(SliceMs);
             else if (!LevelProblems.IsDue) LevelProblems.RefreshSoon();
         };
     }
 
-    /// <summary>Drops a half-done map, and the enemies it holds, and asks everything again.</summary>
+    /// <summary>Drops what is half done, and the enemies it holds, and asks everything again.</summary>
     public static void Restart()
     {
         _pass = null;
         _wanted = true;
+        _roomPass = null;
+        _roomsWanted = true;
         _unanswered = true;
     }
 
@@ -195,6 +211,7 @@ internal static class LevelAi
         Restart();
         _scene = null;
         Sight = null;
+        Rooms = new List<LevelRoomView>();
         Heard = null;
         Fight = null;
     }
@@ -233,10 +250,44 @@ internal static class LevelAi
         SceneView.RepaintAll();
     }
 
+    internal static void BeginRooms(AiScene scene)
+    {
+        if (MustWait(scene)) return;
+        _roomsWanted = false;
+        _scene = scene;
+        _roomPass = scene.Missing(AiView.Rooms).Length == 0 ? new List<LevelRoomView>() : null;
+        if (_roomPass == null) Rooms = new List<LevelRoomView>();
+        SceneView.RepaintAll();
+    }
+
+    // One at the least, and more while there is time.
+    private static void StepRooms(double milliseconds)
+    {
+        if (!_scene.HasItsRooms)
+        {
+            Restart();
+            return;
+        }
+        var clock = Stopwatch.StartNew();
+        do _roomPass.Add(LevelRoomView.Of(_scene.Rooms[_roomPass.Count], _scene));
+        while (_roomPass.Count < _scene.Rooms.Count && clock.Elapsed.TotalMilliseconds < milliseconds);
+        if (_roomPass.Count < _scene.Rooms.Count) return;
+        Rooms = _roomPass;
+        _roomPass = null;
+        SceneView.RepaintAll();
+    }
+
     internal static void Tick(double milliseconds)
     {
         if ((On & Asked) != 0 && _unanswered) Answer(AiScene.Find());
         if ((On & Mapped) != 0 && _wanted) Begin(AiScene.Find());
+        if ((On & AiView.Rooms) != 0 && _roomsWanted) BeginRooms(AiScene.Find());
+        // Rooms first and the map in the updates after, so the two never share one.
+        if (_roomPass != null)
+        {
+            StepRooms(milliseconds);
+            return;
+        }
         if (_pass == null) return;
         // Someone deleted by hand, which no rebuild announces.
         if (!_scene.IsWhole)

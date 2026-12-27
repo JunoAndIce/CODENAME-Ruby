@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -26,6 +27,7 @@ public class LevelAiTests
         _scene = new AiScene { Enemies = new List<EnemyController> { _ai.Officer(0f, 0f, 0f) }, Ruby = _ai.Ruby(-15f, -15f), Intel = _ai.Intel(9f) };
         _ai.Floor.Bake();
         _scene.Grid = _ai.Floor.Grid;
+        _scene.Rooms.Add(_ai.Floor.AddRoom(0f, 0f, 10f, 10f));
         LevelAi.On = AiView.Sight;
     }
 
@@ -53,7 +55,7 @@ public class LevelAiTests
         _scene.Ruby = null;
         StringAssert.Contains("no Ruby", _scene.Missing(AiView.Sight));
         StringAssert.Contains("no Ruby", _scene.Missing(AiView.Hiding));
-        Assert.IsEmpty(_scene.Missing(AiView.Rooms), "a room's view is measured from its doorways");
+        Assert.IsEmpty(_scene.Missing(AiView.Rooms), "ways out don't need her");
     }
 
     [Test]
@@ -228,5 +230,53 @@ public class LevelAiTests
         Assert.AreEqual("A fight here pulls in 3: 2 at once, 1 as it spreads. 2 more hear the shooting.", LevelAiOverlay.Said(fight));
         Assert.AreEqual("Nobody at their post would notice Ruby here, so no fight starts.", LevelAiOverlay.Said(new FightSpread()));
         StringAssert.Contains("no floor", LevelAiOverlay.Said(new FightSpread { Status = FloorReach.Status.NoGrid }));
+    }
+
+    // ---------------------------------------------------------------- rooms
+
+    [Test]
+    public void Missing_NoRooms_IsNamedForRoomsOnly()
+    {
+        _scene.Rooms.Clear();
+        StringAssert.Contains("no rooms", _scene.Missing(AiView.Rooms));
+        Assert.IsEmpty(_scene.Missing(AiView.Sight));
+    }
+
+    [Test]
+    public void Tick_WithRoomsOn_ShowsEveryRoom()
+    {
+        _scene.Rooms.Add(_ai.Floor.AddRoom(10f, 0f, 10f, 10f));
+        LevelAi.On = AiView.Rooms;
+        LevelAi.BeginRooms(_scene);
+        Assert.IsTrue(LevelAi.Working);
+        for (int i = 0; i < 1000 && LevelAi.Working; i++) LevelAi.Tick(0.0);
+        Assert.IsFalse(LevelAi.Working);
+        CollectionAssert.AreEqual(_scene.Rooms, LevelAi.Rooms.Select(view => view.Room));
+    }
+
+    [Test]
+    public void Tick_WithARoomDeleted_StartsAgain()
+    {
+        LevelAi.On = AiView.Rooms;
+        LevelAi.BeginRooms(_scene);
+        Object.DestroyImmediate(_scene.Rooms[0].gameObject);
+        LevelAi.Tick(0.0);
+        Assert.IsEmpty(LevelAi.Rooms);
+        Assert.IsTrue(LevelAi.Working);
+    }
+
+    [Test]
+    public void Said_NamesARoomsWaysOutAndItsView()
+    {
+        var view = new LevelRoomView { WaysOut = new List<Vector3> { Vector3.zero } };
+        Assert.AreEqual("1 way out", LevelAiOverlay.Said(view));
+        Assert.IsTrue(view.IsDeadEnd);
+        view.WaysOut.Clear();
+        Assert.AreEqual("No way out", LevelAiOverlay.Said(view));
+        Assert.IsTrue(view.IsDeadEnd);
+        view.WaysOut.AddRange(new[] { Vector3.zero, Vector3.one });
+        view.LongView = (Vector3.zero, Vector3.one, 23.6f);
+        Assert.AreEqual("2 ways out\nview 24 m", LevelAiOverlay.Said(view));
+        Assert.IsFalse(view.IsDeadEnd);
     }
 }

@@ -11,6 +11,7 @@ internal sealed class LevelAiOverlay : IMGUIOverlay, ITransientOverlay
     private static readonly GUIContent SoundToggle = new("Sound", "How far a sound carries from the point asked about, and who hears it.");
     private static readonly GUIContent FightToggle = new("Fight", "Who a fight at the point asked about pulls in.");
     private static readonly GUIContent SpeedLabel = new("Speed", "How fast it hits, in m/s.");
+    private static readonly GUIContent RoomsToggle = new("Rooms", "How many ways out each room has, and its longest view when that is past an enemy's View Range.");
     private const string NothingAsked = "Choose Ask (key 8) and click the floor or an enemy.";
     private static GUIStyle _note;
 
@@ -34,6 +35,7 @@ internal sealed class LevelAiOverlay : IMGUIOverlay, ITransientOverlay
         }
         if (Switch(AiView.Sound, SoundToggle)) Sound();
         if (Switch(AiView.Fight, FightToggle)) Fight();
+        if (Switch(AiView.Rooms, RoomsToggle)) Rooms();
         if (LevelAi.Working) Note("Working it out…");
     }
 
@@ -77,6 +79,19 @@ internal sealed class LevelAiOverlay : IMGUIOverlay, ITransientOverlay
         return who + joined + (fight.HearShots.Count > 0 ? $" {fight.HearShots.Count} more {(fight.HearShots.Count == 1 ? "hears" : "hear")} the shooting." : "");
     }
 
+    private static void Rooms()
+    {
+        int deadEnds = 0;
+        foreach (LevelRoomView view in LevelAi.Rooms) if (view.IsDeadEnd) deadEnds++;
+        Note($"{Count(LevelAi.Rooms.Count, "room", "rooms")}, {Count(deadEnds, "dead end", "dead ends")}.");
+        Key(LevelAiDrawing.DeadEnd, "one way out, or none");
+        Note(LevelAi.HasRuby ? "A line crosses a room where Ruby can be further off than an enemy sees." : "This scene has no Ruby, so long views can't be measured.");
+    }
+
+    /// <summary>What stands under a room's name.</summary>
+    internal static string Said(LevelRoomView view) =>
+        (view.WaysOut.Count == 0 ? "No way out" : Count(view.WaysOut.Count, "way out", "ways out")) + (view.LongView is { } line ? $"\nview {line.Metres:0} m" : "");
+
     private static string NoFloor(FloorReach.Status status) => status == FloorReach.Status.NoGrid
         ? "That point is on no floor, so nothing can be worked out there."
         : "There is no floor to stand on at that point (inside a wall?), so nothing can be worked out there.";
@@ -118,14 +133,18 @@ internal static class LevelAiDrawing
     internal static readonly Color Pocket = new(0.2f, 1f, 0.35f, 0.5f);
     internal static readonly Color Unseen = new(0.7f, 0.95f, 0.7f, 0.18f);
 
+    internal static readonly Color DeadEnd = new(1f, 0.5f, 0.1f);
+    private static readonly Color RoomWhite = new(1f, 1f, 1f, 0.85f);
+
     private static readonly Color SoundAmber = new(1f, 0.7f, 0.1f);
     private static readonly Color FightViolet = new(0.85f, 0.45f, 1f);
     // How solid a sound's floor is at its source and where it dies away.
     private const float Loudest = 0.55f, Faintest = 0.12f;
-    private const float RingLine = 4f, DimLine = 2f, HearerRing = 0.7f, FighterRing = 0.85f;
+    private const float RingLine = 4f, DimLine = 2f, HearerRing = 0.7f, FighterRing = 0.85f, WayOutMark = 0.35f;
 
     private static readonly GridOverlay _cells = new(), _soundCells = new();
     private static LevelSightMap _shown;
+    private static GUIStyle _roomNote;
     private static Earshot _heard;
     private static int _version, _soundVersion;
 
@@ -135,12 +154,32 @@ internal static class LevelAiDrawing
     public static void Draw(SceneView view)
     {
         DrawMap(view);
+        if ((LevelAi.On & AiView.Rooms) != 0) foreach (LevelRoomView room in LevelAi.Rooms) DrawRoom(room);
         if ((LevelAi.On & AiView.Sound) != 0 && LevelAi.Heard is Earshot heard) DrawSound(view, heard);
         if ((LevelAi.On & AiView.Fight) != 0 && LevelAi.Fight is FightSpread fight) DrawFight(fight);
         if ((LevelAi.On & (AiView.Sound | AiView.Fight)) == 0 || LevelAi.Point is not Vector2 at) return;
         Handles.color = Color.white;
         Handles.DrawWireDisc(LevelDrawing.OnFloor(at), Vector3.up, 0.3f, DimLine);
         Handles.DrawSolidDisc(LevelDrawing.OnFloor(at), Vector3.up, 0.1f);
+    }
+
+    private static void DrawRoom(LevelRoomView view)
+    {
+        // A rebuild has replaced it, and a new answer is on its way.
+        if (view.Room == null) return;
+        Color colour = view.IsDeadEnd ? DeadEnd : RoomWhite;
+        Handles.color = colour;
+        foreach (Vector3 way in view.WaysOut) Handles.DrawSolidDisc(OnFloor(way), Vector3.up, WayOutMark);
+        if (view.LongView is { } line)
+        {
+            Handles.DrawDottedLine(OnFloor(line.From), OnFloor(line.To), 3f);
+            Handles.DrawWireDisc(OnFloor(line.From), Vector3.up, WayOutMark, DimLine);
+            Handles.DrawWireDisc(OnFloor(line.To), Vector3.up, WayOutMark, DimLine);
+        }
+        // Under the room's name, which stands at the same point.
+        _roomNote ??= new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.UpperCenter, contentOffset = new Vector2(0f, 9f) };
+        _roomNote.normal.textColor = colour;
+        Handles.Label(OnFloor(view.Room.AreaOf(0).Centre), LevelAiOverlay.Said(view), _roomNote);
     }
 
     private static void DrawSound(SceneView view, Earshot heard)
@@ -202,7 +241,8 @@ internal static class LevelAiDrawing
         Handles.DrawWireDisc(OnFloor(enemy), Vector3.up, radius, width);
     }
 
-    private static Vector3 OnFloor(EnemyController enemy) => LevelDrawing.OnFloor(new Vector2(enemy.transform.position.x, enemy.transform.position.z));
+    private static Vector3 OnFloor(EnemyController enemy) => OnFloor(enemy.transform.position);
+    private static Vector3 OnFloor(Vector3 at) => LevelDrawing.OnFloor(new Vector2(at.x, at.z));
 
     private static void DrawMap(SceneView view)
     {
