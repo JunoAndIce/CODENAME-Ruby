@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -18,9 +19,13 @@ internal static class LevelStamping
     private static bool _mirrored;
     private static bool _onWall;
 
-    private static (LevelClipboard of, int turns, bool mirrored, LevelClipboard shape) _shape;
+    // The piece turned each way it has been needed. On a wall that runs the other way two of them are asked for at once.
+    private static LevelClipboard _shapesOf;
+    private static readonly LevelClipboard[] _shapes = new LevelClipboard[8];
     // Asked on every repaint, and it goes through every opening of the plan.
     private static (LevelPlan plan, int revision, LevelClipboard clip, Vector2Int at, bool fits, string why) _answer;
+    // The last stamp, for as long as the plan is as it left it.
+    private static (LevelPlan plan, int revision, LevelClipboard clip, Vector2Int at) _stamped;
 
     public static LevelPiece Piece
     {
@@ -33,8 +38,15 @@ internal static class LevelStamping
         }
     }
 
-    /// <summary>Forgets whether the ghost fits. An undo can bring a revision number round again with another plan under it.</summary>
-    public static void Forget() => _answer = default;
+    /// <summary>
+    /// Forgets whether the ghost fits and what was last stamped. An undo can bring a revision number round again with
+    /// another plan under it.
+    /// </summary>
+    public static void Forget()
+    {
+        _answer = default;
+        _stamped = default;
+    }
 
     /// <summary>A quarter turn clockwise. On a wall that would take it off the wall, so there it swaps sides instead.</summary>
     public static void Turn()
@@ -88,13 +100,26 @@ internal static class LevelStamping
         return _answer.fits;
     }
 
+    /// <summary>
+    /// Whether to draw the ghost. Not where it has just been stamped: it would call what it made in the way, and a stamp
+    /// that worked would look refused.
+    /// </summary>
+    public static bool Showing(LevelPlan plan, Vector2 cursor)
+    {
+        if (Piece == null) return false;
+        (LevelClipboard clip, Vector2Int at) = Placed(plan, cursor);
+        return _stamped != (plan, plan.Revision, clip, at);
+    }
+
     /// <summary>Puts the piece in the plan and returns what was made. As with a paste, nothing made and a why is a refusal.</summary>
     public static List<LevelRef> Stamp(LevelPlan plan, Vector2 cursor, out string why)
     {
         why = "Pick a piece in the Level panel first.";
         if (Piece == null || !Fits(plan, cursor, out why)) return new List<LevelRef>();
         (LevelClipboard clip, Vector2Int at) = Placed(plan, cursor);
-        return LevelEdits.Paste(plan, clip, at, out why);
+        List<LevelRef> made = LevelEdits.Paste(plan, clip, at, out why);
+        if (made.Count > 0) _stamped = (plan, plan.Revision, clip, at);
+        return made;
     }
 
     private static (LevelClipboard clip, Vector2Int at, string tooLong) Place(LevelPlan plan, Vector2 cursor)
@@ -131,11 +156,16 @@ internal static class LevelStamping
 
     private static LevelClipboard Shape(int turns)
     {
-        if (_shape.of == Piece.Content && _shape.turns == turns && _shape.mirrored == _mirrored) return _shape.shape;
+        if (_shapesOf != Piece.Content)
+        {
+            _shapesOf = Piece.Content;
+            Array.Clear(_shapes, 0, _shapes.Length);
+        }
+        int way = turns + (_mirrored ? 4 : 0);
+        if (_shapes[way] != null) return _shapes[way];
         LevelClipboard shape = Piece.Content;
         for (int i = 0; i < turns; i++) shape = LevelEdits.Turned(shape);
         if (_mirrored) shape = LevelEdits.Mirrored(shape);
-        _shape = (Piece.Content, turns, _mirrored, shape);
-        return shape;
+        return _shapes[way] = shape;
     }
 }

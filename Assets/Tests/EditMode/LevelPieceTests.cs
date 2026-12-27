@@ -505,6 +505,57 @@ public class LevelPieceTests
     }
 
     [Test]
+    public void Showing_RightAfterAStamp_WaitsForTheCursorToMoveOn()
+    {
+        Piece(Sample());
+        Vector2 cursor = new(20.3f, 14.6f);
+        Assert.IsTrue(LevelStamping.Showing(_plan, cursor));
+        LevelStamping.Stamp(_plan, cursor, out _);
+        Assert.IsFalse(LevelStamping.Showing(_plan, cursor), "the ghost would call what was just made in the way");
+        Assert.IsFalse(LevelStamping.Fits(_plan, cursor, out _), "a second click there is still refused");
+
+        Assert.IsTrue(LevelStamping.Showing(_plan, cursor + Vector2.right), "moved on");
+        LevelStamping.Turn();
+        Assert.IsTrue(LevelStamping.Showing(_plan, cursor), "turned to go in another way");
+    }
+
+    [Test]
+    public void Showing_AfterTheStampIsUndone_ShowsTheGhostAgain()
+    {
+        Piece(Sample());
+        Vector2 cursor = new(20.3f, 14.6f);
+        LevelStamping.Stamp(_plan, cursor, out _);
+        Undo.PerformUndo();
+        Assert.IsTrue(LevelStamping.Showing(_plan, cursor));
+    }
+
+    [Test]
+    public void Showing_AfterAnUndoAndAnotherEdit_ShowsTheGhostAgain()
+    {
+        Piece(Sample());
+        Vector2 cursor = new(20.3f, 14.6f);
+        LevelStamping.Stamp(_plan, cursor, out _);
+        int stamped = _plan.Revision;
+        Undo.PerformUndo();
+        // What the level tool does on every undo.
+        LevelStamping.Forget();
+        Room(200, 200, 8, 8);
+        _plan.Revision = stamped;
+        Assert.IsTrue(LevelStamping.Showing(_plan, cursor));
+    }
+
+    [Test]
+    public void Placed_OnAWallThatRunsTheOtherWay_KeepsTheTurnedPiece()
+    {
+        LevelClipboard clip = WallPiece();
+        Room(0, 0, 40, 40);
+        Piece(clip);
+        Vector2 byTheWestWall = new(0.8f, 5.1f);
+        LevelClipboard first = LevelStamping.Placed(_plan, byTheWestWall).clip;
+        Assert.AreSame(first, LevelStamping.Placed(_plan, byTheWestWall).clip, "made anew on every repaint");
+    }
+
+    [Test]
     public void Stamp_WithNoPieceChosen_SaysToPickOne()
     {
         LevelStamping.Piece = null;

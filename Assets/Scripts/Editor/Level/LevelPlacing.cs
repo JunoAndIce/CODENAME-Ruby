@@ -314,7 +314,7 @@ internal static class LevelPlacing
 
     private static void DrawStamp()
     {
-        if (LevelStamping.Piece == null) return;
+        if (!LevelStamping.Showing(Plan, _cursor)) return;
         bool fits = LevelStamping.Fits(Plan, _cursor, out string why);
         (LevelClipboard clip, Vector2Int at) = LevelStamping.Placed(Plan, _cursor);
         LevelDrawing.Ghost(clip, at, LevelTool.Catalog, fits ? Fine : Refused, fits);
