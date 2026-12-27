@@ -1,6 +1,7 @@
 # Level editor: design
 
-**Status:** approved by the user 2026-12-26, with the recommended stage order (core, overlays, pieces, states)
+**Status:** approved by the user 2026-12-26, with the recommended stage order (core, overlays, pieces, states). Stage 1
+(core) built 2026-12-27; how it works is in `docs/architecture/level-editor.md`
 
 ## Why
 

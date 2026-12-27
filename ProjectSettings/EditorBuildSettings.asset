@@ -17,5 +17,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/TestPrecinct.unity
     guid: 7ae555d33f830cf4e9412b6a979e439d
+  - enabled: 1
+    path: Assets/Scenes/PrecinctFloor1Level.unity
+    guid: fc3bb501704ca6e44acc65cf87897c7d
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

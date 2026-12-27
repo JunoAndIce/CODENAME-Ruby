@@ -105,10 +105,10 @@ The scripts are split into assembly definitions so the systems can be lifted int
 | `Ruby.Weapons` | `Weapons/` | Core | guns, bullets, gun hands |
 | `Ruby.Animation` | `Animation/` | none | `IAnimatedCharacter`, `CharacterAnimator`, `CharacterAnimationSet`, `WeaponPoses` and `HeldWeapon` (how a gun is carried), the stance, weapon and beat enums |
 | `Ruby.Animation.Editor` | `Animation/Editor/` | Animation | `CharacterControllerBuilder`, the set's Build Controller button, `BeatSlots` |
-| `Ruby.Game` | the root, `States/` and `Enemies/` | all of the above, Input System | player, enemy, Ruby's revolver and bullets, every state, and in `Enemies/` the squad's brain (`Intel` and the plain classes it owns) and each enemy's parts: the full list is under *Enemy AI* in [enemy-ai.md](docs/architecture/enemy-ai.md) |
+| `Ruby.Game` | the root, `States/` and `Enemies/` | all of the above, Input System | player, enemy, Ruby's revolver and bullets, every state, and in `Enemies/` the squad's brain (`Intel` and the plain classes it owns) and each enemy's parts: the full list is under *Enemy AI* in [enemy-ai.md](docs/architecture/enemy-ai.md); `LevelRoot`, which marks what the level editor built |
 | `Ruby.Rendering` | `Rendering/` | URP, Core RP | `ToonOutlineFeature`, the ink-line renderer feature |
 | `Ruby.Rendering.Editor` | `Rendering/Editor/` | none | `ToonConversion` and the Convert Materials To Toon menu |
-| `Ruby.Game.Editor` | `Editor/` | Game, Core, Pathing, Animation, Animation.Editor, Rendering.Editor, Core RP | `EnemyControllerEditor`, `RoomEditor`, `AreaHandles` (the outline and edge dragging both share), the level builder, the internal build |
+| `Ruby.Game.Editor` | `Editor/` | Game, Core, Pathing, Animation, Animation.Editor, Rendering.Editor, Core RP | `EnemyControllerEditor`, `RoomEditor`, `AreaHandles` (the outline and edge dragging both share), the level builder, the level editor (`Editor/Level/`), the internal build |
 
 The systems reach the game only through interfaces declared in their own assembly, which the
 game implements:
@@ -208,6 +208,7 @@ belong here.
 | [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md) | `ImpactDamage`, knockdowns and getting up, corpses, Ruby's knockdown and the restart on her death, the ragdoll seam and `SkeletonRagdollBody` |
 | [weapons.md](docs/architecture/weapons.md) | guns, bullets, held vs loose, `GunHolder`, drops, Ruby's revolver, pooling |
 | [animation.md](docs/architecture/animation.md) | `CharacterAnimator`, stances, the animation set and Build Controller, legs, aim and the gun arm |
+| [level-editor.md](docs/architecture/level-editor.md) | the level editor: the plan and its units, rebuilding by group, what it owns in a scene, the problems list, Play from here, new levels |
 | [rendering.md](docs/architecture/rendering.md) | `Ruby/Toon` and its bands, room looks and their lighting prefabs, the outline feature, the material converter |
 | [project-history.md](docs/architecture/project-history.md) | which specs and plans built what, and what is next |
 

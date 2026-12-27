@@ -12,6 +12,10 @@ flood one field for the whole floor; a walk to a point or an area floods a field
 `PathGrid` bakes in `Start` at execution order -40, so the enemies' room index (built in `Intel.Start`) and every
 query made in a later `Start` find it baked. A query before the bake throws, rather than answering from an empty grid.
 
+**In edit mode nothing bakes it by itself.** `Bake` is internal, and `AssemblyInfo.cs` opens it to the EditMode tests and to
+`Ruby.Game.Editor`, where the level editor bakes to check a level as it is drawn (see [level-editor.md](level-editor.md)).
+Props join the grid in their own `Start`, so an edit-mode bake has walls and fixtures but no props.
+
 ## The grid
 
 **[PathGrid.cs](../../Assets/Scripts/Pathing/PathGrid.cs)**, one per floor. Floors are independent; each grid owns a

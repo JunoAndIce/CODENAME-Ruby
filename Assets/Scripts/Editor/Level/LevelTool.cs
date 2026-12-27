@@ -511,6 +511,12 @@ public sealed class LevelTool : EditorTool
         else Delete();
     }
 
+    [Shortcut("Ruby Level Editor/Play From Here", typeof(Keys), KeyCode.P)]
+    private static void PlayHereKey()
+    {
+        if (!LevelPlay.PlayFrom(new Vector3(_cursor.x, 0f, _cursor.y), out string why)) Edited(why);
+    }
+
     // An event rather than a shortcut: Unity won't bind Escape to one. Drops the drag, then the selection, then the mode;
     // false when none was left, and then Unity's own Escape leaves the tool.
     private static bool Cancel()

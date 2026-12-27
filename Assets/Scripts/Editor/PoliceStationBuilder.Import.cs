@@ -41,6 +41,7 @@ public static partial class PoliceStationBuilder
         }
         plan.Scene = AssetDatabase.LoadAssetAtPath<SceneAsset>(scene);
         plan.RootName = "Precinct Floor 1";
+        AddToBuildSettings(scene);
         AssetDatabase.CreateAsset(plan, asset);
         AssetDatabase.SaveAssetIfDirty(plan);
 

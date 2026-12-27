@@ -13,6 +13,8 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
     private static readonly string[] ModeNames = Enum.GetNames(typeof(LevelMode));
     private static readonly GUIContent[] ModeButtons = ModeNames.Select((name, i) => new GUIContent($"{i + 1} {name}", $"Key {i + 1}")).ToArray();
 
+    private static readonly GUIContent PlayButton = new("Play", "From Ruby's start. Key P plays from under the cursor instead.");
+
     public bool visible => LevelTool.IsActive;
 
     public override void OnGUI()
@@ -34,6 +36,7 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
         }
 
         LevelTool.Mode = (LevelMode)GUILayout.SelectionGrid((int)LevelTool.Mode, ModeButtons, 4, EditorStyles.miniButton);
+        if (GUILayout.Button(PlayButton) && !LevelPlay.Play(out why)) LevelTool.Edited(why);
         EditorGUILayout.Space(4f);
         LevelPalette.Draw(LevelTool.Mode);
         LevelPlan plan = LevelTool.Plan;

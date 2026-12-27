@@ -156,3 +156,10 @@ The paired-group-jobs spec of 2026-12-11 was never built and is superseded. See 
 Still open from its play-test: searchers who arrive on one frame also stand down on one frame. Next, from the same list
 of issues: glass (paths and fire that ignore glass walls, with breakable and bulletproof glass in mind), then
 corridors and crowding on search walks, then the grabbed enemy's bound pose.
+
+**2026-12-27: the level editor, stage 1** (`docs/superpowers/specs/2026-12-26-level-editor-design.md`,
+`docs/superpowers/plans/2026-12-26-level-editor-core.md`). Levels are drawn by hand in the Scene view and the scene is built
+from the drawing: rooms, walls, openings, items, enemies and markers, with undo, a problems list, Play from here and New
+Level. It came from hand editing being too slow and generated layouts being generic. Precinct Floor 1 was imported into
+`PrecinctFloor1Level.unity`; `PrecinctFloor1.unity` was left as it was. See [level-editor.md](level-editor.md). Next: the
+overlays, then pieces, then room states, and with them the redesign of Precinct Floor 1. Awaiting the user's try-out.

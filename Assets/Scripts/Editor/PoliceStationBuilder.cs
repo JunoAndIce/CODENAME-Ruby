@@ -139,12 +139,45 @@ public static partial class PoliceStationBuilder
         if (!StartFromTemplate()) return;
         Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
+        StripTemplateLevel(scene, out Transform ruby, out PathGrid grid, out float enemyHeight, out Material floorMaterial);
+
+        Transform station = new GameObject(layout.RootName).transform;
+        if (layout.FloorColor is Color floorColor) floorMaterial = FloorMaterial(floorColor);
+        BuildFloor(station, floorMaterial, new Rect(0f, 0f, Width, Depth));
+        if (grid == null) grid = new GameObject("PathGrid").AddComponent<PathGrid>();
+        PlaceGrid(grid, station);
+        layout.Rooms(station);
+        layout.Walls(station);
+        layout.Furniture(station);
+        layout.Decorate(station);
+        layout.Lights?.Invoke(station);
+        layout.Officers?.Invoke(enemyHeight);
+
+        if (ruby != null) ruby.SetPositionAndRotation(new Vector3(S(layout.Start.x), ruby.position.y, S(layout.Start.z)), Quaternion.identity);
+        else Debug.LogWarning($"{layout.Title}: SampleScene had no PlayerController, so there's no Ruby in the level. Drop the Red prefab in at the start.");
+
+        // Pictures for checking the build by eye (Logs/{AssetFolder}-overview.png, -ruby.png). Before the save, so the
+        // camera it borrows is back in place when the scene is written.
+        SavePreviews(_layout.AssetFolder);
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        AddToBuildSettings(ScenePath);
+        Debug.Log($"{_layout.Title}: saved {ScenePath} with {_wallCount} wall pieces." +
+                  (_missingModels > 0 ? $" {_missingModels} decoration models weren't found and were skipped (see the warnings)." : ""));
+    }
+
+    /// <summary>
+    /// Empties a scene copied from the template down to its machinery: Ruby (null when it has none) at her height over a
+    /// floor at 0, the grid (null when it has none) at the top of the scene, the camera, the lights and the managers.
+    /// </summary>
+    private static void StripTemplateLevel(Scene scene, out Transform ruby, out PathGrid grid, out float enemyHeight, out Material floorMaterial)
+    {
         // Measure before clearing: how high Ruby's and an officer's pivots stood above SampleScene's floor, so they
         // stand on this one at the same height instead of dropping in or sinking.
         GameObject[] roots = scene.GetRootGameObjects();
         Transform oldFloor = FindDeep(roots, "Floor");
         float oldFloorTop = 0f;
-        Material floorMaterial = null;
+        floorMaterial = null;
         if (oldFloor != null && oldFloor.TryGetComponent(out Renderer floorRenderer))
         {
             oldFloorTop = floorRenderer.bounds.max.y;
@@ -152,7 +185,7 @@ public static partial class PoliceStationBuilder
         }
         PlayerController player = null;
         EnemyController sampleEnemy = null;
-        PathGrid grid = null;
+        grid = null;
         foreach (GameObject root in roots)
         {
             if (player == null) player = root.GetComponentInChildren<PlayerController>(true);
@@ -160,9 +193,10 @@ public static partial class PoliceStationBuilder
             if (grid == null) grid = root.GetComponentInChildren<PathGrid>(true);
         }
         // Ruby's whole prefab moves, not just the object carrying PlayerController.
-        Transform ruby = player != null ? player.transform.root : null;
-        float playerHeight = ruby != null ? ruby.position.y - oldFloorTop : DefaultBodyHeight;
-        float enemyHeight = sampleEnemy != null ? sampleEnemy.transform.position.y - oldFloorTop : DefaultBodyHeight;
+        ruby = player != null ? player.transform.root : null;
+        // The new floor's top is at 0.
+        if (ruby != null) ruby.position += Vector3.down * oldFloorTop;
+        enemyHeight = sampleEnemy != null ? sampleEnemy.transform.position.y - oldFloorTop : DefaultBodyHeight;
 
         // Keep the scene's machinery, drop SampleScene's level. The grid is kept for its tuning and moved out first,
         // because it sits under the old floor.
@@ -182,30 +216,6 @@ public static partial class PoliceStationBuilder
             if (grid != null && root == grid.gameObject) continue;
             Object.DestroyImmediate(root);
         }
-
-        Transform station = new GameObject(layout.RootName).transform;
-        if (layout.FloorColor is Color floorColor) floorMaterial = FloorMaterial(floorColor);
-        BuildFloor(station, floorMaterial, new Rect(0f, 0f, Width, Depth));
-        if (grid == null) grid = new GameObject("PathGrid").AddComponent<PathGrid>();
-        PlaceGrid(grid, station);
-        layout.Rooms(station);
-        layout.Walls(station);
-        layout.Furniture(station);
-        layout.Decorate(station);
-        layout.Lights?.Invoke(station);
-        layout.Officers?.Invoke(enemyHeight);
-
-        if (ruby != null) ruby.SetPositionAndRotation(new Vector3(S(layout.Start.x), playerHeight, S(layout.Start.z)), Quaternion.identity);
-        else Debug.LogWarning($"{layout.Title}: SampleScene had no PlayerController, so there's no Ruby in the level. Drop the Red prefab in at the start.");
-
-        // Pictures for checking the build by eye (Logs/{AssetFolder}-overview.png, -ruby.png). Before the save, so the
-        // camera it borrows is back in place when the scene is written.
-        SavePreviews(_layout.AssetFolder);
-        EditorSceneManager.MarkSceneDirty(scene);
-        EditorSceneManager.SaveScene(scene);
-        AddToBuildSettings();
-        Debug.Log($"{_layout.Title}: saved {ScenePath} with {_wallCount} wall pieces." +
-                  (_missingModels > 0 ? $" {_missingModels} decoration models weren't found and were skipped (see the warnings)." : ""));
     }
 
     /// <summary>Loads the prefabs every build is made from. False, with an error, when one is missing.</summary>
@@ -1156,11 +1166,11 @@ public static partial class PoliceStationBuilder
     }
 
     // Ruby's restart reloads the active scene by build index, which a scene outside the build list doesn't have.
-    private static void AddToBuildSettings()
+    private static void AddToBuildSettings(string scenePath)
     {
         List<EditorBuildSettingsScene> scenes = new(EditorBuildSettings.scenes);
-        if (scenes.Exists(s => s.path == ScenePath)) return;
-        scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
+        if (scenes.Exists(s => s.path == scenePath)) return;
+        scenes.Add(new EditorBuildSettingsScene(scenePath, true));
         EditorBuildSettings.scenes = scenes.ToArray();
     }
 }
