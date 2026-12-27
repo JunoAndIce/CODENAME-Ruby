@@ -113,6 +113,7 @@ public sealed class LevelTool : EditorTool
         EditorApplication.playModeStateChanged -= OnPlayModeChanged;
         Undo.undoRedoPerformed -= OnUndo;
         LevelProblems.Changed -= SceneView.RepaintAll;
+        LevelAiDrawing.Dispose();
         foreach (ViewState state in _views) LookAsBefore(state);
         _views.Clear();
         foreach (int i in _quietened) GizmoUtility.SetGizmoEnabled(Loud[i], true, false);
@@ -300,6 +301,7 @@ public sealed class LevelTool : EditorTool
                 e.Use();
                 break;
             case EventType.Repaint:
+                LevelAiDrawing.Draw(view);
                 LevelDrawing.Draw(Plan, Catalog, Selection, _drag == Drag.Move ? _dragMetres : Vector2.zero);
                 if (_drag == Drag.Box) LevelDrawing.Area(Between(_pressedAt, _cursor), Color.yellow);
                 if (Mode != LevelMode.Select) LevelPlacing.Draw(Mode);

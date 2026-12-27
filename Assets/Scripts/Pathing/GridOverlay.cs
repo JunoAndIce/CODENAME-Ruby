@@ -49,6 +49,9 @@ internal sealed class GridOverlay
         return !_failed;
     }
 
+    /// <summary>Whether what is drawn is this key's. False while a rebuild waits out its interval.</summary>
+    public bool Shows(long key) => _failed || key == _shownKey;
+
     /// <summary>Starts a fresh marker list for this rebuild.</summary>
     public void ClearMarkers()
     {

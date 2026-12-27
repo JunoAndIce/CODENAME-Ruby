@@ -37,6 +37,9 @@ public static class LevelProblems
         };
     }
 
+    /// <summary>Whether a refresh has been asked for and hasn't come yet.</summary>
+    internal static bool IsDue => !double.IsPositiveInfinity(_refreshAt);
+
     /// <summary>Asks for a refresh once edits have stopped for a moment.</summary>
     public static void RefreshSoon() => _refreshAt = EditorApplication.timeSinceStartup + RefreshDelay;
 
