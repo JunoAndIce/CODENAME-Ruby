@@ -22,18 +22,14 @@ public static class LevelRebuild
 
     private static readonly LevelGroups[] EachGroup = { LevelGroups.Shell, LevelGroups.Items, LevelGroups.Enemies, LevelGroups.Markers };
 
-    // By group, so rebuilding the items doesn't forget what was wrong with the enemies. None holds what's wrong with the scene.
-    private static readonly Dictionary<LevelGroups, List<LevelProblem>> _problems = new();
-    private static LevelPlan _problemsOf;
-
-    /// <summary>Whether this session has built all of the plan, so LastBuildProblems is the whole story. A script reload forgets it.</summary>
-    public static bool KnowsProblemsOf(LevelPlan plan) => _problemsOf == plan && EachGroup.All(_problems.ContainsKey);
+    /// <summary>Whether this session has built all of the plan, so LastBuildProblems is the whole story.</summary>
+    public static bool KnowsProblemsOf(LevelPlan plan) => EachGroup.All(group => LevelBuildProblems.instance.Knows(plan, group));
 
     /// <summary>Raised after every rebuild.</summary>
     public static event Action<LevelPlan> Rebuilt;
 
     /// <summary>What the last build of each group couldn't make as drawn.</summary>
-    public static IReadOnlyList<LevelProblem> LastBuildProblems => _problems.Values.SelectMany(p => p).ToList();
+    public static IReadOnlyList<LevelProblem> LastBuildProblems => LevelBuildProblems.instance.All.ToList();
 
     [InitializeOnLoadMethod]
     private static void Hook()
@@ -133,22 +129,23 @@ public static class LevelRebuild
     internal static List<LevelProblem> RebuildInto(LevelPlan plan, LevelCatalog catalog, LevelRoot root, PathGrid grid, LevelGroups groups)
     {
         Stopwatch watch = Stopwatch.StartNew();
-        if (_problemsOf != plan) _problems.Clear();
-        _problemsOf = plan;
+        LevelBuildProblems problems = LevelBuildProblems.instance;
+        problems.StartOn(plan);
 
         // The builder works in scene coordinates.
         root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
         root.transform.localScale = Vector3.one;
         foreach (LevelGroups group in EachGroup)
-            if (groups.HasFlag(group)) _problems[group] = PoliceStationBuilder.BuildLevel(plan, catalog, root.transform, group);
+            if (groups.HasFlag(group)) problems.Set(group, PoliceStationBuilder.BuildLevel(plan, catalog, root.transform, group));
         // Locked, so nobody makes a hand edit that the next rebuild throws away.
         foreach (Transform made in root.GetComponentsInChildren<Transform>(true))
             if (made != root.transform) made.gameObject.hideFlags |= HideFlags.NotEditable;
 
-        List<LevelProblem> scene = _problems[LevelGroups.None] = new();
+        List<LevelProblem> scene = new();
         PlaceRuby(plan, root.gameObject.scene, scene);
         if (grid == null) scene.Add(new LevelProblem(Severity.Error, "The scene has no PathGrid, so enemies can't find their way.", Vector3.zero));
         else if (PoliceStationBuilder.LevelArea(plan) is Rect area) PoliceStationBuilder.SizeGrid(grid, area);
+        problems.Set(LevelGroups.None, scene);
 
         SerializedObject so = new(root);
         so.FindProperty("_builtRevision").intValue = plan.Revision;

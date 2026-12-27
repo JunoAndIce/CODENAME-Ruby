@@ -27,7 +27,7 @@ public readonly struct WallRun
     }
 }
 
-/// <summary>What a plan's rooms and walls come to: outlines, runs of wall, who stands in which room. Changes nothing.</summary>
+/// <summary>What a plan's rooms and walls come to: outlines, runs of wall, who stands in which room, what a click takes. Changes nothing.</summary>
 public static class LevelGeometry
 {
     // How far off a wall's middle its two sides are looked at (m): past the wall's own thickness, well inside a room.
@@ -91,16 +91,8 @@ public static class LevelGeometry
         var kinds = new Dictionary<(int, int, bool), WallKind>();
         foreach (WallPaint paint in plan.Paints) kinds[(paint.X, paint.Z, paint.AlongX)] = paint.Kind;
 
-        var segments = new List<(int x, int z, bool alongX)>(Segments(plan));
-        segments.Sort((a, b) =>
-        {
-            if (a.alongX != b.alongX) return a.alongX ? -1 : 1;
-            int byLine = At(a).CompareTo(At(b));
-            return byLine != 0 ? byLine : Along(a).CompareTo(Along(b));
-        });
-
         var runs = new List<WallRun>();
-        foreach ((int x, int z, bool alongX) segment in segments)
+        foreach ((int x, int z, bool alongX) segment in InOrder(Segments(plan)))
         {
             WallKind kind = kinds.TryGetValue(segment, out WallKind painted) ? painted : WallKind.Solid;
             Faces(plan, segment, out bool onVoid, out bool facesOutside);
@@ -118,6 +110,37 @@ public static class LevelGeometry
             runs.Add(new WallRun(segment.alongX, at, along, along + 1, kind, onVoid, facesOutside));
         }
         return runs;
+    }
+
+    // Line by line and along each, so that a segment follows the one it joins.
+    private static List<(int x, int z, bool alongX)> InOrder(HashSet<(int x, int z, bool alongX)> segments)
+    {
+        var ordered = new List<(int x, int z, bool alongX)>(segments);
+        ordered.Sort((a, b) =>
+        {
+            if (a.alongX != b.alongX) return a.alongX ? -1 : 1;
+            int byLine = At(a).CompareTo(At(b));
+            return byLine != 0 ? byLine : Along(a).CompareTo(Along(b));
+        });
+        return ordered;
+    }
+
+    /// <summary>A room's outline as straight lines (m).</summary>
+    internal static List<(Vector2 from, Vector2 to)> Outline(LevelRoom room)
+    {
+        var segments = new HashSet<(int, int, bool)>();
+        AddOutline(room, segments);
+        var lines = new List<(Vector2 from, Vector2 to)>();
+        foreach ((int x, int z, bool alongX) segment in InOrder(segments))
+        {
+            Vector2 from = new(ToMetres(segment.x), ToMetres(segment.z));
+            Vector2 to = from + (segment.alongX ? Vector2.right : Vector2.up) * LevelPlan.Tick;
+            bool joins = lines.Count > 0 && lines[lines.Count - 1].to == from
+                && (segment.alongX ? lines[lines.Count - 1].from.y == from.y : lines[lines.Count - 1].from.x == from.x);
+            if (joins) lines[lines.Count - 1] = (lines[lines.Count - 1].from, to);
+            else lines.Add((from, to));
+        }
+        return lines;
     }
 
     private static int At((int x, int z, bool alongX) segment) => segment.alongX ? segment.z : segment.x;
@@ -193,5 +216,151 @@ public static class LevelGeometry
         }
         foreach (LevelMarker marker in plan.Markers) TakePoint(marker.Position);
         return minX > maxX ? default : new RectInt(minX, minZ, maxX - minX, maxZ - minZ);
+    }
+
+    // ---------------------------------------------------------------- picking and dragging
+
+    // How near a post or a marker's middle a click must be (m): about as wide as they're drawn.
+    internal const float PostRadius = 0.5f;
+    // The square drawn and picked for an item whose catalog entry is gone, so it can still be found and deleted (m).
+    private const float LostItemSize = 0.5f;
+
+    /// <summary>
+    /// What a click takes: the small things on top of the large ones. A wall here is one drawn on its own; a room's
+    /// outline belongs to the room.
+    /// </summary>
+    public static bool Pick(LevelPlan plan, LevelCatalog catalog, Vector2 at, float tolerance, out LevelRef hit)
+    {
+        LevelRef? best = null;
+        float least = float.MaxValue;
+        void Offer(LevelElement kind, int id, float measure, bool taken)
+        {
+            if (!taken || measure >= least) return;
+            best = new LevelRef(kind, id);
+            least = measure;
+        }
+
+        foreach (LevelMarker marker in plan.Markers)
+            Offer(LevelElement.Marker, marker.Id, Vector2.Distance(at, marker.Position), Vector2.Distance(at, marker.Position) <= PostRadius);
+        if (best == null)
+            foreach (LevelEnemy enemy in plan.Enemies)
+                Offer(LevelElement.Enemy, enemy.Id, Vector2.Distance(at, enemy.Position), Vector2.Distance(at, enemy.Position) <= PostRadius);
+        if (best == null)
+            foreach (LevelItem item in plan.Items)
+            {
+                // The smallest under the click, or a cup on a table could never be taken.
+                Vector2 half = HalfSize(item, catalog);
+                Vector2 off = Turned(at - item.Position, -YawOf(item, catalog));
+                Offer(LevelElement.Item, item.Id, half.x * half.y, Mathf.Abs(off.x) <= half.x && Mathf.Abs(off.y) <= half.y);
+            }
+        if (best == null)
+            foreach (LevelOpening opening in plan.Openings)
+            {
+                float away = DistanceToLine(at, opening.AlongX, opening.At, opening.From, opening.To);
+                Offer(LevelElement.Opening, opening.Id, away, away <= tolerance);
+            }
+        if (best == null)
+            foreach (LevelWall wall in plan.Walls)
+            {
+                float away = DistanceToLine(at, wall.AlongX, wall.At, wall.From, wall.To);
+                Offer(LevelElement.Wall, wall.Id, away, away <= tolerance);
+            }
+        if (best == null && RoomAt(plan, at) is LevelRoom room) best = new LevelRef(LevelElement.Room, room.Id);
+
+        hit = best ?? default;
+        return best != null;
+    }
+
+    /// <summary>Everything whose anchor lies in an area (m).</summary>
+    public static List<LevelRef> BoxSelect(LevelPlan plan, Rect area)
+    {
+        var taken = new List<LevelRef>();
+        foreach (LevelRef element in Everything(plan))
+            if (Anchor(plan, element) is Vector2 at && area.Contains(at)) taken.Add(element);
+        return taken;
+    }
+
+    internal static IEnumerable<LevelRef> Everything(LevelPlan plan)
+    {
+        foreach (LevelRoom room in plan.Rooms) yield return new LevelRef(LevelElement.Room, room.Id);
+        foreach (LevelWall wall in plan.Walls) yield return new LevelRef(LevelElement.Wall, wall.Id);
+        foreach (LevelOpening opening in plan.Openings) yield return new LevelRef(LevelElement.Opening, opening.Id);
+        foreach (LevelItem item in plan.Items) yield return new LevelRef(LevelElement.Item, item.Id);
+        foreach (LevelEnemy enemy in plan.Enemies) yield return new LevelRef(LevelElement.Enemy, enemy.Id);
+        foreach (LevelMarker marker in plan.Markers) yield return new LevelRef(LevelElement.Marker, marker.Id);
+    }
+
+    /// <summary>The one point (m) an element counts as being at: a room's is its first rectangle's centre. Null when it is no longer in the plan.</summary>
+    internal static Vector2? Anchor(LevelPlan plan, LevelRef element)
+    {
+        switch (element.Kind)
+        {
+            case LevelElement.Room: return plan.Rooms.Find(e => e.Id == element.Id) is { Rects: { Count: > 0 } } room ? room.Rects[0].center * LevelPlan.Tick : null;
+            case LevelElement.Wall: return plan.Walls.Find(e => e.Id == element.Id) is LevelWall wall ? Middle(wall.AlongX, wall.At, wall.From, wall.To) : null;
+            case LevelElement.Opening: return plan.Openings.Find(e => e.Id == element.Id) is LevelOpening door ? Middle(door.AlongX, door.At, door.From, door.To) : null;
+            case LevelElement.Item: return plan.Items.Find(e => e.Id == element.Id)?.Position;
+            case LevelElement.Enemy: return plan.Enemies.Find(e => e.Id == element.Id)?.Position;
+            case LevelElement.Marker: return plan.Markers.Find(e => e.Id == element.Id)?.Position;
+            default: throw new System.ArgumentOutOfRangeException(nameof(element), element.Kind, "No anchor is written for this kind.");
+        }
+    }
+
+    private static Vector2 Middle(bool alongX, int at, int from, int to) => OnLine(alongX, ToMetres(at), (from + to) * 0.5f * LevelPlan.Tick);
+
+    /// <summary>A point along a wall's line (m), given in ticks.</summary>
+    internal static Vector2 EndOf(bool alongX, int at, int along) => OnLine(alongX, ToMetres(at), ToMetres(along));
+
+    /// <summary>An item's outline on the floor (m), corner by corner.</summary>
+    internal static Vector2[] Outline(LevelItem item, LevelCatalog catalog)
+    {
+        Vector2 half = HalfSize(item, catalog);
+        float yaw = YawOf(item, catalog);
+        return new[]
+        {
+            item.Position + Turned(new Vector2(-half.x, -half.y), yaw), item.Position + Turned(new Vector2(-half.x, half.y), yaw),
+            item.Position + Turned(new Vector2(half.x, half.y), yaw), item.Position + Turned(new Vector2(half.x, -half.y), yaw),
+        };
+    }
+
+    // The builder stands an item with its footprint's middle on its position, so only the size and the turn matter.
+    private static Vector2 HalfSize(LevelItem item, LevelCatalog catalog)
+    {
+        CatalogEntry entry = catalog != null ? catalog.Find(item.CatalogId) : null;
+        if (entry == null || entry.Prefab == null) return Vector2.one * (LostItemSize * 0.5f);
+        Vector3 half = LevelCatalog.Footprint(entry.Prefab).extents;
+        return new Vector2(half.x * Mathf.Abs(item.Scale.x), half.z * Mathf.Abs(item.Scale.z));
+    }
+
+    // As the builder turns it.
+    private static float YawOf(LevelItem item, LevelCatalog catalog)
+    {
+        float offset = (catalog != null ? catalog.Find(item.CatalogId) : null)?.YawOffset ?? 0f;
+        return item.Yaw + (item.Mirror ? -offset : offset);
+    }
+
+    /// <summary>A vector on the floor turned by a yaw, clockwise from above.</summary>
+    internal static Vector2 Turned(Vector2 vector, float yaw)
+    {
+        float sin = Mathf.Sin(yaw * Mathf.Deg2Rad), cos = Mathf.Cos(yaw * Mathf.Deg2Rad);
+        return new Vector2(vector.x * cos + vector.y * sin, vector.y * cos - vector.x * sin);
+    }
+
+    private static float DistanceToLine(Vector2 at, bool alongX, int line, int from, int to)
+    {
+        float along = alongX ? at.x : at.y, off = (alongX ? at.y : at.x) - ToMetres(line);
+        return new Vector2(along - Mathf.Clamp(along, ToMetres(from), ToMetres(to)), off).magnitude;
+    }
+
+    /// <summary>
+    /// How far a drag carries the selection, so that `anchor`, where the dragged thing stood, lands on the grid. Anything
+    /// kept in ticks can't move freely, and what moves with it goes exactly as far.
+    /// </summary>
+    public static void DragStep(Vector2 anchor, Vector2 drag, SnapMode mode, bool onTicks, out Vector2Int ticks, out Vector2 metres)
+    {
+        if (onTicks && mode == SnapMode.Free) mode = SnapMode.Quarter;
+        Vector2 to = anchor + drag;
+        metres = new Vector2(Snap(to.x, mode), Snap(to.y, mode)) - anchor;
+        ticks = new Vector2Int(ToTicks(metres.x), ToTicks(metres.y));
+        if (onTicks) metres = (Vector2)ticks * LevelPlan.Tick;
     }
 }
