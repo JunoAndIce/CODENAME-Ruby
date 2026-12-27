@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+
+public enum WallKind { Solid, Glass, Frosted, Bars, Half, Open }
+public enum OpeningKind { Doorway, DoubleDoor, Locked }
+public enum EnemyKind { Officer, Rusher }
+public enum MarkerKind { Start, Exit, LevelStart, Restart }
+/// <summary>How run down a room is. Kept with the room from the start, though nothing dresses a room by it yet.</summary>
+public enum RoomState { Intact, Worn, Wrecked, RubbleFilled }
+
+/// <summary>The parts of a level that rebuild on their own, so moving a crate doesn't rebuild every wall. Shell is the floor, rooms and walls.</summary>
+[Flags]
+public enum LevelGroups { None = 0, Shell = 1, Items = 2, Enemies = 4, Markers = 8, All = 15 }
+
+/// <summary>A room: one or more rectangles in ticks. Several make an L, a T or a U.</summary>
+[Serializable]
+public class LevelRoom
+{
+    public int Id;
+    public string Name;
+    public string Kind = "plain";
+    public List<RectInt> Rects = new();
+    public bool Outside;
+    public RoomState State;
+    public bool Wolves;
+    public int Seed;
+}
+
+/// <summary>A wall that isn't a room's outline, such as a partition, in ticks.</summary>
+[Serializable]
+public class LevelWall
+{
+    public int Id;
+    public bool AlongX;
+    public int At, From, To;
+}
+
+/// <summary>The kind of one tick of wall, from (X, Z) one tick along X or Z. A segment with no paint is solid.</summary>
+[Serializable]
+public struct WallPaint
+{
+    public int X, Z;
+    public bool AlongX;
+    public WallKind Kind;
+}
+
+[Serializable]
+public class LevelOpening
+{
+    public int Id;
+    public bool AlongX;
+    public int At, From, To;
+    public OpeningKind Kind;
+}
+
+/// <summary>A catalog entry placed in the level, in metres.</summary>
+[Serializable]
+public class LevelItem
+{
+    public int Id;
+    public string CatalogId;
+    public Vector2 Position;
+    public float Yaw;
+    public bool Mirror;
+    public Vector3 Scale = Vector3.one;
+    // Set by dressing a room with a state, which nothing does yet: which room's, so a reroll replaces only its own.
+    public bool FromState;
+    public int RoomId = -1;
+}
+
+[Serializable]
+public class LevelEnemy
+{
+    public int Id;
+    public EnemyKind Kind;
+    public Vector2 Position;
+    public float Yaw;
+    public string Gun = "pistol";
+    public List<Vector2> Route = new();
+}
+
+[Serializable]
+public class LevelMarker
+{
+    public int Id;
+    public MarkerKind Kind;
+    public Vector2 Position;
+    public float Yaw;
+}
+
+/// <summary>
+/// One level as its designer drew it: what the level editor edits, and what the scene is rebuilt from. Editor only. The
+/// game reads nothing from it, because the built level is plain scene objects.
+///
+/// Rooms, walls and openings are in ticks of a quarter metre, the grid's cell, as whole numbers: two edges on one line
+/// are then exactly equal, and a shared wall is never two walls a hair apart. Items, enemies and markers are in metres.
+/// </summary>
+public sealed class LevelPlan : ScriptableObject
+{
+    public const float Tick = 0.25f;
+
+    [Tooltip("The scene this plan builds. Each scene has one plan at most.")]
+    [SerializeField] private SceneAsset _scene;
+    [Tooltip("The name of the object in the scene that holds everything the plan makes.")]
+    public string RootName = "Level";
+
+    [Header("The level (edit it with the Level tool)")]
+    public List<LevelRoom> Rooms = new();
+    public List<LevelWall> Walls = new();
+    public List<WallPaint> Paints = new();
+    public List<LevelOpening> Openings = new();
+    public List<LevelItem> Items = new();
+    public List<LevelEnemy> Enemies = new();
+    public List<LevelMarker> Markers = new();
+
+    // Serialized, so Undo takes them back with the edit they belong to.
+    [HideInInspector] public int Revision;
+    [HideInInspector] public LevelGroups Dirty = LevelGroups.All;
+    [HideInInspector] [SerializeField] private int _lastId;
+
+    /// <summary>The path of the scene this plan builds, or empty when none is set.</summary>
+    public string ScenePath => _scene != null ? AssetDatabase.GetAssetPath(_scene) : "";
+    internal SceneAsset Scene { set => _scene = value; }
+
+    public int NextId() => ++_lastId;
+
+    public LevelMarker Marker(MarkerKind kind) => Markers.Find(m => m.Kind == kind);
+
+    /// <summary>Records that the plan changed and which groups must be rebuilt for the scene to match it.</summary>
+    public void MarkChanged(LevelGroups groups)
+    {
+        Revision++;
+        Dirty |= groups;
+        EditorUtility.SetDirty(this);
+    }
+}
