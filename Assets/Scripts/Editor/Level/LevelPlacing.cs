@@ -160,11 +160,22 @@ internal static class LevelPlacing
 
     private static string PlaceOpening()
     {
+        // On one already there, it chooses it, or there would be no way to remove one from this mode.
+        if (OpeningUnder() is LevelOpening there)
+        {
+            LevelTool.Select(new[] { new LevelRef(LevelElement.Opening, there.Id) });
+            return "";
+        }
         if (OpeningSpan() is not LevelOpening span) return $"There is no wall within {OpeningReach:0.#} m of there. An opening goes in a wall.";
         if (LevelEdits.AddOpening(Plan, span.AlongX, span.At, span.From, span.To, Opening, out LevelOpening made, out string why))
             LevelTool.Select(new[] { new LevelRef(LevelElement.Opening, made.Id) });
         return why;
     }
+
+    // None while dragging: a drag draws a new one.
+    private static LevelOpening OpeningUnder() =>
+        !_dragging && LevelGeometry.WallNear(LevelDrawing.Runs(Plan), _cursor, OpeningReach, null, out WallRun wall)
+            ? LevelGeometry.OpeningOn(Plan, wall, wall.AlongX ? _cursor.x : _cursor.y) : null;
 
     private static LevelOpening OpeningSpan()
     {
@@ -187,6 +198,13 @@ internal static class LevelPlacing
 
     private static void DrawOpening()
     {
+        if (OpeningUnder() is LevelOpening there)
+        {
+            bool chosen = LevelTool.Selection.Contains(new LevelRef(LevelElement.Opening, there.Id));
+            LevelDrawing.Opening(there, Fine, Vector2.zero);
+            LevelDrawing.Label(LevelGeometry.EndOf(there.AlongX, there.At, there.To), chosen ? "Backspace removes it" : "click to select");
+            return;
+        }
         if (OpeningSpan() is not LevelOpening span) return;
         int width = span.To - span.From;
         LevelDrawing.Opening(span, width < LevelEdits.MinOpeningTicks ? Refused : Fine, Vector2.zero);

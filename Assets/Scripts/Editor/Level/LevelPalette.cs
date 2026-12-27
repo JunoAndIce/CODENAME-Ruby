@@ -31,7 +31,7 @@ internal static class LevelPalette
                 break;
             case LevelMode.Opening:
                 LevelPlacing.Opening = Kinds(LevelPlacing.Opening);
-                Hint("Click a wall, or drag along it to size the opening.");
+                Hint("Click a wall, or drag along it to size the opening. To remove one, click it, then press Backspace.");
                 break;
             case LevelMode.Item:
                 Items();

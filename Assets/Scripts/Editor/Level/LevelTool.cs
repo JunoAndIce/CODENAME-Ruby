@@ -455,7 +455,7 @@ public sealed class LevelTool : EditorTool
         Edited(why);
     }
 
-    private static void Delete()
+    internal static void Delete()
     {
         if (LevelEdits.Delete(Plan, Selection, out string why)) Selection.Clear();
         Edited(why);

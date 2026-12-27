@@ -73,6 +73,7 @@ public static class LevelProblems
         CheckRooms(plan, Add);
         CheckWalls(plan, root, Add);
         CheckItems(plan, root, Add);
+        CheckOverlaps(root, Add);
         CheckPosts(plan, root, grid, Add);
         return problems.OrderBy(p => p.Severity).ToList();
     }
@@ -168,6 +169,34 @@ public static class LevelProblems
             add(Severity.Warning, $"{name} at {PoliceStationBuilder.Spot(at)} stands outside every room.", at);
         }
     }
+
+    // Physics pushes a body out of what it starts inside, hard enough to throw a crate metres into the air. Two that can't
+    // move stay put, and may be meant.
+    private static void CheckOverlaps(Transform root, Report add)
+    {
+        Transform items = root.Find("Items");
+        if (items == null) return;
+        var solid = new List<(Transform item, bool loose, Collider[] colliders)>();
+        foreach (Transform item in items)
+        {
+            Rigidbody body = item.GetComponentInChildren<Rigidbody>();
+            solid.Add((item, body != null && !body.isKinematic, item.GetComponentsInChildren<Collider>().Where(c => !c.isTrigger).ToArray()));
+        }
+        for (int i = 0; i < solid.Count; i++)
+            for (int j = i + 1; j < solid.Count; j++)
+            {
+                if (!solid[i].loose && !solid[j].loose) continue;
+                if (!solid[i].colliders.Any(a => solid[j].colliders.Any(b => Overlap(a, b)))) continue;
+                // At the later one, the likelier to have been put there by mistake.
+                Vector2 at = new(solid[j].item.position.x, solid[j].item.position.z);
+                add(Severity.Warning, $"{solid[j].item.name} at {PoliceStationBuilder.Spot(at)} is inside {solid[i].item.name}, so they will be thrown apart when play starts.", at);
+            }
+    }
+
+    // Further than the hair that things placed side by side can share.
+    private static bool Overlap(Collider a, Collider b) => a.bounds.Intersects(b.bounds)
+        && Physics.ComputePenetration(a, a.transform.position, a.transform.rotation, b, b.transform.position, b.transform.rotation, out _, out float depth)
+        && depth > Skin;
 
     // A tick past the floor still counts: a picture hangs on the wall's own line.
     private static bool InOrAgainstARoom(LevelPlan plan, Vector2 at)

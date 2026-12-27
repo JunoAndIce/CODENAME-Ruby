@@ -250,6 +250,18 @@ public class LevelEditsTests
     }
 
     [Test]
+    public void Delete_AnOpening_LeavesTheWallWhole_UndoBringsItBack()
+    {
+        Add(0, 0, 16, 16);
+        Assert.IsTrue(LevelEdits.AddOpening(_plan, true, 0, 6, 14, OpeningKind.Doorway, out LevelOpening door, out string why), why);
+        int walls = LevelGeometry.Segments(_plan).Count;
+        Assert.IsTrue(LevelEdits.Delete(_plan, Refs(new LevelRef(LevelElement.Opening, door.Id)), out why), why);
+        Assert.AreEqual((0, walls), (_plan.Openings.Count, LevelGeometry.Segments(_plan).Count));
+        Undo.PerformUndo();
+        Assert.AreEqual(1, _plan.Openings.Count);
+    }
+
+    [Test]
     public void Delete_StartMarker_IsRefused()
     {
         LevelEdits.SetMarker(_plan, MarkerKind.Start, Vector2.zero, 0f);

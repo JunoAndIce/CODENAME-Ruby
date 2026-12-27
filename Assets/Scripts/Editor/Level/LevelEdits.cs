@@ -229,7 +229,7 @@ public static class LevelEdits
         if (run < 0) return Refuse(out why, "An opening must lie wholly in one stretch of wall of one kind.");
         if (runs[run].Kind == WallKind.Open) return Refuse(out why, "That stretch of wall is already open.");
         if (p.Openings.Any(o => o.AlongX == alongX && o.At == at && o.From < to && o.To > from))
-            return Refuse(out why, "There is an opening there already.");
+            return Refuse(out why, "There is an opening there already. To remove it, click it and press Backspace.");
         var made = new LevelOpening { AlongX = alongX, At = at, From = from, To = to, Kind = kind };
         Change(p, "Add opening", LevelGroups.Shell, () =>
         {

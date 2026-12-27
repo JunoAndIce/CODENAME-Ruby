@@ -132,6 +132,10 @@ public static class LevelGeometry
         return found;
     }
 
+    /// <summary>The opening in a wall that far along it (m), or null where there is none.</summary>
+    internal static LevelOpening OpeningOn(LevelPlan plan, WallRun wall, float along) => plan.Openings.Find(opening =>
+        opening.AlongX == wall.AlongX && opening.At == wall.At && along >= ToMetres(opening.From) && along <= ToMetres(opening.To));
+
     // Line by line and along each, so that a segment follows the one it joins.
     private static List<(int x, int z, bool alongX)> InOrder(HashSet<(int x, int z, bool alongX)> segments)
     {

@@ -15,6 +15,8 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
 
     private static readonly GUIContent PlayButton = new("Play", "From Ruby's start. Key P plays from under the cursor instead.");
 
+    private static readonly GUIContent DeleteButton = new("Delete", "Removes what is selected. Undo brings it back.");
+
     public bool visible => LevelTool.IsActive;
 
     public override void OnGUI()
@@ -48,6 +50,7 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
                 EditorGUILayout.LabelField(string.Join(", ", LevelTool.Selection.GroupBy(e => e.Kind).Select(g => $"{g.Count()} {g.Key.ToString().ToLowerInvariant()}{(g.Count() > 1 ? "s" : "")}")), EditorStyles.boldLabel);
                 break;
         }
+        if (LevelTool.Selection.Count > 0 && GUILayout.Button(DeleteButton)) LevelTool.Delete();
     }
 
     // ---------------------------------------------------------------- one element's fields

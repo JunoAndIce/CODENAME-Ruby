@@ -54,6 +54,18 @@ public class LevelDrawTests
         Assert.IsFalse(Near(-0.6f, 0f, true, out _));
     }
 
+    // A click there chooses the doorway rather than being refused for landing on one.
+    [Test]
+    public void OpeningOn_FindsTheOneUnderThatPartOfTheWall()
+    {
+        Assert.IsTrue(LevelEdits.AddOpening(_plan, true, 0, 8, 16, OpeningKind.Doorway, out LevelOpening door, out string why), why);
+        Assert.IsTrue(Near(3f, 0.3f, true, out WallRun south));
+        Assert.AreSame(door, LevelGeometry.OpeningOn(_plan, south, 3f));
+        Assert.IsNull(LevelGeometry.OpeningOn(_plan, south, 4.5f), "beside it");
+        Assert.IsTrue(Near(3f, 4.8f, true, out WallRun north));
+        Assert.IsNull(LevelGeometry.OpeningOn(_plan, north, 3f), "on the wall across the room");
+    }
+
     [Test]
     public void DrawWall_OnOpenFloor_BuildsOneOfThatKind_InOneUndoStep()
     {

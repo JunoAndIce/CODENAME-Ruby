@@ -24,6 +24,7 @@ public class LevelProblemsTests
         _plan = Make(ScriptableObject.CreateInstance<LevelPlan>());
         _catalog = Make(ScriptableObject.CreateInstance<LevelCatalog>());
         _catalog.Entries.Add(new CatalogEntry { Id = "crate", Name = "Medium Crate", Prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Crate_Medium.prefab") });
+        _catalog.Entries.Add(new CatalogEntry { Id = "vending", Name = "Vending Machine", Prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Level/Vending Machine.prefab") });
         _root = Make(new GameObject("Test Level")).AddComponent<LevelRoot>();
         _grid = Make(new GameObject("Test Level Grid")).AddComponent<PathGrid>();
         Room(0, 0, 24, 24, "West");
@@ -159,6 +160,52 @@ public class LevelProblemsTests
         Check();
         typeof(PoliceStationBuilder).GetField("_layout", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, null);
         Has(LevelProblems.Check(_plan, _root.transform, _grid), Severity.Error, "can't reach the exit");
+    }
+
+    // Physics throws two bodies apart when play starts with one inside the other: a crate in a huge one put it 6 m up.
+    [Test]
+    public void Check_CrateInACrate_IsOneWarningNamingBoth()
+    {
+        LevelEdits.AddItem(_plan, "crate", At(3f, 4f), 0f);
+        LevelEdits.AddItem(_plan, "crate", At(3.25f, 4.25f), 0f);
+        List<LevelProblem> problems = Check();
+        Has(problems, Severity.Warning, "Medium Crate 1", "Medium Crate 2", "inside", "(5003.25, 5004.25)");
+        Assert.AreEqual(1, problems.Count(p => p.Message.Contains("Medium Crate")), string.Join("\n", problems));
+    }
+
+    [Test]
+    public void Check_CrateInAFixedItem_IsAWarning()
+    {
+        LevelEdits.AddItem(_plan, "vending", At(3f, 4f), 0f);
+        LevelEdits.AddItem(_plan, "crate", At(3.5f, 4f), 0f);
+        Has(Check(), Severity.Warning, "Vending Machine", "Medium Crate", "inside");
+    }
+
+    // The crates are 1.5 m wide.
+    [Test]
+    public void Check_CratesSideBySide_AreFine()
+    {
+        LevelEdits.AddItem(_plan, "crate", At(2f, 4f), 0f);
+        LevelEdits.AddItem(_plan, "crate", At(3.5f, 4f), 0f);
+        HasNone(Check(), "inside");
+    }
+
+    // Turned an eighth, their corners' boxes cross while the crates themselves are a hand apart.
+    [Test]
+    public void Check_TurnedCratesThatMissEachOther_AreFine()
+    {
+        LevelEdits.AddItem(_plan, "crate", At(2f, 2f), 45f);
+        LevelEdits.AddItem(_plan, "crate", At(3.25f, 3.25f), 45f);
+        HasNone(Check(), "inside");
+    }
+
+    // Neither can move, so nothing happens when play starts.
+    [Test]
+    public void Check_FixedItemsInEachOther_AreFine()
+    {
+        LevelEdits.AddItem(_plan, "vending", At(3f, 4f), 0f);
+        LevelEdits.AddItem(_plan, "vending", At(3.25f, 4f), 0f);
+        HasNone(Check(), "inside");
     }
 
     [Test]

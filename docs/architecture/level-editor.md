@@ -23,7 +23,7 @@ Things land on the half metre. **Ctrl** makes it a quarter, and **Ctrl+Shift** l
 | --- | --- |
 | 1 to 7 | Select, Room, Wall, Opening, Item, Enemy, Marker |
 | R, F | turn a quarter, mirror: the selection, or in Item mode the item about to be placed |
-| Backspace | delete; in Enemy mode, take back the last route point |
+| Backspace | delete, as the panel's Delete button does; in Enemy mode, take back the last route point |
 | P | play with Ruby starting under the cursor, this once |
 | Escape | drop the drag, then the selection, then the mode, then the tool |
 | Copy, paste, duplicate, delete | Unity's own, whatever keys they are on |
@@ -33,7 +33,7 @@ Things land on the half metre. **Ctrl** makes it a quarter, and **Ctrl+Shift** l
 | Select | click, Shift+click to add, drag a box, drag a selected thing to move it |
 | Room | drag a room; with one selected, Shift+drag adds to it and Alt+drag cuts it |
 | Wall | drag along a wall to paint its kind, or over open floor to build one; past a wall's end it only paints, and says what it left out |
-| Opening | click a wall for the usual width, or drag along it for another |
+| Opening | click a wall for the usual width, or drag along it for another; click one already there to select it, and Backspace removes it |
 | Item | click to place what the palette has chosen |
 | Enemy | click to place, drag to face; Shift+click adds a point to the selected enemy's route |
 | Marker | click to place, drag to face; each kind is there once, and placing it again moves it |
@@ -115,8 +115,12 @@ One list, worst first. A click frames the place. It has two sources:
   the game doesn't have yet and is built as an officer. Only a build can say, so
   it is kept by group in `LevelBuildProblems`, which outlives a script reload.
 - **What it made that won't work in play:** the exit out of reach, something standing in a doorway, an opening that
-  isn't wholly on one wall, rooms over each other, an item or an enemy outside every room, an enemy on ground they
-  can't walk.
+  isn't wholly on one wall, rooms over each other, an item or an enemy outside every room, an item inside another, an
+  enemy on ground they can't walk.
+
+**Items inside each other are a warning only when one of them can move.** Physics throws the two apart as Play starts: a
+Medium Crate left in a Huge one sent it 6 m up, and enemies tried to walk to it there. The colliders themselves are
+compared, so crates side by side or turned past each other are fine.
 
 **The second kind bakes the grid,** through `PathGrid.Bake`, which is internal to `Ruby.Pathing` and open to this
 assembly (see [pathing.md](pathing.md)). A bake takes 100 to 140 ms, too long for every edit, so the list refreshes half
