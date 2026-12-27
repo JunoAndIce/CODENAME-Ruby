@@ -276,6 +276,10 @@ internal sealed class LevelRoomFloor
         }
     }
 
+    /// <summary>All of a wall on the floor, its doorways with it.</summary>
+    internal static FloorBox BoxOf(WallRun run) =>
+        BoxOf(run.AlongX, LevelGeometry.ToMetres(run.At), PoliceStationBuilder.ThicknessOf(run.Kind) * 0.5f, run.From, run.To);
+
     private static FloorBox BoxOf(bool alongX, float line, float half, int from, int to)
     {
         float middle = (from + to) * 0.5f * LevelPlan.Tick, reach = (to - from) * 0.5f * LevelPlan.Tick;

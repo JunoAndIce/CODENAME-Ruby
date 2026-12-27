@@ -26,6 +26,15 @@ internal static class LevelPlacing
     private static float _itemYaw;
     private static bool _itemMirror;
 
+    /// <summary>Whether a drag in Item mode strews the picked thing about instead of placing one.</summary>
+    public static bool Scatters;
+    // How far the mouse goes before the brush takes a point (m).
+    private const float BrushStep = 0.15f;
+    private static readonly List<Vector2> _stroke = new();
+    private static List<LevelItem> _strewn = new();
+    // A new one for each drag, or every drag would come out alike.
+    private static int _strokeSeed;
+
     public static bool IsPressed { get; private set; }
     private static bool _dragging, _shift, _alt;
     private static Vector2 _pressPixel, _from, _cursor;
@@ -40,6 +49,7 @@ internal static class LevelPlacing
         _cursor = cursor;
         _snap = LevelTool.SnapOf(e);
         if (IsPressed && Vector2.Distance(e.mousePosition, _pressPixel) >= LevelTool.DragStarts) _dragging = true;
+        if (IsPressed && _stroke.Count > 0 && Vector2.Distance(_stroke[^1], cursor) >= BrushStep) Brush(cursor);
     }
 
     public static void Press(Event e, Vector2 cursor)
@@ -50,10 +60,17 @@ internal static class LevelPlacing
         _alt = e.alt;
         _pressPixel = e.mousePosition;
         _from = cursor;
+        if (LevelTool.Mode == LevelMode.Item && Scatters) Brush(cursor);
         Hover(e, cursor);
     }
 
-    public static void Cancel() => IsPressed = _dragging = false;
+    public static void Cancel()
+    {
+        IsPressed = _dragging = false;
+        if (_stroke.Count > 0) _strokeSeed++;
+        _stroke.Clear();
+        _strewn.Clear();
+    }
 
     public static void Release(Event e, Vector2 cursor, LevelMode mode)
     {
@@ -245,8 +262,34 @@ internal static class LevelPlacing
         SceneView.RepaintAll();
     }
 
+    // Worked out here and not as it is drawn, which happens far more often.
+    private static void Brush(Vector2 at)
+    {
+        _stroke.Add(at);
+        _strewn = _shift ? LevelScatter.Under(Plan, ItemId, _stroke, LevelScatter.Width)
+            : LevelScatter.Along(Plan, LevelTool.Catalog, ItemId, _stroke, LevelScatter.Density, LevelScatter.Width, _strokeSeed);
+    }
+
+    private static string PlaceStroke()
+    {
+        string why;
+        if (_shift) LevelEdits.TakeUp(Plan, LevelTool.Catalog, ItemId, _stroke, LevelScatter.Width, out why);
+        else LevelEdits.Scatter(Plan, LevelTool.Catalog, ItemId, _stroke, LevelScatter.Density, LevelScatter.Width, _strokeSeed, out why);
+        return why;
+    }
+
+    private static void DrawStroke()
+    {
+        bool takesUp = IsPressed ? _shift : Event.current.shift;
+        Handles.color = takesUp ? Refused : Fine;
+        Handles.DrawWireDisc(LevelDrawing.OnFloor(_cursor), Vector3.up, LevelScatter.Width * 0.5f);
+        foreach (LevelItem item in _strewn) LevelDrawing.Item(item, LevelTool.Catalog, takesUp ? Refused : Fine, Vector2.zero);
+        if (IsPressed) LevelDrawing.Label(_cursor, $"{_strewn.Count}");
+    }
+
     private static string PlaceItem()
     {
+        if (_stroke.Count > 0) return PlaceStroke();
         if (LevelTool.Catalog.Find(ItemId) == null) return "Pick an item in the Level panel first.";
         Vector2 at = Snapped(_cursor);
         LevelItem made = LevelEdits.AddItem(Plan, ItemId, at, _itemYaw, _itemMirror, LevelEdits.Footing(Plan, LevelTool.Catalog, ItemId, at));
@@ -257,6 +300,11 @@ internal static class LevelPlacing
     private static void DrawItem()
     {
         if (LevelTool.Catalog.Find(ItemId) == null) return;
+        if (Scatters)
+        {
+            DrawStroke();
+            return;
+        }
         Vector2 at = Snapped(_cursor);
         LevelDrawing.Item(new LevelItem { CatalogId = ItemId, Position = at, Yaw = _itemYaw, Mirror = _itemMirror }, LevelTool.Catalog, Fine, Vector2.zero);
         int on = LevelEdits.Footing(Plan, LevelTool.Catalog, ItemId, at);

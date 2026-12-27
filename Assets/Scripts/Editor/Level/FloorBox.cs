@@ -29,6 +29,12 @@ internal readonly struct FloorBox
     /// <summary>How far it reaches from its centre along X and Z.</summary>
     public Vector2 Reach => new(Half.x * Mathf.Abs(_cos) + Half.y * Mathf.Abs(_sin), Half.x * Mathf.Abs(_sin) + Half.y * Mathf.Abs(_cos));
 
+    public Vector2[] Corners => new[]
+    {
+        Centre - Right * Half.x - Ahead * Half.y, Centre - Right * Half.x + Ahead * Half.y,
+        Centre + Right * Half.x + Ahead * Half.y, Centre + Right * Half.x - Ahead * Half.y,
+    };
+
     /// <summary>From a point to its nearest side, and 0 inside it.</summary>
     public float DistanceTo(Vector2 point)
     {

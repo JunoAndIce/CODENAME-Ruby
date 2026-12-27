@@ -8,6 +8,9 @@ using UnityEngine;
 internal static class LevelPalette
 {
     private const float ItemsHeight = 190f;
+    private static readonly GUIContent ScatterBox = new("Scatter", "Strews the picked thing about under a drag. Only for things nobody can bump into.");
+    private static readonly GUIContent DensityLabel = new("Density", "How many for each square metre.");
+    private static readonly GUIContent WidthLabel = new("Width", "How wide a strip the brush covers, in metres.");
 
     private static string _filter = "";
     private static Vector2 _scroll, _pieceScroll;
@@ -45,7 +48,15 @@ internal static class LevelPalette
                 break;
             case LevelMode.Item:
                 Items();
-                Hint("Click to place. R turns it, F mirrors it.");
+                LevelPlacing.Scatters = EditorGUILayout.ToggleLeft(ScatterBox, LevelPlacing.Scatters);
+                if (!LevelPlacing.Scatters)
+                {
+                    Hint("Click to place. R turns it, F mirrors it.");
+                    break;
+                }
+                LevelScatter.Density = EditorGUILayout.Slider(DensityLabel, LevelScatter.Density, LevelScatter.LeastDensity, LevelScatter.MostDensity);
+                LevelScatter.Width = EditorGUILayout.Slider(WidthLabel, LevelScatter.Width, LevelScatter.LeastWidth, LevelScatter.MostWidth);
+                Hint("Drag to scatter it about. Shift-drag takes it up again, and nothing else.");
                 break;
             case LevelMode.Enemy:
                 LevelPlacing.Enemy = Kinds(LevelPlacing.Enemy);

@@ -19,6 +19,33 @@ public static partial class LevelEdits
         return item;
     }
 
+    /// <summary>Strews things along a drag of the brush. They are placed by hand like any other.</summary>
+    internal static bool Scatter(LevelPlan p, LevelCatalog catalog, string id, IReadOnlyList<Vector2> stroke, float density, float width, int seed, out string why)
+    {
+        if (!LevelScatter.Suits(catalog, id, out why)) return false;
+        List<LevelItem> made = LevelScatter.Along(p, catalog, id, stroke, density, width, seed);
+        if (made.Count == 0) return Refuse(out why, $"There is no room for {catalog.Find(id).Name} there.");
+        Change(p, "Scatter", LevelGroups.Items, () =>
+        {
+            foreach (LevelItem item in made)
+            {
+                item.Id = p.NextId();
+                p.Items.Add(item);
+                ClaimUnder(p, item);
+            }
+        });
+        return Done(out why);
+    }
+
+    /// <summary>Takes up what the brush passed over of that kind, and leaves everything else.</summary>
+    internal static bool TakeUp(LevelPlan p, LevelCatalog catalog, string id, IReadOnlyList<Vector2> stroke, float width, out string why)
+    {
+        if (!LevelScatter.Suits(catalog, id, out why)) return false;
+        List<LevelItem> under = LevelScatter.Under(p, id, stroke, width);
+        if (under.Count == 0) return Refuse(out why, $"There is no {catalog.Find(id).Name} there to take up.");
+        return Delete(p, under.ConvertAll(item => new LevelRef(LevelElement.Item, item.Id)), out why);
+    }
+
     /// <summary>
     /// Changes one item's own fields. What stands on it keeps its place on it, and falls to the floor when there is no top
     /// under it any more. The item is one placed by hand from then on.
