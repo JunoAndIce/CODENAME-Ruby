@@ -13,7 +13,8 @@ using UnityEngine;
 ///   hunter's route goes round instead of pushing on forever.
 ///
 /// It runs in edit mode too, so disabling it there unmarks it as in play: the EditMode tests mark and disable props by
-/// hand. Edit mode never steps FixedUpdate, so outside the tests it does nothing there.
+/// hand, and the level editor's overlays mark them for as long as they ask (PlayGrid). Edit mode never steps FixedUpdate,
+/// so otherwise it does nothing there.
 /// </summary>
 [ExecuteAlways]
 [RequireComponent(typeof(Rigidbody))]
@@ -101,7 +102,8 @@ public class GridObstacle : MonoBehaviour
         _lastPressed = now;
     }
 
-    private void Awake() => _body = GetComponent<Rigidbody>();
+    // Not Awake: a script reload in edit mode enables it again without waking it, and what Awake found is gone.
+    private void OnEnable() => _body = GetComponent<Rigidbody>();
 
     private void OnDisable() => Unmark();
 
@@ -172,6 +174,17 @@ public class GridObstacle : MonoBehaviour
             _remark = false;
             Mark(bounds);
         }
+    }
+
+    /// <summary>
+    /// Marks it where it stands, as once it has settled: for asking the grid in edit mode, where no physics step runs to
+    /// settle it. Whoever marks it so must Unmark it again.
+    /// </summary>
+    internal void MarkAtRest()
+    {
+        Unmark();
+        List<Collider> colliders = SolidColliders();
+        if (colliders.Count > 0) Mark(BoundsOf(colliders));
     }
 
     // Weighed at each mark, not watched: a prop re-weighed while resting changes class at its next mark.
@@ -262,7 +275,7 @@ public class GridObstacle : MonoBehaviour
         _markedBounds = bounds;
     }
 
-    private void Unmark()
+    internal void Unmark()
     {
         if (!IsMarked) return;
         _grid.RemoveProp(_marks);

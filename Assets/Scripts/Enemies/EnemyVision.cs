@@ -258,23 +258,26 @@ public class EnemyVision
     }
 
     /// <summary>
-    /// What Ruby went out of sight behind: of everything solid between their eyes and her, the one nearest her. Null when
-    /// the line is clear. SightBlocker takes the first hit it finds, which is enough to know the line is blocked but not
-    /// what she is behind when two things are in the way. Asked on the frame she is lost, once.
+    /// What Ruby went out of sight behind (WhatHides). Null when the line is clear. Asked on the frame she is lost, once.
     /// </summary>
-    public Collider WhatHidPlayer()
+    public Collider WhatHidPlayer() => _enemy.Player == null ? null : WhatHides(_enemy.Player.transform.position, _enemy.Player.transform);
+
+    /// <summary>
+    /// Of everything solid between their eyes and a point, the one nearest the point, or null when the line is clear.
+    /// SightBlocker takes the first hit it finds, which is enough to know the line is blocked but not what she is behind
+    /// when two things are in the way. The target's own colliders don't count.
+    /// </summary>
+    public Collider WhatHides(Vector3 point, Transform target)
     {
-        PlayerController player = _enemy.Player;
-        if (player == null) return null;
-        Vector3 toPlayer = player.transform.position - _enemy.EyePosition;
-        float distance = toPlayer.magnitude;
+        Vector3 toPoint = point - _enemy.EyePosition;
+        float distance = toPoint.magnitude;
         if (distance < 0.01f) return null;
 
-        int count = Physics.RaycastNonAlloc(_enemy.EyePosition, toPlayer / distance, SightHits, distance, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.RaycastNonAlloc(_enemy.EyePosition, toPoint / distance, SightHits, distance, ~0, QueryTriggerInteraction.Ignore);
         int nearest = -1;
         for (int i = 0; i < count; i++)
         {
-            if (!BlocksSight(SightHits[i].collider, player.transform)) continue;
+            if (!BlocksSight(SightHits[i].collider, target)) continue;
             if (nearest < 0 || SightHits[i].distance > SightHits[nearest].distance) nearest = i;
         }
         return nearest < 0 ? null : SightHits[nearest].collider;

@@ -247,7 +247,7 @@ public class EnemyController : MonoBehaviour, IGrabbable, IPathAgent, IKnockdown
     internal float LookSweepAngle => _lookSweepAngle;
     internal float LookSweepPeriod => _lookSweepPeriod;
 
-    internal Vector3 EyePosition => transform.position + Vector3.up * _eyeHeight;
+    public Vector3 EyePosition => transform.position + Vector3.up * _eyeHeight;
 
     public float ViewRange => _viewRange;
     internal float ViewAngle => _viewAngle;
