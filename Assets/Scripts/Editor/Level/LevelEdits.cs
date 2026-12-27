@@ -24,21 +24,25 @@ public readonly struct LevelRef : IEquatable<LevelRef>
     public override string ToString() => $"{Kind} {Id}";
 }
 
-/// <summary>A copied part of a plan, with the glass and doors in its rooms' walls. Changing the plan afterwards doesn't change it.</summary>
+/// <summary>
+/// A copied part of a plan, with the glass and doors in its rooms' walls. Changing the plan afterwards doesn't change it.
+/// Serializable, because a LevelPiece is one of these kept as an asset.
+/// </summary>
+[Serializable]
 public sealed class LevelClipboard
 {
-    internal readonly List<LevelRoom> Rooms = new();
-    internal readonly List<LevelWall> Walls = new();
-    internal readonly List<WallPaint> Paints = new();
-    internal readonly List<LevelOpening> Openings = new();
-    internal readonly List<LevelItem> Items = new();
-    internal readonly List<LevelEnemy> Enemies = new();
-    internal int MarkersLeftOut;
+    [SerializeField] internal List<LevelRoom> Rooms = new();
+    [SerializeField] internal List<LevelWall> Walls = new();
+    [SerializeField] internal List<WallPaint> Paints = new();
+    [SerializeField] internal List<LevelOpening> Openings = new();
+    [SerializeField] internal List<LevelItem> Items = new();
+    [SerializeField] internal List<LevelEnemy> Enemies = new();
+    [NonSerialized] internal int MarkersLeftOut;
 
     /// <summary>The tick its low corner was copied from. Pasting puts that corner somewhere else.</summary>
-    public Vector2Int Anchor { get; internal set; }
+    [field: SerializeField] public Vector2Int Anchor { get; internal set; }
     /// <summary>How far it reaches from the anchor, in ticks.</summary>
-    public Vector2Int Size { get; internal set; }
+    [field: SerializeField] public Vector2Int Size { get; internal set; }
     public bool IsEmpty => Rooms.Count + Walls.Count + Openings.Count + Items.Count + Enemies.Count == 0;
 }
 
@@ -378,8 +382,9 @@ public static class LevelEdits
     }
 
     /// <summary>
-    /// Pastes with the copied part's low corner at a tick, and returns what was made. An empty list is a refusal. Something
-    /// made and a why as well means part of it was left out.
+    /// Pastes with the copied part's low corner at a tick, and returns what was made. Nothing made and a why is a refusal;
+    /// nothing made and no why is a wall that only changed the kind of one already there. Something made and a why as well
+    /// means part of it was left out.
     /// </summary>
     public static List<LevelRef> Paste(LevelPlan p, LevelClipboard clip, Vector2Int atTicks, out string why)
     {
@@ -391,30 +396,27 @@ public static class LevelEdits
             return made;
         }
 
-        Vector2Int step = atTicks - clip.Anchor;
-        Shift shift = Shift.By(step, (Vector2)step * LevelPlan.Tick);
-        foreach (LevelRoom room in clip.Rooms)
+        if (!Fits(p, clip, atTicks, out string doesNotFit))
         {
-            foreach (RectInt rect in room.Rects)
-            {
-                RectInt moved = shift.Rect(rect);
-                if (!LevelGeometry.Overlaps(p, moved, -1, out LevelRoom other)) continue;
-                why = OverlapMessage(room.Name, other, moved);
-                return made;
-            }
+            why = doesNotFit;
+            return made;
         }
 
+        Shift shift = To(clip, atTicks);
         LevelGroups groups = LevelGroups.None;
         if (clip.Rooms.Count + clip.Walls.Count + clip.Openings.Count > 0) groups |= LevelGroups.Shell;
         if (clip.Items.Count > 0) groups |= LevelGroups.Items;
         if (clip.Enemies.Count > 0) groups |= LevelGroups.Enemies;
         Change(p, "Paste", groups, () =>
         {
+            // A stamped wall that lies along one already there is that wall, and brings only its kind.
+            HashSet<(int, int, bool)> standing = LevelGeometry.Segments(p);
             var newRoomIds = new Dictionary<int, int>();
             foreach (LevelRoom source in clip.Rooms)
             {
                 LevelRoom room = Clone(source);
                 room.Id = newRoomIds[source.Id] = p.NextId();
+                room.Name = FreeName(p, room.Name);
                 shift.Apply(room);
                 p.Rooms.Add(room);
                 made.Add(new LevelRef(LevelElement.Room, room.Id));
@@ -422,16 +424,18 @@ public static class LevelEdits
             foreach (LevelWall source in clip.Walls)
             {
                 LevelWall wall = Clone(source);
-                wall.Id = p.NextId();
                 shift.Apply(wall);
+                if (Enumerable.Range(wall.From, wall.To - wall.From).All(i => standing.Contains(Segment(wall.AlongX, wall.At, i)))) continue;
+                wall.Id = p.NextId();
                 p.Walls.Add(wall);
                 made.Add(new LevelRef(LevelElement.Wall, wall.Id));
             }
             foreach (LevelOpening source in clip.Openings)
             {
                 LevelOpening opening = Clone(source);
-                opening.Id = p.NextId();
                 shift.Apply(opening);
+                if (p.Openings.Any(held => SamePlace(held, opening))) continue;
+                opening.Id = p.NextId();
                 p.Openings.Add(opening);
                 made.Add(new LevelRef(LevelElement.Opening, opening.Id));
             }
@@ -457,6 +461,96 @@ public static class LevelEdits
             Repaint(p, new HashSet<(int, int, bool)>(), clip.Paints.Select(shift.Moved).ToList());
         });
         return made;
+    }
+
+    /// <summary>
+    /// Whether a paste there would go in, and why not. Doors in the same place in both are one door, which is how two rooms
+    /// stamped side by side join up; any other overlap would leave half a door behind.
+    /// </summary>
+    public static bool Fits(LevelPlan p, LevelClipboard clip, Vector2Int atTicks, out string why)
+    {
+        Shift shift = To(clip, atTicks);
+        foreach (LevelRoom room in clip.Rooms)
+        {
+            foreach (RectInt rect in room.Rects)
+            {
+                RectInt moved = shift.Rect(rect);
+                if (LevelGeometry.Overlaps(p, moved, -1, out LevelRoom other)) return Refuse(out why, OverlapMessage(room.Name, other, moved));
+            }
+        }
+
+        Dictionary<(int, int, bool), WallKind> before = Kinds(p.Paints), own = Kinds(clip.Paints.Select(shift.Moved));
+        var after = new Dictionary<(int, int, bool), WallKind>(before);
+        foreach (KeyValuePair<(int, int, bool), WallKind> paint in own) after[paint.Key] = paint.Value;
+
+        foreach (LevelOpening source in clip.Openings)
+        {
+            LevelOpening opening = Clone(source);
+            shift.Apply(opening);
+            if (p.Openings.Any(held => held.AlongX == opening.AlongX && held.At == opening.At && held.From < opening.To && held.To > opening.From && !SamePlace(held, opening)))
+                return Refuse(out why, "There is an opening there already, and this one would lie partly over it.");
+            if (KindOf(opening, own) is not WallKind meant) continue;
+            if (KindOf(opening, after) is not WallKind now)
+                return Refuse(out why, "Its opening would lie across two kinds of wall. An opening must lie wholly in one stretch of wall of one kind.");
+            if (now == WallKind.Open && meant != WallKind.Open) return Refuse(out why, "That stretch of wall is already open.");
+        }
+        foreach (LevelOpening held in p.Openings)
+            if (KindOf(held, before) != null && KindOf(held, after) == null)
+                return Refuse(out why, $"It would change part of the wall the opening at {PoliceStationBuilder.Spot(PoliceStationBuilder.MiddleOf(held))} is in. An opening must lie wholly in one stretch of wall of one kind.");
+        return Done(out why);
+    }
+
+    /// <summary>A copy of it a quarter turn clockwise, with its low corner where it was.</summary>
+    public static LevelClipboard Turned(LevelClipboard clip)
+    {
+        LevelClipboard turned = Moved(Moved(clip, Shift.Turned(clip.Anchor)), Shift.By(new Vector2Int(0, clip.Size.x), new Vector2(0f, LevelGeometry.ToMetres(clip.Size.x))));
+        turned.Size = new Vector2Int(clip.Size.y, clip.Size.x);
+        return turned;
+    }
+
+    /// <summary>A copy of it flipped left to right, with its low corner where it was.</summary>
+    public static LevelClipboard Mirrored(LevelClipboard clip) => Moved(clip, Shift.Mirrored(2 * clip.Anchor.x + clip.Size.x));
+
+    private static LevelClipboard Moved(LevelClipboard clip, Shift shift)
+    {
+        LevelClipboard moved = Clone(clip);
+        moved.MarkersLeftOut = clip.MarkersLeftOut;
+        moved.Rooms.ForEach(shift.Apply);
+        moved.Walls.ForEach(shift.Apply);
+        moved.Openings.ForEach(shift.Apply);
+        moved.Items.ForEach(shift.Apply);
+        moved.Enemies.ForEach(shift.Apply);
+        moved.Paints = moved.Paints.Select(shift.Moved).ToList();
+        return moved;
+    }
+
+    /// <summary>The way from where it was copied to a tick.</summary>
+    private static Shift To(LevelClipboard clip, Vector2Int atTicks) => Shift.By(atTicks - clip.Anchor, (Vector2)(atTicks - clip.Anchor) * LevelPlan.Tick);
+
+    private static bool SamePlace(LevelOpening a, LevelOpening b) => a.AlongX == b.AlongX && a.At == b.At && a.From == b.From && a.To == b.To;
+
+    private static Dictionary<(int, int, bool), WallKind> Kinds(IEnumerable<WallPaint> paints)
+    {
+        var kinds = new Dictionary<(int, int, bool), WallKind>();
+        foreach (WallPaint paint in paints) kinds[Segment(paint)] = paint.Kind;
+        return kinds;
+    }
+
+    // The one kind of wall an opening lies in, or null when it lies across two.
+    private static WallKind? KindOf(LevelOpening opening, Dictionary<(int, int, bool), WallKind> kinds)
+    {
+        WallKind[] found = SegmentsOf(opening).Select(segment => kinds.TryGetValue(segment, out WallKind kind) ? kind : WallKind.Solid).Distinct().ToArray();
+        return found.Length == 1 ? found[0] : null;
+    }
+
+    // The name, or with the first number no room has. A copy of "Cell 2" is "Cell 3", not "Cell 2 2".
+    private static string FreeName(LevelPlan p, string name)
+    {
+        if (p.Rooms.All(room => room.Name != name)) return name;
+        string bare = System.Text.RegularExpressions.Regex.Replace(name, @" \d+$", "");
+        int n = 2;
+        while (p.Rooms.Any(room => room.Name == $"{bare} {n}")) n++;
+        return $"{bare} {n}";
     }
 
     public static List<LevelRef> Duplicate(LevelPlan p, IReadOnlyList<LevelRef> sel, out string why)
@@ -700,7 +794,7 @@ public static class LevelEdits
         for (int i = o.From; i < o.To; i++) yield return Segment(o.AlongX, o.At, i);
     }
 
-    private static T Clone<T>(T source) => JsonUtility.FromJson<T>(JsonUtility.ToJson(source));
+    internal static T Clone<T>(T source) => JsonUtility.FromJson<T>(JsonUtility.ToJson(source));
     private static bool IsWhole(float value) => Mathf.Abs(value - Mathf.Round(value)) < 1e-3f;
 
     private static void Order(ref int from, ref int to)

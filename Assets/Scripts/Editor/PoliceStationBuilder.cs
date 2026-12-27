@@ -1025,7 +1025,7 @@ public static partial class PoliceStationBuilder
         return material;
     }
 
-    private static void EnsureFolder(string folder)
+    internal static void EnsureFolder(string folder)
     {
         if (AssetDatabase.IsValidFolder(folder)) return;
         int slash = folder.LastIndexOf('/');
