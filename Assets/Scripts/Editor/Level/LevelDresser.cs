@@ -23,7 +23,7 @@ public sealed class Dressed
 public static class LevelDresser
 {
     // How many places a set is tried at before it is left out.
-    private const int Tries = 40;
+    private const int Tries = 120;
     // How many seeds a new one is chosen from: plenty for every arrangement to come up among them.
     private const int SeedsLookedAt = 64;
 

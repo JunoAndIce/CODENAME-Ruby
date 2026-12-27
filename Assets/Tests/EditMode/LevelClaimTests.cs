@@ -78,6 +78,21 @@ public class LevelClaimTests : LevelFixture
         Assert.AreEqual(table.Id, mug.On);
     }
 
+    // Its room could otherwise clear a table that stands in another one.
+    [Test]
+    public void Claim_WhatStandsOnIt_GoesWithATableThatLeavesTheRoom([Values] bool byField)
+    {
+        LevelRoom store = Room(60, 0, 24, 24, "Store");
+        LevelItem table = Dressed("worktable", 3f, 3f), mug = Dressed("mug", 3.5f, 3f), left = Dressed("mug", 7f, 3f);
+        if (byField) LevelEdits.EditItem(Plan, "Edit", table, () => table.Position = At(18f, 3f), Catalog);
+        else Assert.IsTrue(LevelEdits.Move(Plan, Refs(table), new Vector2Int(60, 0), new Vector2(15f, 0f), out string why, Catalog), why);
+        Assert.AreSame(store, LevelGeometry.RoomAt(Plan, mug.Position));
+        IsClaimed(table);
+        IsClaimed(mug);
+        Assert.AreEqual(table.Id, mug.On);
+        IsTheRooms(left, _office);
+    }
+
     // Otherwise a reroll would take the table away from under something nobody asked it to touch.
     [Test]
     public void Claim_ByHandOnADressedTable_ClaimsTheTable()
@@ -131,6 +146,18 @@ public class LevelClaimTests : LevelFixture
         Near(At(4.5f, 13f), mug.Position);
         Near(At(4f, 3f), table.Position);
         Assert.AreEqual(-1, mug.On);
+    }
+
+    // An old plan can have rooms over each other, and then the floor under an item says the wrong one.
+    [Test]
+    public void Move_ARoomOutOfAnother_ClaimsNothing()
+    {
+        LevelRoom store = Room(60, 0, 24, 24, "Store");
+        LevelItem table = Dressed("worktable", 17f, 3f, store);
+        store.Rects[0] = new RectInt(Far + 20, Far, 24, 24);
+        table.Position = At(7f, 3f);
+        Moved(Refs(store));
+        IsTheRooms(table, store);
     }
 
     [Test]
@@ -193,5 +220,17 @@ public class LevelClaimTests : LevelFixture
         Assert.AreEqual(4, Plan.Items.Count);
         Assert.AreEqual(1, Plan.Rooms.Single().Rects.Count);
         Assert.AreEqual(40, Plan.Rooms.Single().Rects[0].width);
+    }
+
+    // Its middle can still be in the room while the rest of it sticks through the new wall.
+    [Test]
+    public void CutRect_DropsDressingTheNewWallGoesThrough()
+    {
+        LevelItem flush = Dressed("worktable", 3f, LevelGeometry.HalfSize(new LevelItem { CatalogId = "worktable" }, Catalog).y + 0.1f);
+        LevelItem mine = ByHand("worktable", 7.2f, 4f);
+        Dressed("worktable", 7.2f, 2f);
+        Dressed("mug", 6.8f, 2f);
+        Assert.IsTrue(LevelEdits.CutRect(Plan, _office, new RectInt(Far + 30, Far, 10, 24), out string why, Catalog), why);
+        CollectionAssert.AreEquivalent(new[] { flush, mine }, Plan.Items);
     }
 }

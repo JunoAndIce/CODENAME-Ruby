@@ -109,7 +109,7 @@ internal static class LevelPlacing
         if (_shift || _alt)
         {
             if (ChosenRoom is not LevelRoom chosen) return "Click a room first. Then Shift-drag adds to it and Alt-drag cuts it.";
-            if (_alt) LevelEdits.CutRect(Plan, chosen, Drawn(), out why);
+            if (_alt) LevelEdits.CutRect(Plan, chosen, Drawn(), out why, LevelTool.Catalog);
             else LevelEdits.AddRect(Plan, chosen, Drawn(), out why);
         }
         else if (LevelEdits.AddRoom(Plan, Drawn(), LevelEdits.NextRoomName(Plan), out LevelRoom made, out why))

@@ -109,7 +109,7 @@ public static partial class LevelEdits
         return Done(out why);
     }
 
-    public static bool CutRect(LevelPlan p, LevelRoom room, RectInt rect, out string why)
+    public static bool CutRect(LevelPlan p, LevelRoom room, RectInt rect, out string why, LevelCatalog catalog = null)
     {
         var left = new List<RectInt>();
         foreach (RectInt held in room.Rects) AddWithout(held, rect, left);
@@ -120,7 +120,7 @@ public static partial class LevelEdits
             room.Rects.Clear();
             room.Rects.AddRange(left);
             DropWhatHasNoWall(p);
-            if (DropDressingOffTheFloor(p, room)) p.MarkChanged(LevelGroups.Items);
+            if (DropDressingOffTheFloor(p, room, rect, catalog)) p.MarkChanged(LevelGroups.Items);
         });
         return Done(out why);
     }
@@ -796,6 +796,8 @@ public static partial class LevelEdits
             var ids = new HashSet<int>(held.Items.Select(item => item.Id));
             foreach (LevelItem item in held.Items)
                 if (!held.Along.Contains(item) || !ids.Contains(item.On)) Refoot(p, catalog, item);
+            foreach (LevelItem item in held.Along)
+                if (!held.Rooms.Any(room => room.Id == item.RoomId)) ClaimIfElsewhere(p, item);
         });
         return Done(out why);
     }

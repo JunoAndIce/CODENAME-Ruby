@@ -528,7 +528,9 @@ public class LevelDresserTests : DressingFixture
     {
         LevelRoom room = Room(0, 0, 32, 32, "Office");
         Plan.Items.Add(Laid("worktable", 2f, 2f));
-        Plan.Items.Add(Laid("debris", 6f, 6f));
+        LevelItem fallen = Laid("debris", 6f, 6f);
+        fallen.FromState = true;
+        Plan.Items.Add(fallen);
         var floor = new LevelRoomFloor(Plan, room, Catalog);
         Assert.IsTrue(floor.Take(new[] { Laid("debris", 2f, 2f) }, out _), "what has fallen lies under a table");
         Assert.IsFalse(floor.Take(new[] { Laid("bedroll", 2f, 2f, wolves: true) }, out _), "under a table");
@@ -553,6 +555,33 @@ public class LevelDresserTests : DressingFixture
             floor = new LevelRoomFloor(Plan, room, Catalog);
             if (!inThePlan) floor.Take(new[] { bed, light }, out _);
         }
+    }
+
+    // Dragging a bed the Wolves brought makes it the user's, and must not make it something to bury.
+    [Test]
+    public void Take_WhatIsYours_IsNotCovered([Values("bedroll", "debris")] string yours)
+    {
+        LevelRoom room = Room(0, 0, 32, 32, "Office");
+        Plan.Items.AddRange(new[] { Laid(yours, 2f, 2f), Laid("cables", 6f, 6f) });
+        foreach (string id in new[] { "debris", "bin", "rubble_s" })
+        {
+            Assert.IsFalse(new LevelRoomFloor(Plan, room, Catalog).Take(new[] { Laid(id, 2f, 2f) }, out _, rubble: id == "rubble_s"), $"{id} on your {yours}");
+            Assert.IsTrue(new LevelRoomFloor(Plan, room, Catalog).Take(new[] { Laid(id, 6f, 6f) }, out _, rubble: id == "rubble_s"), $"{id} over a cable");
+        }
+    }
+
+    [Test]
+    public void Fill_ALargeRoom_IsQuick()
+    {
+        // The size of the largest rooms in Precinct Floor 1, over 850 m2, with as many ways in.
+        LevelRoom room = Filled(144, 96, 2);
+        foreach ((bool alongX, int at, int from) in new[] { (true, 0, 10), (true, 96, 60), (true, 96, 120), (false, 0, 10), (false, 0, 70), (false, 144, 40) }) Door(alongX, at, from, from + 8);
+        for (int i = 0; i < 12; i++) LevelEdits.AddItem(Plan, "counter", At(4f + i % 6 * 5f, 6f + i / 6 * 10f), 0f);
+        Assert.That(Dress(room, 0).Items.Count, Is.GreaterThan(100));
+        var watch = Stopwatch.StartNew();
+        for (int seed = 1; seed <= 3; seed++) Dress(room, seed);
+        TestContext.WriteLine($"{watch.Elapsed.TotalMilliseconds / 3:0.0} ms a filled room of {room.Rects[0].width * room.Rects[0].height / 16} m2");
+        Assert.That(watch.Elapsed.TotalMilliseconds / 3, Is.LessThan(500));
     }
 
     [Test]

@@ -118,7 +118,8 @@ internal sealed class LevelRoomFloor
         foreach (LevelItem item in plan.Items)
         {
             var box = FloorBox.Of(item, catalog);
-            if (IsLookedAfter(item)) _lookedAfter.Add(box);
+            // What is there and isn't a state's was put there or touched by hand, and nothing may cover that either.
+            if ((item.ForWolves || !item.FromState) && LiesOnTheFloor(item)) _lookedAfter.Add(box);
             (bool solid, bool loose, _, _) = HeftOf(item);
             if (!solid) continue;
             _solids.Add(box);
@@ -329,7 +330,10 @@ internal sealed class LevelRoomFloor
     }
 
     // The Wolves live here: what they have on the floor isn't left lying under anything.
-    private bool IsLookedAfter(LevelItem item) => item.ForWolves && item.On == -1 && HeftOf(item) is { solid: false, hangs: false, thin: false };
+    private bool IsLookedAfter(LevelItem item) => item.ForWolves && LiesOnTheFloor(item);
+
+    // Something with no collider that would be lost under whatever is laid over it.
+    private bool LiesOnTheFloor(LevelItem item) => item.On == -1 && HeftOf(item) is { solid: false, hangs: false, thin: false };
 
     private (bool solid, bool loose, bool hangs, bool thin) HeftOf(LevelItem item)
     {
@@ -422,7 +426,7 @@ internal sealed class LevelRoomFloor
     /// <summary>
     /// Stands things on the floor together, or none of them and says why. They may touch each other. A `why` in the
     /// doorway's name means there was room, but not without shutting a way through. Rubble may lie into other rubble, and
-    /// only what the Wolves have on the floor is kept from what has no collider.
+    /// only what the Wolves or the user have on the floor is kept from what has no collider.
     /// </summary>
     public bool Take(IEnumerable<LevelItem> items, out string why, bool rubble = false)
     {

@@ -569,9 +569,8 @@ MonoBehaviour:
       AtMost: 1
       PerTenSquareMetres: 0
     - AnyOf:
-      - {fileID: 11400000, guid: c56d3aa9bfeab444a95bac31a85da2e6, type: 2}
-      OrElse:
-      - {fileID: 11400000, guid: d276e3a09d3648042ad4cbbc2932b5e2, type: 2}
+      - {fileID: 11400000, guid: b7d0958a069d3b0408c587c6c41dd50e, type: 2}
+      OrElse: []
       TheKindsOwn: 0
       Where: 0
       AlongOneWall: 0
@@ -579,8 +578,9 @@ MonoBehaviour:
       AtMost: 1
       PerTenSquareMetres: 0
     - AnyOf:
-      - {fileID: 11400000, guid: b7d0958a069d3b0408c587c6c41dd50e, type: 2}
-      OrElse: []
+      - {fileID: 11400000, guid: c56d3aa9bfeab444a95bac31a85da2e6, type: 2}
+      OrElse:
+      - {fileID: 11400000, guid: d276e3a09d3648042ad4cbbc2932b5e2, type: 2}
       TheKindsOwn: 0
       Where: 0
       AlongOneWall: 0

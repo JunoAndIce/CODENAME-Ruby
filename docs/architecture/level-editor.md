@@ -149,10 +149,11 @@ what they brought. The two are separate halves: changing one leaves the other as
 - **Each room keeps the seed it was laid by.** Picking the state again, or **Reroll**, takes a new one: another arrangement than
   the room has, and one that few other rooms have.
 - **Kind** says what the room is for, and so what lies about in it. It shows the next time the room is laid out.
-- **A room made smaller loses the dressing on the floor it gave up.** A copied room keeps its dressing as it lies.
+- **A room made smaller loses the dressing on the floor it gave up,** and what the new wall would go through. A copied room keeps its dressing as it lies.
 
 **Anything you touch is yours.** Moving, turning or editing a dressed item claims it, and no reroll replaces it or takes it
-away. What stands on it stays the room's and goes at the next reroll. Something placed by hand on a state's
+away. What stands on it stays the room's and goes at the next reroll, unless
+the table went to another room: then it is yours too, or a change to one room would clear a table in another. Something placed by hand on a state's
 table claims the table, or a reroll would pull it out from under.
 
 **No state may shut a way.** Before anything is laid, `LevelRoomFloor` works out which doorways, open sides, posts, route
@@ -166,8 +167,9 @@ all that was there, bent where the room allows. Then heaps fill what is left, fr
 the gaps between large ones would let a body cut every corner. Reroll lays the Wolves' things before the rubble, which
 would otherwise leave them no floor.
 
-**What the Wolves have on the floor is looked after:** nothing solid and no rubble is laid over it. Cables run under things
-and ceiling lights hang over them.
+**What you and the Wolves have on the floor is looked after:** nothing is laid over it, collider or not. That goes for debris
+you scattered as well, so a room you strewed thickly takes little rubble. Cables, cracks and stains are flat and may be covered, and
+ceiling lights hang over things.
 
 ### Changing what the states look like
 

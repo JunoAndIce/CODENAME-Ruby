@@ -67,6 +67,7 @@ public static partial class LevelEdits
             riders[i].Yaw = Mathf.Repeat(item.Yaw + (flipped ? -turn : turn), 360f);
             riders[i].Mirror ^= flipped;
             Refoot(p, catalog, riders[i]);
+            ClaimIfElsewhere(p, riders[i]);
         }
         Claim(item);
         Refoot(p, catalog, item);
@@ -77,6 +78,12 @@ public static partial class LevelEdits
     {
         item.FromState = item.ForWolves = false;
         item.RoomId = -1;
+    }
+
+    // What went out of its room on a table: the next change to that room would reach into another one to clear the table.
+    private static void ClaimIfElsewhere(LevelPlan p, LevelItem item)
+    {
+        if (item.FromState && LevelGeometry.RoomAt(p, item.Position)?.Id != item.RoomId) Claim(item);
     }
 
     // What stands under something placed by hand is needed there now, and a reroll would take it away.
@@ -127,10 +134,13 @@ public static partial class LevelEdits
             if (item.On >= 0 && ids.Contains(item.On) && held.Items.Add(item)) held.Along.Add(item);
     }
 
-    // What a room's state left on floor it no longer has, with what stands on it.
-    private static bool DropDressingOffTheFloor(LevelPlan p, LevelRoom room)
+    // What a room's state left on floor that was cut off it, or where the new wall goes, with what stands on it.
+    private static bool DropDressingOffTheFloor(LevelPlan p, LevelRoom room, RectInt cut, LevelCatalog catalog)
     {
-        var off = new HashSet<int>(DressingOf(p, room).Where(item => LevelGeometry.RoomAt(p, item.Position) != room).Select(item => item.Id));
+        var gone = new FloorBox(cut.center * LevelPlan.Tick, (Vector2)cut.size * (LevelPlan.Tick * 0.5f) + Vector2.one * (PoliceStationBuilder.ThicknessOf(WallKind.Solid) * 0.5f));
+        // Flush against the wall isn't in it.
+        const float skin = 0.02f;
+        var off = new HashSet<int>(DressingOf(p, room).Where(item => FloorBox.Of(item, catalog).Overlaps(gone, skin)).Select(item => item.Id));
         return p.Items.RemoveAll(item => off.Contains(item.Id) || off.Contains(item.On)) > 0;
     }
 }
