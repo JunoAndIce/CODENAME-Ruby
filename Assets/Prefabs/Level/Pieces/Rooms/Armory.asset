@@ -17,7 +17,7 @@ MonoBehaviour:
     Rooms:
     - Id: 1
       Name: Armory
-      Kind: plain
+      Kind: armory
       Rects:
       - x: 0
         y: 0
@@ -26,7 +26,14 @@ MonoBehaviour:
       Outside: 0
       State: 0
       Wolves: 0
-      Seed: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
     Walls:
     - Id: 3
       AlongX: 1
@@ -167,7 +174,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 6
       CatalogId: rack
       Position: {x: 5.2, y: 5.58}
@@ -175,7 +184,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 7
       CatalogId: rack
       Position: {x: 6.58, y: 3.6}
@@ -183,7 +194,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 8
       CatalogId: crate_l
       Position: {x: 3.25, y: 3.3}
@@ -191,7 +204,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 9
       CatalogId: crate_s
       Position: {x: 0.9, y: 2.8}
@@ -199,7 +214,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 10
       CatalogId: evidencebox
       Position: {x: 6.4, y: 0.6}
@@ -207,7 +224,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     Enemies: []
     <Anchor>k__BackingField: {x: 0, y: 0}
     <Size>k__BackingField: {x: 28, y: 24}

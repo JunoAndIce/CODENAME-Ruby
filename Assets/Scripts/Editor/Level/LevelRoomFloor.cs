@@ -34,6 +34,9 @@ internal readonly struct WallStretch
     public WallStretch(bool alongX, int at, int from, int to, int side, float face) =>
         (AlongX, At, From, To, Side, Face) = (alongX, at, from, to, side, face);
 
+    /// <summary>Whether two are the same wall, on the same side, with perhaps a doorway between them.</summary>
+    public bool IsOnOneWallWith(WallStretch other) => AlongX == other.AlongX && At == other.At && Side == other.Side;
+
     /// <summary>The quarter turns, clockwise, that put a back to the south against it.</summary>
     public int Turns => AlongX ? Side > 0 ? 0 : 2 : Side > 0 ? 1 : 3;
 }

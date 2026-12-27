@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Broken corner
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Sets
+  Content:
+    Rooms: []
+    Walls: []
+    Paints: []
+    Openings: []
+    Items:
+    - Id: 1
+      CatalogId: rubble_l
+      Position: {x: 1.6, y: 1.15}
+      Yaw: 5
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 2
+      CatalogId: crack
+      Position: {x: 2.7, y: 2.8}
+      Yaw: 135
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 3
+      CatalogId: debris
+      Position: {x: 3.6, y: 1}
+      Yaw: 15
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 4
+      CatalogId: debris
+      Position: {x: 1, y: 2.8}
+      Yaw: 80
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 5
+      CatalogId: debris
+      Position: {x: 2.5, y: 2.2}
+      Yaw: 200
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 4, y: 4}
+    <Size>k__BackingField: {x: 11, y: 8}

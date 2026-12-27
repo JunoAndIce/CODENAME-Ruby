@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 /// <summary>The pieces that come with the editor, each stamped into a street and built as a level would be.</summary>
 public class LevelShippedPieceTests
 {
-    private static readonly string[] RoomNames =
+    internal static readonly string[] RoomNames =
     {
         "Armory", "Break room", "Corridor", "Evidence", "Holding cells", "Interrogation", "Lobby", "Lockers", "Muster", "Offices", "Restroom", "Stair core",
     };
@@ -26,7 +26,7 @@ public class LevelShippedPieceTests
         private readonly LevelRoot _root;
 
         public readonly LevelPlan Plan;
-        public readonly List<LevelProblem> Problems;
+        public List<LevelProblem> Problems { get; private set; }
         public readonly AiScene Scene;
         public PathGrid Grid => Scene.Grid;
 
@@ -55,9 +55,7 @@ public class LevelShippedPieceTests
             _root = new GameObject("Yard").AddComponent<LevelRoot>();
             _gridObject = new GameObject("Yard Grid");
             PathGrid grid = _gridObject.AddComponent<PathGrid>();
-            LevelRebuild.RebuildInto(Plan, Catalog(), _root, grid, LevelGroups.All);
-            // A test scene has no player, which is none of the piece's doing. A note is about the game, not the level.
-            Problems = LevelProblems.Check(Plan, _root.transform, grid).Where(p => p.Severity != Severity.Note && !p.Message.Contains("no Ruby")).ToList();
+            Rebuild(LevelGroups.All, grid);
             Scene = new AiScene
             {
                 // With nobody to see her there is no view to ask about.
@@ -65,6 +63,16 @@ public class LevelShippedPieceTests
                 Enemies = _root.GetComponentsInChildren<EnemyController>().ToList(),
                 Rooms = _root.GetComponentsInChildren<Room>().Where(room => room.GetComponentsInChildren<Room>(true).Length == 1).ToList(),
             };
+        }
+
+        /// <summary>After an edit to what stands in it.</summary>
+        public void RebuildItems() => Rebuild(LevelGroups.Items, Grid);
+
+        private void Rebuild(LevelGroups groups, PathGrid grid)
+        {
+            LevelRebuild.RebuildInto(Plan, Catalog(), _root, grid, groups);
+            // A test scene has no player, which is none of the piece's doing. A note is about the game, not the level.
+            Problems = LevelProblems.Check(Plan, _root.transform, grid).Where(p => p.Severity != Severity.Note && !p.Message.Contains("no Ruby")).ToList();
         }
 
         private static LevelClipboard Shaped(LevelClipboard clip, int turns, bool mirror)
@@ -186,6 +194,20 @@ public class LevelShippedPieceTests
             Assert.IsNotEmpty(floor, $"{room.name} has no floor to stand on");
             // A few cells behind a crate are nobody's loss. A cell or a cage nobody can walk into is.
             Assert.Greater(floor.Count(reached.Contains) / (float)floor.Count, 0.95f, $"part of {room.name} can't be walked to: {Missed(yard, floor, reached)}");
+        }
+    }
+
+    [Test]
+    public void Kind_IsOnEveryRoomPiece([ValueSource(nameof(RoomNames))] string name)
+    {
+        LevelDressing dressing = LevelRebuild.Dressing(out string why);
+        Assert.IsNotNull(dressing, why);
+        List<LevelRoom> rooms = Piece(name).Content.Rooms;
+        Assert.AreEqual(name.ToLowerInvariant(), rooms[0].Kind);
+        foreach (LevelRoom room in rooms)
+        {
+            Assert.AreNotEqual("plain", room.Kind, room.Name);
+            Assert.IsTrue(dressing.Kinds.Exists(kind => kind.Name == room.Kind), $"{room.Name} is a \"{room.Kind}\", which the dressing doesn't know");
         }
     }
 

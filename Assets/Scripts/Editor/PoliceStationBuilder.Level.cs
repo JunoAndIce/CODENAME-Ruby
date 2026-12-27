@@ -215,7 +215,13 @@ public static partial class PoliceStationBuilder
         go.transform.localScale = scale;
         // Things with no collider hang where their prefab does (a picture at eye height). The rest stand on the floor.
         bool decor = go.GetComponentInChildren<Collider>(true) == null;
-        CentreOn(go, item.Position.x, item.Position.y, decor ? LevelCatalog.Footprint(entry.Prefab).min.y * item.Scale.y : OffTheFloor);
+        Bounds footprint = LevelCatalog.Footprint(entry.Prefab);
+        CentreOn(go, item.Position.x, item.Position.y, decor ? footprint.min.y * item.Scale.y : OffTheFloor);
+        // By its own middle and not that of what it draws as it is turned, which shifts for anything uneven: a heap would
+        // stand a few centimetres into what the plan has it beside.
+        Vector2 middle = new((item.Mirror ? -footprint.center.x : footprint.center.x) * item.Scale.x, footprint.center.z * item.Scale.z);
+        Vector2 at = item.Position - LevelGeometry.Turned(middle, item.Yaw + (item.Mirror ? -entry.YawOffset : entry.YawOffset));
+        go.transform.position = new Vector3(at.x, go.transform.position.y, at.y);
         return go.transform;
     }
 

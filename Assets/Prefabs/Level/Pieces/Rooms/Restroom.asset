@@ -17,7 +17,7 @@ MonoBehaviour:
     Rooms:
     - Id: 1
       Name: Restroom
-      Kind: plain
+      Kind: restroom
       Rects:
       - x: 0
         y: 0
@@ -26,7 +26,14 @@ MonoBehaviour:
       Outside: 0
       State: 0
       Wolves: 0
-      Seed: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
     Walls:
     - Id: 3
       AlongX: 0
@@ -54,7 +61,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 6
       CatalogId: toilet
       Position: {x: 3, y: 4.42}
@@ -62,7 +71,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 7
       CatalogId: sink
       Position: {x: 1, y: 0.47}
@@ -70,7 +81,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 8
       CatalogId: sink
       Position: {x: 2, y: 0.47}
@@ -78,7 +91,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 9
       CatalogId: sink
       Position: {x: 3, y: 0.47}
@@ -86,7 +101,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 10
       CatalogId: bin
       Position: {x: 5.5, y: 0.5}
@@ -94,7 +111,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     Enemies: []
     <Anchor>k__BackingField: {x: 0, y: 0}
     <Size>k__BackingField: {x: 24, y: 20}

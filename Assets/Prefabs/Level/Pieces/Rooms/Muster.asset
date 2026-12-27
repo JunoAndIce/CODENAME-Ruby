@@ -17,7 +17,7 @@ MonoBehaviour:
     Rooms:
     - Id: 1
       Name: Muster
-      Kind: plain
+      Kind: muster
       Rects:
       - x: 0
         y: 0
@@ -26,7 +26,14 @@ MonoBehaviour:
       Outside: 0
       State: 0
       Wolves: 0
-      Seed: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
     Walls: []
     Paints: []
     Openings:
@@ -50,7 +57,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 5
       CatalogId: plasticchair
       Position: {x: 3.2, y: 6.1}
@@ -58,7 +67,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 6
       CatalogId: plasticchair
       Position: {x: 4.15, y: 6.1}
@@ -66,7 +77,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 7
       CatalogId: plasticchair
       Position: {x: 5.1, y: 6.15}
@@ -74,7 +87,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 8
       CatalogId: plasticchair
       Position: {x: 6.6, y: 6.1}
@@ -82,7 +97,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 9
       CatalogId: plasticchair
       Position: {x: 7.5, y: 6}
@@ -90,7 +107,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 10
       CatalogId: plasticchair
       Position: {x: 2.8, y: 4.7}
@@ -98,7 +117,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 11
       CatalogId: plasticchair
       Position: {x: 3.8, y: 4.75}
@@ -106,7 +127,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 12
       CatalogId: plasticchair
       Position: {x: 5.6, y: 4.7}
@@ -114,7 +137,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 13
       CatalogId: plasticchair
       Position: {x: 6.5, y: 4.7}
@@ -122,7 +147,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 14
       CatalogId: plasticchair
       Position: {x: 7.45, y: 4.6}
@@ -130,7 +157,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 15
       CatalogId: plasticchair
       Position: {x: 3.3, y: 3.3}
@@ -138,7 +167,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 16
       CatalogId: plasticchair
       Position: {x: 4.3, y: 3.35}
@@ -146,7 +177,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 17
       CatalogId: plasticchair
       Position: {x: 7, y: 3.2}
@@ -154,7 +187,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 18
       CatalogId: worktable
       Position: {x: 10.8, y: 5.6}
@@ -162,7 +197,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 19
       CatalogId: plasticchair
       Position: {x: 11.5, y: 5.3}
@@ -170,7 +207,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 20
       CatalogId: cooler
       Position: {x: 0.55, y: 0.6}
@@ -178,7 +217,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 21
       CatalogId: cabinet
       Position: {x: 0.6, y: 7.6}
@@ -186,7 +227,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 22
       CatalogId: cabinet
       Position: {x: 0.6, y: 7.05}
@@ -194,7 +237,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 23
       CatalogId: bin
       Position: {x: 11.5, y: 0.55}
@@ -202,7 +247,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     Enemies: []
     <Anchor>k__BackingField: {x: 0, y: 0}
     <Size>k__BackingField: {x: 48, y: 36}

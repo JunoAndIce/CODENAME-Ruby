@@ -17,7 +17,7 @@ MonoBehaviour:
     Rooms:
     - Id: 1
       Name: Evidence
-      Kind: plain
+      Kind: evidence
       Rects:
       - x: 0
         y: 0
@@ -26,7 +26,14 @@ MonoBehaviour:
       Outside: 0
       State: 0
       Wolves: 0
-      Seed: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
     Walls:
     - Id: 2
       AlongX: 1
@@ -215,7 +222,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 6
       CatalogId: shelving
       Position: {x: 7.6, y: 4.75}
@@ -223,7 +232,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 7
       CatalogId: shelving
       Position: {x: 2.2, y: 6.75}
@@ -231,7 +242,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 8
       CatalogId: shelving
       Position: {x: 7.6, y: 6.75}
@@ -239,7 +252,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 9
       CatalogId: shelving
       Position: {x: 4.9, y: 6.75}
@@ -247,7 +262,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 10
       CatalogId: worktable
       Position: {x: 2.2, y: 1.35}
@@ -255,7 +272,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 11
       CatalogId: officechair
       Position: {x: 2, y: 0.6}
@@ -263,7 +282,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 12
       CatalogId: evidencebox
       Position: {x: 0.6, y: 1.9}
@@ -271,7 +292,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 13
       CatalogId: evidencebox
       Position: {x: 0.62, y: 1.4}
@@ -279,7 +302,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 14
       CatalogId: evidencebox
       Position: {x: 0.6, y: 0.75}
@@ -287,7 +312,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 15
       CatalogId: evidencebox
       Position: {x: 3.7, y: 1.9}
@@ -295,7 +322,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 16
       CatalogId: evidencebox
       Position: {x: 5, y: 5.2}
@@ -303,7 +332,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 17
       CatalogId: crate_t
       Position: {x: 9.4, y: 7.4}
@@ -311,7 +342,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 18
       CatalogId: crate_t
       Position: {x: 9.35, y: 6.75}
@@ -319,7 +352,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     Enemies: []
     <Anchor>k__BackingField: {x: 0, y: 0}
     <Size>k__BackingField: {x: 40, y: 32}

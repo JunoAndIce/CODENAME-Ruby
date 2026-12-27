@@ -21,9 +21,13 @@ public class DressingPart
 {
     [Tooltip("One of these is chosen each time.")]
     public List<LevelPiece> AnyOf = new();
+    [Tooltip("One of these is laid instead where there is no room for any of the others.")]
+    public List<LevelPiece> OrElse = new();
     [Tooltip("Choose from what lies about in this kind of room instead.")]
     public bool TheKindsOwn;
     public Spot Where;
+    [Tooltip("Wall only: all of them go along the same wall.")]
+    public bool AlongOneWall;
     [Min(0)] public int AtLeast = 1;
     [Min(0)] public int AtMost = 1;
     [Tooltip("How many for every ten square metres of the room, kept between At Least and At Most.")]

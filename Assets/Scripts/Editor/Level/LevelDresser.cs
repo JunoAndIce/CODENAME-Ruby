@@ -50,12 +50,15 @@ public static class LevelDresser
             if (sets.Count == 0) continue;
             int many = Mathf.Clamp(Mathf.RoundToInt(part.PerTenSquareMetres * floor.SquareMetres / 10f), part.AtLeast, Mathf.Max(part.AtLeast, part.AtMost));
             string full = null;
+            // Of a part that keeps to one wall: the one its first set went against.
+            WallStretch? along = null;
             for (int n = 0; n < many; n++)
             {
                 Shuffle(sets, sets.Count, dice);
+                sets = sets.OrderBy(set => set.IsLastChoice).ToList();
                 // The floor only fills up, so once none of them fits the rest needn't be tried.
                 string why = full;
-                if (full == null && sets.Any(set => Lay(set, part.Where, floor, dice, done.Items, ref why))) continue;
+                if (full == null && sets.Any(set => Lay(set, part, floor, dice, done.Items, ref along, ref why))) continue;
                 full = why;
                 leftOut.Add((why, sets[0].Items.Count));
             }
@@ -136,6 +139,8 @@ public static class LevelDresser
     {
         public List<LevelItem> Items;
         public Rect Box;
+        /// <summary>Only laid where there is no room for the others.</summary>
+        public bool IsLastChoice;
     }
 
     private static List<Shape> SetsFor(DressingPart part, string name, LevelRoom room, LevelCatalog catalog, LevelDressing dressing, List<string> faults)
@@ -154,9 +159,9 @@ public static class LevelDresser
         }
 
         if (from.Count == 0) Fault($"{name}: no set is named, so nothing is laid for it.");
-        else if (from.Contains(null)) Fault($"{name}: a set it names is missing.");
+        else if (from.Contains(null) || part.OrElse.Contains(null)) Fault($"{name}: a set it names is missing.");
         var sets = new List<Shape>();
-        foreach (LevelPiece piece in from)
+        foreach ((LevelPiece piece, bool isLastChoice) in from.Select(set => (set, false)).Concat(part.OrElse.Select(set => (set, true))))
         {
             if (piece == null) continue;
             LevelClipboard content = piece.Content;
@@ -164,7 +169,7 @@ public static class LevelDresser
             if (content.Items.Count == 0 || content.Rooms.Count + content.Walls.Count + content.Openings.Count + content.Enemies.Count > 0)
                 Fault($"\"{piece.name}\" can't be laid: a set is made of items and nothing else.");
             else if (gone != null) Fault($"\"{piece.name}\" can't be laid: the catalog has no \"{gone}\", or it has no prefab.");
-            else sets.Add(new Shape { Items = content.Items, Box = Around(content.Items, catalog) });
+            else sets.Add(new Shape { Items = content.Items, Box = Around(content.Items, catalog), IsLastChoice = isLastChoice });
         }
         return sets;
 
@@ -195,8 +200,10 @@ public static class LevelDresser
         public readonly bool Mirrored;
         public readonly int Turns;
         public readonly Vector2 By;
+        /// <summary>The wall it is against, in a set that goes along one.</summary>
+        public readonly WallStretch? Wall;
 
-        public Place(bool mirrored, int turns, Vector2 by) => (Mirrored, Turns, By) = (mirrored, turns, by);
+        public Place(bool mirrored, int turns, Vector2 by, WallStretch? wall = null) => (Mirrored, Turns, By, Wall) = (mirrored, turns, by, wall);
 
         public LevelItem Put(LevelItem item, int id, int on)
         {
@@ -210,10 +217,11 @@ public static class LevelDresser
     }
 
     // Stands a set in one of its places. When none will do, `why` is the reason of the one that came closest.
-    private static bool Lay(Shape set, Spot where, LevelRoomFloor floor, System.Random dice, List<LevelItem> made, ref string why)
+    private static bool Lay(Shape set, DressingPart part, LevelRoomFloor floor, System.Random dice, List<LevelItem> made, ref WallStretch? along, ref string why)
     {
-        List<Place> places = PlacesFor(set.Box, where, floor, dice);
-        if (places.Count == 0) why ??= where == Spot.Doorway && floor.Ways.All(way => way.Opening == null) ? "there is no doorway to put them by" : LevelRoomFloor.NoRoom;
+        List<Place> places = PlacesFor(set.Box, part.Where, floor, dice);
+        if (along is WallStretch one) places.RemoveAll(place => place.Wall is WallStretch wall && !wall.IsOnOneWallWith(one));
+        if (places.Count == 0) why ??= part.Where == Spot.Doorway && floor.Ways.All(way => way.Opening == null) ? "there is no doorway to put them by" : LevelRoomFloor.NoRoom;
         int tries = Mathf.Min(Tries, places.Count);
         Shuffle(places, tries, dice);
         for (int i = 0; i < tries; i++)
@@ -225,6 +233,7 @@ public static class LevelDresser
             if (floor.Take(items, out string because))
             {
                 made.AddRange(items);
+                if (part.AlongOneWall) along ??= places[i].Wall;
                 return true;
             }
             if (why == null || why == LevelRoomFloor.NoRoom) why = because;
@@ -246,7 +255,7 @@ public static class LevelDresser
                     float length = wall.AlongX ? turned.width : turned.height;
                     // Its low end from one end of the wall to the other, on the quarter metre.
                     for (float from = LevelGeometry.ToMetres(wall.From); from + length <= LevelGeometry.ToMetres(wall.To) + 0.001f; from += LevelPlan.Tick)
-                        places.Add(new Place(mirrored, wall.Turns, Against(wall, turned, from)));
+                        places.Add(new Place(mirrored, wall.Turns, Against(wall, turned, from), wall));
                 }
                 break;
 

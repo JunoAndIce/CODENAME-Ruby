@@ -17,7 +17,7 @@ MonoBehaviour:
     Rooms:
     - Id: 1
       Name: Lobby
-      Kind: plain
+      Kind: lobby
       Rects:
       - x: 0
         y: 0
@@ -26,7 +26,14 @@ MonoBehaviour:
       Outside: 0
       State: 0
       Wolves: 0
-      Seed: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
     Walls:
     - Id: 5
       AlongX: 1
@@ -266,7 +273,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 8
       CatalogId: gatepanel
       Position: {x: 8.75, y: 7}
@@ -274,7 +283,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 9
       CatalogId: gatepanel
       Position: {x: 10.3, y: 7}
@@ -282,7 +293,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 10
       CatalogId: scanner
       Position: {x: 11.02, y: 7}
@@ -290,7 +303,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 11
       CatalogId: gatepanel
       Position: {x: 11.79, y: 7}
@@ -298,7 +313,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 12
       CatalogId: stanchion
       Position: {x: 7.22, y: 4.9}
@@ -306,7 +323,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 13
       CatalogId: stanchion
       Position: {x: 8.75, y: 4.9}
@@ -314,7 +333,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 14
       CatalogId: stanchion
       Position: {x: 8.75, y: 2.8}
@@ -322,7 +343,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 15
       CatalogId: stanchion
       Position: {x: 10.3, y: 4.9}
@@ -330,7 +353,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 16
       CatalogId: stanchion
       Position: {x: 10.75, y: 2.9}
@@ -338,7 +363,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 17
       CatalogId: counter
       Position: {x: 9.6, y: 10.8}
@@ -346,7 +373,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 18
       CatalogId: officechair
       Position: {x: 8.4, y: 11.8}
@@ -354,7 +383,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 19
       CatalogId: officechair
       Position: {x: 11.2, y: 12}
@@ -362,7 +393,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 20
       CatalogId: cabinet
       Position: {x: 14.1, y: 13.4}
@@ -370,7 +403,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 21
       CatalogId: cabinet
       Position: {x: 14.65, y: 13.4}
@@ -378,7 +413,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 22
       CatalogId: photowall
       Position: {x: 9.6, y: 13.7}
@@ -386,7 +423,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 23
       CatalogId: board
       Position: {x: 3.6, y: 13.74}
@@ -394,7 +433,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 24
       CatalogId: planter
       Position: {x: 0.75, y: 13.2}
@@ -402,7 +443,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 25
       CatalogId: bench
       Position: {x: 0.85, y: 2.6}
@@ -410,7 +453,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 26
       CatalogId: bench
       Position: {x: 3.4, y: 4.9}
@@ -418,7 +463,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 27
       CatalogId: planter
       Position: {x: 0.7, y: 6.3}
@@ -426,7 +473,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 28
       CatalogId: kiosk
       Position: {x: 5.6, y: 0.75}
@@ -434,7 +483,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 29
       CatalogId: bench
       Position: {x: 16.2, y: 0.85}
@@ -442,7 +493,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 30
       CatalogId: bench
       Position: {x: 14.2, y: 4.3}
@@ -450,7 +503,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 31
       CatalogId: bin
       Position: {x: 14.6, y: 0.6}
@@ -458,7 +513,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     - Id: 32
       CatalogId: extinguisher
       Position: {x: 19.6, y: 8.6}
@@ -466,7 +523,9 @@ MonoBehaviour:
       Mirror: 0
       Scale: {x: 1, y: 1, z: 1}
       FromState: 0
+      ForWolves: 0
       RoomId: -1
+      On: -1
     Enemies: []
     <Anchor>k__BackingField: {x: 0, y: 0}
     <Size>k__BackingField: {x: 80, y: 56}

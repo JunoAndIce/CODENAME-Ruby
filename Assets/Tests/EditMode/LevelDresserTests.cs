@@ -120,6 +120,40 @@ public class LevelDresserTests : DressingFixture
     }
 
     [Test]
+    public void Dress_AlongOneWall_KeepsToIt()
+    {
+        DressingPart slumps = Part(Spot.Wall, 3, Set("Slump", ("rubble_s", 0f, 0f)));
+        slumps.AlongOneWall = true;
+        Arrange("One side gone", slumps);
+        var faced = new HashSet<float>();
+        ForEachSeed(Wrecked(0, 0, 40, 40), (seed, made) =>
+        {
+            Assert.AreEqual(3, made.Count, $"seed {seed}");
+            faced.Add(made.Select(item => item.Yaw).Distinct().Single());
+        });
+        Assert.Greater(faced.Count, 1, "always the same wall");
+    }
+
+    [Test]
+    public void Dress_OrElse_IsLaidOnlyWhereNoneOfTheOthersFits()
+    {
+        DressingPart heaps = Part(Spot.Wall, 1, Set("Heap", ("rubble_l", 0f, 0f)));
+        heaps.OrElse.Add(Set("Bin", ("bin", 0f, 0f)));
+        Arrange("One", heaps);
+        ForEachSeed(Wrecked(0, 0, 40, 40), (seed, made) => Assert.AreEqual("rubble_l", made.Single().CatalogId, $"seed {seed}"));
+        ForEachSeed(Wrecked(60, 0, 8, 8), (seed, made) => Assert.AreEqual("bin", made.Single().CatalogId, $"seed {seed}"));
+    }
+
+    [Test]
+    public void Dress_OrElseMissing_IsAFault()
+    {
+        DressingPart heaps = Part(Spot.Wall, 1, Set("Heap", ("rubble_l", 0f, 0f)));
+        heaps.OrElse.Add(null);
+        Arrange("One", heaps);
+        Assert.IsNotEmpty(LevelDresser.Dress(Plan, Wrecked(0, 0, 40, 40), Catalog, Dressing, false).Faults);
+    }
+
+    [Test]
     public void Dress_ACornerSet_IsInACorner()
     {
         Arrange("One", Part(Spot.Corner, 1, Set("Corner", ("bin", 4f, 4f), ("debris", 5.5f, 5.5f))));

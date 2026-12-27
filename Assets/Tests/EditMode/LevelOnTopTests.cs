@@ -73,6 +73,21 @@ public class LevelOnTopTests : LevelFixture
         Assert.IsFalse(Root.gameObject.scene.GetRootGameObjects().Any(go => go.name == "Mug 1"), "taken for something put there by hand");
     }
 
+    // The heap's stones aren't even, so the middle of what it draws moves as it turns. The box that stops a body must not.
+    [TestCase(0f, false, 1f)]
+    [TestCase(35f, false, 1f)]
+    [TestCase(190f, true, 1f)]
+    [TestCase(80f, true, 1.5f)]
+    public void Item_StandsWhereThePlanHasIt_HoweverItIsTurned(float yaw, bool mirror, float scale)
+    {
+        Entry("heap", "Heap", "Assets/Prefabs/StandIns/Rubble Heap.prefab");
+        LevelEdits.AddItem(Plan, "heap", At(5f, 5f), yaw, mirror).Scale = Vector3.one * scale;
+        Rebuild();
+        BoxCollider box = Root.GetComponentsInChildren<BoxCollider>().Single(c => c.name.StartsWith("Heap"));
+        Vector3 middle = box.transform.TransformPoint(box.center);
+        Assert.Less(Vector2.Distance(At(5f, 5f), new Vector2(middle.x, middle.z)), 0.003f);
+    }
+
     [Test]
     public void MoveTurnMirror_TheTable_CarriesIt()
     {
