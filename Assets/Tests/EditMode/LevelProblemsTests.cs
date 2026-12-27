@@ -286,4 +286,54 @@ public class LevelProblemsTests
         _plan.Rooms.Add(new LevelRoom { Id = _plan.NextId(), Name = "Closet", Rects = { new RectInt(Far + 4, Far + 4, 8, 8) } });
         Has(Check(), Severity.Error, "Closet", "West");
     }
+
+    // ---- Lights
+
+    // The lobby's own lights leave room on the shadow map for this many of the level's.
+    private const int LampsBesideTheLobby = 8;
+
+    // The rooms' own lights, which are in the scene and not in the plan, and some of the plan's in the room West.
+    private void Lights(int lamps)
+    {
+        _catalog.Entries.Add(new CatalogEntry { Id = "ceilinglight", Name = "Ceiling Light", Prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/StandIns/Ceiling Light.prefab") });
+        var look = Make(Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Station/Lobby Lighting.prefab")));
+        // Its lights hang about a point well off its own.
+        Vector2 corner = At(6f - 36f, 3f);
+        look.transform.position = new Vector3(corner.x, 0f, corner.y);
+        for (int i = 0; i < lamps; i++) LevelEdits.AddItem(_plan, "ceilinglight", At(1f + i % 4, 1f + i / 4), 0f);
+    }
+
+    [Test]
+    public void Problems_TooManyLights_Warns()
+    {
+        Lights(LampsBesideTheLobby + 1);
+        Has(Check(), Severity.Warning, "West", "shadows", "coarse");
+    }
+
+    [Test]
+    public void Problems_AsManyLightsAsThereIsRoomFor_IsFine()
+    {
+        Lights(LampsBesideTheLobby);
+        HasNone(Check(), "coarse");
+    }
+
+    [Test]
+    public void Problems_LightsOnNoScreenTogether_AreFine()
+    {
+        Lights(LampsBesideTheLobby);
+        LevelEdits.AddItem(_plan, "ceilinglight", At(300f, 3f), 0f);
+        HasNone(Check(), "coarse");
+    }
+
+    [Test]
+    public void Problems_LightsThatAreOff_AreNotCounted()
+    {
+        Lights(LampsBesideTheLobby);
+        var off = Make(new GameObject("Off")).AddComponent<Light>();
+        off.type = LightType.Spot;
+        off.shadows = LightShadows.Soft;
+        off.transform.position = new Vector3(At(3f, 3f).x, 3f, At(3f, 3f).y);
+        off.enabled = false;
+        HasNone(Check(), "coarse");
+    }
 }

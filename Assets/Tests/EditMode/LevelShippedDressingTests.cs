@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 /// <summary>The sets and arrangements that come with the editor, laid in every room piece that comes with it.</summary>
 public class LevelShippedDressingTests
@@ -85,8 +86,7 @@ public class LevelShippedDressingTests
                 List<LevelItem> laid = yard.Plan.Items.FindAll(item => item.FromState && item.RoomId == room.Id);
                 Assert.IsNotEmpty(laid, $"nothing at all was laid: {how}");
                 if (state == RoomState.Worn) AssertOnlyTheKindsOwnIsSolid(laid, dressing.Kinds.Find(kind => kind.Name == room.Kind), catalog, how);
-                float squareMetres = room.Rects.Sum(rect => rect.width * rect.height) * LevelPlan.Tick * LevelPlan.Tick;
-                if (state == RoomState.Wrecked && squareMetres > 30f) Assert.IsTrue(laid.Exists(LevelRubble.IsHeap), $"no heap in {room.Name}: {how}\n{string.Join("\n", room.Damage.LeftOut)}");
+                if (state == RoomState.Wrecked && SquareMetres(room) > 30f) Assert.IsTrue(laid.Exists(LevelRubble.IsHeap), $"no heap in {room.Name}: {how}\n{string.Join("\n", room.Damage.LeftOut)}");
             }
         }
     }
@@ -97,6 +97,70 @@ public class LevelShippedDressingTests
         foreach (LevelItem item in laid)
             if (!own.Contains(item.CatalogId)) Assert.AreEqual(ItemHeft.Decor, LevelCatalog.Describe(catalog.Find(item.CatalogId).Prefab).heft, $"{item.CatalogId}: {how}");
     }
+
+    // ---- The Wolves
+
+    private static readonly string[] Appliances = { "kettle", "hotplate", "microwave", "fridge" };
+
+    [Test]
+    public void Wolves_HaveAPlanningRoomASleepingRoomAndAKitchen() =>
+        CollectionAssert.AreEquivalent(new[] { "Planning room", "Sleeping room", "Kitchen" }, Shipped().Arrangements.Where(a => a.Wolves).Select(a => a.Name));
+
+    [Test]
+    public void Wolves_BringEveryKindOfThing([ValueSource(typeof(LevelShippedPieceTests), nameof(LevelShippedPieceTests.RoomNames))] string name, [Values("Planning room", "Sleeping room", "Kitchen")] string arrangement)
+    {
+        // Only the one, so it is the one every room gets.
+        LevelDressing dressing = Object.Instantiate(Shipped());
+        LevelCatalog catalog = Catalog();
+        var plan = ScriptableObject.CreateInstance<LevelPlan>();
+        try
+        {
+            dressing.Arrangements.RemoveAll(a => a.Wolves && a.Name != arrangement);
+            LevelEdits.Paste(plan, LevelPieces.Find(name).Content, Vector2Int.zero, out string refused);
+            Assert.IsNull(refused);
+            LevelEdits.SetWolves(plan, plan.Rooms, true, catalog, dressing);
+            for (int seed = 0; seed < Seeds; seed++)
+            {
+                if (seed > 0) LevelEdits.Reroll(plan, plan.Rooms, catalog, dressing);
+                foreach (LevelRoom room in plan.Rooms.FindAll(room => SquareMetres(room) > 30f))
+                {
+                    List<string> brought = plan.Items.FindAll(item => item.ForWolves && item.RoomId == room.Id).ConvertAll(item => item.CatalogId);
+                    string how = $"in {room.Name} (seed {room.WolvesThings.Seed}), only {string.Join(", ", brought)}\n{string.Join("\n", room.WolvesThings.LeftOut)}";
+                    foreach (string thing in new[] { "worktable", "worklamp", "cables", "bedroll" }) CollectionAssert.Contains(brought, thing, how);
+                    Assert.IsTrue(brought.Exists(Appliances.Contains), $"no appliance {how}");
+                    Assert.That(brought.Count(id => id == "ceilinglight"), Is.InRange(1, 2), how);
+                }
+            }
+        }
+        finally
+        {
+            Undo.ClearUndo(plan);
+            Object.DestroyImmediate(plan);
+            Object.DestroyImmediate(dressing);
+        }
+    }
+
+    [Test]
+    public void Wolves_LeaveEveryRoomPieceWhole([ValueSource(typeof(LevelShippedPieceTests), nameof(LevelShippedPieceTests.RoomNames))] string name, [Values] RoomState state)
+    {
+        LevelDressing dressing = Shipped();
+        LevelCatalog catalog = Catalog();
+        using var yard = new LevelShippedPieceTests.Yard(LevelPieces.Find(name));
+        List<LevelRoom> rooms = yard.Plan.Rooms.FindAll(room => !room.Outside);
+        // Into the damage first, as when the box is ticked after the state is picked. A reroll lays them the other way round.
+        LevelEdits.SetState(yard.Plan, rooms, state, catalog, dressing);
+        LevelEdits.SetWolves(yard.Plan, rooms, true, catalog, dressing);
+        for (int seed = 0; seed < Seeds; seed++)
+        {
+            if (seed > 0) LevelEdits.Reroll(yard.Plan, rooms, catalog, dressing);
+            yard.RebuildItems();
+            string how = string.Join(", ", rooms.Select(room => $"{room.Name} {LevelDresser.ArrangementOf(room, dressing, true).Name} (seeds {room.Damage.Seed}, {room.WolvesThings.Seed})"));
+            Assert.IsEmpty(yard.Problems, $"{how}\n{string.Join("\n", yard.Problems)}");
+            foreach (LevelRoom room in rooms) AssertWaysJoined(yard, room, how);
+        }
+    }
+
+    private static float SquareMetres(LevelRoom room) => room.Rects.Sum(rect => rect.width * rect.height) * LevelPlan.Tick * LevelPlan.Tick;
 
     // Through the room itself: the street outside joins everything.
     private static void AssertWaysJoined(LevelShippedPieceTests.Yard yard, LevelRoom room, string how)

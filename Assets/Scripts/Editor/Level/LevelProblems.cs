@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// What is wrong with a level as it stands: what the build couldn't make, and what it made that won't work in play. The
@@ -79,6 +80,7 @@ public static class LevelProblems
         CheckItems(plan, Add);
         CheckOverlaps(root, Add);
         CheckPosts(plan, root, grid, Add);
+        CheckLights(plan, root, Add);
         return problems.OrderBy(p => p.Severity).ToList();
     }
 
@@ -261,6 +263,32 @@ public static class LevelProblems
             else if (inside.Length > 0)
                 add(Severity.Warning, $"{name}{stands}, and one will shove the other when play starts.", at);
         }
+    }
+
+    // ---------------------------------------------------------------- lights
+
+    // The rooms' own lights count too: they are in the scene and not in the plan, and share the same shadow texture.
+    private static void CheckLights(LevelPlan plan, Transform root, Report add)
+    {
+        UniversalRenderPipelineAsset settings = UniversalRenderPipeline.asset;
+        if (settings == null)
+        {
+            add(Severity.Note, "The project isn't drawn by URP, so whether the lights' shadows fit wasn't checked.", Vector2.zero);
+            return;
+        }
+        if (!settings.supportsAdditionalLightShadows) return;
+        List<LevelLights.Shadowed> together = LevelLights.Worst(LevelLights.In(root.gameObject.scene, settings));
+        long room = (long)settings.additionalLightsShadowmapResolution * settings.additionalLightsShadowmapResolution;
+        if (together.Sum(light => light.Texels) <= room) return;
+
+        // Round what can be done something about: the level's own, where most of them are.
+        List<Vector2> own = together.Where(light => light.Light.transform.IsChildOf(root))
+            .Select(light => new Vector2(light.Light.transform.position.x, light.Light.transform.position.z)).ToList();
+        if (own.Count == 0) own.Add(together[0].Reach.center);
+        IGrouping<LevelRoom, Vector2> most = own.GroupBy(at => LevelGeometry.RoomAt(plan, at)).OrderByDescending(group => group.Count()).First();
+        string where = most.Key != null ? most.Key.Name : PoliceStationBuilder.Spot(most.First());
+        add(Severity.Warning, $"{together.Count} lights can be on screen together round {where}, too many for the shadow texture, so all shadows there turn coarse. " +
+            "Take some lights out or put them further apart.", most.First());
     }
 
     // ---------------------------------------------------------------- helpers

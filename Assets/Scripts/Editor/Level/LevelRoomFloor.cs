@@ -55,6 +55,10 @@ internal sealed class LevelRoomFloor
     private const float Tight = 0.35f;
     // What things side by side may share. Half what the problems list lets pass, so that rounding can't tip one over.
     private const float Skin = 0.01f;
+    // What begins this high up hangs, and nothing on the floor is in its way (m).
+    private const float Overhead = 1.8f;
+    // What is no thicker than this runs under things: a cable, and not a bed (m).
+    private const float Thin = 0.05f;
     // How near a post or marker the ground counts as being at it (m).
     private const float AtPost = 0.75f;
 
@@ -70,12 +74,12 @@ internal sealed class LevelRoomFloor
     private readonly RectInt _bounds;
     private readonly bool[] _inRoom;
     private readonly bool[][] _shut = new bool[Views][];
-    private readonly List<FloorBox> _walls = new(), _solids = new(), _rubble = new(), _kept = new(), _fixtures = new();
+    private readonly List<FloorBox> _walls = new(), _solids = new(), _rubble = new(), _kept = new(), _fixtures = new(), _lookedAfter = new();
     private readonly List<(FloorBox box, Way way)> _doorways = new();
     private readonly List<Way> _ways = new();
     // Ways that could be walked between when the room was as it is in the plan, and in which view.
     private readonly List<(int view, List<Way> ways)> _joined = new();
-    private readonly Dictionary<string, (bool solid, bool loose)> _hefts = new();
+    private readonly Dictionary<string, (bool solid, bool loose, bool hangs, bool thin)> _hefts = new();
 
     private readonly int[] _seen;
     private int _look;
@@ -113,9 +117,10 @@ internal sealed class LevelRoomFloor
         foreach (LevelMarker marker in plan.Markers) AddPlace(marker.Position, "a marker");
         foreach (LevelItem item in plan.Items)
         {
-            (bool solid, bool loose) = HeftOf(item);
-            if (!solid) continue;
             var box = FloorBox.Of(item, catalog);
+            if (IsLookedAfter(item)) _lookedAfter.Add(box);
+            (bool solid, bool loose, _, _) = HeftOf(item);
+            if (!solid) continue;
             _solids.Add(box);
             Shut(box, loose);
             if (!loose && LevelGeometry.RoomAt(plan, item.Position) == room) _fixtures.Add(box);
@@ -323,14 +328,18 @@ internal sealed class LevelRoomFloor
         _ways.Add(way);
     }
 
-    private (bool solid, bool loose) HeftOf(LevelItem item)
+    // The Wolves live here: what they have on the floor isn't left lying under anything.
+    private bool IsLookedAfter(LevelItem item) => item.ForWolves && item.On == -1 && HeftOf(item) is { solid: false, hangs: false, thin: false };
+
+    private (bool solid, bool loose, bool hangs, bool thin) HeftOf(LevelItem item)
     {
-        if (_hefts.TryGetValue(item.CatalogId, out (bool, bool) known)) return known;
+        if (_hefts.TryGetValue(item.CatalogId, out (bool, bool, bool, bool) known)) return known;
         CatalogEntry entry = _catalog.Find(item.CatalogId);
         // One that is gone from the catalog may be anything, so nothing goes on it.
-        if (entry == null || entry.Prefab == null) return _hefts[item.CatalogId] = (true, false);
+        if (entry == null || entry.Prefab == null) return _hefts[item.CatalogId] = (true, false, false, false);
         ItemHeft heft = LevelCatalog.Describe(entry.Prefab).heft;
-        return _hefts[item.CatalogId] = (heft != ItemHeft.Decor, heft == ItemHeft.Loose);
+        Bounds shape = LevelCatalog.Footprint(entry.Prefab);
+        return _hefts[item.CatalogId] = (heft != ItemHeft.Decor, heft == ItemHeft.Loose, shape.min.y > Overhead, shape.max.y <= Thin);
     }
 
     // Marks the cells a body's middle can't be in any more, and notes which those are.
@@ -412,16 +421,25 @@ internal sealed class LevelRoomFloor
 
     /// <summary>
     /// Stands things on the floor together, or none of them and says why. They may touch each other. A `why` in the
-    /// doorway's name means there was room, but not without shutting a way through. Rubble may lie into other rubble.
+    /// doorway's name means there was room, but not without shutting a way through. Rubble may lie into other rubble, and
+    /// only what the Wolves have on the floor is kept from what has no collider.
     /// </summary>
     public bool Take(IEnumerable<LevelItem> items, out string why, bool rubble = false)
     {
         why = NoRoom;
-        List<FloorBox> solids = new(), fixtures = new();
+        List<FloorBox> solids = new(), fixtures = new(), lookedAfter = new();
         foreach (LevelItem item in items)
         {
             FloorBox box = FloorBox.Of(item, _catalog);
             if (!IsOnTheFloor(box)) return false;
+            if (!HeftOf(item).hangs && item.On == -1)
+                foreach (FloorBox there in _lookedAfter) if (box.Overlaps(there, Skin)) return false;
+            if (IsLookedAfter(item))
+            {
+                foreach (FloorBox there in _solids) if (box.Overlaps(there, Skin)) return false;
+                foreach (FloorBox heap in _rubble) if (box.Overlaps(heap, Skin)) return false;
+                lookedAfter.Add(box);
+            }
             if (!HeftOf(item).solid) continue;
             if (!HeftOf(item).loose) fixtures.Add(box);
             foreach (FloorBox there in _solids) if (box.Overlaps(there, Skin)) return false;
@@ -434,7 +452,11 @@ internal sealed class LevelRoomFloor
                 if (box.Overlaps(clear, Skin)) return Refuse(out why, $"they would block the {way.Name}");
 
         why = null;
-        if (solids.Count == 0) return true;
+        if (solids.Count == 0)
+        {
+            _lookedAfter.AddRange(lookedAfter);
+            return true;
+        }
         _justShut.Clear();
         foreach (FloorBox box in solids) Shut(box, false);
         if (FindParted() is Way parted)
@@ -442,6 +464,7 @@ internal sealed class LevelRoomFloor
             foreach ((int view, int cell) in _justShut) _shut[view][cell] = false;
             return Refuse(out why, $"they would block the way to {(parted.IsEntrance ? "the " : "")}{parted.Name}");
         }
+        _lookedAfter.AddRange(lookedAfter);
         (rubble ? _rubble : _solids).AddRange(solids);
         if (!rubble) _fixtures.AddRange(fixtures);
         return true;

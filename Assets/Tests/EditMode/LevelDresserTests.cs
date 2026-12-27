@@ -521,6 +521,40 @@ public class LevelDresserTests : DressingFixture
         Assert.IsFalse(Fits(0.018f));
     }
 
+    private LevelItem Laid(string id, float x, float z, bool wolves = false) => new() { Id = Plan.NextId(), CatalogId = id, Position = At(x, z), ForWolves = wolves };
+
+    [Test]
+    public void Take_WhatTheWolvesBring_LiesClearOfWhatIsThere()
+    {
+        LevelRoom room = Room(0, 0, 32, 32, "Office");
+        Plan.Items.Add(Laid("worktable", 2f, 2f));
+        Plan.Items.Add(Laid("debris", 6f, 6f));
+        var floor = new LevelRoomFloor(Plan, room, Catalog);
+        Assert.IsTrue(floor.Take(new[] { Laid("debris", 2f, 2f) }, out _), "what has fallen lies under a table");
+        Assert.IsFalse(floor.Take(new[] { Laid("bedroll", 2f, 2f, wolves: true) }, out _), "under a table");
+        Assert.IsTrue(floor.Take(new[] { Laid("cables", 2f, 2f, wolves: true) }, out _), "cables run under a table");
+        Assert.IsTrue(floor.Take(new[] { Laid("ceilinglight", 2f, 2f, wolves: true) }, out _), "hanging over a table");
+        Assert.IsTrue(floor.Take(new[] { Laid("bedroll", 6f, 6f, wolves: true) }, out _), "on top of what has fallen");
+        Assert.IsFalse(floor.Take(new[] { Laid("bedroll", 6f, 6.4f, wolves: true) }, out _), "over another");
+    }
+
+    [Test]
+    public void Take_WhatTheWolvesBrought_IsNotCovered([Values] bool inThePlan)
+    {
+        LevelRoom room = Room(0, 0, 32, 32, "Office");
+        LevelItem bed = Laid("bedroll", 2f, 2f, wolves: true), light = Laid("ceilinglight", 6f, 6f, wolves: true);
+        if (inThePlan) Plan.Items.AddRange(new[] { bed, light });
+        var floor = new LevelRoomFloor(Plan, room, Catalog);
+        if (!inThePlan) Assert.IsTrue(floor.Take(new[] { bed, light }, out _));
+        foreach (string id in new[] { "debris", "bin", "rubble_s" })
+        {
+            Assert.IsFalse(floor.Take(new[] { Laid(id, 2f, 2f) }, out _, rubble: id == "rubble_s"), $"{id} on a bed");
+            Assert.IsTrue(floor.Take(new[] { Laid(id, 6f, 6f) }, out _, rubble: id == "rubble_s"), $"{id} under a light");
+            floor = new LevelRoomFloor(Plan, room, Catalog);
+            if (!inThePlan) floor.Take(new[] { bed, light }, out _);
+        }
+    }
+
     [Test]
     public void Fill_IsQuick()
     {

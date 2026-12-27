@@ -58,7 +58,7 @@ public static class LevelDresser
                 sets = sets.OrderBy(set => set.IsLastChoice).ToList();
                 // The floor only fills up, so once none of them fits the rest needn't be tried.
                 string why = full;
-                if (full == null && sets.Any(set => Lay(set, part, floor, dice, done.Items, ref along, ref why))) continue;
+                if (full == null && sets.Any(set => Lay(set, part, wolves, floor, dice, done.Items, ref along, ref why))) continue;
                 full = why;
                 leftOut.Add((why, sets[0].Items.Count));
             }
@@ -79,7 +79,7 @@ public static class LevelDresser
             }
         }
 
-        foreach (LevelItem item in done.Items) (item.FromState, item.ForWolves, item.RoomId) = (true, wolves, room.Id);
+        foreach (LevelItem item in done.Items) (item.FromState, item.RoomId) = (true, room.Id);
         foreach (IGrouping<string, (string why, int items)> reason in leftOut.GroupBy(left => left.why))
         {
             int items = reason.Sum(left => left.items);
@@ -217,7 +217,7 @@ public static class LevelDresser
     }
 
     // Stands a set in one of its places. When none will do, `why` is the reason of the one that came closest.
-    private static bool Lay(Shape set, DressingPart part, LevelRoomFloor floor, System.Random dice, List<LevelItem> made, ref WallStretch? along, ref string why)
+    private static bool Lay(Shape set, DressingPart part, bool wolves, LevelRoomFloor floor, System.Random dice, List<LevelItem> made, ref WallStretch? along, ref string why)
     {
         List<Place> places = PlacesFor(set.Box, part.Where, floor, dice);
         if (along is WallStretch one) places.RemoveAll(place => place.Wall is WallStretch wall && !wall.IsOnOneWallWith(one));
@@ -230,6 +230,7 @@ public static class LevelDresser
             int first = -2 - made.Count;
             foreach (LevelItem item in set.Items)
                 items.Add(places[i].Put(item, first - items.Count, item.On < 0 ? -1 : first - set.Items.FindIndex(under => under.Id == item.On)));
+            foreach (LevelItem item in items) item.ForWolves = wolves;
             if (floor.Take(items, out string because))
             {
                 made.AddRange(items);

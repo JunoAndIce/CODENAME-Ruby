@@ -427,3 +427,192 @@ MonoBehaviour:
       PerTenSquareMetres: 0.1
     Bends: 3
     WayWidth: 1.25
+  - Name: Planning room
+    State: 0
+    Wolves: 1
+    Kinds: []
+    Parts:
+    - AnyOf:
+      - {fileID: 11400000, guid: 8850d33054bb1d24aa5040b69a5b1b5b, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 3
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 2
+      PerTenSquareMetres: 0.08
+    - AnyOf:
+      - {fileID: 11400000, guid: 4153bd3a6a5b3c748b30c4ac893514cc, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 1
+      PerTenSquareMetres: 0
+    - AnyOf:
+      - {fileID: 11400000, guid: b7d0958a069d3b0408c587c6c41dd50e, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 1
+      PerTenSquareMetres: 0
+    - AnyOf:
+      - {fileID: 11400000, guid: 6815e777d55e68a42aa56174c4dc5d2f, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 1
+      PerTenSquareMetres: 0
+    - AnyOf:
+      - {fileID: 11400000, guid: c56d3aa9bfeab444a95bac31a85da2e6, type: 2}
+      OrElse:
+      - {fileID: 11400000, guid: d276e3a09d3648042ad4cbbc2932b5e2, type: 2}
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 2
+      PerTenSquareMetres: 0.08
+    - AnyOf:
+      - {fileID: 11400000, guid: f6030ba101dd6384a93909ee69caf5ce, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 2
+      AlongOneWall: 0
+      AtLeast: 0
+      AtMost: 1
+      PerTenSquareMetres: 0.08
+    - AnyOf:
+      - {fileID: 11400000, guid: c2e9a196f93bbdb4397a1c9a075dfebe, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 3
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 2
+      PerTenSquareMetres: 0.2
+    Bends: 1
+    WayWidth: 1.5
+  - Name: Sleeping room
+    State: 0
+    Wolves: 1
+    Kinds: []
+    Parts:
+    - AnyOf:
+      - {fileID: 11400000, guid: aae9e4a5c80700440a2309b853cc7ee6, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 1
+      PerTenSquareMetres: 0
+    - AnyOf:
+      - {fileID: 11400000, guid: cb8e3f953c81f11478538b208fcbf428, type: 2}
+      OrElse:
+      - {fileID: 11400000, guid: c56d3aa9bfeab444a95bac31a85da2e6, type: 2}
+      - {fileID: 11400000, guid: d276e3a09d3648042ad4cbbc2932b5e2, type: 2}
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 3
+      PerTenSquareMetres: 0.2
+    - AnyOf:
+      - {fileID: 11400000, guid: b7d0958a069d3b0408c587c6c41dd50e, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 1
+      PerTenSquareMetres: 0
+    - AnyOf:
+      - {fileID: 11400000, guid: c56d3aa9bfeab444a95bac31a85da2e6, type: 2}
+      - {fileID: 11400000, guid: cb8e3f953c81f11478538b208fcbf428, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 1
+      AlongOneWall: 0
+      AtLeast: 0
+      AtMost: 1
+      PerTenSquareMetres: 0.15
+    - AnyOf:
+      - {fileID: 11400000, guid: c2e9a196f93bbdb4397a1c9a075dfebe, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 3
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 2
+      PerTenSquareMetres: 0.2
+    Bends: 1
+    WayWidth: 1.5
+  - Name: Kitchen
+    State: 0
+    Wolves: 1
+    Kinds: []
+    Parts:
+    - AnyOf:
+      - {fileID: 11400000, guid: 7f0bbb43dad58da4c8c8c303739f08e7, type: 2}
+      OrElse:
+      - {fileID: 11400000, guid: aae9e4a5c80700440a2309b853cc7ee6, type: 2}
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 1
+      PerTenSquareMetres: 0
+    - AnyOf:
+      - {fileID: 11400000, guid: c56d3aa9bfeab444a95bac31a85da2e6, type: 2}
+      OrElse:
+      - {fileID: 11400000, guid: d276e3a09d3648042ad4cbbc2932b5e2, type: 2}
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 1
+      PerTenSquareMetres: 0
+    - AnyOf:
+      - {fileID: 11400000, guid: b7d0958a069d3b0408c587c6c41dd50e, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 1
+      PerTenSquareMetres: 0
+    - AnyOf:
+      - {fileID: 11400000, guid: 8850d33054bb1d24aa5040b69a5b1b5b, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 3
+      AlongOneWall: 0
+      AtLeast: 0
+      AtMost: 1
+      PerTenSquareMetres: 0.06
+    - AnyOf:
+      - {fileID: 11400000, guid: 6815e777d55e68a42aa56174c4dc5d2f, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 0
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 2
+      PerTenSquareMetres: 0.08
+    - AnyOf:
+      - {fileID: 11400000, guid: c2e9a196f93bbdb4397a1c9a075dfebe, type: 2}
+      OrElse: []
+      TheKindsOwn: 0
+      Where: 3
+      AlongOneWall: 0
+      AtLeast: 1
+      AtMost: 2
+      PerTenSquareMetres: 0.2
+    Bends: 1
+    WayWidth: 1.5

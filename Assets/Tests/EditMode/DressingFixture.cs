@@ -19,6 +19,9 @@ public abstract class DressingFixture : LevelFixture
         Entry("debris", "Debris", StandIns + "Debris.prefab");
         Entry("barricade", "Barricade", StandIns + "Barricade.prefab");
         Entry("bin", "Bin", StandIns + "Bin.prefab");
+        Entry("bedroll", "Bedroll", StandIns + "Bedroll.prefab");
+        Entry("cables", "Cables", StandIns + "Cables.prefab");
+        Entry("ceilinglight", "Ceiling Light", StandIns + "Ceiling Light.prefab");
         Entry("counter", "Front Counter", "Assets/Prefabs/Level/Front Counter.prefab", top: 1.1f);
         Dressing = Make(ScriptableObject.CreateInstance<LevelDressing>());
         Dressing.Kinds.Add(new RoomKind { Name = "plain", LiesAbout = { Set("Bin", ("bin", 0f, 0f)) } });
