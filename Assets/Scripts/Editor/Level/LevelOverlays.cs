@@ -99,6 +99,7 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
         List<CatalogEntry> entries = LevelTool.Catalog.Entries;
         int index = entries.FindIndex(entry => entry.Id == item.CatalogId);
         if (index < 0) EditorGUILayout.HelpBox($"The catalog has no \"{item.CatalogId}\". Pick what it should be.", MessageType.Error);
+        if (item.FromState) EditorGUILayout.LabelField("From the room's state", "a reroll replaces it; change it and it is yours", EditorStyles.miniLabel);
         Edit change = (label, set) => LevelEdits.EditItem(plan, label, item, set, LevelTool.Catalog);
         Field(change, "Change item", index, value => EditorGUILayout.Popup("Item", value, entries.Select(entry => $"{entry.Category}/{entry.Name}").ToArray()),
             value => item.CatalogId = entries[value].Id);

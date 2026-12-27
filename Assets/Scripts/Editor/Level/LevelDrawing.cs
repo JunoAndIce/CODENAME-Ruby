@@ -75,7 +75,7 @@ internal static class LevelDrawing
 
         foreach (LevelRoom room in plan.Rooms) if (Has(LevelElement.Room, room.Id)) Room(room, Selected, offset, true);
         foreach (LevelWall wall in plan.Walls) if (Has(LevelElement.Wall, wall.Id)) Line(Selected, ThickLine, wall.AlongX, wall.At, wall.From, wall.To, offset);
-        foreach (LevelItem item in plan.Items) if (Has(LevelElement.Item, item.Id) || Has(LevelElement.Item, item.On)) Item(item, catalog, Selected, offset);
+        foreach (LevelItem item in plan.Items) if (Has(LevelElement.Item, item.Id) || Has(LevelElement.Item, item.On) || (item.FromState && Has(LevelElement.Room, item.RoomId))) Item(item, catalog, Selected, offset);
         foreach (LevelOpening opening in plan.Openings) if (Has(LevelElement.Opening, opening.Id)) Opening(opening, Selected, offset);
         foreach (LevelEnemy enemy in plan.Enemies) if (Has(LevelElement.Enemy, enemy.Id)) Enemy(enemy, Selected, offset);
         foreach (LevelMarker marker in plan.Markers) if (Has(LevelElement.Marker, marker.Id)) Marker(marker, Selected, offset);

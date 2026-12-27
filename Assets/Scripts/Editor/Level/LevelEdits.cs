@@ -120,6 +120,7 @@ public static partial class LevelEdits
             room.Rects.Clear();
             room.Rects.AddRange(left);
             DropWhatHasNoWall(p);
+            if (DropDressingOffTheFloor(p, room)) p.MarkChanged(LevelGroups.Items);
         });
         return Done(out why);
     }
@@ -437,13 +438,18 @@ public static partial class LevelEdits
                 // An item a state made belongs to the room it was copied with. Copied without it, it is one placed by hand.
                 item.FromState = newRoomIds.TryGetValue(source.RoomId, out int roomId) && source.FromState;
                 item.RoomId = item.FromState ? roomId : -1;
+                item.ForWolves &= item.FromState;
                 shift.Apply(item);
                 p.Items.Add(item);
                 made.Add(new LevelRef(LevelElement.Item, item.Id));
             }
             // Its table can come after it in the list.
             foreach (LevelItem item in newItems.Values)
-                item.On = newItems.TryGetValue(item.On, out LevelItem under) ? under.Id : Footing(p, catalog, item);
+            {
+                if (newItems.TryGetValue(item.On, out LevelItem under)) item.On = under.Id;
+                else Refoot(p, catalog, item);
+                ClaimUnder(p, item);
+            }
             foreach (LevelEnemy source in clip.Enemies)
             {
                 LevelEnemy enemy = Clone(source);
@@ -580,7 +586,7 @@ public static partial class LevelEdits
         public readonly HashSet<LevelWall> Walls = new();
         public readonly HashSet<LevelOpening> Openings = new();
         public readonly HashSet<LevelItem> Items = new();
-        /// <summary>The items held only because of what they stand on. They don't count towards where the middle is.</summary>
+        /// <summary>The items held only because of what they stand on or whose room it is. They don't count towards where the middle is.</summary>
         public readonly HashSet<LevelItem> Along = new();
         public readonly HashSet<LevelEnemy> Enemies = new();
         public readonly HashSet<LevelMarker> Markers = new();
@@ -784,9 +790,12 @@ public static partial class LevelEdits
             foreach (LevelItem item in held.Items) shift.Apply(item);
             foreach (LevelEnemy enemy in held.Enemies) shift.Apply(enemy);
             foreach (LevelMarker marker in held.Markers) shift.Apply(marker);
-            // Once everything has moved, or it could stand on what is about to leave.
             foreach (LevelItem item in held.Items)
-                if (!held.Along.Contains(item)) item.On = Footing(p, catalog, item);
+                if (item.FromState && !held.Along.Contains(item) && !held.Rooms.Any(room => room.Id == item.RoomId)) Claim(item);
+            // Once everything has moved, or it could stand on what is about to leave. What went along with its table stays on it.
+            var ids = new HashSet<int>(held.Items.Select(item => item.Id));
+            foreach (LevelItem item in held.Items)
+                if (!held.Along.Contains(item) || !ids.Contains(item.On)) Refoot(p, catalog, item);
         });
         return Done(out why);
     }

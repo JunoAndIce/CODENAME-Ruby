@@ -66,8 +66,10 @@ public class LevelItem
     public float Yaw;
     public bool Mirror;
     public Vector3 Scale = Vector3.one;
-    // Set by dressing a room with a state, which nothing does yet: which room's, so a reroll replaces only its own.
+    [Tooltip("Made by dressing a room with a state, and still that room's: a reroll replaces it, and it goes where the room goes.")]
     public bool FromState;
+    [Tooltip("Made because the Wolves use the room, not by how run down it is.")]
+    public bool ForWolves;
     public int RoomId = -1;
     [Tooltip("The id of the item it stands on, or -1 on the floor.")]
     public int On = -1;

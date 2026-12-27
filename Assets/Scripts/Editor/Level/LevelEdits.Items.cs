@@ -14,13 +14,14 @@ public static partial class LevelEdits
         {
             item.Id = p.NextId();
             p.Items.Add(item);
+            ClaimUnder(p, item);
         });
         return item;
     }
 
     /// <summary>
     /// Changes one item's own fields. What stands on it keeps its place on it, and falls to the floor when there is no top
-    /// under it any more.
+    /// under it any more. The item is one placed by hand from then on.
     /// </summary>
     public static void EditItem(LevelPlan p, string label, LevelItem item, Action change, LevelCatalog catalog) => Change(p, label, LevelGroups.Items, () =>
     {
@@ -38,10 +39,27 @@ public static partial class LevelEdits
             riders[i].Position = item.Position + LevelGeometry.Turned(offset, item.Yaw);
             riders[i].Yaw = Mathf.Repeat(item.Yaw + (flipped ? -turn : turn), 360f);
             riders[i].Mirror ^= flipped;
-            riders[i].On = Footing(p, catalog, riders[i]);
+            Refoot(p, catalog, riders[i]);
         }
-        item.On = Footing(p, catalog, item);
+        Claim(item);
+        Refoot(p, catalog, item);
     });
+
+    /// <summary>Makes an item one placed by hand: its room's state no longer replaces it or takes it away.</summary>
+    public static void Claim(LevelItem item)
+    {
+        item.FromState = item.ForWolves = false;
+        item.RoomId = -1;
+    }
+
+    // What stands under something placed by hand is needed there now, and a reroll would take it away.
+    private static void ClaimUnder(LevelPlan p, LevelItem item)
+    {
+        if (!item.FromState && item.On >= 0 && p.Items.Find(other => other.Id == item.On) is LevelItem under) Claim(under);
+    }
+
+    /// <summary>What a room's state put in it and nobody has touched since.</summary>
+    public static List<LevelItem> DressingOf(LevelPlan p, LevelRoom room) => p.Items.FindAll(item => item.FromState && item.RoomId == room.Id);
 
     /// <summary>The item with a top under that point, the highest when there are several, or null.</summary>
     public static LevelItem TopUnder(LevelPlan p, LevelCatalog catalog, Vector2 at, int ignoreId)
@@ -65,11 +83,27 @@ public static partial class LevelEdits
 
     private static int Footing(LevelPlan p, LevelCatalog catalog, LevelItem item) => Footing(p, catalog, item.CatalogId, item.Position, item.Id);
 
-    // What stands on something held is held too, without having been chosen.
+    private static void Refoot(LevelPlan p, LevelCatalog catalog, LevelItem item)
+    {
+        item.On = Footing(p, catalog, item);
+        ClaimUnder(p, item);
+    }
+
+    // What a held room's state put in it, and what stands on something held, are held too without having been chosen.
     private static void TakeAlong(LevelPlan p, Held held)
     {
+        foreach (LevelRoom room in held.Rooms)
+            foreach (LevelItem item in DressingOf(p, room))
+                if (held.Items.Add(item)) held.Along.Add(item);
         var ids = new HashSet<int>(held.Items.Select(item => item.Id));
         foreach (LevelItem item in p.Items)
             if (item.On >= 0 && ids.Contains(item.On) && held.Items.Add(item)) held.Along.Add(item);
+    }
+
+    // What a room's state left on floor it no longer has, with what stands on it.
+    private static bool DropDressingOffTheFloor(LevelPlan p, LevelRoom room)
+    {
+        var off = new HashSet<int>(DressingOf(p, room).Where(item => LevelGeometry.RoomAt(p, item.Position) != room).Select(item => item.Id));
+        return p.Items.RemoveAll(item => off.Contains(item.Id) || off.Contains(item.On)) > 0;
     }
 }
