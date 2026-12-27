@@ -1,7 +1,7 @@
 # Level editor: design
 
-**Status:** approved by the user 2026-12-26, with the recommended stage order (core, overlays, pieces, states). Stages 1
-(core), 2 (overlays) and 3 (pieces) built 2026-12-27; how they work is in `docs/architecture/level-editor.md`
+**Status:** approved by the user 2026-12-26, with the recommended stage order (core, overlays, pieces, states). All four
+stages built 2026-12-27; how they work is in `docs/architecture/level-editor.md`
 
 ## Why
 

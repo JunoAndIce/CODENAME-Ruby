@@ -82,7 +82,10 @@ bloom).
   into the lens, and bloom spread it into a white glow down every glass wall. Its tint has to carry the line instead:
   clearer than about a third and a wall that stops bullets fades into the floor.
 - Shadow maps share one 2048 atlas. The two street lights take High and the rest Medium; past that URP halves them all
-  and logs a warning, so a new room sets its lights' tier.
+  and logs a warning, so a new room sets its lights' tier. **The budget is for what one screen can show**, walls or not, not
+  for a room: a Low light takes 256 texels square, a Medium 512, a High 1024, and a point light takes six of them. Round the
+  lobby that leaves room for eight Low lights. The level editor's work lamp and ceiling light are Low spots, its Wolves' rooms
+  have three at most, and its problems list warns when a screen could hold too many.
 
 **Tools/Ruby/Dress Test Precinct** (`PoliceStationBuilder.Look.cs`) puts the look on the open scene and keeps hand edits
 to the level; a fresh build runs it too. It changes surfaces still wearing the Wall prefab's material, so one you've

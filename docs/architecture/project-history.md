@@ -174,4 +174,10 @@ enemies follow and not a copy. The one check against Play itself, a gunshot's he
 Parts of a level saved by name and stamped with a click: twelve precinct rooms, six patterns that each show one thing the
 enemies do (with tests that ask the overlays' code whether they do it), and four kinds of damage, with shattered glass,
 caved-in walls and blast holes behind them. Simple stand-in props fill the rooms until there are models. See
-[level-editor.md](level-editor.md). Next: room states, then the redesign of Precinct Floor 1. Awaiting the user's try-out.
+[level-editor.md](level-editor.md). Awaiting the user's try-out.
+
+**2026-12-27: the level editor, stage 4, room states** (same spec, `docs/superpowers/plans/2026-12-27-level-editor-states.md`).
+A room is made worn, wrecked or filled with rubble with one click, or put to use by the Wolves, and then adjusted by hand. What a
+state lays is ordinary items from hand-made sets, no way through a room is ever shut, and whatever the user touches is
+theirs. With it came small things that stand on tables, a brush, and a warning for more shadowed lights than a screen can
+hold. See [level-editor.md](level-editor.md). Next: the redesign of Precinct Floor 1. Awaiting the user's try-out.

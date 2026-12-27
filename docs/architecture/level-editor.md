@@ -3,8 +3,9 @@
 Read this before changing the level editor or the builders it calls, and keep it current when you do. The design is
 `docs/superpowers/specs/2026-12-26-level-editor-design.md`; the plans that built it
 are `docs/superpowers/plans/2026-12-26-level-editor-core.md` (stage 1),
-`docs/superpowers/plans/2026-12-27-level-editor-overlays.md` (stage 2) and
-`docs/superpowers/plans/2026-12-27-level-editor-pieces.md` (stage 3).
+`docs/superpowers/plans/2026-12-27-level-editor-overlays.md` (stage 2),
+`docs/superpowers/plans/2026-12-27-level-editor-pieces.md` (stage 3) and
+`docs/superpowers/plans/2026-12-27-level-editor-states.md` (stage 4).
 
 A level is drawn by hand in the Scene view, from straight above, and the scene is built from the drawing. **The drawing
 (the plan) is the original; what stands in the scene is made from it and made again.** The game reads nothing from the
@@ -23,7 +24,7 @@ Things land on the half metre. **Ctrl** makes it a quarter, and **Ctrl+Shift** l
 
 | Key | Does |
 | --- | --- |
-| 1 to 9 | Select, Room, Wall, Opening, Item, Enemy, Marker, Ask, Stamp |
+| 1 to 9, 0 | Select, Room, Wall, Opening, Item, Enemy, Marker, Ask, Stamp, State |
 | R, F | turn a quarter, mirror: the selection, or in Item and Stamp mode what is about to be placed |
 | Backspace | delete, as the panel's Delete button does; in Enemy mode, take back the last route point |
 | P | play with Ruby starting under the cursor, this once |
@@ -36,11 +37,12 @@ Things land on the half metre. **Ctrl** makes it a quarter, and **Ctrl+Shift** l
 | Room | drag a room; with one selected, Shift+drag adds to it and Alt+drag cuts it |
 | Wall | drag along a wall to paint its kind, or over open floor to build one; past a wall's end it only paints, and says what it left out |
 | Opening | click a wall for the usual width, or drag along it for another; click one already there to select it, and Backspace removes it |
-| Item | click to place what the palette has chosen |
+| Item | click to place what the palette has chosen, on a table when there is one under it. With **Scatter** on, drag to strew it and Shift+drag to take it up |
 | Enemy | click to place, drag to face; Shift+click adds a point to the selected enemy's route |
 | Marker | click to place, drag to face; each kind is there once, and placing it again moves it |
 | Ask | click the floor to ask Sound and Fight about that point, or an enemy for a fight they start; it changes nothing in the level |
 | Stamp | click to put down the piece chosen in the panel |
+| State | click a room, Shift+click for more, then pick their state in the panel |
 
 All of them except Escape are Unity shortcuts under *Ruby Level Editor*, and can be rebound.
 
@@ -52,21 +54,27 @@ and so is in `Ruby.Game`.
 | File | Holds |
 | --- | --- |
 | `LevelPlan` | the plan asset: rooms, walls, paint, openings, items, enemies, markers |
-| `LevelEdits` | every change to a plan, each one Undo step; refuses and says why |
+| `LevelEdits` | every change to a plan, each one Undo step; refuses and says why. `.Items` has items and what stands on what, `.States` the dressing of rooms |
 | `LevelGeometry` | what follows from a plan: its walls, what is under a point, snapping |
 | `LevelCatalog` | the items that can be placed |
 | `LevelPiece`, `LevelPieces`, `LevelStamping` | a saved piece; finding and saving them; the chosen one, how it is turned and where a click puts it |
+| `LevelDressing` | the asset the states are made of: kinds of room and arrangements |
+| `LevelDresser` | what a room's state puts in it, by its seed; it answers, and `LevelEdits` puts it in |
+| `LevelRoomFloor`, `FloorBox` | a room's floor as things can still be stood on it: walls, what is there, the ways to keep open |
+| `LevelRubble` | the rubble-filled room: its ways first, then the heaps |
+| `LevelScatter` | the brush |
 | `LevelRebuild` | finds a scene's plan, builds it under the root, keeps the two in step |
-| `LevelProblems`, `LevelBuildProblems` | what is wrong with the level |
+| `LevelProblems`, `LevelBuildProblems`, `LevelLights` | what is wrong with the level; which lights share a screen |
 | `LevelTool`, `LevelPlacing`, `LevelDrawing` | the tool: selecting and keys, the drawing modes, what it draws |
-| `LevelOverlays`, `LevelPalette`, `LevelHeaderNote` | the panels, and the note on a built object's Inspector |
+| `LevelOverlays`, `LevelPalette`, `LevelStatePanel`, `LevelHeaderNote` | the panels, and the note on a built object's Inspector |
 | `LevelPlay` | Play and Play from here |
 | `LevelAi`, `LevelAiOverlay` | which AI overlays are on and when each is worked out; the Level AI panel and the drawing |
 | `PlayGrid` | the scope in which the edit-mode grid answers as in play |
 | `LevelSightMap`, `LevelEars`, `LevelRoomView` | the answers: sight and hiding, sound and fights, ways out and long views |
 
 The building itself is `PoliceStationBuilder`, shared with the older menu builders: `.Level` (a plan's groups),
-`.Import`, `.NewLevel`, `.Catalog`, `.StandIns` (the simple props) and `.Damage` (broken walls).
+`.Import`, `.NewLevel`, `.Catalog`, `.StandIns` (the simple props), `.Life` (what the Wolves live
+with, and litter) and `.Damage` (broken walls).
 
 **An edit goes one way:** the tool calls `LevelEdits`, which changes the plan and marks the groups it touched, and
 `LevelRebuild` builds those groups. Nothing changes the scene directly, or the next rebuild would throw it away.
@@ -82,7 +90,7 @@ that sight goes through. Items, enemies and markers are in metres, so they can s
   partitions are kept (`LevelWall`).
 - **A wall's kind is paint,** kept by tick. No paint means solid. Paint and openings whose wall is deleted go with it, in
   the same Undo step, or they would come back in the next wall drawn there.
-- **Room kind, state and the Wolves flag are kept but change nothing yet.** They are for stage 4.
+- **An item says what it stands on and whose it is:** the item under it, and the room whose state laid it, if one did.
 
 **A scene has one plan at most.** The plan names its scene. With two plans naming one scene, nothing is built and the
 warning lists them, because picking one would be a guess.
@@ -129,6 +137,70 @@ to standing without problems, turned and straight, with nothing in a wall and ev
 
 **A piece of items only is measured by their middles,** having no walls to go by. That is why the rubble heap's four
 heaps are laid out evenly: an uneven one would land to one side of the cursor and leave a gap in the corridor.
+
+## Room states
+
+In State mode, click a room and pick **Intact, Worn, Wrecked** or **Rubble-filled**, and tick **In use by the Wolves** for
+what they brought. The two are separate halves: changing one leaves the other as it lies.
+
+- **Dressing is ordinary items in the plan,** put there in one Undo step. Nothing is made up while building, so what is
+  drawn is what is played.
+- **A state adds damage. It never takes furniture away,** moves it or breaks a wall. Damaged walls are pieces.
+- **Each room keeps the seed it was laid by.** Picking the state again, or **Reroll**, takes a new one: another arrangement than
+  the room has, and one that few other rooms have.
+- **Kind** says what the room is for, and so what lies about in it. It shows the next time the room is laid out.
+- **A room made smaller loses the dressing on the floor it gave up.** A copied room keeps its dressing as it lies.
+
+**Anything you touch is yours.** Moving, turning or editing a dressed item claims it, and no reroll replaces it or takes it
+away. What stands on it stays the room's and goes at the next reroll. Something placed by hand on a state's
+table claims the table, or a reroll would pull it out from under.
+
+**No state may shut a way.** Before anything is laid, `LevelRoomFloor` works out which doorways, open sides, posts, route
+points and markers can be walked between. A set that would part two of them, stand in a doorway or cover something is tried
+elsewhere, and left out when nothing works. What was left out is a note in the problems list, with the reason. An arrangement
+that can't be laid at all, because a set or a catalog entry is missing, is an error, and the panel says so at once.
+It works from the plan alone, so nothing has to be built first. `LevelProblems` still judges the built level.
+
+**A rubble-filled room is ways with rubble round them.** The ways are laid first, from every way in to one shared place and to
+all that was there, bent where the room allows. Then heaps fill what is left, from the walls inward. Low heaps line the ways, or
+the gaps between large ones would let a body cut every corner. Reroll lays the Wolves' things before the rubble, which
+would otherwise leave them no floor.
+
+**What the Wolves have on the floor is looked after:** nothing solid and no rubble is laid over it. Cables run under things
+and ceiling lights hang over them.
+
+### Changing what the states look like
+
+**A new look is a new arrangement or set, never code.** They are in `Assets/Prefabs/Level/LevelDressing.asset`, edited in the
+Inspector.
+
+- **A set** is a piece of items only, in `Assets/Prefabs/Level/Pieces/Sets/`, saved **with its back to the south**. Draw it on free
+  ground, save it as a piece, and move its file there with *Category* set to `Sets`. Sets are listed in Stamp mode as well.
+- **An arrangement** is one way for a room to be in a state: the state, or *Wolves*, the kinds it suits (none means any),
+  and its parts in the order they are laid. **What needs the most room goes first.** A part has sets to choose from, where they go (Wall,
+  Corner, Doorway or Middle) and how many, by the size of the room. *Or Else* is for where none of the others fit. A rubble-filled
+  one also has how often its ways bend and how wide they are.
+- **A kind of room** is a name and the sets that only make sense there. A part with *The Kinds Own* draws from those.
+
+`LevelShippedDressingTests` lays every arrangement in every shipped room and fails when one leaves a problem, so run it after a
+change.
+
+| State | Arrangements |
+| --- | --- |
+| Worn | Leaking roof, Cracked, Left in a hurry, Let go |
+| Wrecked | Ceiling down, One side gone, Blown in, Fought over |
+| Rubble-filled | Two bends, Round the heap, Tight turns |
+| The Wolves | Planning room, Sleeping room, Kitchen |
+
+## Things on things, and the brush
+
+**A small thing placed over a table stands on it,** at the height of the prefab's top. The catalog says which entries can
+stand on things. What stands on something moves, turns, copies and is deleted with it. When a
+reroll takes a table away, what you put there yourself has claimed that table, so both stay.
+
+**Scatter** is a tick box in Item mode, with how many for each square metre and how wide a strip. One drag is one Undo step, and
+what it lays is placed by hand like any other item. It takes only what nobody can bump into: anything solid strewn about would shut
+ways nobody meant to shut. Shift+drag takes up only the chosen kind.
 
 ## Broken walls
 
@@ -196,6 +268,13 @@ One list, worst first. A click frames the place. It has two sources:
 - **What it made that won't work in play:** the exit out of reach, something standing in a doorway, an opening that
   isn't wholly on one wall, rooms over each other, an item or an enemy outside every room, an item inside another, an
   enemy on ground they can't walk.
+
+**Too many shadowed lights on one screen is a warning.** They share one shadow texture, and when it is full Unity
+halves every shadow at once. The check takes the worst screen the game's camera can show, counting the scene's own look prefabs
+with the level's lights. See the budget in [rendering.md](rendering.md).
+
+**What a room's state left out is a note,** and what it couldn't lay for a fault in the dressing an error. Both are kept with
+the room in the plan, so they outlast a reload.
 
 **Items inside each other are a warning only when one of them can move.** Physics throws the two apart as Play starts: a
 Medium Crate left in a Huge one sent it 6 m up, and enemies tried to walk to it there. The colliders themselves are
@@ -292,14 +371,16 @@ why New Level and the import add it.
 
 EditMode tests cover the plan's geometry, every edit and its undo, the catalog, the build, the import, the problems and
 where Play may start (`Level*Tests.cs` in `Assets/Tests/EditMode/`), saving and stamping pieces (`LevelPieceTests`), every
-shipped piece (`LevelShippedPieceTests`), and the overlays' answers and passes on small built
+shipped piece (`LevelShippedPieceTests`), things on things and claiming (`LevelOnTopTests`, `LevelClaimTests`), the states and
+their floor (`LevelStateTests`, `LevelDresserTests`), every shipped arrangement in every shipped room
+(`LevelShippedDressingTests`), the brush (`LevelScatterTests`), and the overlays' answers and passes on small built
 floors (`LevelSightTests`, `LevelEarsTests`, `LevelRoomViewTests`, `LevelAiTests`, `PlayGridTests`). Whether an overlay's
 answer matches what enemies then do is a play-test. The mouse, the keys and the panels aren't covered:
 check those by hand.
 
 ## Not built yet
 
-- **Stage 4, states:** dressing a room as worn, wrecked or filled with rubble, a brush to scatter things, small things that
-  ride on the table they stand on, and the Wolves' things.
+All four stages of the design are built. Left for later: rooms that aren't made of boxes, ceiling heights, flickering lights,
+and dark rooms that hide Ruby.
 
 The Exit, Level Start and Restart markers are placed and shown, but reaching or using them does nothing in the game yet.
