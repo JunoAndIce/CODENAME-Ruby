@@ -118,3 +118,128 @@ MonoBehaviour:
     Category: Loose
     Prefab: {fileID: 159062870723998120, guid: 3c109abfef9a20a4c8ad510b238a2e5f, type: 3}
     YawOffset: 0
+  - Id: stanchion
+    Name: Stanchion
+    Category: Loose
+    Prefab: {fileID: 6021906935998534424, guid: b239529028fb7b745aa68ab52615755d, type: 3}
+    YawOffset: 0
+  - Id: gatepanel
+    Name: Security Gate Panel
+    Category: Fixtures
+    Prefab: {fileID: 7935429820025388092, guid: 419e60bfb195d8a4ba068ba37869978f, type: 3}
+    YawOffset: 0
+  - Id: lockers
+    Name: Locker Bank
+    Category: Fixtures
+    Prefab: {fileID: 7989372520180241055, guid: 8c0179c93bc31ec418c4a04db16d6c0f, type: 3}
+    YawOffset: 0
+  - Id: shelving
+    Name: Shelving
+    Category: Fixtures
+    Prefab: {fileID: 303405303425128120, guid: 66a4a3e1c49770c4f82b642efb3a65b9, type: 3}
+    YawOffset: 0
+  - Id: rack
+    Name: Weapon Rack
+    Category: Fixtures
+    Prefab: {fileID: 5184912507505187565, guid: 2d15fe8076b8f8347806f1ea095b6cc0, type: 3}
+    YawOffset: 0
+  - Id: cabinet
+    Name: Filing Cabinet
+    Category: Loose
+    Prefab: {fileID: 3697599506310289062, guid: fd369d93ab083844391caedee52d5cc7, type: 3}
+    YawOffset: 0
+  - Id: officechair
+    Name: Office Chair
+    Category: Loose
+    Prefab: {fileID: 3110092841513346440, guid: d0075e617ab86404bade170a6e671402, type: 3}
+    YawOffset: 0
+  - Id: plasticchair
+    Name: Plastic Chair
+    Category: Loose
+    Prefab: {fileID: 285527932282777608, guid: 860b93b5cc67ca24ab90baae03f2a468, type: 3}
+    YawOffset: 0
+  - Id: worktable
+    Name: Folding Table
+    Category: Loose
+    Prefab: {fileID: 4021484522119163146, guid: b22df560ccc61444797325cf631b1c98, type: 3}
+    YawOffset: 0
+  - Id: bunk
+    Name: Cell Bunk
+    Category: Fixtures
+    Prefab: {fileID: 7347138098651209971, guid: 0d31d01266ea145439a6b2ea93bfb99f, type: 3}
+    YawOffset: 0
+  - Id: toilet
+    Name: Toilet
+    Category: Fixtures
+    Prefab: {fileID: 4183072125225713726, guid: 62803f3db99ac66469158fac8edf2370, type: 3}
+    YawOffset: 0
+  - Id: sink
+    Name: Sink
+    Category: Fixtures
+    Prefab: {fileID: 5640649169239606622, guid: a2279b3ce0b494f49bdfd3f04a1a8ecd, type: 3}
+    YawOffset: 0
+  - Id: kitchenette
+    Name: Kitchenette
+    Category: Fixtures
+    Prefab: {fileID: 2241513352413731343, guid: 1d613af367e86cd4c9da69c541026195, type: 3}
+    YawOffset: 0
+  - Id: fridge
+    Name: Mini Fridge
+    Category: Loose
+    Prefab: {fileID: 3669119331301209105, guid: 38f3705b3b9030e4e8c6eb335d04bc61, type: 3}
+    YawOffset: 0
+  - Id: bin
+    Name: Bin
+    Category: Loose
+    Prefab: {fileID: 8368976267343364183, guid: 0a1c3ab463249b04493b25b721259ab5, type: 3}
+    YawOffset: 0
+  - Id: evidencebox
+    Name: Evidence Box
+    Category: Loose
+    Prefab: {fileID: 4870315705535345404, guid: c6e40b6f4c45d6444ba2406efe9b2d0b, type: 3}
+    YawOffset: 0
+  - Id: board
+    Name: Blank Board
+    Category: Decor
+    Prefab: {fileID: 8322168867067898121, guid: dc264aca1b7390044a600d2824dd3867, type: 3}
+    YawOffset: 0
+  - Id: stairs
+    Name: Stair Flight
+    Category: Fixtures
+    Prefab: {fileID: 4594636580537269860, guid: e5412f1da10cd0743a9e663f6e527fe3, type: 3}
+    YawOffset: 0
+  - Id: liftdoors
+    Name: Lift Doors
+    Category: Decor
+    Prefab: {fileID: 4536573407903236556, guid: 07add931ac693eb4d8f7d0542e8daba0, type: 3}
+    YawOffset: 0
+  - Id: rubble_s
+    Name: Rubble, Low
+    Category: Damage
+    Prefab: {fileID: 5546387639045242123, guid: d58952bbbf48af7478c140d22b77ac6b, type: 3}
+    YawOffset: 0
+  - Id: rubble_l
+    Name: Rubble Heap
+    Category: Damage
+    Prefab: {fileID: 3314814066756436293, guid: 93228dcf6789d6d44b4c0dc0791b88c9, type: 3}
+    YawOffset: 0
+  - Id: debris
+    Name: Debris
+    Category: Damage
+    Prefab: {fileID: 4199008882624625307, guid: fc6d74306f2b3df43825fd226ad9de2a, type: 3}
+    YawOffset: 0
+  - Id: shards
+    Name: Glass Shards
+    Category: Damage
+    Prefab: {fileID: 7439511837231130220, guid: 0ee5cb2e7b1ffc644ad89ca862c87682, type: 3}
+    YawOffset: 0
+  - Id: crack
+    Name: Floor Crack
+    Category: Damage
+    Prefab: {fileID: 2579923913411721987, guid: c21e77d2cfd8e34428185ca613756f49, type: 3}
+    YawOffset: 0
+  - Id: stain
+    Name: Floor Stain
+    Category: Damage
+    Prefab: {fileID: 5724494659942224382, guid: 78159e7397dc1d14fbf715faa564d671, type: 3}
+    YawOffset: 0

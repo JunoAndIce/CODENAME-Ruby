@@ -9,8 +9,8 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// The level editor's catalog: every prop a floor plan can hold as a prefab, made by the same helpers that build it into a
-/// scene. Each stands on its pivot, but for the desk, which keeps the Table prefab's own. Running the menu again remakes
-/// the prefabs in place, keeping their GUIDs and so every level that uses them, and leaves entries added by hand alone.
+/// scene. Each stands on its pivot, but for the desk, which keeps the Table prefab's own. Remade in place, a prefab keeps
+/// its GUID and so every level that uses it. Entries added by hand are left alone.
 /// </summary>
 public static partial class PoliceStationBuilder
 {
@@ -21,58 +21,40 @@ public static partial class PoliceStationBuilder
     /// <summary>One catalog row: an existing prefab, or how to build one under a workshop object (null when it can't be).</summary>
     private readonly struct Recipe
     {
-        public readonly string Id, Name, Category, Existing;
+        public readonly string Id, Name, Category, Existing, Folder;
         public readonly Func<Transform, GameObject> Make;
         public readonly float YawOffset;
 
         public Recipe(string id, string name, string category, string existing, float yawOffset = 0f)
-            : this(id, name, category, existing, null, yawOffset) { }
-        public Recipe(string id, string name, string category, Func<Transform, GameObject> make, float yawOffset = 0f)
-            : this(id, name, category, null, make, yawOffset) { }
-        private Recipe(string id, string name, string category, string existing, Func<Transform, GameObject> make, float yawOffset)
+            : this(id, name, category, existing, null, yawOffset, CatalogFolder) { }
+        public Recipe(string id, string name, string category, Func<Transform, GameObject> make, float yawOffset = 0f, string folder = CatalogFolder)
+            : this(id, name, category, null, make, yawOffset, folder) { }
+        private Recipe(string id, string name, string category, string existing, Func<Transform, GameObject> make, float yawOffset, string folder)
         {
-            Id = id; Name = name; Category = category; Existing = existing; Make = make; YawOffset = yawOffset;
+            Id = id; Name = name; Category = category; Existing = existing; Make = make; YawOffset = yawOffset; Folder = folder;
         }
+
+        public string Path => Existing ?? $"{Folder}/{Name}.prefab";
     }
 
-    [MenuItem("Tools/Ruby/Level Editor/Make Catalog Prefabs")]
-    public static void MakeCatalogPrefabs()
+    [MenuItem("Tools/Ruby/Level Editor/Make Missing Catalog Prefabs")]
+    public static void MakeMissingCatalogPrefabs() => MakeCatalog("Make Missing Catalog Prefabs", remake: false);
+
+    [MenuItem("Tools/Ruby/Level Editor/Remake All Catalog Prefabs")]
+    public static void RemakeCatalogPrefabs()
     {
-        _layout = new Layout { Title = "Make Catalog Prefabs" };
+        if (EditorUtility.DisplayDialog("Remake all catalog prefabs?",
+            "Every prefab the catalog makes is built again and written over, with anything changed in it by hand. Levels that use them keep them.", "Remake all", "Cancel"))
+            MakeCatalog("Remake All Catalog Prefabs", remake: true);
+    }
+
+    private static void MakeCatalog(string title, bool remake)
+    {
         if (EditorApplication.isPlayingOrWillChangePlaymode)
         {
-            Debug.LogWarning($"{_layout.Title}: leave Play mode first.");
+            Debug.LogWarning($"{title}: leave Play mode first.");
             return;
         }
-        if (!LoadPrefabs()) return;
-        _crateTemplate = null;
-        _prop = ToonMaterial("Prop", PropColor, CatalogMaterials);
-
-        List<CatalogEntry> made = new();
-        List<string> failed = new();
-        // A scene of its own, so the open level isn't touched.
-        Scene workshop = EditorSceneManager.NewPreviewScene();
-        try
-        {
-            foreach (Recipe recipe in Recipes())
-            {
-                GameObject prefab = recipe.Existing != null
-                    ? AssetDatabase.LoadAssetAtPath<GameObject>(recipe.Existing) : MakePrefab(recipe, workshop);
-                if (prefab == null)
-                {
-                    failed.Add(recipe.Existing != null ? $"{recipe.Name} (no {recipe.Existing})" : recipe.Name);
-                    continue;
-                }
-                made.Add(new CatalogEntry { Id = recipe.Id, Name = recipe.Name, Category = recipe.Category, Prefab = prefab, YawOffset = recipe.YawOffset });
-            }
-        }
-        finally
-        {
-            EditorSceneManager.ClosePreviewScene(workshop);
-            // The next build makes its own, in its own level's folder.
-            _prop = null;
-        }
-
         LevelCatalog catalog = AssetDatabase.LoadAssetAtPath<LevelCatalog>(CatalogPath);
         if (catalog == null)
         {
@@ -80,18 +62,57 @@ public static partial class PoliceStationBuilder
             catalog = ScriptableObject.CreateInstance<LevelCatalog>();
             AssetDatabase.CreateAsset(catalog, CatalogPath);
         }
-        foreach (CatalogEntry entry in made)
-        {
-            int at = catalog.Entries.FindIndex(e => e.Id == entry.Id);
-            if (at >= 0) catalog.Entries[at] = entry;
-            else catalog.Entries.Add(entry);
-        }
-        EditorUtility.SetDirty(catalog);
-        AssetDatabase.SaveAssets();
+        int made = FillCatalog(catalog, remake);
+        // Only the catalog: saving every asset would save a plan somebody is in the middle of changing.
+        AssetDatabase.SaveAssetIfDirty(catalog);
+        Debug.Log($"{title}: {made} entries made or updated, {catalog.Entries.Count} in {CatalogPath}.", catalog);
+    }
 
+    /// <summary>
+    /// Makes the catalog's prefabs: every one, or only what the catalog lacks, taking a prefab that is already there as it
+    /// is. How many entries it wrote.
+    /// </summary>
+    internal static int FillCatalog(LevelCatalog catalog, bool remake)
+    {
+        // Its glass is saved with the stand-ins, and one recoloured by hand is kept unless everything is remade.
+        _layout = new Layout { Title = "Catalog", MaterialFolder = StandInFolder, KeepsMaterials = !remake };
+        if (!LoadPrefabs()) return 0;
+        _crateTemplate = null;
+        _prop = ToonMaterial("Prop", PropColor, CatalogMaterials);
+
+        int made = 0;
+        List<string> failed = new();
+        // A scene of its own, so the open level isn't touched.
+        Scene workshop = EditorSceneManager.NewPreviewScene();
+        try
+        {
+            foreach (Recipe recipe in Recipes())
+            {
+                int at = catalog.Entries.FindIndex(e => e.Id == recipe.Id);
+                if (!remake && at >= 0 && catalog.Entries[at].Prefab != null) continue;
+                GameObject prefab = recipe.Existing != null || !remake ? AssetDatabase.LoadAssetAtPath<GameObject>(recipe.Path) : null;
+                if (prefab == null && recipe.Make != null) prefab = MakePrefab(recipe, workshop);
+                if (prefab == null)
+                {
+                    failed.Add(recipe.Existing != null ? $"{recipe.Name} (no {recipe.Existing})" : recipe.Name);
+                    continue;
+                }
+                var entry = new CatalogEntry { Id = recipe.Id, Name = recipe.Name, Category = recipe.Category, Prefab = prefab, YawOffset = recipe.YawOffset };
+                if (at >= 0) catalog.Entries[at] = entry;
+                else catalog.Entries.Add(entry);
+                made++;
+            }
+        }
+        finally
+        {
+            EditorSceneManager.ClosePreviewScene(workshop);
+            // The next build makes its own, in its own level's folder.
+            _prop = _glass = _frosted = null;
+        }
+        if (made > 0) EditorUtility.SetDirty(catalog);
         if (failed.Count > 0)
             Debug.LogError($"{_layout.Title}: couldn't make {string.Join(", ", failed)}, so the catalog has no new prefab for them. The lines above say what was missing.");
-        Debug.Log($"{_layout.Title}: {made.Count} entries made or updated, {catalog.Entries.Count} in {CatalogPath}.", catalog);
+        return made;
     }
 
     private static GameObject MakePrefab(Recipe recipe, Scene workshop)
@@ -104,7 +125,8 @@ public static partial class PoliceStationBuilder
             if (built == null) return null;
             built.name = recipe.Name;
             MarkFixtures(bench);
-            return PrefabUtility.SaveAsPrefabAsset(built, $"{CatalogFolder}/{recipe.Name}.prefab");
+            EnsureFolder(recipe.Folder);
+            return PrefabUtility.SaveAsPrefabAsset(built, recipe.Path);
         }
         finally
         {
@@ -158,6 +180,8 @@ public static partial class PoliceStationBuilder
         yield return new Recipe("planter", "Planter", "Loose", bench => StandIn(bench, "Planter", new Vector3(0.8f, 0.9f, 0.8f), Heft.Small, new Color(0.36f, 0.52f, 0.38f)));
         yield return new Recipe("cooler", "Water Cooler", "Loose", bench => StandIn(bench, "Water Cooler", new Vector3(0.5f, 1.3f, 0.5f), Heft.Small, new Color(0.55f, 0.72f, 0.82f)));
         yield return new Recipe("extinguisher", "Fire Extinguisher", "Loose", bench => StandIn(bench, "Fire Extinguisher", new Vector3(0.3f, 0.6f, 0.3f), Heft.Tiny, PropColor));
+
+        foreach (Recipe standIn in StandIns()) yield return standIn;
     }
 
     /// <summary>A fixed box `size` big, in a holder on the floor, so the prefab's pivot is where it stands and its scale is 1.</summary>

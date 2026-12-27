@@ -80,7 +80,7 @@ public static class LevelRebuild
     public static LevelCatalog Catalog(out string why)
     {
         LevelCatalog catalog = AssetDatabase.LoadAssetAtPath<LevelCatalog>(PoliceStationBuilder.CatalogPath);
-        why = catalog != null ? "" : $"There is no catalog at {PoliceStationBuilder.CatalogPath}. Tools > Ruby > Level Editor > Make Catalog Prefabs makes it.";
+        why = catalog != null ? "" : $"There is no catalog at {PoliceStationBuilder.CatalogPath}. Tools > Ruby > Level Editor > Make Missing Catalog Prefabs makes it.";
         return catalog;
     }
 

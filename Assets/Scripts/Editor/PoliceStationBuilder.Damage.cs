@@ -79,15 +79,21 @@ public static partial class PoliceStationBuilder
     {
         for (int i = 0; i < count; i++)
         {
-            Vector3 size = new(Roll(dice, 0.12f, 0.42f), 1f, Roll(dice, 0.08f, 0.24f));
-            GameObject shard = Visual(holder, "Shard", PrimitiveType.Quad, GlassMaterial(), Strewn(dice, alongReach, acrossReach) + Vector3.up * Roll(dice, 0.012f, 0.03f), size);
-            shard.transform.localRotation = Quaternion.Euler(0f, Roll(dice, 0f, 360f), 0f);
-            shard.GetComponent<MeshFilter>().sharedMesh = Sliver();
-            // Lying this close to the floor it would darken itself, and dark glass reads as something solid.
-            Renderer drawn = shard.GetComponent<Renderer>();
-            drawn.shadowCastingMode = ShadowCastingMode.Off;
-            drawn.receiveShadows = false;
+            Vector3 size = new(Roll(dice, 0.12f, 0.42f), 0f, Roll(dice, 0.08f, 0.24f));
+            Shard(holder, GlassMaterial(), Strewn(dice, alongReach, acrossReach) + Vector3.up * Roll(dice, 0.012f, 0.03f), size)
+                .transform.localRotation = Quaternion.Euler(0f, Roll(dice, 0f, 360f), 0f);
         }
+    }
+
+    private static GameObject Shard(Transform holder, Material glass, Vector3 at, Vector3 size)
+    {
+        GameObject shard = Visual(holder, "Shard", PrimitiveType.Quad, glass, at, size);
+        shard.GetComponent<MeshFilter>().sharedMesh = Sliver();
+        // Lying this close to the floor it would darken itself, and dark glass reads as something solid.
+        Renderer drawn = shard.GetComponent<Renderer>();
+        drawn.shadowCastingMode = ShadowCastingMode.Off;
+        drawn.receiveShadows = false;
+        return shard;
     }
 
     /// <summary>A flat triangle a metre long and wide, facing up, saved with the stand-ins' materials.</summary>
@@ -141,24 +147,30 @@ public static partial class PoliceStationBuilder
                     new Vector3(width, height, WallThickness));
                 from += width;
             }
-            Material concrete = Concrete();
             int stones = Mathf.CeilToInt(length * 9f);
+            Vector2 room = new(length / 2f, CavedInThickness / 2f);
+            // The bank falls away from the wall's own line.
             for (int i = 0; i < stones; i++)
-            {
-                Quaternion turn = Quaternion.Euler(Roll(dice, -25f, 25f), Roll(dice, 0f, 360f), Roll(dice, -25f, 25f));
-                Vector3 size = new(Roll(dice, 0.25f, 0.6f), Roll(dice, 0.2f, 0.5f), Roll(dice, 0.2f, 0.45f));
-                Vector3 reach = Reach(turn, size), room = new(length / 2f, 0f, CavedInThickness / 2f);
-                // A short stretch between two holes has less room than a stone may want.
-                float shrink = Mathf.Min(1f, room.x / reach.x, room.z / reach.z);
-                size *= shrink;
-                reach *= shrink;
-                float across = Roll(dice, reach.z - room.z, room.z - reach.z);
-                // The bank falls away from the wall's own line.
-                float top = Mathf.Lerp(1.6f, 0.3f, Mathf.Abs(across) / room.z) * Roll(dice, 0.5f, 1.2f);
-                Visual(holder, "Boulder", PrimitiveType.Cube, concrete, new Vector3(Roll(dice, reach.x - room.x, room.x - reach.x), Mathf.Max(reach.y, top - reach.y), across), size)
-                    .transform.localRotation = turn;
-            }
+                Boulder(holder, dice, room, 0.6f, Vector2.zero, at => Mathf.Lerp(1.6f, 0.3f, Mathf.Abs(at.y) / room.y) * Roll(dice, 0.5f, 1.2f));
         }
+    }
+
+    /// <summary>
+    /// One tumbled stone, wholly within `room` either way of the holder's middle and with its top as high as `roof` says for
+    /// where it lies, or resting on the floor when that is lower than it is tall.
+    /// </summary>
+    private static void Boulder(Transform holder, System.Random dice, Vector2 room, float largest, Vector2 side, System.Func<Vector2, float> roof)
+    {
+        Quaternion turn = Quaternion.Euler(Roll(dice, -25f, 25f), Roll(dice, 0f, 360f), Roll(dice, -25f, 25f));
+        Vector3 size = new Vector3(Roll(dice, 0.42f, 1f), Roll(dice, 0.35f, 0.8f), Roll(dice, 0.35f, 0.75f)) * largest;
+        Vector3 reach = Reach(turn, size);
+        // A short stretch between two holes has less room than a stone may want.
+        float shrink = Mathf.Min(1f, room.x / reach.x, room.y / reach.z);
+        size *= shrink;
+        reach *= shrink;
+        Vector2 at = Within(dice, room - new Vector2(reach.x, reach.z), side);
+        Visual(holder, "Boulder", PrimitiveType.Cube, Concrete(), new Vector3(at.x, Mathf.Max(reach.y, roof(at) - reach.y), at.y), size)
+            .transform.localRotation = turn;
     }
 
     /// <summary>

@@ -20,8 +20,8 @@ public class CatalogEntry
 public enum ItemHeft { Fixed, Loose, Decor }
 
 /// <summary>
-/// The things the level editor can place. A new one is a new entry, never code. Tools > Ruby > Level Editor > Make Catalog
-/// Prefabs fills in the ones it makes and leaves any other entry alone.
+/// The things the level editor can place. A new one is a new entry, never code. Tools > Ruby > Level Editor > Make Missing
+/// Catalog Prefabs fills in what the builder can make and leaves every other entry alone.
 /// </summary>
 public sealed class LevelCatalog : ScriptableObject
 {
