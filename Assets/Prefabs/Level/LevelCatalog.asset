@@ -1,0 +1,120 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 02a018b6658bb424990c114156c10170, type: 3}
+  m_Name: LevelCatalog
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelCatalog
+  Entries:
+  - Id: crate_t
+    Name: Tiny Crate
+    Category: Crates
+    Prefab: {fileID: 8012345678901234501, guid: 7f3e9a2c5b8d4e01a6c9f3b2d8e41a57, type: 3}
+    YawOffset: 0
+  - Id: crate_s
+    Name: Small Crate
+    Category: Crates
+    Prefab: {fileID: 7840318207898658070, guid: daac7c6997672cc40ba17a62089258db, type: 3}
+    YawOffset: 0
+  - Id: crate
+    Name: Medium Crate
+    Category: Crates
+    Prefab: {fileID: 3908591631341553676, guid: 17a8d9e55da4d8d44a809659879a2e4d, type: 3}
+    YawOffset: 0
+  - Id: crate_l
+    Name: Large Crate
+    Category: Crates
+    Prefab: {fileID: 6405457853672200309, guid: 8eb7eae05461b964e9ef1fc50b170a37, type: 3}
+    YawOffset: 0
+  - Id: crate_h
+    Name: Huge Crate
+    Category: Crates
+    Prefab: {fileID: 1969353850966705365, guid: b3b7da435ffd21d408f8ef64ac4414bf, type: 3}
+    YawOffset: 0
+  - Id: crate_i
+    Name: Immovable Crate
+    Category: Crates
+    Prefab: {fileID: 4383342323369726348, guid: e4315f8ab1e246c42ac128de7ad2d777, type: 3}
+    YawOffset: 0
+  - Id: table
+    Name: Table
+    Category: Furniture
+    Prefab: {fileID: 6721626464545423589, guid: 5a4ea7de2699b89408e959e92f65eafe, type: 3}
+    YawOffset: 90
+  - Id: desk
+    Name: Desk
+    Category: Furniture
+    Prefab: {fileID: 6208269964501629422, guid: dc5dc2bc37fa3df48ade9aaface10b9c, type: 3}
+    YawOffset: 90
+  - Id: chair
+    Name: Chair
+    Category: Furniture
+    Prefab: {fileID: 6054034632167785514, guid: f5977407ec5b8954683c5707b4129d9c, type: 3}
+    YawOffset: 0
+  - Id: bench
+    Name: Lobby Bench
+    Category: Furniture
+    Prefab: {fileID: 2144687980187321473, guid: e83cc6dda47a06043ae39f572a7c53d7, type: 3}
+    YawOffset: 0
+  - Id: counter
+    Name: Front Counter
+    Category: Fixtures
+    Prefab: {fileID: 1810885064430431073, guid: df1a758250f79684eb775ea0a46ac60f, type: 3}
+    YawOffset: 0
+  - Id: turnstile
+    Name: Turnstile
+    Category: Fixtures
+    Prefab: {fileID: 518173883171099765, guid: a0d8f9c3f3d739041806481065430ae2, type: 3}
+    YawOffset: 0
+  - Id: vending
+    Name: Vending Machine
+    Category: Fixtures
+    Prefab: {fileID: 4092332910142064025, guid: de7e45f48f104a648854543a85730151, type: 3}
+    YawOffset: 0
+  - Id: eblocker
+    Name: E-Blocker Cabinet
+    Category: Fixtures
+    Prefab: {fileID: 5311128680703709017, guid: 9387ea66ec397ed419ee55872311d460, type: 3}
+    YawOffset: 0
+  - Id: scanner
+    Name: Scanner Arch
+    Category: Fixtures
+    Prefab: {fileID: 8731159759002005439, guid: 23576fd504295fe4e922cf0064b04175, type: 3}
+    YawOffset: 0
+  - Id: pillar
+    Name: Pillar
+    Category: Fixtures
+    Prefab: {fileID: 2338762181833246611, guid: e5ee84c7be096344d881062ee0719237, type: 3}
+    YawOffset: 0
+  - Id: kiosk
+    Name: Kiosk
+    Category: Fixtures
+    Prefab: {fileID: 5227509350695763195, guid: e2027c09d392bf64698fb71c032fd0db, type: 3}
+    YawOffset: 0
+  - Id: photowall
+    Name: Photo Wall
+    Category: Decor
+    Prefab: {fileID: 3764255844005164401, guid: e538b4b38ed81524b93e53d1c1f7eec5, type: 3}
+    YawOffset: 0
+  - Id: planter
+    Name: Planter
+    Category: Loose
+    Prefab: {fileID: 7164853430753587338, guid: 15d6a13637047a54080f0e66e5d87bd6, type: 3}
+    YawOffset: 0
+  - Id: cooler
+    Name: Water Cooler
+    Category: Loose
+    Prefab: {fileID: 8727690146594090544, guid: 92b156418aa8be246a4ab3d65142aaa0, type: 3}
+    YawOffset: 0
+  - Id: extinguisher
+    Name: Fire Extinguisher
+    Category: Loose
+    Prefab: {fileID: 159062870723998120, guid: 3c109abfef9a20a4c8ad510b238a2e5f, type: 3}
+    YawOffset: 0

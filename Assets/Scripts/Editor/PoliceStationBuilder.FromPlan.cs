@@ -104,7 +104,7 @@ public static partial class PoliceStationBuilder
     private static PlanFloor _plan;
     // Planner coordinates minus this are the level's.
     private static Vector2 _planOrigin;
-    // Materials made this build, by name: making one again would delete the asset the first user of it points at.
+    // Materials made this build, by name, so each is made and written once.
     private static readonly Dictionary<string, Material> _planMaterials = new();
 
     // ---------------------------------------------------------------- building

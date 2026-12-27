@@ -121,17 +121,7 @@ public static partial class PoliceStationBuilder
             return;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-        _wall = AssetDatabase.LoadAssetAtPath<GameObject>(WallPath);
-        _table = AssetDatabase.LoadAssetAtPath<GameObject>(TablePath);
-        _crate = AssetDatabase.LoadAssetAtPath<GameObject>(CratePath);
-        _officer = AssetDatabase.LoadAssetAtPath<GameObject>(OfficerPath);
-        if (_wall == null || _table == null || _crate == null || _officer == null)
-        {
-            Debug.LogError($"{_layout.Title}: a prefab is missing (needs {WallPath}, {TablePath}, {CratePath}, {OfficerPath}).");
-            return;
-        }
-        Renderer wallRenderer = _wall.GetComponentInChildren<Renderer>();
-        _blockMaterial = wallRenderer != null ? wallRenderer.sharedMaterial : null;
+        if (!LoadPrefabs()) return;
         _wallCount = 0;
         _missingModels = 0;
         _desks.Clear();
@@ -213,6 +203,23 @@ public static partial class PoliceStationBuilder
                   (_missingModels > 0 ? $" {_missingModels} decoration models weren't found and were skipped (see the warnings)." : ""));
     }
 
+    /// <summary>Loads the prefabs every build is made from. False, with an error, when one is missing.</summary>
+    private static bool LoadPrefabs()
+    {
+        _wall = AssetDatabase.LoadAssetAtPath<GameObject>(WallPath);
+        _table = AssetDatabase.LoadAssetAtPath<GameObject>(TablePath);
+        _crate = AssetDatabase.LoadAssetAtPath<GameObject>(CratePath);
+        _officer = AssetDatabase.LoadAssetAtPath<GameObject>(OfficerPath);
+        if (_wall == null || _table == null || _crate == null || _officer == null)
+        {
+            Debug.LogError($"{_layout.Title}: a prefab is missing (needs {WallPath}, {TablePath}, {CratePath}, {OfficerPath}).");
+            return false;
+        }
+        Renderer wallRenderer = _wall.GetComponentInChildren<Renderer>();
+        _blockMaterial = wallRenderer != null ? wallRenderer.sharedMaterial : null;
+        return true;
+    }
+
     /// <summary>
     /// Puts the template at ScenePath. A scene that's already there has its file written over rather than deleted and
     /// copied, so its .meta, and with it the scene's GUID, stays: deleting gave every rebuild a new GUID, which left the
@@ -260,7 +267,7 @@ public static partial class PoliceStationBuilder
         if (material != null) inside.GetComponent<Renderer>().sharedMaterial = material;
     }
 
-    /// <summary>The dark ground round the building, saved as {MeshFolder}/Outside.mat, replacing the last build's.</summary>
+    /// <summary>The dark ground round the building, saved as {MeshFolder}/Outside.mat.</summary>
     // Black, so the ground runs seamlessly into the black background past it.
     private static Material OutsideMaterial() => ToonMaterial("Outside", Color.black);
 
@@ -519,7 +526,7 @@ public static partial class PoliceStationBuilder
             {
                 if (child.GetComponentInChildren<Collider>() == null || child.GetComponentInChildren<GridObstacle>() != null) continue;
                 if (child.TryGetComponent(out Fixture _)) continue;
-                Undo.AddComponent<Fixture>(child.gameObject);
+                child.gameObject.AddComponent<Fixture>();
                 marked++;
             }
         return marked;
@@ -892,7 +899,7 @@ public static partial class PoliceStationBuilder
         mesh.SetTriangles(panes.ToArray(), frames.Count);
         mesh.RecalculateBounds();
 
-        if (!AssetDatabase.IsValidFolder(MeshFolder)) AssetDatabase.CreateFolder("Assets/Scenes", _layout.AssetFolder);
+        EnsureFolder(MeshFolder);
         string path = $"{MeshFolder}/{mesh.name}.asset";
         if (AssetDatabase.LoadAssetAtPath<Mesh>(path) != null) AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(mesh, path);
@@ -900,7 +907,7 @@ public static partial class PoliceStationBuilder
         return mesh;
     }
 
-    /// <summary>A plain toon floor in `color`, saved as {MeshFolder}/Floor.mat, replacing the last build's.</summary>
+    /// <summary>A plain toon floor in `color`, saved as {MeshFolder}/Floor.mat.</summary>
     private static Material FloorMaterial(Color color) => ToonMaterial("Floor", color);
 
     // Every placed model's own material, where the model has none of its own. Off-white, as the floor is, so a lit top
@@ -932,11 +939,12 @@ public static partial class PoliceStationBuilder
     }
 
     /// <summary>
-    /// A Ruby/Toon material in `color`, its shade derived as the converter derives it, saved as {MeshFolder}/{name}.mat,
-    /// replacing the last build's. Null, with an error, if the shader is missing: the build then keeps the old material
-    /// rather than quietly making a Lit one.
+    /// A Ruby/Toon material in `color`, its shade derived as the converter derives it, saved as {name}.mat in `folder`, or
+    /// in the level's own MeshFolder when none is given. One that's already there is recoloured in place, because deleting
+    /// it would leave everything wearing it, in every other level and prefab, without a material. Null, with an error, if
+    /// the shader is missing: the build then keeps the old material rather than quietly making a Lit one.
     /// </summary>
-    private static Material ToonMaterial(string name, Color color)
+    private static Material ToonMaterial(string name, Color color, string folder = null)
     {
         Shader shader = Shader.Find(ToonConversion.ToonShaderName);
         if (shader == null)
@@ -944,14 +952,35 @@ public static partial class PoliceStationBuilder
             Debug.LogError($"{_layout.Title}: shader {ToonConversion.ToonShaderName} not found, so {name}.mat wasn't made and the old material stays.");
             return null;
         }
-        Material material = new(shader) { name = name };
+        Material material = SavedMaterial(folder ?? MeshFolder, name, shader);
         material.SetColor("_BaseColor", color);
         material.SetColor("_ShadeColor", ToonConversion.ShadeColorFor(color));
-        if (!AssetDatabase.IsValidFolder(MeshFolder)) AssetDatabase.CreateFolder("Assets/Scenes", _layout.AssetFolder);
-        string path = $"{MeshFolder}/{name}.mat";
-        if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) AssetDatabase.DeleteAsset(path);
+        EditorUtility.SetDirty(material);
+        return material;
+    }
+
+    /// <summary>The material asset at {folder}/{name}.mat on this shader, made if it isn't there.</summary>
+    private static Material SavedMaterial(string folder, string name, Shader shader)
+    {
+        string path = $"{folder}/{name}.mat";
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material != null)
+        {
+            if (material.shader != shader) material.shader = shader;
+            return material;
+        }
+        EnsureFolder(folder);
+        material = new Material(shader) { name = name };
         AssetDatabase.CreateAsset(material, path);
         return material;
+    }
+
+    private static void EnsureFolder(string folder)
+    {
+        if (AssetDatabase.IsValidFolder(folder)) return;
+        int slash = folder.LastIndexOf('/');
+        EnsureFolder(folder[..slash]);
+        AssetDatabase.CreateFolder(folder[..slash], folder[(slash + 1)..]);
     }
 
     /// <summary>A pale see-through URP Lit material with no highlights, drawn from both sides.</summary>
@@ -965,7 +994,7 @@ public static partial class PoliceStationBuilder
             Debug.LogError($"{_layout.Title}: shader Universal Render Pipeline/Lit not found, so windows keep their opaque panes.");
             return null;
         }
-        Material glass = new(shader) { name = "WindowGlass" };
+        Material glass = SavedMaterial(MeshFolder, "WindowGlass", shader);
         // The tint alone has to show where the pane is: any clearer and a wall that stops bullets fades into the floor.
         glass.SetColor("_BaseColor", new Color(0.7f, 0.85f, 0.95f, 0.35f));
         glass.SetFloat("_Smoothness", 0.9f);
@@ -985,10 +1014,7 @@ public static partial class PoliceStationBuilder
         glass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         glass.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
 
-        if (!AssetDatabase.IsValidFolder(MeshFolder)) AssetDatabase.CreateFolder("Assets/Scenes", _layout.AssetFolder);
-        string path = $"{MeshFolder}/WindowGlass.mat";
-        if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) AssetDatabase.DeleteAsset(path);
-        AssetDatabase.CreateAsset(glass, path);
+        EditorUtility.SetDirty(glass);
         _glass = glass;
         return glass;
     }
