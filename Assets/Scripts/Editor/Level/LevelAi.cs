@@ -9,6 +9,9 @@ using Object = UnityEngine.Object;
 /// <summary>What the level editor can show of how a level plays. Each has its own switch.</summary>
 [Flags] internal enum AiView { None = 0, Sight = 1, Hiding = 2, Sound = 4, Fight = 8, Rooms = 16 }
 
+/// <summary>A sound the level editor can make at the asked point.</summary>
+internal enum LevelSound { Gunshot, Whip, Impact }
+
 /// <summary>Who and what in the open scene the overlays ask. A rebuild replaces the enemies, so it is found anew each time.</summary>
 internal sealed class AiScene
 {
@@ -47,18 +50,21 @@ internal sealed class AiScene
 }
 
 /// <summary>
-/// Which overlays are on, and the slow map behind Sight and Hiding. A map is worked out once the edits have stopped and the
-/// grid is freshly baked, a slice per editor update, and the last whole one stays up meanwhile.
+/// Which overlays are on, the slow map behind Sight and Hiding, and what Sound and Fight answer at the asked point. All of it
+/// is worked out once the edits have stopped and the grid is freshly baked, the map a slice per editor update, and the last
+/// whole one stays up meanwhile.
 /// </summary>
 internal static class LevelAi
 {
     internal const string OnKey = "Ruby.LevelAi.On";
+    private const string PointKey = "Ruby.LevelAi.Point", SoundKey = "Ruby.LevelAi.Sound", SpeedKey = "Ruby.LevelAi.ImpactSpeed";
     private const double SliceMs = 8;
-    private const AiView Mapped = AiView.Sight | AiView.Hiding;
+    private const AiView Mapped = AiView.Sight | AiView.Hiding, Asked = AiView.Sound | AiView.Fight;
 
     private static AiScene _scene;
     private static LevelSightMap _pass;
     private static bool _wanted = true;
+    private static bool _unanswered = true;
     // Whether the grid was baked since the level last changed. Never true after a script reload, which strips the grid's props.
     private static bool _baked;
 
@@ -69,15 +75,77 @@ internal static class LevelAi
         {
             if (value == On) return;
             SessionState.SetInt(OnKey, (int)value);
-            SceneView.RepaintAll();
+            AskAgain();
         }
+    }
+
+    /// <summary>Where Sound and Fight are asked about (m), or null before the first click.</summary>
+    public static Vector2? Point
+    {
+        // Its height says whether there is one: the origin is a point like any other.
+        get => SessionState.GetVector3(PointKey, Vector3.down) is { y: 0f } at ? new Vector2(at.x, at.z) : null;
+        set
+        {
+            if (value is Vector2 at) SessionState.SetVector3(PointKey, new Vector3(at.x, 0f, at.y));
+            else SessionState.EraseVector3(PointKey);
+            AskAgain();
+        }
+    }
+
+    public static LevelSound SoundKind
+    {
+        get => (LevelSound)SessionState.GetInt(SoundKey, 0);
+        set
+        {
+            if (value == SoundKind) return;
+            SessionState.SetInt(SoundKey, (int)value);
+            AskAgain();
+        }
+    }
+
+    /// <summary>How fast an Impact hits (m/s): within what the rules call noticeable and alarming, and alarming until it is set.</summary>
+    public static float ImpactSpeedFor(StimulusRules rules) => Mathf.Clamp(SessionState.GetFloat(SpeedKey, float.MaxValue), rules.NoticeSpeed, rules.AlarmSpeed);
+
+    public static void SetImpactSpeed(float speed)
+    {
+        SessionState.SetFloat(SpeedKey, speed);
+        AskAgain();
+    }
+
+    internal static float LoudnessOf(LevelSound sound, StimulusRules rules, float impactSpeed) => sound switch
+    {
+        LevelSound.Gunshot => rules.GunshotLoudness,
+        LevelSound.Whip => rules.WhipLoudness,
+        _ => rules.ImpactLoudness(impactSpeed),
+    };
+
+    /// <summary>Asks about a point, and turns Fight on when nothing that answers is.</summary>
+    public static void Ask(Vector2 point)
+    {
+        if ((On & Asked) == 0) On |= AiView.Fight;
+        Point = point;
+    }
+
+    private static void AskAgain()
+    {
+        _unanswered = true;
+        SceneView.RepaintAll();
     }
 
     /// <summary>The last whole map, or null before the first and where none can be made.</summary>
     public static LevelSightMap Sight { get; private set; }
 
-    /// <summary>Whether a newer map than the one showing is on its way.</summary>
-    public static bool Working => (On & Mapped) != 0 && (_wanted || _pass != null);
+    /// <summary>What the sound at the point does, or null when it isn't on, nothing was asked or it can't be worked out.</summary>
+    public static Earshot Heard { get; private set; }
+    /// <summary>Who a fight at the point pulls in, or null likewise.</summary>
+    public static FightSpread Fight { get; private set; }
+    /// <summary>The numbers sounds go by here, or null until they are found.</summary>
+    public static StimulusRules Rules => _scene != null && _scene.Intel != null ? _scene.Intel.Rules : null;
+    /// <summary>How many rooms have a behaviour map of their own, which can tell enemies to ignore a sound they hear.</summary>
+    public static int RoomMaps { get; private set; }
+
+    /// <summary>Whether something newer than what is showing is on its way.</summary>
+    public static bool Working => (On & Mapped) != 0 && (_wanted || _pass != null) || (On & Asked) != 0 && Point != null && _unanswered;
 
     public static int EnemyCount => _scene?.Enemies.Count ?? 0;
     // The Safe route is what everyone starts on. The active one depends on what they know, and nobody knows anything before Play.
@@ -100,17 +168,18 @@ internal static class LevelAi
         EditorSceneManager.activeSceneChangedInEditMode += (_, _) => Outdate();
         EditorApplication.update += () =>
         {
-            if (!LevelTool.IsActive || (On & Mapped) == 0 || !LevelTool.CanEdit(out string _)) return;
+            if (!LevelTool.IsActive || (On & (Mapped | Asked)) == 0 || !LevelTool.CanEdit(out string _)) return;
             if (_baked) Tick(SliceMs);
             else if (!LevelProblems.IsDue) LevelProblems.RefreshSoon();
         };
     }
 
-    /// <summary>Drops a half-done map, and the enemies it holds, and asks for another.</summary>
+    /// <summary>Drops a half-done map, and the enemies it holds, and asks everything again.</summary>
     public static void Restart()
     {
         _pass = null;
         _wanted = true;
+        _unanswered = true;
     }
 
     // The grid still shows the level as it was, so a new map waits for the bake.
@@ -126,15 +195,36 @@ internal static class LevelAi
         Restart();
         _scene = null;
         Sight = null;
+        Heard = null;
+        Fight = null;
+    }
+
+    // One there but not baked yet, which the hook sees to. One that isn't there at all is for Missing to say.
+    private static bool MustWait(AiScene scene)
+    {
+        if (scene.Grid == null || scene.Grid.IsBaked) return false;
+        Outdate();
+        return true;
+    }
+
+    /// <summary>Works out what the overlays that are on say about the asked point.</summary>
+    internal static void Answer(AiScene scene)
+    {
+        if (MustWait(scene)) return;
+        _unanswered = false;
+        _scene = scene;
+        RoomMaps = Object.FindObjectsByType<Room>().Count(room => room.Map != null);
+        Vector3? at = Point is Vector2 point && scene.Grid != null ? new Vector3(point.x, scene.Grid.transform.position.y, point.y) : null;
+        Heard = at != null && Answers(AiView.Sound) ? LevelEars.Sound(scene, at.Value, LoudnessOf(SoundKind, scene.Intel.Rules, ImpactSpeedFor(scene.Intel.Rules))) : null;
+        Fight = at != null && Answers(AiView.Fight) ? LevelEars.Fight(scene, at.Value) : null;
+        SceneView.RepaintAll();
+
+        bool Answers(AiView view) => (On & view) != 0 && scene.Missing(view).Length == 0;
     }
 
     internal static void Begin(AiScene scene)
     {
-        if (scene.Grid != null && !scene.Grid.IsBaked)
-        {
-            Outdate();
-            return;
-        }
+        if (MustWait(scene)) return;
         _wanted = false;
         _scene = scene;
         _pass = scene.Missing(Mapped).Length == 0 ? new LevelSightMap(scene.Grid, scene.Enemies, scene.Ruby) : null;
@@ -145,7 +235,8 @@ internal static class LevelAi
 
     internal static void Tick(double milliseconds)
     {
-        if (_wanted) Begin(AiScene.Find());
+        if ((On & Asked) != 0 && _unanswered) Answer(AiScene.Find());
+        if ((On & Mapped) != 0 && _wanted) Begin(AiScene.Find());
         if (_pass == null) return;
         // Someone deleted by hand, which no rebuild announces.
         if (!_scene.IsWhole)

@@ -11,6 +11,7 @@ public class LevelAiTests
 
     private AiFloor _ai;
     private AiView _wasOn;
+    private Vector2? _wasAsked;
     private AiScene _scene;
 
     [SetUp]
@@ -18,6 +19,8 @@ public class LevelAiTests
     {
         // Whoever runs these in their own Editor has overlays of their own switched on.
         _wasOn = LevelAi.On;
+        _wasAsked = LevelAi.Point;
+        LevelAi.Point = null;
         LevelAi.Forget();
         _ai = new AiFloor();
         _scene = new AiScene { Enemies = new List<EnemyController> { _ai.Officer(0f, 0f, 0f) }, Ruby = _ai.Ruby(-15f, -15f), Intel = _ai.Intel(9f) };
@@ -30,6 +33,7 @@ public class LevelAiTests
     public void TearDown()
     {
         LevelAi.On = _wasOn;
+        LevelAi.Point = _wasAsked;
         LevelAi.Forget();
         _ai.Dispose();
     }
@@ -133,5 +137,96 @@ public class LevelAiTests
         LevelAi.On = AiView.Hiding | AiView.Rooms;
         Assert.AreEqual((int)(AiView.Hiding | AiView.Rooms), SessionState.GetInt(LevelAi.OnKey, 0), "a script reload keeps only SessionState");
         Assert.AreEqual(AiView.Hiding | AiView.Rooms, LevelAi.On);
+    }
+
+    // ---------------------------------------------------------------- the clicked point
+
+    private static Vector2 Flat(Vector3 at) => new(at.x, at.z);
+
+    [Test]
+    public void Answer_WithNothingAsked_IsNothing()
+    {
+        LevelAi.On = AiView.Sound | AiView.Fight;
+        LevelAi.Answer(_scene);
+        Assert.IsNull(LevelAi.Heard);
+        Assert.IsNull(LevelAi.Fight);
+        Assert.IsFalse(LevelAi.Working);
+    }
+
+    [Test]
+    public void Answer_WorksOutOnlyWhatIsOn()
+    {
+        LevelAi.On = AiView.Fight;
+        LevelAi.Point = Flat(_ai.Floor.At(0f, 5f));
+        Assert.IsTrue(LevelAi.Working);
+        LevelAi.Answer(_scene);
+        Assert.IsNull(LevelAi.Heard);
+        Assert.AreEqual(1, LevelAi.Fight.Total);
+        Assert.IsFalse(LevelAi.Working);
+    }
+
+    [Test]
+    public void Point_IsKeptThroughAnEdit_AndAskedAgain()
+    {
+        LevelAi.On = AiView.Fight;
+        LevelAi.Point = Flat(_ai.Floor.At(0f, 5f));
+        LevelAi.Answer(_scene);
+        LevelAi.Restart();
+        Assert.AreEqual(Flat(_ai.Floor.At(0f, 5f)), LevelAi.Point);
+        Assert.IsTrue(LevelAi.Working);
+        Assert.IsNotNull(LevelAi.Fight, "the last answer stays up meanwhile");
+    }
+
+    [Test]
+    public void Answer_WithSomethingMissing_TakesTheOldOneDown()
+    {
+        LevelAi.On = AiView.Fight;
+        LevelAi.Point = Flat(_ai.Floor.At(0f, 5f));
+        LevelAi.Answer(_scene);
+        _scene.Intel = null;
+        LevelAi.Answer(_scene);
+        Assert.IsNull(LevelAi.Fight);
+        StringAssert.Contains("no Intel", LevelAi.Missing(AiView.Fight));
+    }
+
+    [Test]
+    public void Ask_WithNeitherOn_TurnsFightOn()
+    {
+        LevelAi.On = AiView.Sight;
+        LevelAi.Ask(Vector2.one);
+        Assert.AreEqual(AiView.Sight | AiView.Fight, LevelAi.On);
+        Assert.AreEqual(Vector2.one, LevelAi.Point);
+
+        LevelAi.On = AiView.Sound;
+        LevelAi.Ask(Vector2.zero);
+        Assert.AreEqual(AiView.Sound, LevelAi.On, "one of them was on already");
+        Assert.AreEqual(Vector2.zero, LevelAi.Point, "the origin is a point like any other");
+    }
+
+    [Test]
+    public void Loudness_IsTheRulesOwn()
+    {
+        StimulusRules rules = _scene.Intel.Rules;
+        Assert.AreEqual(rules.GunshotLoudness, LevelAi.LoudnessOf(LevelSound.Gunshot, rules, 0f));
+        Assert.AreEqual(rules.WhipLoudness, LevelAi.LoudnessOf(LevelSound.Whip, rules, 0f));
+        Assert.AreEqual(rules.ImpactLoudness(12f), LevelAi.LoudnessOf(LevelSound.Impact, rules, 12f));
+    }
+
+    [Test]
+    public void Said_CountsAFight()
+    {
+        EnemyController a = _scene.Enemies[0];
+        var fight = new FightSpread { ByEnemy = true };
+        fight.Starters.Add(a);
+        Assert.AreEqual("A fight they start pulls in nobody else.", LevelAiOverlay.Said(fight));
+        fight.AtOnce.Add((a, a));
+        fight.Later.Add((a, a));
+        fight.HearShots.Add(a);
+        Assert.AreEqual("A fight they start pulls in 3: 2 at once, 1 as it spreads. 1 more hears the shooting.", LevelAiOverlay.Said(fight));
+        fight.ByEnemy = false;
+        fight.HearShots.Add(a);
+        Assert.AreEqual("A fight here pulls in 3: 2 at once, 1 as it spreads. 2 more hear the shooting.", LevelAiOverlay.Said(fight));
+        Assert.AreEqual("Nobody at their post would notice Ruby here, so no fight starts.", LevelAiOverlay.Said(new FightSpread()));
+        StringAssert.Contains("no floor", LevelAiOverlay.Said(new FightSpread { Status = FloorReach.Status.NoGrid }));
     }
 }

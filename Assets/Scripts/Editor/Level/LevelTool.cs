@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
-public enum LevelMode { Select, Room, Wall, Opening, Item, Enemy, Marker }
+public enum LevelMode { Select, Room, Wall, Opening, Item, Enemy, Marker, Ask }
 
 /// <summary>
 /// The Scene view tool a level is edited with. While it is on, the view looks straight down as the game does, a click
@@ -42,7 +42,8 @@ public sealed class LevelTool : EditorTool
 
     private static LevelMode _mode;
     private static LevelRoot _root;
-    private static string _whyNoPlan = "";
+    // Until the tool has looked. Empty would read as fine to edit, and after a script reload the overlays ask before it looks.
+    private static string _whyNoPlan = "The Level Editor hasn't looked for this scene's plan yet. Click in the Scene view.";
     private static LevelClipboard _clipboard = new();
     // Where the mouse last was over the floor (m).
     private static Vector2 _cursor;
@@ -479,6 +480,7 @@ public sealed class LevelTool : EditorTool
     [Shortcut("Ruby Level Editor/Item", typeof(Keys), KeyCode.Alpha5)] private static void ItemKey() => Mode = LevelMode.Item;
     [Shortcut("Ruby Level Editor/Enemy", typeof(Keys), KeyCode.Alpha6)] private static void EnemyKey() => Mode = LevelMode.Enemy;
     [Shortcut("Ruby Level Editor/Marker", typeof(Keys), KeyCode.Alpha7)] private static void MarkerKey() => Mode = LevelMode.Marker;
+    [Shortcut("Ruby Level Editor/Ask", typeof(Keys), KeyCode.Alpha8)] private static void AskKey() => Mode = LevelMode.Ask;
 
     [Shortcut("Ruby Level Editor/Turn", typeof(Keys), KeyCode.R)]
     private static void TurnKey()

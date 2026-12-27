@@ -46,13 +46,16 @@ internal static class LevelPalette
                 LevelPlacing.Marker = Kinds(LevelPlacing.Marker);
                 Hint("Click to place, and drag to face it. A level has one of each, so placing it again moves it.");
                 break;
+            case LevelMode.Ask:
+                Hint("Click the floor to hear a sound from there, or to see who a fight there pulls in. Click an enemy for a fight they start. The answer is in the Level AI panel.");
+                break;
         }
         EditorGUILayout.Space(4f);
     }
 
     private static void Hint(string text) => EditorGUILayout.LabelField(text, EditorStyles.wordWrappedMiniLabel);
 
-    private static T Kinds<T>(T now) where T : Enum
+    internal static T Kinds<T>(T now) where T : Enum
     {
         T[] all = (T[])Enum.GetValues(typeof(T));
         int chosen = GUILayout.SelectionGrid(Array.IndexOf(all, now), all.Select(kind => ObjectNames.NicifyVariableName(kind.ToString())).ToArray(), 3, EditorStyles.miniButton);

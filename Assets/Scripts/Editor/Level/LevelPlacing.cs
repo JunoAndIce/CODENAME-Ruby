@@ -66,7 +66,8 @@ internal static class LevelPlacing
             LevelMode.Opening => PlaceOpening(),
             LevelMode.Item => PlaceItem(),
             LevelMode.Enemy => PlaceEnemy(),
-            _ => PlaceMarker(),
+            LevelMode.Marker => PlaceMarker(),
+            _ => Ask(),
         };
         Cancel();
         LevelTool.Edited(why);
@@ -299,6 +300,15 @@ internal static class LevelPlacing
         return Mathf.Repeat(_snap == SnapMode.Free ? yaw : Mathf.Round(yaw / FacingStep) * FacingStep, 360f);
     }
 
+    // ---------------------------------------------------------------- asking
+
+    // The one mode that leaves the plan alone.
+    private static string Ask()
+    {
+        LevelAi.Ask(_cursor);
+        return "";
+    }
+
     // ---------------------------------------------------------------- shared
 
     public static void Draw(LevelMode mode)
@@ -311,6 +321,7 @@ internal static class LevelPlacing
             case LevelMode.Item: DrawItem(); break;
             case LevelMode.Enemy: DrawEnemy(); break;
             case LevelMode.Marker: DrawMarker(); break;
+            case LevelMode.Ask: LevelDrawing.Point(_cursor); break;
         }
     }
 

@@ -8,6 +8,10 @@ internal sealed class LevelAiOverlay : IMGUIOverlay, ITransientOverlay
 {
     private static readonly GUIContent SightToggle = new("Sight", "Where an enemy at their post would notice Ruby.");
     private static readonly GUIContent HidingToggle = new("Hiding", "Where nobody at their post would notice Ruby, and where she stays hidden in a fight.");
+    private static readonly GUIContent SoundToggle = new("Sound", "How far a sound carries from the point asked about, and who hears it.");
+    private static readonly GUIContent FightToggle = new("Fight", "Who a fight at the point asked about pulls in.");
+    private static readonly GUIContent SpeedLabel = new("Speed", "How fast it hits, in m/s.");
+    private const string NothingAsked = "Choose Ask (key 8) and click the floor or an enemy.";
     private static GUIStyle _note;
 
     public bool visible => LevelTool.IsActive && LevelTool.CanEdit(out _);
@@ -28,7 +32,58 @@ internal sealed class LevelAiOverlay : IMGUIOverlay, ITransientOverlay
             Key(LevelAiDrawing.Pocket, "behind an object: hidden in a fight too");
             Key(LevelAiDrawing.Unseen, "only out of view for now");
         }
+        if (Switch(AiView.Sound, SoundToggle)) Sound();
+        if (Switch(AiView.Fight, FightToggle)) Fight();
         if (LevelAi.Working) Note("Working it out…");
+    }
+
+    private static void Sound()
+    {
+        LevelAi.SoundKind = LevelPalette.Kinds(LevelAi.SoundKind);
+        if (LevelAi.SoundKind == LevelSound.Impact && LevelAi.Rules is StimulusRules rules)
+        {
+            // The usual label is so wide that the panel has no room left for the slider's track.
+            EditorGUIUtility.labelWidth = 45f;
+            EditorGUI.BeginChangeCheck();
+            float speed = EditorGUILayout.Slider(SpeedLabel, LevelAi.ImpactSpeedFor(rules), rules.NoticeSpeed, rules.AlarmSpeed);
+            if (EditorGUI.EndChangeCheck()) LevelAi.SetImpactSpeed(speed);
+            EditorGUIUtility.labelWidth = 0f;
+        }
+        if (LevelAi.Point == null) Note(NothingAsked);
+        if (LevelAi.Heard is not Earshot heard) return;
+        Note(heard.Status != FloorReach.Status.Reached ? NoFloor(heard.Status)
+            : $"{heard.Loudness:0.#} m: {(heard.Hearers.Count == 0 ? "nobody hears it" : Count(heard.Hearers.Count, "hears it", "hear it"))}.");
+        Astray(heard.OffFloor.Count);
+        if (LevelAi.RoomMaps > 0) Note($"{Count(LevelAi.RoomMaps, "room has a map of its own", "rooms have a map of their own")}, which may ignore this sound.");
+    }
+
+    private static void Fight()
+    {
+        if (LevelAi.Point == null) Note(NothingAsked);
+        if (LevelAi.Fight is not FightSpread fight) return;
+        Note(Said(fight));
+        Astray(fight.OffFloor.Count);
+        if (fight.AtOnce.Count + fight.Later.Count > 0) Note("Solid lines join at once. Dotted ones join only if whoever tells them has seen Ruby.");
+    }
+
+    /// <summary>A fight in one sentence or two.</summary>
+    internal static string Said(FightSpread fight)
+    {
+        if (fight.Status != FloorReach.Status.Reached) return NoFloor(fight.Status);
+        if (fight.Total == 0) return "Nobody at their post would notice Ruby here, so no fight starts.";
+        string who = fight.ByEnemy ? "A fight they start pulls in" : "A fight here pulls in";
+        string joined = fight.Total == 1 ? fight.ByEnemy ? " nobody else." : " only the one who sees her."
+            : $" {fight.Total}: {fight.Starters.Count + fight.AtOnce.Count} at once{(fight.Later.Count > 0 ? $", {fight.Later.Count} as it spreads" : "")}.";
+        return who + joined + (fight.HearShots.Count > 0 ? $" {fight.HearShots.Count} more {(fight.HearShots.Count == 1 ? "hears" : "hear")} the shooting." : "");
+    }
+
+    private static string NoFloor(FloorReach.Status status) => status == FloorReach.Status.NoGrid
+        ? "That point is on no floor, so nothing can be worked out there."
+        : "There is no floor to stand on at that point (inside a wall?), so nothing can be worked out there.";
+
+    private static void Astray(int count)
+    {
+        if (count > 0) EditorGUILayout.HelpBox($"{Count(count, "enemy stands", "enemies stand")} on no floor, so they hear nobody and nobody hears them.", MessageType.Warning);
     }
 
     /// <summary>One overlay's switch. True when it is on and has something to say, having said itself what it lacks.</summary>
@@ -63,14 +118,93 @@ internal static class LevelAiDrawing
     internal static readonly Color Pocket = new(0.2f, 1f, 0.35f, 0.5f);
     internal static readonly Color Unseen = new(0.7f, 0.95f, 0.7f, 0.18f);
 
-    private static readonly GridOverlay _cells = new();
+    private static readonly Color SoundAmber = new(1f, 0.7f, 0.1f);
+    private static readonly Color FightViolet = new(0.85f, 0.45f, 1f);
+    // How solid a sound's floor is at its source and where it dies away.
+    private const float Loudest = 0.55f, Faintest = 0.12f;
+    private const float RingLine = 4f, DimLine = 2f, HearerRing = 0.7f, FighterRing = 0.85f;
+
+    private static readonly GridOverlay _cells = new(), _soundCells = new();
     private static LevelSightMap _shown;
-    private static int _version;
+    private static Earshot _heard;
+    private static int _version, _soundVersion;
 
     [InitializeOnLoadMethod]
     private static void Hook() => AssemblyReloadEvents.beforeAssemblyReload += Dispose;
 
     public static void Draw(SceneView view)
+    {
+        DrawMap(view);
+        if ((LevelAi.On & AiView.Sound) != 0 && LevelAi.Heard is Earshot heard) DrawSound(view, heard);
+        if ((LevelAi.On & AiView.Fight) != 0 && LevelAi.Fight is FightSpread fight) DrawFight(fight);
+        if ((LevelAi.On & (AiView.Sound | AiView.Fight)) == 0 || LevelAi.Point is not Vector2 at) return;
+        Handles.color = Color.white;
+        Handles.DrawWireDisc(LevelDrawing.OnFloor(at), Vector3.up, 0.3f, DimLine);
+        Handles.DrawSolidDisc(LevelDrawing.OnFloor(at), Vector3.up, 0.1f);
+    }
+
+    private static void DrawSound(SceneView view, Earshot heard)
+    {
+        if (heard.Grid == null) return;
+        if (heard != _heard)
+        {
+            _heard = heard;
+            _soundVersion++;
+        }
+        if (Refill(view, _soundCells, heard.Grid, _soundVersion))
+        {
+            Color32[] pixels = _soundCells.Pixels;
+            System.Array.Clear(pixels, 0, pixels.Length);
+            _soundCells.ClearMarkers();
+            for (int i = 0; i < heard.Ground.Count; i++)
+            {
+                if (!heard.Grid.WorldToCell(heard.Ground[i], out Vector2Int cell)) continue;
+                Color colour = SoundAmber;
+                colour.a = Mathf.Lerp(Loudest, Faintest, heard.Metres[i] / heard.Loudness);
+                pixels[heard.Grid.Index(cell)] = colour;
+            }
+            _soundCells.Upload();
+        }
+        Lay(_soundCells, heard.Grid);
+        foreach (EnemyController hearer in heard.Hearers) Ring(hearer, SoundAmber, HearerRing, RingLine);
+    }
+
+    private static void DrawFight(FightSpread fight)
+    {
+        foreach (EnemyController starter in fight.Starters)
+        {
+            Ring(starter, FightViolet, FighterRing, RingLine);
+            // Who it began with, told from who joined.
+            Ring(starter, FightViolet, FighterRing + 0.25f, RingLine);
+        }
+        foreach ((EnemyController from, EnemyController to) in fight.AtOnce) Link(from, to, true);
+        foreach ((EnemyController from, EnemyController to) in fight.Later) Link(from, to, false);
+        Color dim = FightViolet;
+        dim.a = 0.45f;
+        foreach (EnemyController hearer in fight.HearShots) Ring(hearer, dim, FighterRing, DimLine);
+    }
+
+    private static void Link(EnemyController from, EnemyController to, bool atOnce)
+    {
+        // A rebuild has replaced them, and a new answer is on its way.
+        if (from == null || to == null) return;
+        Handles.color = FightViolet;
+        Vector3 a = OnFloor(from), b = OnFloor(to);
+        if (atOnce) Handles.DrawAAPolyLine(RingLine, a, b);
+        else Handles.DrawDottedLine(a, b, 5f);
+        Ring(to, FightViolet, FighterRing, atOnce ? RingLine : DimLine);
+    }
+
+    private static void Ring(EnemyController enemy, Color colour, float radius, float width)
+    {
+        if (enemy == null) return;
+        Handles.color = colour;
+        Handles.DrawWireDisc(OnFloor(enemy), Vector3.up, radius, width);
+    }
+
+    private static Vector3 OnFloor(EnemyController enemy) => LevelDrawing.OnFloor(new Vector2(enemy.transform.position.x, enemy.transform.position.z));
+
+    private static void DrawMap(SceneView view)
     {
         AiView on = LevelAi.On & (AiView.Sight | AiView.Hiding);
         LevelSightMap map = LevelAi.Sight;
@@ -81,14 +215,24 @@ internal static class LevelAiDrawing
             _version++;
         }
 
-        PathGrid grid = map.Grid;
+        if (Refill(view, _cells, map.Grid, _version * 4L + (long)on)) Fill(map, on);
+        Lay(_cells, map.Grid);
+    }
+
+    private static bool Refill(SceneView view, GridOverlay cells, PathGrid grid, long key)
+    {
         Vector2Int last = grid.CellOf(grid.CellCount - 1);
-        long key = _version * 4L + (long)on;
-        if (_cells.NeedsRebuild(key, last.x + 1, last.y + 1)) Fill(map, on);
+        bool refill = cells.NeedsRebuild(key, last.x + 1, last.y + 1);
         // It refills only so often, and nothing else would ask for the repaint that shows a switch flicked in between.
-        if (!_cells.Shows(key)) view.Repaint();
+        if (!cells.Shows(key)) view.Repaint();
+        return refill;
+    }
+
+    private static void Lay(GridOverlay cells, PathGrid grid)
+    {
+        Vector2Int last = grid.CellOf(grid.CellCount - 1);
         Vector3 half = new Vector3(grid.CellSize, 0f, grid.CellSize) * 0.5f;
-        _cells.Draw(grid.CellToWorld(Vector2Int.zero) - half, new Vector2(last.x + 1, last.y + 1) * grid.CellSize);
+        cells.Draw(grid.CellToWorld(Vector2Int.zero) - half, new Vector2(last.x + 1, last.y + 1) * grid.CellSize);
     }
 
     private static void Fill(LevelSightMap map, AiView on)
@@ -107,6 +251,8 @@ internal static class LevelAiDrawing
     public static void Dispose()
     {
         _cells.Dispose();
+        _soundCells.Dispose();
         _shown = null;
+        _heard = null;
     }
 }
