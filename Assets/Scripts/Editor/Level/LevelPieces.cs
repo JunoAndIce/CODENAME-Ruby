@@ -45,6 +45,20 @@ public static class LevelPieces
             return null;
         }
 
+        // Stamped on a wall that was there, a wall piece leaves only what it added selected, and that would replace the lot.
+        if (piece != null && LevelStamping.IsWallPiece(piece.Content) && clip.Rooms.Count + clip.Walls.Count == 0)
+        {
+            why = $"\"{piece.name}\" is a change to a wall, and no wall is selected, so it would lose its own. Stamp it on open ground, change it there, and select all of it.";
+            return null;
+        }
+        HashSet<(int x, int z, bool alongX)> walls = LevelGeometry.Segments(clip.Rooms, clip.Walls);
+        LevelOpening bare = clip.Openings.Find(opening => LevelGeometry.FaultOf(opening, clip.Rooms, walls, new(), out _) == OpeningFault.NoWall);
+        if (bare != null)
+        {
+            why = $"The {LevelProblems.Name(bare.Kind)} at {PoliceStationBuilder.Spot(PoliceStationBuilder.MiddleOf(bare))} is selected without the wall it is in. Select its room or wall as well.";
+            return null;
+        }
+
         if (piece == null)
         {
             string folder = $"{Folder}/{category}";

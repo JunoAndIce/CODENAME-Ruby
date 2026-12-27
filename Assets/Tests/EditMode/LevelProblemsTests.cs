@@ -208,6 +208,25 @@ public class LevelProblemsTests
         HasNone(Check(), "inside");
     }
 
+    // The crate's side is a hand short of the plain wall, and a caved-in one is wider.
+    [Test]
+    public void Check_CrateInACavedInWall_IsAWarning()
+    {
+        LevelEdits.AddItem(_plan, "crate", At(5f, 4f), 0f);
+        HasNone(Check(), "inside");
+        LevelEdits.PaintWall(_plan, false, Far + 24, Far, Far + 24, WallKind.CavedIn);
+        Has(Check(), Severity.Warning, "Medium Crate", "inside", "caved-in", "(5005, 5004)");
+    }
+
+    // It can't be thrown, and a wreck half under the stones is what a caved-in wall looks like.
+    [Test]
+    public void Check_FixedItemInACavedInWall_IsFine()
+    {
+        LevelEdits.AddItem(_plan, "vending", At(5.3f, 4f), 0f);
+        LevelEdits.PaintWall(_plan, false, Far + 24, Far, Far + 24, WallKind.CavedIn);
+        HasNone(Check(), "inside");
+    }
+
     [Test]
     public void Check_EnemyInACrate_IsAWarningNamingIt()
     {

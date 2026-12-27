@@ -144,7 +144,7 @@ public static class LevelProblems
         }
     }
 
-    private static string Name(OpeningKind kind) => kind switch
+    internal static string Name(OpeningKind kind) => kind switch
     {
         OpeningKind.DoubleDoor => "double doorway",
         OpeningKind.Locked => "locked doorway",
@@ -191,6 +191,14 @@ public static class LevelProblems
         {
             Rigidbody body = item.GetComponentInChildren<Rigidbody>();
             solid.Add((item, body != null && !body.isKinematic, item.GetComponentsInChildren<Collider>().Where(c => !c.isTrigger).ToArray()));
+        }
+        // Wider than the wall it was, so what stood against that can be inside it.
+        Transform cavedIn = root.Find("Shell/Caved In");
+        Collider[] stones = cavedIn != null ? cavedIn.GetComponentsInChildren<Collider>() : Array.Empty<Collider>();
+        foreach ((Transform item, _, Collider[] colliders) in solid.Where(s => s.loose && s.colliders.Any(a => stones.Any(b => Overlap(a, b)))))
+        {
+            Vector2 at = new(item.position.x, item.position.z);
+            add(Severity.Warning, $"{item.name} at {PoliceStationBuilder.Spot(at)} is inside a caved-in wall, so it will be thrown out when play starts.", at);
         }
         for (int i = 0; i < solid.Count; i++)
             for (int j = i + 1; j < solid.Count; j++)

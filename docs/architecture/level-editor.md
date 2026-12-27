@@ -98,12 +98,16 @@ the piece later changes no level.
   red with the reason beside it where a click would be refused. All of it goes in as one Undo step and is selected
   afterwards. The ghost stays away from the spot it was just stamped on, or it would call its own work in the way.
 - **A stamp goes in whole or not at all.** It is refused over another room, over part of an opening that is there, and
-  where it would leave an opening across two kinds of wall. **A door stamped exactly on a door joins it,** which is how
-  two rooms stamped side by side come to share one.
+  where it would leave an opening, its own or one already there, that the builder can't cut: across two kinds of wall, or
+  with a wall or the end of a room behind it partway along. **A door stamped exactly on one of the same kind joins it,**
+  which is how two rooms stamped side by side come to share one. On one of another kind it is refused.
+- **It lands with its rooms on the half metre,** or its walls when it has no room, whatever hangs outside them.
 - **Your own:** select what you want, type a name in the panel and press **Save as piece**. It goes under *Yours*.
   Markers are left out, with a message, because a level has one of each.
 - **Changing one, shipped or your own:** stamp it on free ground, change it there, select all of it and save it under the
-  same name. The panel asks before it replaces, and the piece keeps its file and its heading.
+  same name. The panel asks before it replaces, and the piece keeps its file and its heading. A wall piece stamped on a
+  wall that was there leaves only what it added selected, so saving that over it is refused: it would lose its wall. So is
+  an opening selected without the wall it is in.
 
 **A wall piece is a change to a wall,** such as a blast hole: walls on one line and no room of its own. Within a metre of
 a wall it lies down on it, turned to suit, and slides along until it is wholly on it. There, R swaps its two sides, since a
@@ -195,7 +199,8 @@ One list, worst first. A click frames the place. It has two sources:
 
 **Items inside each other are a warning only when one of them can move.** Physics throws the two apart as Play starts: a
 Medium Crate left in a Huge one sent it 6 m up, and enemies tried to walk to it there. The colliders themselves are
-compared, so crates side by side or turned past each other are fine.
+compared, so crates side by side or turned past each other are fine. A caved-in
+wall counts too, because it is wider than the wall it was and can take in what stood against that.
 
 **The second kind bakes the grid,** through `PathGrid.Bake`, which is internal to `Ruby.Pathing` and open to this
 assembly (see [pathing.md](pathing.md)). A bake takes 100 to 140 ms, too long for every edit, so the list refreshes half

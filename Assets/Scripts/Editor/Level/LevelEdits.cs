@@ -464,8 +464,9 @@ public static class LevelEdits
     }
 
     /// <summary>
-    /// Whether a paste there would go in, and why not. Doors in the same place in both are one door, which is how two rooms
-    /// stamped side by side join up; any other overlap would leave half a door behind.
+    /// Whether a paste there would go in, and why not. The same door in the same place in both is one door, which is how two
+    /// rooms stamped side by side join up; any other overlap would leave half a door behind, or drop one unsaid. Nor may it
+    /// leave a doorway the builder can't cut, its own or one that is there and could be cut before.
     /// </summary>
     public static bool Fits(LevelPlan p, LevelClipboard clip, Vector2Int atTicks, out string why)
     {
@@ -479,27 +480,38 @@ public static class LevelEdits
             }
         }
 
-        Dictionary<(int, int, bool), WallKind> before = Kinds(p.Paints), own = Kinds(clip.Paints.Select(shift.Moved));
-        var after = new Dictionary<(int, int, bool), WallKind>(before);
-        foreach (KeyValuePair<(int, int, bool), WallKind> paint in own) after[paint.Key] = paint.Value;
+        HashSet<(int, int, bool)> walls = LevelGeometry.Segments(p), ownWalls = LevelGeometry.Segments(clip.Rooms, clip.Walls);
+        List<LevelRoom> stampedRooms = clip.Rooms.ConvertAll(Clone);
+        List<LevelWall> stampedWalls = clip.Walls.ConvertAll(Clone);
+        stampedRooms.ForEach(shift.Apply);
+        stampedWalls.ForEach(shift.Apply);
+        List<LevelRoom> roomsAfter = p.Rooms.Concat(stampedRooms).ToList();
+        HashSet<(int, int, bool)> wallsAfter = LevelGeometry.Segments(stampedRooms, stampedWalls);
+        wallsAfter.UnionWith(walls);
+        Dictionary<(int, int, bool), WallKind> kinds = Kinds(p.Paints), ownKinds = Kinds(clip.Paints);
+        var kindsAfter = new Dictionary<(int, int, bool), WallKind>(kinds);
+        foreach (KeyValuePair<(int, int, bool), WallKind> paint in Kinds(clip.Paints.Select(shift.Moved))) kindsAfter[paint.Key] = paint.Value;
 
         foreach (LevelOpening source in clip.Openings)
         {
             LevelOpening opening = Clone(source);
             shift.Apply(opening);
-            if (p.Openings.Any(held => held.AlongX == opening.AlongX && held.At == opening.At && held.From < opening.To && held.To > opening.From && !SamePlace(held, opening)))
-                return Refuse(out why, "There is an opening there already, and this one would lie partly over it.");
-            if (KindOf(opening, own) is not WallKind meant) continue;
-            if (KindOf(opening, after) is not WallKind now)
-                return Refuse(out why, "Its opening would lie across two kinds of wall. An opening must lie wholly in one stretch of wall of one kind.");
+            LevelOpening there = p.Openings.Find(held => held.AlongX == opening.AlongX && held.At == opening.At && held.From < opening.To && held.To > opening.From);
+            if (there != null && !SamePlace(there, opening)) return Refuse(out why, "There is an opening there already, and this one would lie partly over it.");
+            if (there != null && there.Kind != opening.Kind)
+                return Refuse(out why, $"Its {LevelProblems.Name(opening.Kind)} would lie on a {LevelProblems.Name(there.Kind)} there already. Remove that one first.");
+            // One that couldn't be cut in the piece either is in the problems list wherever it is stamped.
+            if (LevelGeometry.FaultOf(source, clip.Rooms, ownWalls, ownKinds, out WallKind meant) is OpeningFault.TwoKinds or OpeningFault.WallEndsInIt) continue;
+            OpeningFault fault = LevelGeometry.FaultOf(opening, roomsAfter, wallsAfter, kindsAfter, out WallKind now);
+            if (fault != OpeningFault.None) return Refuse(out why, $"Its {LevelProblems.Name(opening.Kind)} {WhyNoGap(fault)}");
             if (LevelGeometry.LetsBodiesThrough(now) && !LevelGeometry.LetsBodiesThrough(meant)) return Refuse(out why, "That stretch of wall is already open.");
         }
         foreach (LevelOpening held in p.Openings)
         {
-            if (KindOf(held, before) is not WallKind was) continue;
+            if (LevelGeometry.FaultOf(held, p.Rooms, walls, kinds, out WallKind was) != OpeningFault.None) continue;
             string where = PoliceStationBuilder.Spot(PoliceStationBuilder.MiddleOf(held));
-            if (KindOf(held, after) is not WallKind now)
-                return Refuse(out why, $"It would change part of the wall the opening at {where} is in. An opening must lie wholly in one stretch of wall of one kind.");
+            OpeningFault fault = LevelGeometry.FaultOf(held, roomsAfter, wallsAfter, kindsAfter, out WallKind now);
+            if (fault != OpeningFault.None) return Refuse(out why, $"The {LevelProblems.Name(held.Kind)} at {where} {WhyNoGap(fault)}");
             if (LevelGeometry.LetsBodiesThrough(now) && !LevelGeometry.LetsBodiesThrough(was))
                 return Refuse(out why, $"The opening at {where} would be left in a wall that is already open. Remove the opening first.");
         }
@@ -542,12 +554,13 @@ public static class LevelEdits
         return kinds;
     }
 
-    // The one kind of wall an opening lies in, or null when it lies across two.
-    private static WallKind? KindOf(LevelOpening opening, Dictionary<(int, int, bool), WallKind> kinds)
+    private static string WhyNoGap(OpeningFault fault) => fault switch
     {
-        WallKind[] found = SegmentsOf(opening).Select(segment => kinds.TryGetValue(segment, out WallKind kind) ? kind : WallKind.Solid).Distinct().ToArray();
-        return found.Length == 1 ? found[0] : null;
-    }
+        OpeningFault.NoWall => "would have no wall to be cut in for its whole width.",
+        OpeningFault.TwoKinds => "would lie across two kinds of wall. An opening must lie wholly in one stretch of wall of one kind.",
+        OpeningFault.WallEndsInIt => "would have a wall or a room's end behind it, partway along. Move it clear of that.",
+        _ => throw new System.ArgumentOutOfRangeException(nameof(fault), fault, "No reason is written for this fault."),
+    };
 
     // The name, or with the first number no room has. A copy of "Cell 2" is "Cell 3", not "Cell 2 2".
     private static string FreeName(LevelPlan p, string name)

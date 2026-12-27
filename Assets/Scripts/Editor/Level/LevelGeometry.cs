@@ -27,6 +27,9 @@ public readonly struct WallRun
     }
 }
 
+/// <summary>What keeps an opening from being one gap in one stretch of wall, which is all the builder can cut.</summary>
+internal enum OpeningFault { None, NoWall, TwoKinds, WallEndsInIt }
+
 /// <summary>What a plan's rooms and walls come to: outlines, runs of wall, who stands in which room, what a click takes. Changes nothing.</summary>
 public static class LevelGeometry
 {
@@ -98,7 +101,7 @@ public static class LevelGeometry
         foreach ((int x, int z, bool alongX) segment in InOrder(Segments(plan)))
         {
             WallKind kind = kinds.TryGetValue(segment, out WallKind painted) ? painted : WallKind.Solid;
-            Faces(plan, segment, out bool onVoid, out bool facesOutside);
+            Faces(plan.Rooms, segment, out bool onVoid, out bool facesOutside);
             int at = At(segment), along = Along(segment);
             if (runs.Count > 0)
             {
@@ -113,6 +116,37 @@ public static class LevelGeometry
             runs.Add(new WallRun(segment.alongX, at, along, along + 1, kind, onVoid, facesOutside));
         }
         return runs;
+    }
+
+    /// <summary>
+    /// Whether an opening could be cut among these walls, and the kind it is in: the same question the runs answer, for
+    /// walls that aren't in a plan yet. One in a wall that is open already has nothing to be cut in, so only its kind counts.
+    /// </summary>
+    internal static OpeningFault FaultOf(LevelOpening opening, IReadOnlyList<LevelRoom> rooms, HashSet<(int x, int z, bool alongX)> walls,
+        Dictionary<(int x, int z, bool alongX), WallKind> kinds, out WallKind kind)
+    {
+        WallKind KindAt((int, int, bool) segment) => kinds.TryGetValue(segment, out WallKind painted) ? painted : WallKind.Solid;
+        (int x, int z, bool alongX) Tick(int along) => opening.AlongX ? (along, opening.At, true) : (opening.At, along, false);
+
+        kind = KindAt(Tick(opening.From));
+        for (int i = opening.From; i < opening.To; i++)
+            if (!walls.Contains(Tick(i))) return OpeningFault.NoWall;
+        for (int i = opening.From; i < opening.To; i++)
+            if (KindAt(Tick(i)) != kind) return OpeningFault.TwoKinds;
+        if (LetsBodiesThrough(kind)) return OpeningFault.None;
+
+        Faces(rooms, Tick(opening.From), out bool onVoid, out bool facesOutside);
+        for (int i = opening.From + 1; i < opening.To; i++)
+        {
+            Faces(rooms, Tick(i), out bool thisOnVoid, out bool thisFacesOutside);
+            if (thisOnVoid != onVoid || thisFacesOutside != facesOutside) return OpeningFault.WallEndsInIt;
+            foreach (int side in new[] { opening.At - 1, opening.At })
+            {
+                (int, int, bool) meeting = opening.AlongX ? (i, side, false) : (side, i, true);
+                if (walls.Contains(meeting) && !LetsBodiesThrough(KindAt(meeting))) return OpeningFault.WallEndsInIt;
+            }
+        }
+        return OpeningFault.None;
     }
 
     /// <summary>The wall nearest a point, within `reach` (m), and only those running one way when asked.</summary>
@@ -173,11 +207,11 @@ public static class LevelGeometry
     private static int At((int x, int z, bool alongX) segment) => segment.alongX ? segment.z : segment.x;
     private static int Along((int x, int z, bool alongX) segment) => segment.alongX ? segment.x : segment.z;
 
-    private static void Faces(LevelPlan plan, (int x, int z, bool alongX) segment, out bool onVoid, out bool facesOutside)
+    private static void Faces(IReadOnlyList<LevelRoom> rooms, (int x, int z, bool alongX) segment, out bool onVoid, out bool facesOutside)
     {
         float at = ToMetres(At(segment)), along = ToMetres(Along(segment)) + LevelPlan.Tick * 0.5f;
-        LevelRoom low = RoomAt(plan, OnLine(segment.alongX, at - SideProbe, along));
-        LevelRoom high = RoomAt(plan, OnLine(segment.alongX, at + SideProbe, along));
+        LevelRoom low = RoomAt(rooms, OnLine(segment.alongX, at - SideProbe, along));
+        LevelRoom high = RoomAt(rooms, OnLine(segment.alongX, at + SideProbe, along));
         onVoid = low == null || high == null;
         facesOutside = onVoid || low.Outside || high.Outside;
     }
@@ -185,10 +219,12 @@ public static class LevelGeometry
     private static Vector2 OnLine(bool alongX, float at, float along) => alongX ? new Vector2(along, at) : new Vector2(at, along);
 
     /// <summary>The room whose floor holds the point (m), or null when none does.</summary>
-    public static LevelRoom RoomAt(LevelPlan plan, Vector2 metres)
+    public static LevelRoom RoomAt(LevelPlan plan, Vector2 metres) => RoomAt(plan.Rooms, metres);
+
+    private static LevelRoom RoomAt(IReadOnlyList<LevelRoom> rooms, Vector2 metres)
     {
         Vector2 ticks = metres / LevelPlan.Tick;
-        foreach (LevelRoom room in plan.Rooms)
+        foreach (LevelRoom room in rooms)
             foreach (RectInt rect in room.Rects)
                 if (ticks.x >= rect.xMin && ticks.x < rect.xMax && ticks.y >= rect.yMin && ticks.y < rect.yMax) return room;
         return null;

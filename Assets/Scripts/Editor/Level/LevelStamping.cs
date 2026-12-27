@@ -76,6 +76,17 @@ internal static class LevelStamping
         return new Vector2Int(HalfMetre(corner.x), HalfMetre(corner.y));
     }
 
+    // By its rooms, or its walls without one: something hung just outside a wall would otherwise put them a tick off the
+    // half metre wherever it was stamped, and never in line with the room next door.
+    private static Vector2Int Corner(LevelClipboard clip, Vector2 cursor)
+    {
+        Vector2Int low = clip.Rooms.Count > 0 ? new Vector2Int(clip.Rooms.Min(r => r.Rects.Min(q => q.xMin)), clip.Rooms.Min(r => r.Rects.Min(q => q.yMin)))
+            : clip.Walls.Count > 0 ? new Vector2Int(clip.Walls.Min(w => w.AlongX ? w.From : w.At), clip.Walls.Min(w => w.AlongX ? w.At : w.From))
+            : clip.Anchor;
+        Vector2Int inside = low - clip.Anchor;
+        return Corner(clip.Size, cursor + LevelPlan.Tick * (Vector2)inside) - inside;
+    }
+
     private static int HalfMetre(float metres) => LevelGeometry.ToTicks(LevelGeometry.Snap(metres, SnapMode.Half));
 
     /// <summary>The chosen piece as it is turned, and the tick its low corner goes to.</summary>
@@ -127,7 +138,7 @@ internal static class LevelStamping
         LevelClipboard clip = Shape(_turns);
         _onWall = false;
         if (!IsWallPiece(clip) || !LevelGeometry.WallNear(LevelDrawing.Runs(plan), cursor, WallReach, null, out WallRun run))
-            return (clip, Corner(clip.Size, cursor), null);
+            return (clip, Corner(clip, cursor), null);
 
         _onWall = true;
         if (clip.Walls[0].AlongX != run.AlongX) clip = Shape(NextTurn);

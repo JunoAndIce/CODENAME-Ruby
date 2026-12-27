@@ -55,7 +55,7 @@ public class LevelPieceTests
         Assert.IsTrue(LevelEdits.AddRect(_plan, room, new RectInt(4, 12, 6, 4), out string why), why);
         LevelEdits.PaintWall(_plan, true, 8, 4, 16, WallKind.Glass);
         Assert.IsTrue(LevelEdits.AddOpening(_plan, true, 8, 6, 14, OpeningKind.Doorway, out _, out why), why);
-        Assert.IsTrue(LevelEdits.AddWall(_plan, false, 10, 8, 10, out why), why);
+        Assert.IsTrue(LevelEdits.AddWall(_plan, false, 15, 8, 10, out why), why);
         LevelEdits.AddItem(_plan, "crate", new Vector2(1.5f, 2.25f), 90f, mirror: true);
         _plan.Enemies.Add(new LevelEnemy
         {
@@ -180,6 +180,87 @@ public class LevelPieceTests
     }
 
     [Test]
+    public void Fits_ADoorOfAnotherKindInTheSamePlace_NamesTheOneThatIsThere()
+    {
+        LevelClipboard clip = Sample();
+        clip.Paints.Clear();
+        clip.Openings[0].Kind = OpeningKind.Locked;
+        DoorBelow(2, 10);
+        Assert.IsFalse(LevelEdits.Fits(_plan, clip, new Vector2Int(0, 8), out string why));
+        StringAssert.Contains("locked doorway", why);
+        StringAssert.Contains("a doorway there", why);
+    }
+
+    // The builder cuts a gap only in one stretch of wall, and a stretch ends where the room behind it does.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Stamp_AHoleWhereTheRoomBehindTheWallEnds_IsRefused(bool anotherRoomFollows)
+    {
+        LevelClipboard clip = Hole();
+        Room(0, 0, 40, 8, "Hall");
+        Room(0, 8, 20, 8, "Store");
+        if (anotherRoomFollows) Room(20, 8, 20, 8, "Cells");
+        Piece(clip);
+        Assert.IsEmpty(LevelStamping.Stamp(_plan, new Vector2(5f, 2f), out string why));
+        StringAssert.Contains("behind", why);
+        foreach (float x in new[] { 2.5f, 7.5f })
+        {
+            Assert.IsNotEmpty(LevelStamping.Stamp(_plan, new Vector2(x, 2f), out why), why);
+            LevelOpening hole = _plan.Openings.Last();
+            Assert.IsTrue(LevelGeometry.Runs(_plan).Any(run => run.AlongX && run.At == hole.At && run.From <= hole.From && run.To >= hole.To), $"no gap at {x}");
+        }
+    }
+
+    [Test]
+    public void Fits_ARoomThatWouldEndInsideADoorThatIsThere_Refuses()
+    {
+        LevelClipboard clip = Plain();   // 16 ticks wide
+        DoorBelow(8, 16);
+        Assert.IsFalse(LevelEdits.Fits(_plan, clip, new Vector2Int(-4, 8), out string why));
+        StringAssert.Contains("(3, 2)", why);
+        Assert.IsTrue(LevelEdits.Fits(_plan, clip, new Vector2Int(0, 8), out why), why);
+    }
+
+    [Test]
+    public void Fits_ARoomWhoseDoorWouldRunPastItsNeighbour_Refuses()
+    {
+        LevelClipboard clip = Sample();   // its doorway is ticks 2 to 10
+        Room(0, 0, 6, 8, "Closet");
+        Assert.IsFalse(LevelEdits.Fits(_plan, clip, new Vector2Int(0, 8), out string why));
+        StringAssert.Contains("behind", why);
+    }
+
+    // A level that has a broken doorway somewhere must still take a stamp.
+    [Test]
+    public void Fits_WithADoorThatWasBrokenAlready_StillFits()
+    {
+        LevelClipboard clip = Plain();
+        Room(0, 0, 40, 8, "Hall");
+        Room(0, 8, 20, 8, "Store");
+        _plan.Openings.Add(new LevelOpening { Id = _plan.NextId(), AlongX = true, At = 8, From = 16, To = 24 });
+        Assert.IsTrue(LevelEdits.Fits(_plan, clip, new Vector2Int(60, 0), out string why), why);
+    }
+
+    [Test]
+    public void Fits_AnOpeningWithNoWallToGoIn_Refuses()
+    {
+        LevelClipboard clip = Hole();
+        clip.Walls.Clear();
+        Assert.IsFalse(LevelEdits.Fits(_plan, clip, Vector2Int.zero, out string why));
+        StringAssert.Contains("no wall", why);
+    }
+
+    // 2 m of wall along X that is all blast hole.
+    private LevelClipboard Hole()
+    {
+        Assert.IsTrue(LevelEdits.AddWall(_plan, true, 0, 0, 8, out string why), why);
+        Assert.IsTrue(LevelEdits.AddOpening(_plan, true, 0, 0, 8, OpeningKind.BlastHole, out _, out why), why);
+        LevelClipboard clip = LevelEdits.Copy(_plan, LevelGeometry.Everything(_plan).ToList());
+        Clear(_plan);
+        return clip;
+    }
+
+    [Test]
     public void Paste_ThatDoesNotFit_ChangesNothing()
     {
         LevelClipboard clip = Sample();
@@ -288,6 +369,31 @@ public class LevelPieceTests
         Assert.IsNotEmpty(why);
     }
 
+    // Stamped on a wall that was there, a wall piece leaves only what it added selected: its hole and its crate.
+    [Test]
+    public void Save_OverAWallPieceWithNoWall_RefusesAndKeepsIt()
+    {
+        LevelClipboard clip = WallPiece();
+        Assert.IsNotNull(LevelPieces.Save(TempName, LevelPieces.Damage, clip, false, out string why), why);
+        LevelEdits.AddItem(_plan, "crate", Vector2.one, 0f);
+        LevelClipboard bare = LevelEdits.Copy(_plan, LevelGeometry.Everything(_plan).ToList());
+        Assert.IsNull(LevelPieces.Save(TempName, LevelPieces.Yours, bare, true, out why));
+        StringAssert.Contains("wall", why);
+        Assert.AreEqual(1, LevelPieces.Find(TempName).Content.Walls.Count);
+        // Another shape of wall, or a whole room, is a choice and not a loss.
+        Assert.IsNotNull(LevelPieces.Save(TempName, LevelPieces.Yours, Plain(), true, out why), why);
+    }
+
+    [Test]
+    public void Save_AnOpeningWithoutItsWall_Refuses()
+    {
+        LevelClipboard clip = Hole();
+        clip.Walls.Clear();
+        Assert.IsNull(LevelPieces.Save(TempName, LevelPieces.Yours, clip, false, out string why));
+        StringAssert.Contains("blast hole", why);
+        StringAssert.Contains("wall", why);
+    }
+
     [Test]
     public void Save_Nothing_Refuses()
     {
@@ -375,6 +481,22 @@ public class LevelPieceTests
         (LevelClipboard clip, Vector2Int at) = LevelStamping.Placed(_plan, new Vector2(10.1f, 10.2f));
         Assert.AreEqual(new Vector2Int(24, 16), clip.Size);
         Assert.AreEqual(new Vector2Int(28, 32), at);
+    }
+
+    // A picture hung just past the wall's line makes the piece a tick wider on that side.
+    [Test]
+    public void Placed_WithSomethingJustOutsideItsWall_StillPutsTheRoomOnTheHalfMetre([Values(0, 1, 2, 3)] int turns)
+    {
+        Room(0, 0, 16, 24);
+        LevelEdits.AddItem(_plan, "crate", new Vector2(-0.1f, 2f), 0f);
+        LevelClipboard clip = LevelEdits.Copy(_plan, LevelGeometry.Everything(_plan).ToList());
+        Clear(_plan);
+        Piece(clip);
+        for (int i = 0; i < turns; i++) LevelStamping.Turn();
+        LevelStamping.Stamp(_plan, new Vector2(10.1f, 10.2f), out string why);
+        Assert.IsNull(why);
+        RectInt room = _plan.Rooms[0].Rects[0];
+        Assert.AreEqual((0, 0), (room.xMin & 1, room.yMin & 1), $"at {room}");
     }
 
     [Test]
