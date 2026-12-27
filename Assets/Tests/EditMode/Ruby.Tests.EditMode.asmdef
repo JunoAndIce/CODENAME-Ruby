@@ -13,7 +13,8 @@
         "Ruby.Animation",
         "Unity.InputSystem",
         "Ruby.Rendering.Editor",
-        "Ruby.Game.Editor"
+        "Ruby.Game.Editor",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

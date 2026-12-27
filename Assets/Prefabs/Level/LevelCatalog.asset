@@ -335,3 +335,94 @@ MonoBehaviour:
     YawOffset: 0
     TopHeight: 0
     Small: 0
+  - Id: mug
+    Name: Mug
+    Category: Lived In
+    Prefab: {fileID: 5158108669431991697, guid: 1e6f3ed55d9ff5a48a1d6a1e8d02dafd, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 1
+  - Id: mugs
+    Name: Mugs
+    Category: Lived In
+    Prefab: {fileID: 718716623545699497, guid: 62341c58e4cfd694f8f7de0268c5bae6, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 1
+  - Id: kettle
+    Name: Kettle
+    Category: Lived In
+    Prefab: {fileID: 6084196373317940409, guid: 72d658b4a81fb3749854455e20f9a7c9, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 1
+  - Id: hotplate
+    Name: Hotplate
+    Category: Lived In
+    Prefab: {fileID: 9108399652620645440, guid: c970c591265acf94dae97846e3f530e6, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 1
+  - Id: microwave
+    Name: Microwave
+    Category: Lived In
+    Prefab: {fileID: 6898010322985981924, guid: b28606aef7647314291150f8ca2657c2, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 1
+  - Id: monitor
+    Name: Dark Monitor
+    Category: Lived In
+    Prefab: {fileID: 52914330534018485, guid: 085916cf1b1d08e408787df6ea7d84f9, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 1
+  - Id: cables
+    Name: Cables
+    Category: Lived In
+    Prefab: {fileID: 7719946129228067090, guid: 56f84220de311774ba152d769e9fbd2b, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 0
+  - Id: bedroll
+    Name: Bedroll
+    Category: Lived In
+    Prefab: {fileID: 881038232777510091, guid: aa0a5859d0942a8428fb4cb5c4d3fce2, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 0
+  - Id: barricade
+    Name: Barricade
+    Category: Fixtures
+    Prefab: {fileID: 282228372856871713, guid: 702e0c9dec54a954d9d64b12b33343c9, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 0
+  - Id: ceilingpanel
+    Name: Fallen Ceiling Panel
+    Category: Damage
+    Prefab: {fileID: 2543530753832293036, guid: d065d085fe8b96843b0fd7e35bf820f8, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 0
+  - Id: falllight
+    Name: Fallen Light
+    Category: Damage
+    Prefab: {fileID: 2645479052234641087, guid: 149ffd8f203c95d4ea55424f86c2c3f3, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 0
+  - Id: worklamp
+    Name: Work Lamp
+    Category: Lights
+    Prefab: {fileID: 4873690080541186555, guid: 3a4658398a881f8409e466a82385d7ef, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 0
+  - Id: ceilinglight
+    Name: Ceiling Light
+    Category: Lights
+    Prefab: {fileID: 6843454207759422349, guid: 4cde240273308a7449d7ee7c90363eaa, type: 3}
+    YawOffset: 0
+    TopHeight: 0
+    Small: 0

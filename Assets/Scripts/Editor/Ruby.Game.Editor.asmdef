@@ -9,7 +9,8 @@
         "Ruby.Animation",
         "Ruby.Animation.Editor",
         "Ruby.Rendering.Editor",
-        "Unity.RenderPipelines.Core.Runtime"
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

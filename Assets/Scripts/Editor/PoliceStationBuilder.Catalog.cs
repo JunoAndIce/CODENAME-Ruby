@@ -205,6 +205,7 @@ public static partial class PoliceStationBuilder
         yield return new Recipe("extinguisher", "Fire Extinguisher", "Loose", bench => StandIn(bench, "Fire Extinguisher", new Vector3(0.3f, 0.6f, 0.3f), Heft.Tiny, PropColor));
 
         foreach (Recipe standIn in StandIns()) yield return standIn;
+        foreach (Recipe standIn in Life()) yield return standIn;
     }
 
     /// <summary>A fixed box `size` big, in a holder on the floor, so the prefab's pivot is where it stands and its scale is 1.</summary>

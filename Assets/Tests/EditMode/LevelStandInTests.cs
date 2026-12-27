@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// The simple shapes that stand in for things nobody has modelled yet, as the catalog holds them: the size, weight and
@@ -40,6 +41,19 @@ public class LevelStandInTests
         ("shards", 1.2f, 0.02f, 0.8f, Sort.Decor),
         ("crack", 2f, 0.005f, 0.6f, Sort.Decor),
         ("stain", 1.2f, 0.005f, 1.2f, Sort.Decor),
+        ("mug", 0.17f, 0.16f, 0.13f, Sort.Decor),
+        ("mugs", 0.4f, 0.16f, 0.32f, Sort.Decor),
+        ("kettle", 0.36f, 0.3f, 0.24f, Sort.Decor),
+        ("hotplate", 0.55f, 0.1f, 0.32f, Sort.Decor),
+        ("microwave", 0.55f, 0.32f, 0.4f, Sort.Decor),
+        ("monitor", 0.65f, 0.5f, 0.26f, Sort.Decor),
+        ("cables", 2f, 0.005f, 0.86f, Sort.Decor),
+        ("bedroll", 1.9f, 0.28f, 0.7f, Sort.Decor),
+        ("barricade", 2f, 1.1f, 0.5f, Sort.Low),
+        ("ceilingpanel", 1.2f, 0.13f, 0.6f, Sort.Decor),
+        ("falllight", 1.35f, 0.13f, 0.49f, Sort.Decor),
+        ("worklamp", 0.5f, 1.5f, 0.5f, Sort.Tiny),
+        ("ceilinglight", 1.4f, 0.06f, 0.14f, Sort.Decor),
     };
 
     private static readonly string[] Ids = Table.Select(row => row.id).ToArray();
@@ -47,6 +61,9 @@ public class LevelStandInTests
     private static readonly string[] Loose = Table.Where(row => row.kind is Sort.Tiny or Sort.Small or Sort.Medium).Select(row => row.id).ToArray();
     // Glass is see-through everywhere in this game, which the toon shader isn't.
     private static readonly string[] HaveGlass = { "gatepanel", "shards" };
+    private static readonly string[] Lights = { "worklamp", "ceilinglight" };
+    private static readonly string[] GoOnFurniture = { "mug", "mugs", "kettle", "hotplate", "microwave", "monitor" };
+    private const float CeilingLightHeight = 3f;
 
     private static LevelCatalog Catalog => AssetDatabase.LoadAssetAtPath<LevelCatalog>("Assets/Prefabs/Level/LevelCatalog.asset");
 
@@ -79,7 +96,7 @@ public class LevelStandInTests
         Assert.That(drawn.size.y, Is.EqualTo(y).Within(0.05f), "high");
         Assert.That(drawn.size.z, Is.EqualTo(z).Within(0.05f), "deep");
         Assert.That(new Vector2(drawn.center.x, drawn.center.z).magnitude, Is.LessThan(0.03f), "stands on its pivot");
-        Assert.That(drawn.min.y, Is.EqualTo(id == "board" ? 1f : 0f).Within(0.02f), "its lowest point");
+        Assert.That(drawn.min.y, Is.EqualTo(id switch { "board" => 1f, "ceilinglight" => CeilingLightHeight, _ => 0f }).Within(0.02f), "its lowest point");
         if (kind == Sort.Decor) return;
         // A body stops where it looks as if it should.
         BoxCollider box = prefab.GetComponent<BoxCollider>();
@@ -128,8 +145,40 @@ public class LevelStandInTests
 
     [TestCase("crack")]
     [TestCase("stain")]
+    [TestCase("cables")]
     public void StandIn_FlatDecorIsUnderACentimetre(string id) =>
         Assert.That(LevelCatalog.Footprint(Prefab(id)).max.y, Is.LessThan(0.01f));
+
+    // Red is Ruby's and the danger's, and nothing lying about may look like either.
+    [TestCaseSource(nameof(Ids))]
+    public void StandIn_IsNotRed(string id)
+    {
+        IEnumerable<Color> colours = Prefab(id).GetComponentsInChildren<Renderer>(true).SelectMany(drawn => new[] { drawn.sharedMaterial.GetColor("_BaseColor"), drawn.sharedMaterial.HasColor("_EmissionColor") ? drawn.sharedMaterial.GetColor("_EmissionColor") : Color.black })
+            .Concat(Prefab(id).GetComponentsInChildren<Light>(true).Select(light => light.color));
+        foreach (Color colour in colours) Assert.That(colour.r, Is.LessThanOrEqualTo(1.6f * Mathf.Max(colour.g, colour.b) + 0.01f), colour.ToString());
+    }
+
+    // The shadow atlas is shared by every light on screen, and past what it holds they all go blurred at once.
+    [TestCaseSource(nameof(Lights))]
+    public void Light_CastsShadowsAtTheLowTier(string id)
+    {
+        Light light = Prefab(id).GetComponentsInChildren<Light>(true).Single();
+        Assert.AreEqual(LightType.Spot, light.type);
+        Assert.AreNotEqual(LightShadows.None, light.shadows);
+        Assert.AreEqual(UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow, light.GetComponent<UniversalAdditionalLightData>().additionalLightsShadowResolutionTier);
+        Assert.That(light.color.b, Is.GreaterThanOrEqualTo(light.color.r), "a cool white");
+    }
+
+    [Test]
+    public void Light_WorkLampReachesSixMetres_AndTheCeilingLightHasACookie()
+    {
+        Assert.AreEqual(6f, Prefab("worklamp").GetComponentInChildren<Light>(true).range);
+        Texture cookie = Prefab("ceilinglight").GetComponentInChildren<Light>(true).cookie;
+        Assert.That(cookie != null && cookie.name == "PanelShort", "it lights the floor in the shape of a panel");
+    }
+
+    [TestCaseSource(nameof(GoOnFurniture))]
+    public void Small_StandsOnThings(string id) => Assert.IsTrue(Catalog.Find(id) is { StandsOnThings: true });
 
     // Someone may have changed a made prefab by hand, and only Remake All may write over that.
     [Test]
