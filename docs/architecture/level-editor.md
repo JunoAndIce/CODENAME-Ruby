@@ -2,8 +2,9 @@
 
 Read this before changing the level editor or the builders it calls, and keep it current when you do. The design is
 `docs/superpowers/specs/2026-12-26-level-editor-design.md`; the plans that built it
-are `docs/superpowers/plans/2026-12-26-level-editor-core.md` (stage 1) and
-`docs/superpowers/plans/2026-12-27-level-editor-overlays.md` (stage 2).
+are `docs/superpowers/plans/2026-12-26-level-editor-core.md` (stage 1),
+`docs/superpowers/plans/2026-12-27-level-editor-overlays.md` (stage 2) and
+`docs/superpowers/plans/2026-12-27-level-editor-pieces.md` (stage 3).
 
 A level is drawn by hand in the Scene view, from straight above, and the scene is built from the drawing. **The drawing
 (the plan) is the original; what stands in the scene is made from it and made again.** The game reads nothing from the
@@ -22,8 +23,8 @@ Things land on the half metre. **Ctrl** makes it a quarter, and **Ctrl+Shift** l
 
 | Key | Does |
 | --- | --- |
-| 1 to 8 | Select, Room, Wall, Opening, Item, Enemy, Marker, Ask |
-| R, F | turn a quarter, mirror: the selection, or in Item mode the item about to be placed |
+| 1 to 9 | Select, Room, Wall, Opening, Item, Enemy, Marker, Ask, Stamp |
+| R, F | turn a quarter, mirror: the selection, or in Item and Stamp mode what is about to be placed |
 | Backspace | delete, as the panel's Delete button does; in Enemy mode, take back the last route point |
 | P | play with Ruby starting under the cursor, this once |
 | Escape | drop the drag, then the selection, then the mode, then the tool |
@@ -39,10 +40,11 @@ Things land on the half metre. **Ctrl** makes it a quarter, and **Ctrl+Shift** l
 | Enemy | click to place, drag to face; Shift+click adds a point to the selected enemy's route |
 | Marker | click to place, drag to face; each kind is there once, and placing it again moves it |
 | Ask | click the floor to ask Sound and Fight about that point, or an enemy for a fight they start; it changes nothing in the level |
+| Stamp | click to put down the piece chosen in the panel |
 
 All of them except Escape are Unity shortcuts under *Ruby Level Editor*, and can be rebound.
 
-## The pieces
+## The code
 
 All in `Assets/Scripts/Editor/Level/` (assembly `Ruby.Game.Editor`), except `LevelRoot`, which has to be in the scene
 and so is in `Ruby.Game`.
@@ -53,6 +55,7 @@ and so is in `Ruby.Game`.
 | `LevelEdits` | every change to a plan, each one Undo step; refuses and says why |
 | `LevelGeometry` | what follows from a plan: its walls, what is under a point, snapping |
 | `LevelCatalog` | the items that can be placed |
+| `LevelPiece`, `LevelPieces`, `LevelStamping` | a saved piece; finding and saving them; the chosen one, how it is turned and where a click puts it |
 | `LevelRebuild` | finds a scene's plan, builds it under the root, keeps the two in step |
 | `LevelProblems`, `LevelBuildProblems` | what is wrong with the level |
 | `LevelTool`, `LevelPlacing`, `LevelDrawing` | the tool: selecting and keys, the drawing modes, what it draws |
@@ -63,7 +66,7 @@ and so is in `Ruby.Game`.
 | `LevelSightMap`, `LevelEars`, `LevelRoomView` | the answers: sight and hiding, sound and fights, ways out and long views |
 
 The building itself is `PoliceStationBuilder`, shared with the older menu builders: `.Level` (a plan's groups),
-`.Import`, `.NewLevel` and `.Catalog`.
+`.Import`, `.NewLevel`, `.Catalog`, `.StandIns` (the simple props) and `.Damage` (broken walls).
 
 **An edit goes one way:** the tool calls `LevelEdits`, which changes the plan and marks the groups it touched, and
 `LevelRebuild` builds those groups. Nothing changes the scene directly, or the next rebuild would throw it away.
@@ -83,6 +86,73 @@ that sight goes through. Items, enemies and markers are in metres, so they can s
 
 **A scene has one plan at most.** The plan names its scene. With two plans naming one scene, nothing is built and the
 warning lists them, because picking one would be a guess.
+
+## Pieces
+
+**A piece is a part of a level saved by name, to stamp into any level:** rooms with their walls, doors and items, a few
+crates, or a change to a wall. It is an asset holding a copied selection (`LevelClipboard`), under
+`Assets/Prefabs/Level/Pieces/`. **A stamp is a copy.** What it put down belongs to the level from then on, and changing
+the piece later changes no level.
+
+- **Stamping:** Stamp mode (9), pick a piece, click. Its ghost follows the cursor in the colours of a plan, and turns
+  red with the reason beside it where a click would be refused. All of it goes in as one Undo step and is selected
+  afterwards. The ghost stays away from the spot it was just stamped on, or it would call its own work in the way.
+- **A stamp goes in whole or not at all.** It is refused over another room, over part of an opening that is there, and
+  where it would leave an opening across two kinds of wall. **A door stamped exactly on a door joins it,** which is how
+  two rooms stamped side by side come to share one.
+- **Your own:** select what you want, type a name in the panel and press **Save as piece**. It goes under *Yours*.
+  Markers are left out, with a message, because a level has one of each.
+- **Changing one, shipped or your own:** stamp it on free ground, change it there, select all of it and save it under the
+  same name. The panel asks before it replaces, and the piece keeps its file and its heading.
+
+**A wall piece is a change to a wall,** such as a blast hole: walls on one line and no room of its own. Within a metre of
+a wall it lies down on it, turned to suit, and slides along until it is wholly on it. There, R swaps its two sides, since a
+quarter turn would only take it off the wall. One longer than the wall is refused with both lengths. Away from any wall it
+builds its own.
+
+**What ships:**
+
+| Heading | Pieces |
+| --- | --- |
+| Rooms | Lobby, Offices, Muster, Holding cells, Interrogation, Evidence, Armory, Lockers, Break room, Restroom, Corridor, Stair core. They bring no enemies |
+| AI patterns | Loop, Blind corner, Long hall, Cover pocket, Lure corner, Glass gallery. Each brings its enemies |
+| Damage | Blast hole, Caved-in stretch, Rubble heap, Wrecked wing |
+
+**A pattern is proved, not only drawn.** `LevelShippedPieceTests` stamps each one and asks the overlays' own code whether it
+does what it is for: the cover pocket hides her near its middle, the long hall sees her all the way but in its alcoves, both
+doors of the loop let her out. A pattern changed so that it no longer works fails its test. The same file holds every piece
+to standing without problems, turned and straight, with nothing in a wall and every room reachable.
+
+**A piece of items only is measured by their middles,** having no walls to go by. That is why the rubble heap's four
+heaps are laid out evenly: an uneven one would land to one side of the cursor and leave a gap in the corridor.
+
+## Broken walls
+
+Two kinds of wall and one kind of opening. They are painted and placed like the others, and the damage pieces are made of them.
+
+| Kind | Bodies | Sight and bullets | Drawn as |
+| --- | --- | --- | --- |
+| Shattered (wall) | pass, anywhere along it | pass | teeth along the bottom, shards, stubs of the frame |
+| Caved in (wall) | stopped | stopped | stumps in a bank of rubble, 1 m thick, so it takes floor from both rooms |
+| Blast hole (opening) | pass | pass | broken edges, with what came out strewn on both sides |
+
+**What blocks is one plain collider or none; the broken shapes are only drawn.** Nobody snags on a chunk, and the grid reads
+a damaged wall as simply as a whole one. The shapes are seeded by the wall's own place, so a rebuild never moves a stone.
+
+**An opening does nothing in shattered glass or open wall,** which is open already. The problems list warns of one.
+
+## The catalog and the stand-ins
+
+The catalog (`Assets/Prefabs/Level/LevelCatalog.asset`) lists what Item mode offers. Many entries are **stand-ins:** plain
+shapes in `Assets/Prefabs/StandIns/` for things nobody has modelled yet, made to be told apart from straight above. They
+carry no insignia. **To use a real model, change the prefab in place:** its GUID stays, so every level that uses it shows
+the new one.
+
+- **Make Missing Catalog Prefabs** makes only what the catalog lacks. A prefab that is already there is taken as it is.
+- **Remake All Catalog Prefabs** builds every one again **over whatever was changed by hand**, real models included, so it
+  asks first.
+
+Both are under Tools > Ruby > Level Editor.
 
 ## Rebuilding
 
@@ -216,15 +286,15 @@ why New Level and the import add it.
 ## What's tested
 
 EditMode tests cover the plan's geometry, every edit and its undo, the catalog, the build, the import, the problems and
-where Play may start (`Level*Tests.cs` in `Assets/Tests/EditMode/`), and the overlays' answers and passes on small built
+where Play may start (`Level*Tests.cs` in `Assets/Tests/EditMode/`), saving and stamping pieces (`LevelPieceTests`), every
+shipped piece (`LevelShippedPieceTests`), and the overlays' answers and passes on small built
 floors (`LevelSightTests`, `LevelEarsTests`, `LevelRoomViewTests`, `LevelAiTests`, `PlayGridTests`). Whether an overlay's
 answer matches what enemies then do is a play-test. The mouse, the keys and the panels aren't covered:
 check those by hand.
 
 ## Not built yet
 
-- **Stage 3, pieces:** stamps of saved rooms and patterns, damage (blast holes, shattered glass, caved-in walls), and
-  stand-in art. `LevelClipboard` already carries a selection relative to a corner, which is what a stamp needs.
-- **Stage 4, states:** dressing a room as worn, wrecked or filled with rubble, and the Wolves' things.
+- **Stage 4, states:** dressing a room as worn, wrecked or filled with rubble, a brush to scatter things, small things that
+  ride on the table they stand on, and the Wolves' things.
 
 The Exit, Level Start and Restart markers are placed and shown, but reaching or using them does nothing in the game yet.

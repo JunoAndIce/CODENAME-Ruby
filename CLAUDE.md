@@ -208,7 +208,7 @@ belong here.
 | [impact-and-ragdolls.md](docs/architecture/impact-and-ragdolls.md) | `ImpactDamage`, knockdowns and getting up, corpses, Ruby's knockdown and the restart on her death, the ragdoll seam and `SkeletonRagdollBody` |
 | [weapons.md](docs/architecture/weapons.md) | guns, bullets, held vs loose, `GunHolder`, drops, Ruby's revolver, pooling |
 | [animation.md](docs/architecture/animation.md) | `CharacterAnimator`, stances, the animation set and Build Controller, legs, aim and the gun arm |
-| [level-editor.md](docs/architecture/level-editor.md) | the level editor: the plan and its units, rebuilding by group, what it owns in a scene, the problems list, the AI overlays, Play from here, new levels |
+| [level-editor.md](docs/architecture/level-editor.md) | the level editor: the plan and its units, rebuilding by group, what it owns in a scene, the problems list, the AI overlays, pieces and stamping, broken walls, the catalog and its stand-ins, Play from here, new levels |
 | [rendering.md](docs/architecture/rendering.md) | `Ruby/Toon` and its bands, room looks and their lighting prefabs, the outline feature, the material converter |
 | [project-history.md](docs/architecture/project-history.md) | which specs and plans built what, and what is next |
 

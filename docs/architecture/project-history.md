@@ -168,5 +168,10 @@ the user's try-out.
 Five views drawn on the level as it is edited: what enemies see, where Ruby can hide, how far a sound carries, who a fight
 pulls in, and how each room opens and looks out. They ask the game's own sight and floor code, so they show the rules the
 enemies follow and not a copy. The one check against Play itself, a gunshot's hearers in TestPrecinct, hasn't been run. See
-[level-editor.md](level-editor.md). Next: pieces, then room states, and with them the redesign of Precinct Floor 1.
-Awaiting the user's try-out.
+[level-editor.md](level-editor.md). Awaiting the user's try-out.
+
+**2026-12-27: the level editor, stage 3, pieces** (same spec, `docs/superpowers/plans/2026-12-27-level-editor-pieces.md`).
+Parts of a level saved by name and stamped with a click: twelve precinct rooms, six patterns that each show one thing the
+enemies do (with tests that ask the overlays' code whether they do it), and four kinds of damage, with shattered glass,
+caved-in walls and blast holes behind them. Simple stand-in props fill the rooms until there are models. See
+[level-editor.md](level-editor.md). Next: room states, then the redesign of Precinct Floor 1. Awaiting the user's try-out.
