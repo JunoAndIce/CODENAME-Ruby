@@ -47,11 +47,13 @@ public static class LevelGeometry
     private static float RoundUpAtHalf(float value) => Mathf.Floor(value + 0.5f);
 
     /// <summary>Every tick of wall in the plan, each once: the rooms' outlines and the free walls.</summary>
-    public static HashSet<(int x, int z, bool alongX)> Segments(LevelPlan plan)
+    public static HashSet<(int x, int z, bool alongX)> Segments(LevelPlan plan) => Segments(plan.Rooms, plan.Walls);
+
+    internal static HashSet<(int x, int z, bool alongX)> Segments(IEnumerable<LevelRoom> rooms, IEnumerable<LevelWall> walls)
     {
         var segments = new HashSet<(int, int, bool)>();
-        foreach (LevelRoom room in plan.Rooms) AddOutline(room, segments);
-        foreach (LevelWall wall in plan.Walls)
+        foreach (LevelRoom room in rooms) AddOutline(room, segments);
+        foreach (LevelWall wall in walls)
             for (int i = wall.From; i < wall.To; i++)
                 segments.Add(wall.AlongX ? (i, wall.At, true) : (wall.At, i, false));
         return segments;
