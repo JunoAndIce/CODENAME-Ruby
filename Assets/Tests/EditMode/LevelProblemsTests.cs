@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -121,6 +122,43 @@ public class LevelProblemsTests
     {
         LevelEdits.AddEnemy(_plan, EnemyKind.Officer, At(3f, 9f), 0f);
         Has(Check(), Severity.Warning, "outside every room", "(5003, 5009)");
+    }
+
+    [Test]
+    public void Check_ItemOutsideEveryRoom_IsAWarningNamingIt()
+    {
+        LevelEdits.AddItem(_plan, "crate", At(3f, 9f), 0f);
+        Has(Check(), Severity.Warning, "Medium Crate 1", "outside every room", "(5003, 5009)");
+    }
+
+    // The wall's own line is past the last tick of floor, and a picture hangs there.
+    [Test]
+    public void Check_ItemAgainstTheFarWall_IsFine()
+    {
+        LevelEdits.AddItem(_plan, "crate", At(12f, 3f), 0f);
+        HasNone(Check(), "outside every room");
+    }
+
+    // A script reload empties the list but not what the last build said, which is what the panel used to go by.
+    [Test]
+    public void Heading_BeforeThisLevelIsChecked_DoesNotCallItClean()
+    {
+        LevelRebuild.RebuildInto(_plan, _catalog, _root, _grid, LevelGroups.All);
+        Assert.IsTrue(LevelRebuild.KnowsProblemsOf(_plan));
+        StringAssert.Contains("Not checked", LevelProblems.Heading(_plan));
+        LevelProblems.Refresh(_plan, _root.transform, _grid);
+        StringAssert.Contains("2 errors", LevelProblems.Heading(_plan));
+        LevelPlan other = Make(ScriptableObject.CreateInstance<LevelPlan>());
+        StringAssert.Contains("Not checked", LevelProblems.Heading(other));
+    }
+
+    // A script reload leaves the builder with no layout, and the check runs before anything is built again.
+    [Test]
+    public void Check_BeforeAnythingIsBuiltAgain_Works()
+    {
+        Check();
+        typeof(PoliceStationBuilder).GetField("_layout", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, null);
+        Has(LevelProblems.Check(_plan, _root.transform, _grid), Severity.Error, "can't reach the exit");
     }
 
     [Test]

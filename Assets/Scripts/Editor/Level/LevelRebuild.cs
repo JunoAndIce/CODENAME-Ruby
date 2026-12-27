@@ -37,7 +37,21 @@ public static class LevelRebuild
         Undo.undoRedoPerformed += SyncActiveScene;
         EditorSceneManager.sceneSaving += OnSceneSaving;
         // An undo during Play is only acted on after it: the scene in Play is a copy.
-        EditorApplication.playModeStateChanged += change => { if (change == PlayModeStateChange.EnteredEditMode) SyncActiveScene(); };
+        EditorApplication.playModeStateChanged += change =>
+        {
+            if (change != PlayModeStateChange.EnteredEditMode) return;
+            LockOpenScenes();
+            SyncActiveScene();
+        };
+        EditorSceneManager.sceneOpened += (scene, _) => LockScene(scene);
+        // The scene Unity starts up with isn't open yet here.
+        EditorApplication.update += LockOnce;
+    }
+
+    private static void LockOnce()
+    {
+        EditorApplication.update -= LockOnce;
+        if (!EditorApplication.isPlayingOrWillChangePlaymode) LockOpenScenes();
     }
 
     // ---------------------------------------------------------------- finding things
@@ -91,6 +105,8 @@ public static class LevelRebuild
         why = Refusal(plan);
         LevelCatalog catalog = null;
         if (why.Length == 0) catalog = Catalog(out why);
+        // Asked before the old level is taken away, or there would be nothing to put in its place.
+        if (why.Length == 0) PoliceStationBuilder.PrepareLevel(plan, out why);
         if (why.Length > 0)
         {
             Debug.LogWarning($"{Title}: {why}");
@@ -125,31 +141,43 @@ public static class LevelRebuild
         return "";
     }
 
-    /// <summary>Builds the groups under `root`, locks them, and puts Ruby and the grid where the plan has them. Asks nothing.</summary>
+    /// <summary>
+    /// Builds the groups under `root`, locks them, and puts Ruby and the grid where the plan has them. Asks nothing. When
+    /// nothing could be built the root and the plan stay marked as apart, so the next build makes up for it.
+    /// </summary>
     internal static List<LevelProblem> RebuildInto(LevelPlan plan, LevelCatalog catalog, LevelRoot root, PathGrid grid, LevelGroups groups)
     {
         Stopwatch watch = Stopwatch.StartNew();
         LevelBuildProblems problems = LevelBuildProblems.instance;
         problems.StartOn(plan);
+        if (!PoliceStationBuilder.PrepareLevel(plan, out string missing))
+        {
+            problems.Set(LevelGroups.None, new List<LevelProblem> { new(Severity.Error, missing, root.transform.position) });
+            Rebuilt?.Invoke(plan);
+            return LastBuildProblems.ToList();
+        }
+
+        // The floor is the Shell's, and it reaches as far as whatever stands furthest out.
+        Rect area = PoliceStationBuilder.LevelArea(plan) ?? default;
+        if (area != root.BuiltArea) groups |= LevelGroups.Shell;
+        // With no record of what was built, only building all of it makes one.
+        if (root.Built.Count == 0) groups = LevelGroups.All;
+        MoveOutHandPlaced(root, groups);
 
         // The builder works in scene coordinates.
         root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
         root.transform.localScale = Vector3.one;
         foreach (LevelGroups group in EachGroup)
             if (groups.HasFlag(group)) problems.Set(group, PoliceStationBuilder.BuildLevel(plan, catalog, root.transform, group));
-        // Locked, so nobody makes a hand edit that the next rebuild throws away.
-        foreach (Transform made in root.GetComponentsInChildren<Transform>(true))
-            if (made != root.transform) made.gameObject.hideFlags |= HideFlags.NotEditable;
+        root.SetBuilt(plan.Revision, area, BuiltUnder(root, groups));
+        Lock(root);
 
         List<LevelProblem> scene = new();
         PlaceRuby(plan, root.gameObject.scene, scene);
         if (grid == null) scene.Add(new LevelProblem(Severity.Error, "The scene has no PathGrid, so enemies can't find their way.", Vector3.zero));
-        else if (PoliceStationBuilder.LevelArea(plan) is Rect area) PoliceStationBuilder.SizeGrid(grid, area);
+        else if (area != default) PoliceStationBuilder.SizeGrid(grid, area);
         problems.Set(LevelGroups.None, scene);
 
-        SerializedObject so = new(root);
-        so.FindProperty("_builtRevision").intValue = plan.Revision;
-        so.ApplyModifiedPropertiesWithoutUndo();
         plan.Dirty &= ~groups;
         EditorUtility.SetDirty(plan);
         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
@@ -175,6 +203,89 @@ public static class LevelRebuild
         Transform ruby = player.transform.root;
         at.y = ruby.position.y;
         ruby.SetPositionAndRotation(at, Quaternion.Euler(0f, start.Yaw, 0f));
+    }
+
+    // ---------------------------------------------------------------- what the level editor made, and what it didn't
+
+    /// <summary>
+    /// Locks what the level editor built, so nobody makes a hand edit that the next rebuild throws away. A scene file drops
+    /// the flag from prefab instances, so this runs whenever a scene is opened, and it changes nothing that is saved.
+    /// </summary>
+    internal static void Lock(LevelRoot root)
+    {
+        List<Transform> built = new();
+        if (root.Built.Count > 0) Sort(root.transform, new HashSet<Transform>(root.Built), built, new List<Transform>());
+        else foreach (Transform group in GroupsOf(root, LevelGroups.All)) built.AddRange(group.GetComponentsInChildren<Transform>(true));
+        foreach (Transform made in built) made.gameObject.hideFlags |= HideFlags.NotEditable;
+    }
+
+    private static void LockScene(Scene scene)
+    {
+        foreach (LevelRoot root in InScene<LevelRoot>(scene)) Lock(root);
+    }
+
+    private static void LockOpenScenes()
+    {
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+            if (SceneManager.GetSceneAt(i).isLoaded) LockScene(SceneManager.GetSceneAt(i));
+    }
+
+    /// <summary>Tells what the level editor made under `parent` from what was put there by hand. Only the top of each hand-placed thing is listed.</summary>
+    private static void Sort(Transform parent, HashSet<Transform> known, List<Transform> built, List<Transform> byHand)
+    {
+        foreach (Transform child in parent)
+        {
+            if (!known.Contains(child) && !SamePrefab(parent, child))
+            {
+                byHand.Add(child);
+                continue;
+            }
+            built.Add(child);
+            Sort(child, known, built, byHand);
+        }
+    }
+
+    private static List<Transform> GroupsOf(LevelRoot root, LevelGroups groups) => EachGroup.Where(group => groups.HasFlag(group))
+        .Select(group => root.transform.Find(group.ToString())).Where(group => group != null).ToList();
+
+    // A part of the very prefab instance its parent is part of, and not something added to it in the scene.
+    private static bool SamePrefab(Transform parent, Transform child) =>
+        PrefabUtility.GetOutermostPrefabInstanceRoot(child.gameObject) is GameObject instance
+        && instance == PrefabUtility.GetOutermostPrefabInstanceRoot(parent.gameObject)
+        && !PrefabUtility.IsAddedGameObjectOverride(child.gameObject);
+
+    /// <summary>The root's record after a build: what stood before in the groups left alone, and all there is in the new ones.</summary>
+    private static List<Transform> BuiltUnder(LevelRoot root, LevelGroups groups)
+    {
+        // What was in a replaced group is destroyed by now.
+        List<Transform> built = root.Built.Where(made => made != null).ToList();
+        foreach (Transform group in GroupsOf(root, groups))
+            built.AddRange(group.GetComponentsInChildren<Transform>(true).Where(made => !SamePrefab(made.parent, made)));
+        return built;
+    }
+
+    /// <summary>Takes what somebody dropped into these groups out to the top of the scene, or it would go with the group.</summary>
+    private static void MoveOutHandPlaced(LevelRoot root, LevelGroups groups)
+    {
+        List<Transform> replaced = GroupsOf(root, groups);
+        if (root.Built.Count == 0)
+        {
+            if (replaced.Count > 0) Debug.LogWarning($"{Title}: {root.name} has no record of what the level editor built, as in a scene saved by an "
+                + "older version. All that stood in its groups was replaced, and anything placed in them by hand went too.");
+            return;
+        }
+        HashSet<Transform> known = new(root.Built);
+        List<Transform> byHand = new();
+        foreach (Transform group in replaced) Sort(group, known, new List<Transform>(), byHand);
+        if (byHand.Count == 0) return;
+        foreach (Transform placed in byHand)
+        {
+            // A copy of a built object is locked as that was.
+            foreach (Transform part in placed.GetComponentsInChildren<Transform>(true)) part.gameObject.hideFlags &= ~HideFlags.NotEditable;
+            placed.SetParent(null, true);
+        }
+        Debug.LogWarning($"{Title}: moved {string.Join(", ", byHand.Select(placed => placed.name))} out of {root.name} to the top of the scene. "
+            + "The level editor replaces what is in its groups, so what you place by hand goes outside them.", byHand[0]);
     }
 
     // ---------------------------------------------------------------- staying in step

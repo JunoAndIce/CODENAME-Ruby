@@ -163,6 +163,8 @@ public sealed class LevelTool : EditorTool
         LevelRebuild.SyncActiveScene();
         // What a build couldn't make isn't saved with the scene, and only a build can say.
         if (!LevelRebuild.KnowsProblemsOf(Plan)) LevelRebuild.Rebuild(Plan, LevelGroups.All, out _);
+        // A rebuild asks for this itself. With nothing to rebuild, as after leaving Play, nobody would.
+        if (!LevelProblems.HasChecked(Plan)) LevelProblems.RefreshSoon();
     }
 
     private static void FindLevel()

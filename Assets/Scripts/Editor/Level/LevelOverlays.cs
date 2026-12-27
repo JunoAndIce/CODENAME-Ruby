@@ -162,14 +162,13 @@ internal sealed class LevelProblemsOverlay : IMGUIOverlay, ITransientOverlay
     public override void OnGUI()
     {
         using var _ = new GUILayout.VerticalScope(GUILayout.Width(LevelOverlay.Width + 60f));
-        if (!LevelRebuild.KnowsProblemsOf(LevelTool.Plan))
+        EditorGUILayout.LabelField(LevelProblems.Heading(LevelTool.Plan), EditorStyles.boldLabel);
+        if (!LevelProblems.HasChecked(LevelTool.Plan))
         {
-            EditorGUILayout.LabelField("Not checked yet. Turning the tool off and on checks it.", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("The list fills in a moment after a build. If it doesn't, turn the tool off and on.", EditorStyles.wordWrappedMiniLabel);
             return;
         }
         IReadOnlyList<LevelProblem> problems = LevelProblems.Current;
-        EditorGUILayout.LabelField(problems.Count == 0 ? "No problems found"
-            : string.Join(", ", problems.GroupBy(p => p.Severity).Select(g => $"{g.Count()} {g.Key.ToString().ToLowerInvariant()}{(g.Count() > 1 ? "s" : "")}")), EditorStyles.boldLabel);
         if (problems.Count == 0) return;
 
         _row ??= new GUIStyle(EditorStyles.label) { wordWrap = true, fontSize = 11, alignment = TextAnchor.MiddleLeft };

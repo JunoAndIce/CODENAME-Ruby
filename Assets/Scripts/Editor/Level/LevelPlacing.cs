@@ -149,7 +149,9 @@ internal static class LevelPlacing
         }
         WallLine(out bool alongX, out int at, out int from, out int to);
         LevelDrawing.Line(LevelDrawing.ColourOf(Wall), 6f, alongX, at, from, to, Vector2.zero);
-        LevelDrawing.Label(LevelGeometry.EndOf(alongX, at, to), $"{Wall} {LevelGeometry.ToMetres(Mathf.Abs(to - from)):0.##} m");
+        int bare = LevelEdits.BareTicks(Plan, alongX, at, from, to);
+        LevelDrawing.Label(LevelGeometry.EndOf(alongX, at, to), $"{Wall} {LevelGeometry.ToMetres(Mathf.Abs(to - from)):0.##} m"
+            + (bare > 0 ? $", {LevelGeometry.ToMetres(bare):0.##} m of it with no wall to paint" : ""));
     }
 
     // ---------------------------------------------------------------- openings

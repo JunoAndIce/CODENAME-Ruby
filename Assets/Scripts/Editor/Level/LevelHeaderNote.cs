@@ -18,7 +18,8 @@ public static class LevelHeaderNote
     {
         if (editor.target is not GameObject go) return;
         LevelRoot root = go.GetComponentInParent<LevelRoot>(true);
-        if (root == null || root.gameObject == go) return;
+        // What somebody placed there by hand isn't locked, and isn't the plan's.
+        if (root == null || root.gameObject == go || (go.hideFlags & HideFlags.NotEditable) == 0) return;
         if (_note == null)
         {
             LevelPlan plan = LevelRebuild.PlanForActiveScene(out string why);

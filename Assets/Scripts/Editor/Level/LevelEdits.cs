@@ -182,7 +182,11 @@ public static class LevelEdits
         return Done(out why);
     }
 
-    /// <summary>One stroke of the wall tool: paints the walls along the line, or builds one of that kind where there are none.</summary>
+    /// <summary>
+    /// One stroke of the wall tool: paints the walls along the line, or builds one of that kind where there are none. A
+    /// stroke that runs past a wall's end only paints, and `why` says how much was left out: building the rest would leave a
+    /// stub behind every time somebody paints a little too far.
+    /// </summary>
     public static bool DrawWall(LevelPlan p, bool alongX, int at, int from, int to, WallKind kind, out string why)
     {
         Order(ref from, ref to);
@@ -192,7 +196,9 @@ public static class LevelEdits
         if (line.Any(walls.Contains))
         {
             PaintWall(p, alongX, at, from, to, kind);
-            return Done(out why);
+            int bare = BareTicks(p, alongX, at, from, to);
+            why = bare > 0 ? $"{Metres(bare)} of that line has no wall and was left bare. Draw that part on its own to build one." : null;
+            return true;
         }
         if (kind == WallKind.Open) return Refuse(out why, "There is no wall there to open.");
         Change(p, "Add wall", LevelGroups.Shell, () =>
@@ -201,6 +207,15 @@ public static class LevelEdits
             if (kind != WallKind.Solid) p.Paints.AddRange(line.Select(segment => Paint(segment, kind)));
         });
         return Done(out why);
+    }
+
+    /// <summary>How many ticks of a line have no wall, when others do: what a stroke along it would leave out.</summary>
+    public static int BareTicks(LevelPlan p, bool alongX, int at, int from, int to)
+    {
+        Order(ref from, ref to);
+        HashSet<(int, int, bool)> walls = LevelGeometry.Segments(p);
+        int bare = Enumerable.Range(from, to - from).Count(i => !walls.Contains(Segment(alongX, at, i)));
+        return bare == to - from ? 0 : bare;
     }
 
     public static bool AddOpening(LevelPlan p, bool alongX, int at, int from, int to, OpeningKind kind, out LevelOpening opening, out string why)

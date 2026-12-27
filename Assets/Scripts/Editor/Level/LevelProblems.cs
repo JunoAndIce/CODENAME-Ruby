@@ -22,6 +22,9 @@ public static class LevelProblems
     public static IReadOnlyList<LevelProblem> Current { get; private set; } = Array.Empty<LevelProblem>();
     public static event Action Changed;
 
+    // Whose list it is. Null until the first refresh and again after every script reload, when an empty list says nothing.
+    private static LevelPlan _checked;
+
     [InitializeOnLoadMethod]
     private static void Hook()
     {
@@ -40,10 +43,20 @@ public static class LevelProblems
     private static void Refresh()
     {
         _refreshAt = double.PositiveInfinity;
-        Current = LevelRebuild.ActiveLevel(out LevelPlan plan, out LevelRoot root, out PathGrid grid)
-            ? Check(plan, root.transform, grid) : Array.Empty<LevelProblem>();
+        if (LevelRebuild.ActiveLevel(out LevelPlan plan, out LevelRoot root, out PathGrid grid)) Refresh(plan, root.transform, grid);
+        else (Current, _checked) = (Array.Empty<LevelProblem>(), null);
         Changed?.Invoke();
     }
+
+    internal static void Refresh(LevelPlan plan, Transform root, PathGrid grid) => (Current, _checked) = (Check(plan, root, grid), plan);
+
+    /// <summary>Whether Current is about this plan's level.</summary>
+    public static bool HasChecked(LevelPlan plan) => _checked != null && _checked == plan;
+
+    /// <summary>The list in a few words, for the panel's first line.</summary>
+    public static string Heading(LevelPlan plan) => !HasChecked(plan) ? "Not checked yet"
+        : Current.Count == 0 ? "No problems found"
+        : string.Join(", ", Current.GroupBy(p => p.Severity).Select(g => $"{g.Count()} {g.Key.ToString().ToLowerInvariant()}{(g.Count() > 1 ? "s" : "")}"));
 
     /// <summary>Every problem with a built level, worst first. Bakes the grid to see where it can be walked.</summary>
     public static List<LevelProblem> Check(LevelPlan plan, Transform root, PathGrid grid)
@@ -59,6 +72,7 @@ public static class LevelProblems
         CheckWay(plan, grid, Add);
         CheckRooms(plan, Add);
         CheckWalls(plan, root, Add);
+        CheckItems(plan, root, Add);
         CheckPosts(plan, root, grid, Add);
         return problems.OrderBy(p => p.Severity).ToList();
     }
@@ -139,7 +153,29 @@ public static class LevelProblems
         if (standing.Length > 0) add(Severity.Warning, $"{name} has {string.Join(", ", standing)} standing in it.", at);
     }
 
-    // ---------------------------------------------------------------- enemies
+    // ---------------------------------------------------------------- items and enemies
+
+    private static void CheckItems(LevelPlan plan, Transform root, Report add)
+    {
+        Transform items = root.Find("Items");
+        // One that couldn't be built has shifted the rest, and is on the list already.
+        bool named = items != null && items.childCount == plan.Items.Count;
+        for (int i = 0; i < plan.Items.Count; i++)
+        {
+            Vector2 at = plan.Items[i].Position;
+            if (InOrAgainstARoom(plan, at)) continue;
+            string name = named ? items.GetChild(i).name : plan.Items[i].CatalogId;
+            add(Severity.Warning, $"{name} at {PoliceStationBuilder.Spot(at)} stands outside every room.", at);
+        }
+    }
+
+    // A tick past the floor still counts: a picture hangs on the wall's own line.
+    private static bool InOrAgainstARoom(LevelPlan plan, Vector2 at)
+    {
+        Vector2 ticks = at / LevelPlan.Tick;
+        return plan.Rooms.SelectMany(room => room.Rects)
+            .Any(rect => ticks.x >= rect.xMin - 1 && ticks.x <= rect.xMax + 1 && ticks.y >= rect.yMin - 1 && ticks.y <= rect.yMax + 1);
+    }
 
     private static void CheckPosts(LevelPlan plan, Transform root, PathGrid grid, Report add)
     {

@@ -74,6 +74,16 @@ public class LevelDrawTests
         Assert.AreEqual(8, _plan.Paints.Count(paint => paint.Kind == WallKind.Frosted));
     }
 
+    [TestCase(WallKind.Solid)]
+    [TestCase(WallKind.Glass)]
+    public void DrawWall_PastAWallsEnd_PaintsTheWall_AndSaysWhatItLeftOut(WallKind kind)
+    {
+        Assert.IsTrue(LevelEdits.DrawWall(_plan, true, 0, 32, 52, kind, out string why));
+        StringAssert.Contains("3 m", why);
+        Assert.AreEqual(0, _plan.Walls.Count);
+        Assert.AreEqual(kind == WallKind.Glass ? 8 : 0, _plan.Paints.Count);
+    }
+
     [Test]
     public void DrawWall_OpenWhereThereIsNone_IsRefused()
     {

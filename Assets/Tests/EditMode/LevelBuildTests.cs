@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 
 /// <summary>
 /// What a plan is built into. Each test builds under a root of its own in the runner's scene, far from the origin as
@@ -286,6 +288,144 @@ public class LevelBuildTests
         Assert.That(_grid.Size.x, Is.GreaterThanOrEqualTo(64f));
         Assert.That(_grid.transform.position.x, Is.EqualTo(FarM + 30f).Within(0.01f));
     }
+
+    [TestCase(LevelGroups.Items)]
+    [TestCase(LevelGroups.Enemies)]
+    [TestCase(LevelGroups.Markers)]
+    public void Rebuild_OfOneGroup_GrowsTheFloorToWhatStandsFarOff(LevelGroups group)
+    {
+        Room(0, 0, 16, 16, "Lobby");
+        Rebuild();
+        if (group == LevelGroups.Items) LevelEdits.AddItem(_plan, "crate", At(60f, 2f), 0f);
+        else if (group == LevelGroups.Enemies) LevelEdits.AddEnemy(_plan, EnemyKind.Officer, At(60f, 2f), 0f);
+        else LevelEdits.SetMarker(_plan, MarkerKind.Exit, At(60f, 2f), 0f);
+        LevelRebuild.RebuildInto(_plan, _catalog, _root, _grid, group);
+        Physics.SyncTransforms();
+
+        Assert.That(Child("Shell").GetComponentsInChildren<Collider>().Max(c => c.bounds.max.x), Is.GreaterThanOrEqualTo(FarM + 60f), "the floor");
+        SerializedProperty rects = new SerializedObject(Child("Shell/Floor Plan").GetComponent<Room>()).FindProperty("_rects");
+        Assert.That(rects.GetArrayElementAtIndex(0).FindPropertyRelative("Size").vector2Value.x, Is.EqualTo(60f).Within(0.01f), "the whole floor's room");
+    }
+
+    [Test]
+    public void Rebuild_OfOneGroup_InsideTheFloor_LeavesTheShell()
+    {
+        Room(0, 0, 16, 16, "Lobby");
+        Rebuild();
+        Transform shell = Child("Shell");
+        LevelEdits.AddItem(_plan, "crate", At(2f, 2f), 0f);
+        LevelRebuild.RebuildInto(_plan, _catalog, _root, _grid, LevelGroups.Items);
+        Assert.That(Child("Shell"), Is.SameAs(shell));
+    }
+
+    // A scene file keeps the flag on plain objects and drops it on prefab instances, so a reopened level comes back half locked.
+    [Test]
+    public void Lock_AfterTheFlagsAreLost_LocksEverythingBuiltAgain()
+    {
+        Room(0, 0, 16, 16, "Lobby");
+        LevelEdits.AddItem(_plan, "crate", At(2f, 2f), 0f);
+        LevelEdits.AddEnemy(_plan, EnemyKind.Officer, At(3f, 3f), 0f);
+        Rebuild();
+        Transform[] made = _root.GetComponentsInChildren<Transform>(true).Where(t => t != _root.transform).ToArray();
+        foreach (Transform t in made) t.gameObject.hideFlags = HideFlags.None;
+
+        LevelRebuild.Lock(_root);
+        Assert.That(made.Where(t => !Locked(t.gameObject)).Select(t => t.name), Is.Empty);
+        Assert.IsFalse(Locked(_root.gameObject));
+    }
+
+    [Test]
+    public void Rebuild_LeavesWhatStandsBesideTheGroups()
+    {
+        Room(0, 0, 16, 16, "Lobby");
+        Rebuild();
+        GameObject light = Make(new GameObject("Desk Lamp"));
+        light.transform.SetParent(_root.transform);
+        Rebuild();
+        Assert.That(light.transform.parent, Is.SameAs(_root.transform));
+        Assert.IsFalse(Locked(light));
+    }
+
+    [TestCase("Items")]
+    [TestCase("Items/Medium Crate 1")]
+    [TestCase("Shell/Floor Plan/Lobby")]
+    public void Rebuild_MovesOutWhatWasDroppedInAGroup_AndNamesIt(string onto)
+    {
+        Room(0, 0, 16, 16, "Lobby");
+        LevelEdits.AddItem(_plan, "crate", At(2f, 2f), 0f);
+        Rebuild();
+        GameObject lamp = Make(new GameObject("Desk Lamp"));
+        GameObject crate = Make((GameObject)PrefabUtility.InstantiatePrefab(Prefab("Assets/Prefabs/Crate_Medium.prefab")));
+        crate.name = "My Crate";
+        Vector3 at = new(FarM + 1f, 2f, FarM + 1f);
+        foreach (GameObject dropped in new[] { lamp, crate })
+        {
+            dropped.transform.SetParent(Child(onto));
+            dropped.transform.position = at;
+        }
+        // A reload in between must not take them for the level's own.
+        LevelRebuild.Lock(_root);
+        Assert.IsFalse(Locked(lamp) || Locked(crate), "locked by hand-placed's neighbours");
+
+        LogAssert.Expect(LogType.Warning, new Regex("Desk Lamp.*My Crate"));
+        Rebuild();
+        foreach (GameObject dropped in new[] { lamp, crate })
+        {
+            Assert.IsTrue(dropped != null, "destroyed with the group");
+            Assert.That(dropped.transform.parent, Is.Null);
+            Assert.That(dropped.transform.position, Is.EqualTo(at));
+        }
+        Assert.That(Child("Items").childCount, Is.EqualTo(1));
+    }
+
+    // A level saved before the root kept a record of what was built.
+    [Test]
+    public void Rebuild_WithNoRecordOfWhatWasBuilt_TakesItAllForItsOwn_AndSaysSo()
+    {
+        Room(0, 0, 16, 16, "Lobby");
+        LevelEdits.AddItem(_plan, "crate", At(2f, 2f), 0f);
+        Rebuild();
+        _root.SetBuilt(_root.BuiltRevision, _root.BuiltArea, new List<Transform>());
+        GameObject shell = Child("Shell").gameObject, crate = Child("Items/Medium Crate 1").gameObject;
+        shell.hideFlags = crate.hideFlags = HideFlags.None;
+        LevelRebuild.Lock(_root);
+        Assert.IsTrue(Locked(shell) && Locked(crate), "locked");
+
+        LogAssert.Expect(LogType.Warning, new Regex("no record"));
+        LevelRebuild.RebuildInto(_plan, _catalog, _root, _grid, LevelGroups.Items);
+        Assert.IsTrue(shell == null && crate == null, "all of it replaced, not moved out");
+        Assert.That(_root.transform.childCount, Is.EqualTo(4));
+        Rebuild();
+        LogAssert.NoUnexpectedReceived();
+    }
+
+    [Test]
+    public void Rebuild_WithABuildersPrefabMissing_LeavesTheSceneMarkedAsBehind()
+    {
+        const string table = "Assets/Prefabs/Table.prefab", aside = "Assets/Prefabs/__TableMovedByATest.prefab";
+        Room(0, 0, 16, 16, "Lobby");
+        Rebuild();
+        int built = _root.BuiltRevision;
+        LevelEdits.AddItem(_plan, "crate", At(2f, 2f), 0f);
+        Assert.That(AssetDatabase.MoveAsset(table, aside), Is.Empty);
+        try
+        {
+            LogAssert.Expect(LogType.Error, new Regex("a prefab is missing"));
+            List<LevelProblem> problems = LevelRebuild.RebuildInto(_plan, _catalog, _root, _grid, LevelGroups.Items);
+            Assert.That(problems.Any(p => p.Severity == Severity.Error && p.Message.Contains("nothing was rebuilt")));
+            Assert.That(_root.BuiltRevision, Is.EqualTo(built));
+            Assert.That(_plan.Dirty, Is.EqualTo(LevelGroups.Items));
+        }
+        finally
+        {
+            Assert.That(AssetDatabase.MoveAsset(aside, table), Is.Empty);
+        }
+        Assert.IsTrue(LevelRebuild.SyncToPlan(_plan, _catalog, _root, _grid), "the next sync makes up for it");
+        Assert.That(Child("Items").childCount, Is.EqualTo(1));
+        Assert.IsFalse(LevelRebuild.LastBuildProblems.Any(p => p.Message.Contains("nothing was rebuilt")), "a problem that is over");
+    }
+
+    private static bool Locked(GameObject go) => (go.hideFlags & HideFlags.NotEditable) != 0;
 
     [Test]
     public void SyncToPlan_AfterUndo_RebuildsToMatch()

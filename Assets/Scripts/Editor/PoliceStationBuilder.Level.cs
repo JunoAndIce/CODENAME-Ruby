@@ -14,10 +14,9 @@ public static partial class PoliceStationBuilder
     // Low enough to see over, as the front counter is, and thinner than a wall.
     private const float HalfWallHeight = 1.1f, HalfWallThickness = 0.2f;
 
-    /// <summary>Replaces the groups asked for under `root`, and returns what couldn't be built as drawn.</summary>
-    internal static List<LevelProblem> BuildLevel(LevelPlan plan, LevelCatalog catalog, Transform root, LevelGroups groups)
+    /// <summary>Loads what every level is built from. False, saying what is wrong, when some of it is missing.</summary>
+    internal static bool PrepareLevel(LevelPlan plan, out string why)
     {
-        List<LevelProblem> problems = new();
         string asset = AssetDatabase.GetAssetPath(plan);
         _layout = new Layout
         {
@@ -26,9 +25,17 @@ public static partial class PoliceStationBuilder
             KeepsMaterials = true,
         };
         _planOrigin = Vector2.zero;
-        if (!LoadPrefabs())
+        why = LoadPrefabs() ? "" : "A prefab every level is built from is missing (the Console names it), so nothing was rebuilt.";
+        return why.Length == 0;
+    }
+
+    /// <summary>Replaces the groups asked for under `root`, and returns what couldn't be built as drawn.</summary>
+    internal static List<LevelProblem> BuildLevel(LevelPlan plan, LevelCatalog catalog, Transform root, LevelGroups groups)
+    {
+        List<LevelProblem> problems = new();
+        if (!PrepareLevel(plan, out string missing))
         {
-            problems.Add(new LevelProblem(Severity.Error, "A prefab every level is built from is missing (the Console names it), so nothing was rebuilt.", root.position));
+            problems.Add(new LevelProblem(Severity.Error, missing, root.position));
             return problems;
         }
 
@@ -59,7 +66,8 @@ public static partial class PoliceStationBuilder
         return bounds.width == 0 && bounds.height == 0 ? null : InMetres(bounds);
     }
 
-    private static Rect InMetres(RectInt ticks) => R(LevelGeometry.ToMetres(ticks.xMin), LevelGeometry.ToMetres(ticks.yMin),
+    // Not through R, which takes the scale of whatever layout was built last: this is asked with nothing built since a reload.
+    private static Rect InMetres(RectInt ticks) => Rect.MinMaxRect(LevelGeometry.ToMetres(ticks.xMin), LevelGeometry.ToMetres(ticks.yMin),
         LevelGeometry.ToMetres(ticks.xMax), LevelGeometry.ToMetres(ticks.yMax));
 
     private static Vector3 OnFloor(Vector2 at) => new(at.x, 0f, at.y);

@@ -530,7 +530,7 @@ The tests call the `internal` seams, passing the plan, root and grid in, so they
 | An opening split by a crossing wall (as `CheckDoorways`) | Error |
 | Anything with a collider under Items standing in an opening's 1 m deep clear box (as `CheckDoorwaysClear`) | Warning |
 | An enemy's capsule overlapping something solid (as `CheckPostsClear`) | Warning |
-| An enemy outside every room | Warning |
+| An enemy or an item outside every room (an item on a wall's own line counts as inside) | Warning |
 | An enemy on unwalkable ground (after the bake, `IsWalkable` at the post, Careful) | Error |
 | Paints or openings on no segment | Warning |
 | Rooms overlapping (only an import can make this) | Error |
