@@ -231,7 +231,7 @@ public static class LevelEdits
         List<WallRun> runs = LevelGeometry.Runs(p);
         int run = runs.FindIndex(r => r.AlongX == alongX && r.At == at && r.From <= from && r.To >= to);
         if (run < 0) return Refuse(out why, "An opening must lie wholly in one stretch of wall of one kind.");
-        if (runs[run].Kind == WallKind.Open) return Refuse(out why, "That stretch of wall is already open.");
+        if (LevelGeometry.LetsBodiesThrough(runs[run].Kind)) return Refuse(out why, "That stretch of wall is already open.");
         if (p.Openings.Any(o => o.AlongX == alongX && o.At == at && o.From < to && o.To > from))
             return Refuse(out why, "There is an opening there already. To remove it, click it and press Backspace.");
         var made = new LevelOpening { AlongX = alongX, At = at, From = from, To = to, Kind = kind };
@@ -492,11 +492,17 @@ public static class LevelEdits
             if (KindOf(opening, own) is not WallKind meant) continue;
             if (KindOf(opening, after) is not WallKind now)
                 return Refuse(out why, "Its opening would lie across two kinds of wall. An opening must lie wholly in one stretch of wall of one kind.");
-            if (now == WallKind.Open && meant != WallKind.Open) return Refuse(out why, "That stretch of wall is already open.");
+            if (LevelGeometry.LetsBodiesThrough(now) && !LevelGeometry.LetsBodiesThrough(meant)) return Refuse(out why, "That stretch of wall is already open.");
         }
         foreach (LevelOpening held in p.Openings)
-            if (KindOf(held, before) != null && KindOf(held, after) == null)
-                return Refuse(out why, $"It would change part of the wall the opening at {PoliceStationBuilder.Spot(PoliceStationBuilder.MiddleOf(held))} is in. An opening must lie wholly in one stretch of wall of one kind.");
+        {
+            if (KindOf(held, before) is not WallKind was) continue;
+            string where = PoliceStationBuilder.Spot(PoliceStationBuilder.MiddleOf(held));
+            if (KindOf(held, after) is not WallKind now)
+                return Refuse(out why, $"It would change part of the wall the opening at {where} is in. An opening must lie wholly in one stretch of wall of one kind.");
+            if (LevelGeometry.LetsBodiesThrough(now) && !LevelGeometry.LetsBodiesThrough(was))
+                return Refuse(out why, $"The opening at {where} would be left in a wall that is already open. Remove the opening first.");
+        }
         return Done(out why);
     }
 

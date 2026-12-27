@@ -104,13 +104,14 @@ public static partial class PoliceStationBuilder
     {
         Transform outer = Group(shell, "Outer Walls"), inner = Group(shell, "Walls"), half = Group(shell, "Half Walls");
         Transform glass = Group(shell, "Glass Walls"), bars = Group(shell, "Bars"), street = Group(shell, "Street Edge");
+        Transform shattered = Group(shell, "Shattered Glass"), cavedIn = Group(shell, "Caved In"), rubble = Group(shell, "Rubble");
 
         foreach (WallRun run in LevelGeometry.Runs(plan))
         {
             Edge edge = new(run.AlongX, LevelGeometry.ToMetres(run.At), LevelGeometry.ToMetres(run.From), LevelGeometry.ToMetres(run.To), run.Kind.ToString());
-            Gap[] gaps = plan.Openings
-                .Where(o => o.Kind != OpeningKind.Locked && o.AlongX == run.AlongX && o.At == run.At && o.From >= run.From && o.To <= run.To)
-                .Select(o => new Gap(LevelGeometry.ToMetres(o.From), LevelGeometry.ToMetres(o.To), Fill.Open)).ToArray();
+            LevelOpening[] openings = plan.Openings
+                .Where(o => o.Kind != OpeningKind.Locked && o.AlongX == run.AlongX && o.At == run.At && o.From >= run.From && o.To <= run.To).ToArray();
+            Gap[] gaps = openings.Select(o => new Gap(LevelGeometry.ToMetres(o.From), LevelGeometry.ToMetres(o.To), Fill.Open)).ToArray();
             string name = NameOf(edge);
             switch (run.Kind)
             {
@@ -121,8 +122,17 @@ public static partial class PoliceStationBuilder
                 case WallKind.Half: HalfWall(half, name, edge, gaps); break;
                 // Open between two rooms is no wall at all.
                 case WallKind.Open: if (run.OnVoid) StreetEdge(street, name, edge); break;
+                case WallKind.CavedIn: CavedInWall(cavedIn, name, edge, gaps); break;
+                case WallKind.Shattered:
+                    ShatteredWall(shattered, name, edge);
+                    if (run.OnVoid) StreetEdge(street, name, edge);
+                    break;
                 default: problems.Add(new LevelProblem(Severity.Error, $"No way to build a {run.Kind} wall, so {name} was left out.", OnFloor(edge.Point(edge.Middle)))); break;
             }
+            // One in a wall that is open already does nothing, and the problems list says so.
+            if (LevelGeometry.LetsBodiesThrough(run.Kind)) continue;
+            foreach (LevelOpening hole in openings.Where(o => o.Kind == OpeningKind.BlastHole))
+                BlastHole(rubble, edge, run.Kind, LevelGeometry.ToMetres(hole.From), LevelGeometry.ToMetres(hole.To));
         }
         MarkFixtures(half);
 

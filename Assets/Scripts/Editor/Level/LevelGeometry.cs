@@ -40,6 +40,9 @@ public static class LevelGeometry
         _ => metres,
     };
 
+    /// <summary>A kind of wall anyone walks straight through, so there is nothing to cut a doorway in.</summary>
+    public static bool LetsBodiesThrough(WallKind kind) => kind is WallKind.Open or WallKind.Shattered;
+
     public static int ToTicks(float metres) => (int)RoundUpAtHalf(metres / LevelPlan.Tick);
     public static float ToMetres(int ticks) => ticks * LevelPlan.Tick;
 

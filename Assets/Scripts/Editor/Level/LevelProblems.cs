@@ -129,10 +129,16 @@ public static class LevelProblems
                 add(Severity.Warning, $"{name} is where there is no wall, so it does nothing.", at);
                 continue;
             }
-            if (!runs.Any(run => run.Kind != WallKind.Open && run.AlongX == door.AlongX && run.At == door.At && door.From >= run.From && door.To <= run.To))
+            WallRun[] around = runs.Where(run => run.AlongX == door.AlongX && run.At == door.At && door.From >= run.From && door.To <= run.To).ToArray();
+            if (around.Any(run => LevelGeometry.LetsBodiesThrough(run.Kind)))
+            {
+                add(Severity.Warning, $"{name} is in a wall that is already open, so it does nothing.", at);
+                continue;
+            }
+            if (around.Length == 0)
                 add(Severity.Error, $"{name} isn't wholly on one wall of one kind, so no gap was made for it.", at);
             foreach (WallRun run in runs)
-                if (run.Kind != WallKind.Open && run.AlongX != door.AlongX && run.At > door.From && run.At < door.To && run.From <= door.At && run.To >= door.At)
+                if (!LevelGeometry.LetsBodiesThrough(run.Kind) && run.AlongX != door.AlongX && run.At > door.From && run.At < door.To && run.From <= door.At && run.To >= door.At)
                     add(Severity.Error, $"{name} is split in two: a wall ends inside it.", at);
             if (door.Kind != OpeningKind.Locked) CheckClear(door, at, name, root, add);
         }
@@ -142,6 +148,7 @@ public static class LevelProblems
     {
         OpeningKind.DoubleDoor => "double doorway",
         OpeningKind.Locked => "locked doorway",
+        OpeningKind.BlastHole => "blast hole",
         _ => "doorway",
     };
 

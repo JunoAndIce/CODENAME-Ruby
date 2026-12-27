@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -48,6 +49,8 @@ internal static class LevelDrawing
         WallKind.Frosted => new Color(0.6f, 0.68f, 0.8f),
         WallKind.Bars => new Color(0.45f, 0.5f, 0.55f),
         WallKind.Half => new Color(0.82f, 0.7f, 0.5f),
+        WallKind.Shattered => new Color(0.75f, 0.55f, 1f),
+        WallKind.CavedIn => new Color(0.7f, 0.42f, 0.15f),
         _ => Color.white,
     };
 
@@ -141,9 +144,19 @@ internal static class LevelDrawing
         Vector2 across = (opening.AlongX ? Vector2.up : Vector2.right) * BracketReach;
         Vector2 inward = (opening.AlongX ? Vector2.right : Vector2.up) * (BracketReach * 0.5f);
         Vector2 from = LevelGeometry.EndOf(opening.AlongX, opening.At, opening.From) + offset, to = LevelGeometry.EndOf(opening.AlongX, opening.At, opening.To) + offset;
+        if (opening.Kind == OpeningKind.BlastHole)
+        {
+            Handles.DrawAAPolyLine(ThickLine, Jagged(from - across, from + across, inward).Select(OnFloor).ToArray());
+            Handles.DrawAAPolyLine(ThickLine, Jagged(to - across, to + across, -inward).Select(OnFloor).ToArray());
+            return;
+        }
         Handles.DrawAAPolyLine(ThickLine, OnFloor(from - across + inward), OnFloor(from - across), OnFloor(from + across), OnFloor(from + across + inward));
         Handles.DrawAAPolyLine(ThickLine, OnFloor(to - across - inward), OnFloor(to - across), OnFloor(to + across), OnFloor(to + across - inward));
     }
+
+    // Out to `tooth` and back, a few times over.
+    private static Vector2[] Jagged(Vector2 from, Vector2 to, Vector2 tooth) =>
+        Enumerable.Range(0, 7).Select(i => Vector2.Lerp(from, to, i / 6f) + (i % 2 == 1 ? tooth : Vector2.zero)).ToArray();
 
     public static void Item(LevelItem item, LevelCatalog catalog, Color colour, Vector2 offset)
     {
@@ -221,7 +234,11 @@ internal static class LevelDrawing
         Object.DestroyImmediate(plan);
 
         foreach (LevelOpening opening in clip.Openings)
-            Add(DoorGreen, ThickLine, LevelGeometry.EndOf(opening.AlongX, opening.At, opening.From), LevelGeometry.EndOf(opening.AlongX, opening.At, opening.To));
+        {
+            Vector2 from = LevelGeometry.EndOf(opening.AlongX, opening.At, opening.From), to = LevelGeometry.EndOf(opening.AlongX, opening.At, opening.To);
+            Vector2[] line = opening.Kind == OpeningKind.BlastHole ? Jagged(from, to, (opening.AlongX ? Vector2.up : Vector2.right) * BracketReach) : new[] { from, to };
+            for (int i = 1; i < line.Length; i++) Add(DoorGreen, ThickLine, line[i - 1], line[i]);
+        }
         foreach (LevelItem item in clip.Items)
         {
             Vector2[] corners = LevelGeometry.Outline(item, catalog);

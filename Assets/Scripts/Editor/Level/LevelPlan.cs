@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
-public enum WallKind { Solid, Glass, Frosted, Bars, Half, Open }
-public enum OpeningKind { Doorway, DoubleDoor, Locked }
+// Saved plans hold these by number, so a new kind goes on the end.
+public enum WallKind { Solid, Glass, Frosted, Bars, Half, Open, Shattered, CavedIn }
+public enum OpeningKind { Doorway, DoubleDoor, Locked, BlastHole }
 public enum EnemyKind { Officer, Rusher }
 public enum MarkerKind { Start, Exit, LevelStart, Restart }
 /// <summary>How run down a room is. Kept with the room from the start, though nothing dresses a room by it yet.</summary>
