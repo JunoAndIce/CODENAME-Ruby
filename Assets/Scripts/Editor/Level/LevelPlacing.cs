@@ -230,7 +230,8 @@ internal static class LevelPlacing
     private static string PlaceItem()
     {
         if (LevelTool.Catalog.Find(ItemId) == null) return "Pick an item in the Level panel first.";
-        LevelItem made = LevelEdits.AddItem(Plan, ItemId, Snapped(_cursor), _itemYaw, _itemMirror);
+        Vector2 at = Snapped(_cursor);
+        LevelItem made = LevelEdits.AddItem(Plan, ItemId, at, _itemYaw, _itemMirror, LevelEdits.Footing(Plan, LevelTool.Catalog, ItemId, at));
         LevelTool.Select(new[] { new LevelRef(LevelElement.Item, made.Id) });
         return "";
     }
@@ -238,7 +239,13 @@ internal static class LevelPlacing
     private static void DrawItem()
     {
         if (LevelTool.Catalog.Find(ItemId) == null) return;
-        LevelDrawing.Item(new LevelItem { CatalogId = ItemId, Position = Snapped(_cursor), Yaw = _itemYaw, Mirror = _itemMirror }, LevelTool.Catalog, Fine, Vector2.zero);
+        Vector2 at = Snapped(_cursor);
+        LevelDrawing.Item(new LevelItem { CatalogId = ItemId, Position = at, Yaw = _itemYaw, Mirror = _itemMirror }, LevelTool.Catalog, Fine, Vector2.zero);
+        int on = LevelEdits.Footing(Plan, LevelTool.Catalog, ItemId, at);
+        if (on < 0) return;
+        LevelItem top = Plan.Items.Find(item => item.Id == on);
+        LevelDrawing.Item(top, LevelTool.Catalog, Fine, Vector2.zero);
+        LevelDrawing.Label(at, $"on the {LevelTool.Catalog.Find(top.CatalogId).Name}");
     }
 
     // ---------------------------------------------------------------- enemies and markers
@@ -307,7 +314,7 @@ internal static class LevelPlacing
 
     private static string PlaceStamp()
     {
-        List<LevelRef> made = LevelStamping.Stamp(Plan, _cursor, out string why);
+        List<LevelRef> made = LevelStamping.Stamp(Plan, _cursor, out string why, LevelTool.Catalog);
         if (made.Count > 0) LevelTool.Select(made);
         return why;
     }

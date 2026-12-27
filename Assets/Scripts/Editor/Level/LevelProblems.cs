@@ -75,7 +75,7 @@ public static class LevelProblems
         CheckWay(plan, grid, Add);
         CheckRooms(plan, Add);
         CheckWalls(plan, root, Add);
-        CheckItems(plan, root, Add);
+        CheckItems(plan, Add);
         CheckOverlaps(root, Add);
         CheckPosts(plan, root, grid, Add);
         return problems.OrderBy(p => p.Severity).ToList();
@@ -166,16 +166,13 @@ public static class LevelProblems
 
     // ---------------------------------------------------------------- items and enemies
 
-    private static void CheckItems(LevelPlan plan, Transform root, Report add)
+    private static void CheckItems(LevelPlan plan, Report add)
     {
-        Transform items = root.Find("Items");
-        // One that couldn't be built has shifted the rest, and is on the list already.
-        bool named = items != null && items.childCount == plan.Items.Count;
         for (int i = 0; i < plan.Items.Count; i++)
         {
             Vector2 at = plan.Items[i].Position;
             if (InOrAgainstARoom(plan, at)) continue;
-            string name = named ? items.GetChild(i).name : plan.Items[i].CatalogId;
+            string name = LevelBuildProblems.instance.ItemName(plan, i) ?? plan.Items[i].CatalogId;
             add(Severity.Warning, $"{name} at {PoliceStationBuilder.Spot(at)} stands outside every room.", at);
         }
     }

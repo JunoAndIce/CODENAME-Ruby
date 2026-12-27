@@ -404,7 +404,7 @@ public sealed class LevelTool : EditorTool
                 Select(e.shift ? Selection.Union(boxed).ToList() : boxed);
                 break;
             case Drag.Move:
-                LevelEdits.Move(Plan, Selection, ticks, metres, out string why);
+                LevelEdits.Move(Plan, Selection, ticks, metres, out string why, Catalog);
                 Edited(why);
                 break;
         }
@@ -457,10 +457,10 @@ public sealed class LevelTool : EditorTool
         // A room can't be half a metre over its own floor, so its copy goes beside it.
         bool rooms = Selection.Any(element => element.Kind == LevelElement.Room);
         if (rooms) Paste(copy, copy.Anchor + new Vector2Int(copy.Size.x, 0));
-        else Pasted(LevelEdits.Duplicate(Plan, Selection, out string why), why);
+        else Pasted(LevelEdits.Duplicate(Plan, Selection, out string why, Catalog), why);
     }
 
-    private static void Paste(LevelClipboard clipboard, Vector2Int at) => Pasted(LevelEdits.Paste(Plan, clipboard, at, out string why), why);
+    private static void Paste(LevelClipboard clipboard, Vector2Int at) => Pasted(LevelEdits.Paste(Plan, clipboard, at, out string why, Catalog), why);
 
     private static void Pasted(List<LevelRef> made, string why)
     {
@@ -501,7 +501,7 @@ public sealed class LevelTool : EditorTool
             case LevelMode.Item: LevelPlacing.TurnItem(); return;
             case LevelMode.Stamp: LevelStamping.Turn(); return;
         }
-        LevelEdits.Turn(Plan, Selection, out string why);
+        LevelEdits.Turn(Plan, Selection, out string why, Catalog);
         Edited(why);
     }
 
@@ -513,7 +513,7 @@ public sealed class LevelTool : EditorTool
             case LevelMode.Item: LevelPlacing.MirrorItem(); return;
             case LevelMode.Stamp: LevelStamping.Mirror(); return;
         }
-        LevelEdits.Mirror(Plan, Selection, out string why);
+        LevelEdits.Mirror(Plan, Selection, out string why, Catalog);
         Edited(why);
     }
 

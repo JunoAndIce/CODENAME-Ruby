@@ -24,17 +24,33 @@ public static partial class PoliceStationBuilder
         public readonly string Id, Name, Category, Existing, Folder;
         public readonly Func<Transform, GameObject> Make;
         public readonly float YawOffset;
+        public readonly bool Small;
 
         public Recipe(string id, string name, string category, string existing, float yawOffset = 0f)
-            : this(id, name, category, existing, null, yawOffset, CatalogFolder) { }
-        public Recipe(string id, string name, string category, Func<Transform, GameObject> make, float yawOffset = 0f, string folder = CatalogFolder)
-            : this(id, name, category, null, make, yawOffset, folder) { }
-        private Recipe(string id, string name, string category, string existing, Func<Transform, GameObject> make, float yawOffset, string folder)
+            : this(id, name, category, existing, null, yawOffset, CatalogFolder, false) { }
+        public Recipe(string id, string name, string category, Func<Transform, GameObject> make, float yawOffset = 0f, string folder = CatalogFolder, bool small = false)
+            : this(id, name, category, null, make, yawOffset, folder, small) { }
+        private Recipe(string id, string name, string category, string existing, Func<Transform, GameObject> make, float yawOffset, string folder, bool small)
         {
-            Id = id; Name = name; Category = category; Existing = existing; Make = make; YawOffset = yawOffset; Folder = folder;
+            Id = id; Name = name; Category = category; Existing = existing; Make = make; YawOffset = yawOffset; Folder = folder; Small = small;
         }
 
         public string Path => Existing ?? $"{Folder}/{Name}.prefab";
+    }
+
+    // Flat on top and wide enough for a mug. A crate has to be low enough to see onto as well.
+    private static readonly HashSet<string> HasTop = new()
+    {
+        "table", "desk", "worktable", "counter", "kitchenette", "cabinet", "fridge", "crate_t", "crate_s", "crate", "crate_l", "crate_h", "crate_i",
+    };
+    private const float HighestTop = 1.3f;
+
+    /// <summary>How high small things stand on that entry: the top of its prefab, or 0 when nothing can.</summary>
+    internal static float TopOf(string id, GameObject prefab)
+    {
+        if (!HasTop.Contains(id)) return 0f;
+        float height = LevelCatalog.Footprint(prefab).size.y;
+        return height <= HighestTop + 0.01f ? height : 0f;
     }
 
     [MenuItem("Tools/Ruby/Level Editor/Make Missing Catalog Prefabs")]
@@ -97,7 +113,14 @@ public static partial class PoliceStationBuilder
                     failed.Add(recipe.Existing != null ? $"{recipe.Name} (no {recipe.Existing})" : recipe.Name);
                     continue;
                 }
-                var entry = new CatalogEntry { Id = recipe.Id, Name = recipe.Name, Category = recipe.Category, Prefab = prefab, YawOffset = recipe.YawOffset };
+                CatalogEntry was = at >= 0 ? catalog.Entries[at] : null;
+                var entry = new CatalogEntry
+                {
+                    Id = recipe.Id, Name = recipe.Name, Category = recipe.Category, Prefab = prefab, YawOffset = recipe.YawOffset,
+                    // Set by hand, they stay.
+                    TopHeight = was is { TopHeight: > 0f } ? was.TopHeight : TopOf(recipe.Id, prefab),
+                    Small = recipe.Small || was is { Small: true },
+                };
                 if (at >= 0) catalog.Entries[at] = entry;
                 else catalog.Entries.Add(entry);
                 made++;

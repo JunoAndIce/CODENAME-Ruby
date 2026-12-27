@@ -123,12 +123,12 @@ internal static class LevelStamping
     }
 
     /// <summary>Puts the piece in the plan and returns what was made. As with a paste, nothing made and a why is a refusal.</summary>
-    public static List<LevelRef> Stamp(LevelPlan plan, Vector2 cursor, out string why)
+    public static List<LevelRef> Stamp(LevelPlan plan, Vector2 cursor, out string why, LevelCatalog catalog = null)
     {
         why = "Pick a piece in the Level panel first.";
         if (Piece == null || !Fits(plan, cursor, out why)) return new List<LevelRef>();
         (LevelClipboard clip, Vector2Int at) = Placed(plan, cursor);
-        List<LevelRef> made = LevelEdits.Paste(plan, clip, at, out why);
+        List<LevelRef> made = LevelEdits.Paste(plan, clip, at, out why, catalog);
         if (made.Count > 0) _stamped = (plan, plan.Revision, clip, at);
         return made;
     }

@@ -313,8 +313,7 @@ public static class LevelGeometry
             {
                 // The smallest under the click, or a cup on a table could never be taken.
                 Vector2 half = HalfSize(item, catalog);
-                Vector2 off = Turned(at - item.Position, -YawOf(item, catalog));
-                Offer(LevelElement.Item, item.Id, half.x * half.y, Mathf.Abs(off.x) <= half.x && Mathf.Abs(off.y) <= half.y);
+                Offer(LevelElement.Item, item.Id, half.x * half.y, Covers(item, catalog, at));
             }
         if (best == null)
             foreach (LevelOpening opening in plan.Openings)
@@ -384,6 +383,17 @@ public static class LevelGeometry
             item.Position + Turned(new Vector2(half.x, half.y), yaw), item.Position + Turned(new Vector2(half.x, -half.y), yaw),
         };
     }
+
+    /// <summary>Whether a point (m) is over the item, seen from above.</summary>
+    internal static bool Covers(LevelItem item, LevelCatalog catalog, Vector2 at)
+    {
+        Vector2 half = HalfSize(item, catalog), off = Turned(at - item.Position, -YawOf(item, catalog));
+        return Mathf.Abs(off.x) <= half.x && Mathf.Abs(off.y) <= half.y;
+    }
+
+    /// <summary>How high above the item's foot small things stand on it (m), or 0 when nothing can.</summary>
+    internal static float TopOf(LevelItem item, LevelCatalog catalog) =>
+        (catalog.Find(item.CatalogId)?.TopHeight ?? 0f) * item.Scale.y;
 
     // The builder stands an item with its footprint's middle on its position, so only the size and the turn matter.
     private static Vector2 HalfSize(LevelItem item, LevelCatalog catalog)

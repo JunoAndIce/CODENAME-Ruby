@@ -69,6 +69,8 @@ public class LevelItem
     // Set by dressing a room with a state, which nothing does yet: which room's, so a reroll replaces only its own.
     public bool FromState;
     public int RoomId = -1;
+    [Tooltip("The id of the item it stands on, or -1 on the floor.")]
+    public int On = -1;
 }
 
 [Serializable]

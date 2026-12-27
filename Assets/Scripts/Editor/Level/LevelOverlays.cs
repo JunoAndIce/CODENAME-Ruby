@@ -99,11 +99,14 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
         List<CatalogEntry> entries = LevelTool.Catalog.Entries;
         int index = entries.FindIndex(entry => entry.Id == item.CatalogId);
         if (index < 0) EditorGUILayout.HelpBox($"The catalog has no \"{item.CatalogId}\". Pick what it should be.", MessageType.Error);
-        Field(plan, "Change item", LevelGroups.Items, index, value => EditorGUILayout.Popup("Item", value, entries.Select(entry => $"{entry.Category}/{entry.Name}").ToArray()),
+        Edit change = (label, set) => LevelEdits.EditItem(plan, label, item, set, LevelTool.Catalog);
+        Field(change, "Change item", index, value => EditorGUILayout.Popup("Item", value, entries.Select(entry => $"{entry.Category}/{entry.Name}").ToArray()),
             value => item.CatalogId = entries[value].Id);
-        At(plan, LevelGroups.Items, item.Position, value => item.Position = value);
-        Facing(plan, LevelGroups.Items, item.Yaw, value => item.Yaw = value);
-        Field(plan, "Mirror item", LevelGroups.Items, item.Mirror, value => EditorGUILayout.Toggle("Mirrored", value), value => item.Mirror = value);
+        At(change, item.Position, value => item.Position = value);
+        Facing(change, item.Yaw, value => item.Yaw = value);
+        Field(change, "Mirror item", item.Mirror, value => EditorGUILayout.Toggle("Mirrored", value), value => item.Mirror = value);
+        if (item.On >= 0 && plan.Items.Find(other => other.Id == item.On) is LevelItem under)
+            EditorGUILayout.LabelField("Stands on", LevelTool.Catalog.Find(under.CatalogId)?.Name ?? under.CatalogId);
         EditorGUI.BeginChangeCheck();
         float scale = EditorGUILayout.DelayedFloatField("Scale", item.Scale.x);
         if (!EditorGUI.EndChangeCheck()) return;
@@ -112,7 +115,7 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
         {
             // Along with the other axes, so an import that stretched one keeps its shape.
             float ratio = scale / item.Scale.x;
-            Set(plan, "Scale item", LevelGroups.Items, () => item.Scale *= ratio);
+            Set(change, "Scale item", () => item.Scale *= ratio);
         }
     }
 
@@ -134,28 +137,42 @@ internal sealed class LevelOverlay : IMGUIOverlay, ITransientOverlay
         Facing(plan, LevelGroups.Markers, marker.Yaw, value => marker.Yaw = value);
     }
 
-    private static void At(LevelPlan plan, LevelGroups group, Vector2 at, Action<Vector2> set)
+    /// <summary>How an element's own fields are changed: as one Undo step under a label.</summary>
+    private delegate void Edit(string label, Action set);
+
+    private static Edit Plain(LevelPlan plan, LevelGroups groups) => (label, set) => LevelEdits.Change(plan, label, groups, set);
+
+    private static void At(LevelPlan plan, LevelGroups group, Vector2 at, Action<Vector2> set) => At(Plain(plan, group), at, set);
+
+    private static void At(Edit change, Vector2 at, Action<Vector2> set)
     {
         using var _ = new GUILayout.HorizontalScope();
         EditorGUILayout.PrefixLabel("At");
         // Delayed, or each digit typed would be an edit and an undo step of its own.
-        Field(plan, "Move", group, at.x, value => EditorGUILayout.DelayedFloatField(value), value => set(new Vector2(value, at.y)));
-        Field(plan, "Move", group, at.y, value => EditorGUILayout.DelayedFloatField(value), value => set(new Vector2(at.x, value)));
+        Field(change, "Move", at.x, value => EditorGUILayout.DelayedFloatField(value), value => set(new Vector2(value, at.y)));
+        Field(change, "Move", at.y, value => EditorGUILayout.DelayedFloatField(value), value => set(new Vector2(at.x, value)));
     }
 
-    private static void Facing(LevelPlan plan, LevelGroups group, float yaw, Action<float> set) =>
-        Field(plan, "Turn", group, yaw, value => EditorGUILayout.DelayedFloatField(new GUIContent("Facing", "Degrees clockwise from up the screen."), value), set);
+    private static void Facing(LevelPlan plan, LevelGroups group, float yaw, Action<float> set) => Facing(Plain(plan, group), yaw, set);
 
-    private static void Field<T>(LevelPlan plan, string label, LevelGroups groups, T now, Func<T, T> draw, Action<T> set)
+    private static void Facing(Edit change, float yaw, Action<float> set) =>
+        Field(change, "Turn", yaw, value => EditorGUILayout.DelayedFloatField(new GUIContent("Facing", "Degrees clockwise from up the screen."), value), set);
+
+    private static void Field<T>(LevelPlan plan, string label, LevelGroups groups, T now, Func<T, T> draw, Action<T> set) =>
+        Field(Plain(plan, groups), label, now, draw, set);
+
+    private static void Field<T>(Edit change, string label, T now, Func<T, T> draw, Action<T> set)
     {
         EditorGUI.BeginChangeCheck();
         T value = draw(now);
-        if (EditorGUI.EndChangeCheck()) Set(plan, label, groups, () => set(value));
+        if (EditorGUI.EndChangeCheck()) Set(change, label, () => set(value));
     }
 
-    private static void Set(LevelPlan plan, string label, LevelGroups groups, Action change)
+    private static void Set(LevelPlan plan, string label, LevelGroups groups, Action set) => Set(Plain(plan, groups), label, set);
+
+    private static void Set(Edit change, string label, Action set)
     {
-        LevelEdits.Change(plan, label, groups, change);
+        change(label, set);
         LevelTool.Edited(null);
     }
 }

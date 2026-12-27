@@ -14,6 +14,13 @@ public class CatalogEntry
     public GameObject Prefab;
     [Tooltip("Degrees added to a placed item's yaw, so that a yaw of 0 means the same way round for every entry (the table prefab runs along Z).")]
     public float YawOffset;
+    [Tooltip("How high above its foot small things can stand on it, in metres. 0 when nothing can.")]
+    public float TopHeight;
+    [Tooltip("Placed over something with a top, it stands on it. Only for things with no collider: one would join the body of what it stands on.")]
+    public bool Small;
+
+    /// <summary>Whether it goes on top of furniture rather than through it.</summary>
+    public bool StandsOnThings => Small && TopHeight <= 0f && Prefab != null && LevelCatalog.Describe(Prefab).heft == ItemHeft.Decor;
 }
 
 /// <summary>How a placed thing behaves: Fixed stays put, Loose can be shoved and grabbed, Decor has no collider and stops nothing.</summary>
@@ -33,6 +40,21 @@ public sealed class LevelCatalog : ScriptableObject
     // An edited or reimported prefab can be a different size.
     [InitializeOnLoadMethod]
     private static void ForgetFootprintsWhenAssetsChange() => EditorApplication.projectChanged += _footprints.Clear;
+
+    // Later, because the prefabs may not be loaded yet while the catalog itself is loading.
+    private void OnValidate() => EditorApplication.delayCall += WarnOfSmallThingsThatCannotStand;
+
+    // The tick would otherwise do nothing, and nothing would say so.
+    private void WarnOfSmallThingsThatCannotStand()
+    {
+        if (this == null) return;
+        foreach (CatalogEntry entry in Entries)
+        {
+            if (!entry.Small || entry.Prefab == null || entry.StandsOnThings) continue;
+            string why = entry.TopHeight > 0f ? "it has a top of its own" : "its prefab has a collider";
+            Debug.LogWarning($"{entry.Name} is ticked Small in {name}, but {why}, so it is placed on the floor and never on furniture.", this);
+        }
+    }
 
     /// <summary>The entry with this id, or null when there is none.</summary>
     public CatalogEntry Find(string id) => Entries.Find(entry => entry.Id == id);

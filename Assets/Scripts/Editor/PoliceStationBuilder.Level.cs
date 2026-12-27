@@ -168,8 +168,10 @@ public static partial class PoliceStationBuilder
     private static void LevelItems(LevelPlan plan, LevelCatalog catalog, Transform parent, List<LevelProblem> problems)
     {
         Dictionary<string, int> placed = new();
-        foreach (LevelItem item in plan.Items)
+        Transform[] built = new Transform[plan.Items.Count];
+        for (int i = 0; i < plan.Items.Count; i++)
         {
+            LevelItem item = plan.Items[i];
             CatalogEntry entry = catalog.Find(item.CatalogId);
             if (entry == null || entry.Prefab == null)
             {
@@ -180,11 +182,31 @@ public static partial class PoliceStationBuilder
             }
             placed.TryGetValue(item.CatalogId, out int before);
             placed[item.CatalogId] = before + 1;
-            PlaceItem(item, entry, parent, $"{entry.Name} {before + 1}");
+            built[i] = PlaceItem(item, entry, parent, $"{entry.Name} {before + 1}");
+        }
+        LevelBuildProblems.instance.NameItems(built.Select(item => item != null ? item.name : ""));
+
+        // Once all are there: what one stands on can come after it in the plan.
+        for (int i = 0; i < built.Length; i++)
+        {
+            LevelItem item = plan.Items[i];
+            if (item.On < 0 || built[i] == null) continue;
+            int under = plan.Items.FindIndex(other => other.Id == item.On);
+            string wrong = under < 0 ? "stood on something that is no longer in the level"
+                : built[under] == null ? $"stands on a \"{plan.Items[under].CatalogId}\" that couldn't be built"
+                : LevelGeometry.TopOf(plan.Items[under], catalog) <= 0f ? $"stands on {built[under].name}, which has no top to stand on"
+                : !LevelGeometry.Covers(plan.Items[under], catalog, item.Position) ? $"stands on {built[under].name}, which isn't under it" : null;
+            if (wrong != null)
+            {
+                problems.Add(new LevelProblem(Severity.Warning, $"{built[i].name} at {Spot(item.Position)} {wrong}, so it was put on the floor. Move it to settle it.", OnFloor(item.Position)));
+                continue;
+            }
+            built[i].position += Vector3.up * (BoundsOf(built[under].gameObject).min.y + LevelGeometry.TopOf(plan.Items[under], catalog));
+            built[i].SetParent(built[under], true);
         }
     }
 
-    private static void PlaceItem(LevelItem item, CatalogEntry entry, Transform parent, string name)
+    private static Transform PlaceItem(LevelItem item, CatalogEntry entry, Transform parent, string name)
     {
         // The entry's own turn comes before the mirror, so mirrored it goes the other way.
         GameObject go = Prop(entry.Prefab, parent, name, item.Position.x, item.Position.y, item.Yaw + (item.Mirror ? -entry.YawOffset : entry.YawOffset));
@@ -194,6 +216,7 @@ public static partial class PoliceStationBuilder
         // Things with no collider hang where their prefab does (a picture at eye height). The rest stand on the floor.
         bool decor = go.GetComponentInChildren<Collider>(true) == null;
         CentreOn(go, item.Position.x, item.Position.y, decor ? LevelCatalog.Footprint(entry.Prefab).min.y * item.Scale.y : OffTheFloor);
+        return go.transform;
     }
 
     // ---------------------------------------------------------------- enemies and markers

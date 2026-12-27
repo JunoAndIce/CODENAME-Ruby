@@ -50,7 +50,7 @@ public sealed class LevelClipboard
 /// Every way a plan is changed. Each edit is one Undo step, marks the groups that must be rebuilt, and either happens
 /// whole or not at all: one that can't be done as asked changes nothing and says why.
 /// </summary>
-public static class LevelEdits
+public static partial class LevelEdits
 {
     public const int MinRoomTicks = 4;
     // The least doorway the grid lets an enemy through with its corner margin, 1.5 m.
@@ -252,18 +252,7 @@ public static class LevelEdits
         p.Openings.RemoveAll(o => !SegmentsOf(o).Any(walls.Contains));
     }
 
-    // ---- Items, enemies, markers
-
-    public static LevelItem AddItem(LevelPlan p, string catalogId, Vector2 at, float yaw, bool mirror = false)
-    {
-        var item = new LevelItem { CatalogId = catalogId, Position = at, Yaw = yaw, Mirror = mirror };
-        Change(p, "Add item", LevelGroups.Items, () =>
-        {
-            item.Id = p.NextId();
-            p.Items.Add(item);
-        });
-        return item;
-    }
+    // ---- Enemies, markers
 
     public static LevelEnemy AddEnemy(LevelPlan p, EnemyKind kind, Vector2 at, float yaw)
     {
@@ -303,30 +292,31 @@ public static class LevelEdits
 
     /// <summary>
     /// Moves the selection: rooms, walls and openings by ticks, the rest by metres. A room or wall takes the glass and
-    /// doors in it along; a wall it shared with a neighbour who stays keeps its glass there too.
+    /// doors in it along; a wall it shared with a neighbour who stays keeps its glass there too. The catalog says what a
+    /// small thing moved by itself comes to stand on.
     /// </summary>
-    public static bool Move(LevelPlan p, IReadOnlyList<LevelRef> sel, Vector2Int ticks, Vector2 metres, out string why)
+    public static bool Move(LevelPlan p, IReadOnlyList<LevelRef> sel, Vector2Int ticks, Vector2 metres, out string why, LevelCatalog catalog = null)
     {
         if (ticks == Vector2Int.zero && metres == Vector2.zero) return Done(out why);
-        return Carry(p, sel, Shift.By(ticks, metres), "Move", out why);
+        return Carry(p, Gather(p, sel), Shift.By(ticks, metres), "Move", catalog, out why);
     }
 
     /// <summary>Turns the selection 90° clockwise, seen from above. Four turns bring it back where it was.</summary>
-    public static bool Turn(LevelPlan p, IReadOnlyList<LevelRef> sel, out string why)
+    public static bool Turn(LevelPlan p, IReadOnlyList<LevelRef> sel, out string why, LevelCatalog catalog = null)
     {
         Held held = Gather(p, sel);
         Vector2 centre = BoundsOf(held).center;
-        return Carry(p, held, Shift.Turned(held.OnTicks ? TurnPivot(centre) : centre), "Turn", out why);
+        return Carry(p, held, Shift.Turned(held.OnTicks ? TurnPivot(centre) : centre), "Turn", catalog, out why);
     }
 
     /// <summary>Mirrors the selection west to east about its middle.</summary>
-    public static bool Mirror(LevelPlan p, IReadOnlyList<LevelRef> sel, out string why)
+    public static bool Mirror(LevelPlan p, IReadOnlyList<LevelRef> sel, out string why, LevelCatalog catalog = null)
     {
         Held held = Gather(p, sel);
         float sum = 2f * BoundsOf(held).center.x;
         // An item off the ticks can put the middle off them as well, and a room must land on them.
         if (held.OnTicks && !IsWhole(sum)) sum = 2f * Mathf.Round(sum * 0.5f);
-        return Carry(p, held, Shift.Mirrored(sum), "Mirror", out why);
+        return Carry(p, held, Shift.Mirrored(sum), "Mirror", catalog, out why);
     }
 
     // The centre, brought onto the half metre (2 ticks) so that what was drawn on the half metre stays on it. A centre
@@ -386,7 +376,7 @@ public static class LevelEdits
     /// nothing made and no why is a wall that only changed the kind of one already there. Something made and a why as well
     /// means part of it was left out.
     /// </summary>
-    public static List<LevelRef> Paste(LevelPlan p, LevelClipboard clip, Vector2Int atTicks, out string why)
+    public static List<LevelRef> Paste(LevelPlan p, LevelClipboard clip, Vector2Int atTicks, out string why, LevelCatalog catalog = null)
     {
         var made = new List<LevelRef>();
         why = clip.MarkersLeftOut > 0 ? "Markers aren't copied: a level has one of each." : null;
@@ -439,9 +429,10 @@ public static class LevelEdits
                 p.Openings.Add(opening);
                 made.Add(new LevelRef(LevelElement.Opening, opening.Id));
             }
+            var newItems = new Dictionary<int, LevelItem>();
             foreach (LevelItem source in clip.Items)
             {
-                LevelItem item = Clone(source);
+                LevelItem item = newItems[source.Id] = Clone(source);
                 item.Id = p.NextId();
                 // An item a state made belongs to the room it was copied with. Copied without it, it is one placed by hand.
                 item.FromState = newRoomIds.TryGetValue(source.RoomId, out int roomId) && source.FromState;
@@ -450,6 +441,9 @@ public static class LevelEdits
                 p.Items.Add(item);
                 made.Add(new LevelRef(LevelElement.Item, item.Id));
             }
+            // Its table can come after it in the list.
+            foreach (LevelItem item in newItems.Values)
+                item.On = newItems.TryGetValue(item.On, out LevelItem under) ? under.Id : Footing(p, catalog, item);
             foreach (LevelEnemy source in clip.Enemies)
             {
                 LevelEnemy enemy = Clone(source);
@@ -572,10 +566,10 @@ public static class LevelEdits
         return $"{bare} {n}";
     }
 
-    public static List<LevelRef> Duplicate(LevelPlan p, IReadOnlyList<LevelRef> sel, out string why)
+    public static List<LevelRef> Duplicate(LevelPlan p, IReadOnlyList<LevelRef> sel, out string why, LevelCatalog catalog = null)
     {
         LevelClipboard clip = Copy(p, sel);
-        return Paste(p, clip, clip.Anchor + DuplicateStep, out why);
+        return Paste(p, clip, clip.Anchor + DuplicateStep, out why, catalog);
     }
 
     // ---- What a selection holds
@@ -586,6 +580,8 @@ public static class LevelEdits
         public readonly HashSet<LevelWall> Walls = new();
         public readonly HashSet<LevelOpening> Openings = new();
         public readonly HashSet<LevelItem> Items = new();
+        /// <summary>The items held only because of what they stand on. They don't count towards where the middle is.</summary>
+        public readonly HashSet<LevelItem> Along = new();
         public readonly HashSet<LevelEnemy> Enemies = new();
         public readonly HashSet<LevelMarker> Markers = new();
         public HashSet<(int x, int z, bool alongX)> Segments = new();
@@ -613,6 +609,7 @@ public static class LevelEdits
                 case LevelElement.Marker: Take(p.Markers.Find(e => e.Id == chosen.Id), held.Markers); break;
             }
         }
+        TakeAlong(p, held);
         return held;
     }
 
@@ -657,7 +654,8 @@ public static class LevelEdits
         }
         foreach (LevelWall wall in held.Walls) TakeLine(wall.AlongX, wall.At, wall.From, wall.To);
         foreach (LevelOpening opening in held.Openings) TakeLine(opening.AlongX, opening.At, opening.From, opening.To);
-        foreach (LevelItem item in held.Items) Take(item.Position / LevelPlan.Tick);
+        foreach (LevelItem item in held.Items)
+            if (!held.Along.Contains(item)) Take(item.Position / LevelPlan.Tick);
         foreach (LevelEnemy enemy in held.Enemies) Take(enemy.Position / LevelPlan.Tick);
         foreach (LevelMarker marker in held.Markers) Take(marker.Position / LevelPlan.Tick);
         return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
@@ -756,10 +754,7 @@ public static class LevelEdits
         }
     }
 
-    private static bool Carry(LevelPlan p, IReadOnlyList<LevelRef> sel, Shift shift, string verb, out string why) =>
-        Carry(p, Gather(p, sel), shift, verb, out why);
-
-    private static bool Carry(LevelPlan p, Held held, Shift shift, string verb, out string why)
+    private static bool Carry(LevelPlan p, Held held, Shift shift, string verb, LevelCatalog catalog, out string why)
     {
         if (held.IsEmpty) return Refuse(out why, "Nothing is selected.");
         List<LevelRoom> staying = p.Rooms.Where(room => !held.Rooms.Contains(room)).ToList();
@@ -789,6 +784,9 @@ public static class LevelEdits
             foreach (LevelItem item in held.Items) shift.Apply(item);
             foreach (LevelEnemy enemy in held.Enemies) shift.Apply(enemy);
             foreach (LevelMarker marker in held.Markers) shift.Apply(marker);
+            // Once everything has moved, or it could stand on what is about to leave.
+            foreach (LevelItem item in held.Items)
+                if (!held.Along.Contains(item)) item.On = Footing(p, catalog, item);
         });
         return Done(out why);
     }
