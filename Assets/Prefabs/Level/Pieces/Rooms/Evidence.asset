@@ -1,0 +1,325 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Evidence
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Rooms
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Evidence
+      Kind: plain
+      Rects:
+      - x: 0
+        y: 0
+        width: 40
+        height: 32
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Seed: 0
+    Walls:
+    - Id: 2
+      AlongX: 1
+      At: 10
+      From: 0
+      To: 40
+    Paints:
+    - X: 0
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 1
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 2
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 3
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 4
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 5
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 6
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 7
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 8
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 9
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 10
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 11
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 12
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 13
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 14
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 15
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 16
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 17
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 18
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 19
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 20
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 21
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 22
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 23
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 24
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 25
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 26
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 27
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 28
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 29
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 30
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 31
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 32
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 33
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 34
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 35
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 36
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 37
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 38
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    - X: 39
+      Z: 10
+      AlongX: 1
+      Kind: 3
+    Openings:
+    - Id: 3
+      AlongX: 1
+      At: 10
+      From: 21
+      To: 29
+      Kind: 0
+    - Id: 4
+      AlongX: 1
+      At: 0
+      From: 30
+      To: 38
+      Kind: 0
+    Items:
+    - Id: 5
+      CatalogId: shelving
+      Position: {x: 2.2, y: 4.75}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 6
+      CatalogId: shelving
+      Position: {x: 7.6, y: 4.75}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 7
+      CatalogId: shelving
+      Position: {x: 2.2, y: 6.75}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 8
+      CatalogId: shelving
+      Position: {x: 7.6, y: 6.75}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 9
+      CatalogId: shelving
+      Position: {x: 4.9, y: 6.75}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 10
+      CatalogId: worktable
+      Position: {x: 2.2, y: 1.35}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 11
+      CatalogId: officechair
+      Position: {x: 2, y: 0.6}
+      Yaw: 10
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 12
+      CatalogId: evidencebox
+      Position: {x: 0.6, y: 1.9}
+      Yaw: 4
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 13
+      CatalogId: evidencebox
+      Position: {x: 0.62, y: 1.4}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 14
+      CatalogId: evidencebox
+      Position: {x: 0.6, y: 0.75}
+      Yaw: 12
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 15
+      CatalogId: evidencebox
+      Position: {x: 3.7, y: 1.9}
+      Yaw: 25
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 16
+      CatalogId: evidencebox
+      Position: {x: 5, y: 5.2}
+      Yaw: 70
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 17
+      CatalogId: crate_t
+      Position: {x: 9.4, y: 7.4}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 18
+      CatalogId: crate_t
+      Position: {x: 9.35, y: 6.75}
+      Yaw: 15
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 40, y: 32}

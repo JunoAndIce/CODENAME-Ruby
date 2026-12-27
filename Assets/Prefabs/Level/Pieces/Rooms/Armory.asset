@@ -1,0 +1,213 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Armory
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Rooms
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Armory
+      Kind: plain
+      Rects:
+      - x: 0
+        y: 0
+        width: 28
+        height: 24
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Seed: 0
+    Walls:
+    - Id: 3
+      AlongX: 1
+      At: 8
+      From: 0
+      To: 28
+    Paints:
+    - X: 0
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 1
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 2
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 3
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 16
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 17
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 18
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 19
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 20
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 21
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 22
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 23
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 24
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 25
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 26
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 27
+      Z: 8
+      AlongX: 1
+      Kind: 3
+    - X: 4
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 5
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 6
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 7
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 8
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 9
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 10
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 11
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 12
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 13
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 14
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    - X: 15
+      Z: 8
+      AlongX: 1
+      Kind: 4
+    Openings:
+    - Id: 2
+      AlongX: 1
+      At: 0
+      From: 2
+      To: 10
+      Kind: 0
+    - Id: 4
+      AlongX: 1
+      At: 8
+      From: 19
+      To: 27
+      Kind: 0
+    Items:
+    - Id: 5
+      CatalogId: rack
+      Position: {x: 0.42, y: 4.6}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 6
+      CatalogId: rack
+      Position: {x: 5.2, y: 5.58}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 7
+      CatalogId: rack
+      Position: {x: 6.58, y: 3.6}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 8
+      CatalogId: crate_l
+      Position: {x: 3.25, y: 3.3}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 9
+      CatalogId: crate_s
+      Position: {x: 0.9, y: 2.8}
+      Yaw: 8
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 10
+      CatalogId: evidencebox
+      Position: {x: 6.4, y: 0.6}
+      Yaw: 80
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 28, y: 24}

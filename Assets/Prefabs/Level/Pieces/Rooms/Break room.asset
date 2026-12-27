@@ -1,0 +1,120 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Break room
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Rooms
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Break room
+      Kind: plain
+      Rects:
+      - x: 0
+        y: 0
+        width: 32
+        height: 24
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Seed: 0
+    Walls: []
+    Paints: []
+    Openings:
+    - Id: 2
+      AlongX: 1
+      At: 0
+      From: 20
+      To: 28
+      Kind: 0
+    - Id: 3
+      AlongX: 0
+      At: 32
+      From: 12
+      To: 20
+      Kind: 0
+    Items:
+    - Id: 4
+      CatalogId: kitchenette
+      Position: {x: 2.2, y: 5.48}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 5
+      CatalogId: fridge
+      Position: {x: 3.6, y: 5.48}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 6
+      CatalogId: vending
+      Position: {x: 7.38, y: 2.45}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 7
+      CatalogId: bin
+      Position: {x: 4.3, y: 5.55}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 8
+      CatalogId: worktable
+      Position: {x: 2, y: 2.6}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 9
+      CatalogId: chair
+      Position: {x: 1.1, y: 2.2}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 10
+      CatalogId: chair
+      Position: {x: 1.05, y: 3.1}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 11
+      CatalogId: chair
+      Position: {x: 2.9, y: 3}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 12
+      CatalogId: chair
+      Position: {x: 3.3, y: 1.8}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 32, y: 24}
