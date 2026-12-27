@@ -61,7 +61,7 @@ public static class LevelRebuild
         return null;
     }
 
-    private static IEnumerable<LevelPlan> AllPlans() => AssetDatabase.FindAssets($"t:{nameof(LevelPlan)}")
+    internal static IEnumerable<LevelPlan> AllPlans() => AssetDatabase.FindAssets($"t:{nameof(LevelPlan)}")
         .Select(guid => AssetDatabase.LoadAssetAtPath<LevelPlan>(AssetDatabase.GUIDToAssetPath(guid))).Where(plan => plan != null);
 
     public static LevelCatalog Catalog(out string why)

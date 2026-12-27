@@ -1,0 +1,3748 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e24ef6bd79af0c488bbe793df5a1946, type: 3}
+  m_Name: PrecinctFloor1 Plan
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPlan
+  _scene: {fileID: 102900000, guid: fc3bb501704ca6e44acc65cf87897c7d, type: 3}
+  RootName: Precinct Floor 1
+  Rooms:
+  - Id: 1
+    Name: Forecourt
+    Kind: plain
+    Rects:
+    - x: 0
+      y: 0
+      width: 312
+      height: 60
+    Outside: 1
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 2
+    Name: Restrooms
+    Kind: plain
+    Rects:
+    - x: 0
+      y: 60
+      width: 60
+      height: 36
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 3
+    Name: Report room
+    Kind: plain
+    Rects:
+    - x: 0
+      y: 96
+      width: 60
+      height: 36
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 4
+    Name: Public lobby
+    Kind: plain
+    Rects:
+    - x: 60
+      y: 84
+      width: 168
+      height: 48
+    - x: 60
+      y: 60
+      width: 66
+      height: 24
+    - x: 162
+      y: 60
+      width: 66
+      height: 24
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 5
+    Name: Entry vestibule
+    Kind: plain
+    Rects:
+    - x: 126
+      y: 60
+      width: 36
+      height: 24
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 6
+    Name: Implant registry
+    Kind: plain
+    Rects:
+    - x: 228
+      y: 60
+      width: 84
+      height: 72
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 7
+    Name: Watch commander
+    Kind: plain
+    Rects:
+    - x: 0
+      y: 132
+      width: 60
+      height: 36
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 8
+    Name: Front desk
+    Kind: plain
+    Rects:
+    - x: 60
+      y: 132
+      width: 72
+      height: 36
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 9
+    Name: Security screening
+    Kind: plain
+    Rects:
+    - x: 132
+      y: 132
+      width: 48
+      height: 36
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 10
+    Name: Records
+    Kind: plain
+    Rects:
+    - x: 180
+      y: 132
+      width: 48
+      height: 36
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 11
+    Name: South corridor
+    Kind: plain
+    Rects:
+    - x: 0
+      y: 168
+      width: 228
+      height: 18
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 12
+    Name: Interview
+    Kind: plain
+    Rects:
+    - x: 0
+      y: 186
+      width: 48
+      height: 60
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 13
+    Name: Locker room
+    Kind: plain
+    Rects:
+    - x: 48
+      y: 186
+      width: 60
+      height: 60
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 14
+    Name: Muster room
+    Kind: plain
+    Rects:
+    - x: 108
+      y: 186
+      width: 84
+      height: 60
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 15
+    Name: Armory
+    Kind: plain
+    Rects:
+    - x: 192
+      y: 186
+      width: 36
+      height: 60
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 16
+    Name: North corridor
+    Kind: plain
+    Rects:
+    - x: 0
+      y: 246
+      width: 228
+      height: 18
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 17
+    Name: Evidence store
+    Kind: plain
+    Rects:
+    - x: 0
+      y: 264
+      width: 72
+      height: 48
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 18
+    Name: Break room
+    Kind: plain
+    Rects:
+    - x: 72
+      y: 264
+      width: 72
+      height: 48
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 19
+    Name: Stairwell
+    Kind: plain
+    Rects:
+    - x: 144
+      y: 264
+      width: 30
+      height: 48
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 20
+    Name: Freight lift
+    Kind: plain
+    Rects:
+    - x: 174
+      y: 264
+      width: 30
+      height: 48
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 21
+    Name: Janitor
+    Kind: plain
+    Rects:
+    - x: 204
+      y: 264
+      width: 24
+      height: 48
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 22
+    Name: Booking intake
+    Kind: plain
+    Rects:
+    - x: 228
+      y: 132
+      width: 84
+      height: 84
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  - Id: 23
+    Name: E-Blocker holding
+    Kind: plain
+    Rects:
+    - x: 228
+      y: 216
+      width: 84
+      height: 96
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Seed: 0
+  Walls: []
+  Paints:
+  - X: 126
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 127
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 128
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 129
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 130
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 131
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 132
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 133
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 134
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 135
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 136
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 137
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 138
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 139
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 140
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 141
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 142
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 143
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 144
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 145
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 146
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 147
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 148
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 149
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 150
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 151
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 152
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 153
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 154
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 155
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 156
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 157
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 158
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 159
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 160
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 161
+    Z: 60
+    AlongX: 1
+    Kind: 1
+  - X: 312
+    Z: 0
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 1
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 2
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 3
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 4
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 5
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 6
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 7
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 8
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 9
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 10
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 11
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 12
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 13
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 14
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 15
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 16
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 17
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 18
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 19
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 20
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 21
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 22
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 23
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 24
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 25
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 26
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 27
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 28
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 29
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 30
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 31
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 32
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 33
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 34
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 35
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 36
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 37
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 38
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 39
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 40
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 41
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 42
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 43
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 44
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 45
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 46
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 47
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 48
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 49
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 50
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 51
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 52
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 53
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 54
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 55
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 56
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 57
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 58
+    AlongX: 0
+    Kind: 5
+  - X: 312
+    Z: 59
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 1
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 2
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 3
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 4
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 5
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 6
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 7
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 8
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 9
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 10
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 11
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 12
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 13
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 14
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 15
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 16
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 17
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 18
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 19
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 20
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 21
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 22
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 23
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 24
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 25
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 26
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 27
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 28
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 29
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 30
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 31
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 32
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 33
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 34
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 35
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 36
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 37
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 38
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 39
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 40
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 41
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 42
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 43
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 44
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 45
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 46
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 47
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 48
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 49
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 50
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 51
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 52
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 53
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 54
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 55
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 56
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 57
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 58
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 59
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 60
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 61
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 62
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 63
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 64
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 65
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 66
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 67
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 68
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 69
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 70
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 71
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 72
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 73
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 74
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 75
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 76
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 77
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 78
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 79
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 80
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 81
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 82
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 83
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 84
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 85
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 86
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 87
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 88
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 89
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 90
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 91
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 92
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 93
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 94
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 95
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 96
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 97
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 98
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 99
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 100
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 101
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 102
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 103
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 104
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 105
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 106
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 107
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 108
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 109
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 110
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 111
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 112
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 113
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 114
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 115
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 116
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 117
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 118
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 119
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 120
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 121
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 122
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 123
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 124
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 125
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 126
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 127
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 128
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 129
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 130
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 131
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 132
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 133
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 134
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 135
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 136
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 137
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 138
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 139
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 140
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 141
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 142
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 143
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 144
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 145
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 146
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 147
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 148
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 149
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 150
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 151
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 152
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 153
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 154
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 155
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 156
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 157
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 158
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 159
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 160
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 161
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 162
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 163
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 164
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 165
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 166
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 167
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 168
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 169
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 170
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 171
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 172
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 173
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 174
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 175
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 176
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 177
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 178
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 179
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 180
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 181
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 182
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 183
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 184
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 185
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 186
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 187
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 188
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 189
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 190
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 191
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 192
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 193
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 194
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 195
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 196
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 197
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 198
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 199
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 200
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 201
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 202
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 203
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 204
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 205
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 206
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 207
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 208
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 209
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 210
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 211
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 212
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 213
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 214
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 215
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 216
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 217
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 218
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 219
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 220
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 221
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 222
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 223
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 224
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 225
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 226
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 227
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 228
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 229
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 230
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 231
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 232
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 233
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 234
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 235
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 236
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 237
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 238
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 239
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 240
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 241
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 242
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 243
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 244
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 245
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 246
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 247
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 248
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 249
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 250
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 251
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 252
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 253
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 254
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 255
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 256
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 257
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 258
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 259
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 260
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 261
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 262
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 263
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 264
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 265
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 266
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 267
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 268
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 269
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 270
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 271
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 272
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 273
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 274
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 275
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 276
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 277
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 278
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 279
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 280
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 281
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 282
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 283
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 284
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 285
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 286
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 287
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 288
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 289
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 290
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 291
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 292
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 293
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 294
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 295
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 296
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 297
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 298
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 299
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 300
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 301
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 302
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 303
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 304
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 305
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 306
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 307
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 308
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 309
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 310
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 311
+    Z: 0
+    AlongX: 1
+    Kind: 5
+  - X: 0
+    Z: 0
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 1
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 2
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 3
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 4
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 5
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 6
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 7
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 8
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 9
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 10
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 11
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 12
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 13
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 14
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 15
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 16
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 17
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 18
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 19
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 20
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 21
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 22
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 23
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 24
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 25
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 26
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 27
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 28
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 29
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 30
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 31
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 32
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 33
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 34
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 35
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 36
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 37
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 38
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 39
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 40
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 41
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 42
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 43
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 44
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 45
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 46
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 47
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 48
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 49
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 50
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 51
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 52
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 53
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 54
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 55
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 56
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 57
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 58
+    AlongX: 0
+    Kind: 5
+  - X: 0
+    Z: 59
+    AlongX: 0
+    Kind: 5
+  - X: 60
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 61
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 62
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 63
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 64
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 65
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 66
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 67
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 68
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 69
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 70
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 71
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 72
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 73
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 74
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 75
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 76
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 77
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 78
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 79
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 80
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 81
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 82
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 83
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 84
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 85
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 86
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 87
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 88
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 89
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 90
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 91
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 92
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 93
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 94
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 95
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 96
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 97
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 98
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 99
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 100
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 101
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 102
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 103
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 104
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 105
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 106
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 107
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 108
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 109
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 110
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 111
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 112
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 113
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 114
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 115
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 116
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 117
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 118
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 119
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 120
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 121
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 122
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 123
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 124
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 125
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 126
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 127
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 128
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 129
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 130
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 131
+    Z: 132
+    AlongX: 1
+    Kind: 1
+  - X: 228
+    Z: 60
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 61
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 62
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 63
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 64
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 65
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 66
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 67
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 68
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 69
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 70
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 71
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 72
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 73
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 74
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 75
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 76
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 77
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 78
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 79
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 80
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 81
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 82
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 83
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 84
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 85
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 86
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 87
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 88
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 89
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 90
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 91
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 92
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 93
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 94
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 95
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 96
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 97
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 98
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 99
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 100
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 101
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 102
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 103
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 104
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 105
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 106
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 107
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 108
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 109
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 110
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 111
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 112
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 113
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 114
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 115
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 116
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 117
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 118
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 119
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 120
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 121
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 122
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 123
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 124
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 125
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 126
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 127
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 128
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 129
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 130
+    AlongX: 0
+    Kind: 1
+  - X: 228
+    Z: 131
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 127
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 128
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 129
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 130
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 131
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 132
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 133
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 134
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 135
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 136
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 137
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 138
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 139
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 140
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 141
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 142
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 143
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 144
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 145
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 146
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 147
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 148
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 149
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 150
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 151
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 152
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 153
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 154
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 155
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 156
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 157
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 158
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 159
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 160
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 161
+    Z: 84
+    AlongX: 1
+    Kind: 1
+  - X: 162
+    Z: 60
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 61
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 62
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 63
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 64
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 65
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 66
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 67
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 68
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 69
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 70
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 71
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 72
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 73
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 74
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 75
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 76
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 77
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 78
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 79
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 80
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 81
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 82
+    AlongX: 0
+    Kind: 1
+  - X: 162
+    Z: 83
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 60
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 61
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 62
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 63
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 64
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 65
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 66
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 67
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 68
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 69
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 70
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 71
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 72
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 73
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 74
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 75
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 76
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 77
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 78
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 79
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 80
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 81
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 82
+    AlongX: 0
+    Kind: 1
+  - X: 126
+    Z: 83
+    AlongX: 0
+    Kind: 1
+  Openings:
+  - Id: 24
+    AlongX: 0
+    At: 60
+    From: 74
+    To: 83
+    Kind: 0
+  - Id: 25
+    AlongX: 0
+    At: 60
+    From: 98
+    To: 107
+    Kind: 0
+  - Id: 26
+    AlongX: 1
+    At: 60
+    From: 135
+    To: 153
+    Kind: 1
+  - Id: 27
+    AlongX: 1
+    At: 84
+    From: 135
+    To: 153
+    Kind: 1
+  - Id: 28
+    AlongX: 0
+    At: 228
+    From: 68
+    To: 77
+    Kind: 0
+  - Id: 29
+    AlongX: 1
+    At: 168
+    From: 26
+    To: 35
+    Kind: 0
+  - Id: 30
+    AlongX: 1
+    At: 168
+    From: 92
+    To: 101
+    Kind: 0
+  - Id: 31
+    AlongX: 1
+    At: 132
+    From: 150
+    To: 162
+    Kind: 0
+  - Id: 32
+    AlongX: 1
+    At: 168
+    From: 150
+    To: 162
+    Kind: 0
+  - Id: 33
+    AlongX: 1
+    At: 168
+    From: 200
+    To: 209
+    Kind: 0
+  - Id: 34
+    AlongX: 1
+    At: 186
+    From: 20
+    To: 29
+    Kind: 0
+  - Id: 35
+    AlongX: 1
+    At: 186
+    From: 74
+    To: 83
+    Kind: 0
+  - Id: 36
+    AlongX: 1
+    At: 246
+    From: 74
+    To: 83
+    Kind: 0
+  - Id: 37
+    AlongX: 1
+    At: 186
+    From: 111
+    To: 123
+    Kind: 0
+  - Id: 38
+    AlongX: 1
+    At: 246
+    From: 168
+    To: 180
+    Kind: 0
+  - Id: 39
+    AlongX: 0
+    At: 192
+    From: 212
+    To: 221
+    Kind: 0
+  - Id: 40
+    AlongX: 1
+    At: 264
+    From: 32
+    To: 41
+    Kind: 0
+  - Id: 41
+    AlongX: 1
+    At: 264
+    From: 104
+    To: 113
+    Kind: 0
+  - Id: 42
+    AlongX: 1
+    At: 264
+    From: 155
+    To: 164
+    Kind: 0
+  - Id: 43
+    AlongX: 1
+    At: 264
+    From: 183
+    To: 195
+    Kind: 0
+  - Id: 44
+    AlongX: 1
+    At: 264
+    From: 212
+    To: 221
+    Kind: 0
+  - Id: 45
+    AlongX: 0
+    At: 228
+    From: 171
+    To: 183
+    Kind: 0
+  - Id: 46
+    AlongX: 0
+    At: 228
+    From: 251
+    To: 260
+    Kind: 0
+  - Id: 47
+    AlongX: 1
+    At: 216
+    From: 254
+    To: 263
+    Kind: 0
+  Items:
+  - Id: 52
+    CatalogId: crate_s
+    Position: {x: 21, y: 6}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 53
+    CatalogId: crate_t
+    Position: {x: 22.8, y: 5.1000004}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 54
+    CatalogId: crate_s
+    Position: {x: 49.5, y: 6}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 55
+    CatalogId: crate_t
+    Position: {x: 51.300003, y: 6.8999996}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 56
+    CatalogId: planter
+    Position: {x: 12, y: 9}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 57
+    CatalogId: planter
+    Position: {x: 60, y: 9}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 61
+    CatalogId: bench
+    Position: {x: 24, y: 19.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 62
+    CatalogId: bench
+    Position: {x: 48, y: 19.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 63
+    CatalogId: bench
+    Position: {x: 24, y: 28.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 64
+    CatalogId: bench
+    Position: {x: 48, y: 28.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 65
+    CatalogId: pillar
+    Position: {x: 28.5, y: 24}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 66
+    CatalogId: pillar
+    Position: {x: 43.5, y: 24}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 67
+    CatalogId: planter
+    Position: {x: 16.5, y: 16.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 68
+    CatalogId: planter
+    Position: {x: 55.5, y: 16.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 69
+    CatalogId: photowall
+    Position: {x: 49.5, y: 32.699997}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1.5, y: 1, z: 1.5}
+    FromState: 0
+    RoomId: -1
+  - Id: 70
+    CatalogId: vending
+    Position: {x: 56.100002, y: 30.75}
+    Yaw: 90
+    Mirror: 0
+    Scale: {x: 1.5, y: 1, z: 1.5}
+    FromState: 0
+    RoomId: -1
+  - Id: 71
+    CatalogId: extinguisher
+    Position: {x: 15.599999, y: 21}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 73
+    CatalogId: table
+    Position: {x: 7.5, y: 26.25}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 74
+    CatalogId: cooler
+    Position: {x: 1.5, y: 16.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 76
+    CatalogId: kiosk
+    Position: {x: 76.5, y: 21}
+    Yaw: 90
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 77
+    CatalogId: desk
+    Position: {x: 66, y: 19.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 80
+    CatalogId: counter
+    Position: {x: 24, y: 34.800003}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1.5, y: 1, z: 1.5}
+    FromState: 0
+    RoomId: -1
+  - Id: 82
+    CatalogId: scanner
+    Position: {x: 36.75, y: 36}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1.5, y: 1, z: 1.5}
+    FromState: 0
+    RoomId: -1
+  - Id: 83
+    CatalogId: turnstile
+    Position: {x: 41.25, y: 36}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1.5, y: 1, z: 1.5}
+    FromState: 0
+    RoomId: -1
+  - Id: 84
+    CatalogId: crate_l
+    Position: {x: 53.25, y: 37.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 85
+    CatalogId: crate
+    Position: {x: 49.5, y: 39.75}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 87
+    CatalogId: desk
+    Position: {x: 9.75, y: 36}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 88
+    CatalogId: chair
+    Position: {x: 9.75, y: 34.800003}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 90
+    CatalogId: table
+    Position: {x: 6, y: 52.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 92
+    CatalogId: bench
+    Position: {x: 19.5, y: 50.25}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 93
+    CatalogId: bench
+    Position: {x: 19.5, y: 57.75}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 97
+    CatalogId: table
+    Position: {x: 37.5, y: 52.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 98
+    CatalogId: chair
+    Position: {x: 35.4, y: 53.699997}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 99
+    CatalogId: chair
+    Position: {x: 39.6, y: 53.699997}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 100
+    CatalogId: crate_h
+    Position: {x: 54.75, y: 59.25}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 101
+    CatalogId: crate_s
+    Position: {x: 52.5, y: 60.300003}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 104
+    CatalogId: crate_l
+    Position: {x: 75.75, y: 40.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 105
+    CatalogId: crate
+    Position: {x: 75.75, y: 43.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 107
+    CatalogId: eblocker
+    Position: {x: 77.399994, y: 66}
+    Yaw: 90
+    Mirror: 0
+    Scale: {x: 1.5, y: 1, z: 1.5}
+    FromState: 0
+    RoomId: -1
+  - Id: 108
+    CatalogId: eblocker
+    Position: {x: 77.399994, y: 72}
+    Yaw: 90
+    Mirror: 0
+    Scale: {x: 1.5, y: 1, z: 1.5}
+    FromState: 0
+    RoomId: -1
+  - Id: 111
+    CatalogId: table
+    Position: {x: 27.75, y: 75}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 112
+    CatalogId: vending
+    Position: {x: 35.1, y: 72}
+    Yaw: 90
+    Mirror: 0
+    Scale: {x: 1.5, y: 1, z: 1.5}
+    FromState: 0
+    RoomId: -1
+  - Id: 113
+    CatalogId: crate_h
+    Position: {x: 4.5, y: 73.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 114
+    CatalogId: crate_l
+    Position: {x: 9, y: 75}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 115
+    CatalogId: crate
+    Position: {x: 13.5, y: 73.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 116
+    CatalogId: cooler
+    Position: {x: 1.5, y: 44.25}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  - Id: 117
+    CatalogId: extinguisher
+    Position: {x: 0.6, y: 63.75}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    RoomId: -1
+  Enemies:
+  - Id: 50
+    Kind: 0
+    Position: {x: 25.5, y: 12.75}
+    Yaw: 0
+    Gun: pistol
+    Route: []
+  - Id: 51
+    Kind: 0
+    Position: {x: 46.5, y: 12.75}
+    Yaw: 0
+    Gun: pistol
+    Route: []
+  - Id: 58
+    Kind: 1
+    Position: {x: 24, y: 24}
+    Yaw: 180
+    Gun: pistol
+    Route: []
+  - Id: 59
+    Kind: 1
+    Position: {x: 49.5, y: 27}
+    Yaw: 180
+    Gun: pistol
+    Route: []
+  - Id: 60
+    Kind: 1
+    Position: {x: 36, y: 30.75}
+    Yaw: 180
+    Gun: pistol
+    Route: []
+  - Id: 72
+    Kind: 0
+    Position: {x: 3, y: 31.5}
+    Yaw: 90
+    Gun: pistol
+    Route: []
+  - Id: 75
+    Kind: 0
+    Position: {x: 67.5, y: 28.5}
+    Yaw: 270
+    Gun: pistol
+    Route: []
+  - Id: 78
+    Kind: 0
+    Position: {x: 20.25, y: 38.25}
+    Yaw: 180
+    Gun: carbine
+    Route: []
+  - Id: 79
+    Kind: 0
+    Position: {x: 27.75, y: 38.25}
+    Yaw: 180
+    Gun: pistol
+    Route: []
+  - Id: 81
+    Kind: 0
+    Position: {x: 39, y: 38.4}
+    Yaw: 180
+    Gun: shotgun
+    Route: []
+  - Id: 86
+    Kind: 0
+    Position: {x: 4.5, y: 38.25}
+    Yaw: 90
+    Gun: pistol
+    Route: []
+  - Id: 89
+    Kind: 0
+    Position: {x: 6, y: 58.5}
+    Yaw: 180
+    Gun: pistol
+    Route: []
+  - Id: 91
+    Kind: 0
+    Position: {x: 15.75, y: 57.75}
+    Yaw: 90
+    Gun: pistol
+    Route: []
+  - Id: 94
+    Kind: 0
+    Position: {x: 34.5, y: 55.5}
+    Yaw: 180
+    Gun: shotgun
+    Route: []
+  - Id: 95
+    Kind: 0
+    Position: {x: 40.5, y: 58.5}
+    Yaw: 180
+    Gun: pistol
+    Route: []
+  - Id: 96
+    Kind: 0
+    Position: {x: 44.25, y: 52.5}
+    Yaw: 180
+    Gun: pistol
+    Route: []
+  - Id: 102
+    Kind: 0
+    Position: {x: 64.5, y: 39}
+    Yaw: 270
+    Gun: carbine
+    Route: []
+  - Id: 103
+    Kind: 0
+    Position: {x: 66.75, y: 48}
+    Yaw: 270
+    Gun: pistol
+    Route: []
+  - Id: 106
+    Kind: 1
+    Position: {x: 64.5, y: 69}
+    Yaw: 270
+    Gun: pistol
+    Route: []
+  - Id: 109
+    Kind: 0
+    Position: {x: 21.75, y: 74.25}
+    Yaw: 180
+    Gun: pistol
+    Route: []
+  - Id: 110
+    Kind: 0
+    Position: {x: 32.25, y: 75}
+    Yaw: 180
+    Gun: pistol
+    Route: []
+  Markers:
+  - Id: 48
+    Kind: 0
+    Position: {x: 36, y: 4.5}
+    Yaw: 0
+  - Id: 49
+    Kind: 1
+    Position: {x: 39.75, y: 72}
+    Yaw: 0
+  Revision: 0
+  Dirty: 0
+  _lastId: 117

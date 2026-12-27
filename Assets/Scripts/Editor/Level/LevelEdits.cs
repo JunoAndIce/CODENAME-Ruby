@@ -124,7 +124,7 @@ public static class LevelEdits
     }
 
     // The rectangle less the cut: whole strips below and above it, and what is left beside it.
-    private static void AddWithout(RectInt rect, RectInt cut, List<RectInt> into)
+    internal static void AddWithout(RectInt rect, RectInt cut, List<RectInt> into)
     {
         if (!rect.Overlaps(cut))
         {
