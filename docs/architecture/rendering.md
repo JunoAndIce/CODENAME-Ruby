@@ -81,6 +81,9 @@ bloom).
   see of a pane is its flat top edge. With the sun and the camera both looking straight down, that edge mirrored the sun
   into the lens, and bloom spread it into a white glow down every glass wall. Its tint has to carry the line instead:
   clearer than about a third and a wall that stops bullets fades into the floor.
+- **Nothing drawn may be scaled to zero along any side.** Its surface faces nowhere, so its pixels come out broken, and bloom
+  spreads a single one into a white flash over part of the screen that comes and goes as the camera moves. A flat mesh keeps
+  a height of 1. `LevelStandInTests` and `LevelDamageTests` check the stand-ins and broken glass.
 - Shadow maps share one 2048 atlas. The two street lights take High and the rest Medium; past that URP halves them all
   and logs a warning, so a new room sets its lights' tier. **The budget is for what one screen can show**, walls or not, not
   for a room: a Low light takes 256 texels square, a Medium 512, a High 1024, and a point light takes six of them. Round the

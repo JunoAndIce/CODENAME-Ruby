@@ -103,6 +103,12 @@ public class LevelStandInTests
         Assert.That(Vector3.Distance(box.size, new Vector3(x, y, z)), Is.LessThan(0.01f));
     }
 
+    // Squashed to no height at all, a surface has no direction to face: its pixels come out broken, and bloom spreads one of
+    // them into a white flash across the screen.
+    [TestCaseSource(nameof(Ids))]
+    public void StandIn_HasNothingSquashedFlat(string id) =>
+        Assert.That(Prefab(id).GetComponentsInChildren<Renderer>(true).Where(r => LevelDamageTests.IsSquashed(r)).Select(r => r.name), Is.Empty);
+
     [TestCaseSource(nameof(Fixed))]
     public void StandIn_TallOnesHideRuby_LowOnesDoNot(string id)
     {

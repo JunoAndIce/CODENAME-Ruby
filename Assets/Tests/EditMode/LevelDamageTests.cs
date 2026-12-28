@@ -185,6 +185,25 @@ public class LevelDamageTests
         Assert.That(DrawnAlongTheWall(3f).Any(r => r.name == "Rubble" || r.name == "Shard"), "what was blown out lies on the floor");
     }
 
+    /// <summary>Scaled to nothing along one side, which leaves its surface facing nowhere.</summary>
+    internal static bool IsSquashed(Renderer drawn)
+    {
+        Vector3 scale = drawn.transform.lossyScale;
+        return Mathf.Approximately(scale.x * scale.y * scale.z, 0f);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BrokenGlass_HasNothingSquashedFlat(bool blastHole)
+    {
+        Between(blastHole ? WallKind.Glass : WallKind.Shattered);
+        if (blastHole) Hole();
+        Check();
+        List<Renderer> shards = DrawnAlongTheWall(3f).Where(r => r.name == "Shard").ToList();
+        Assert.That(shards, Is.Not.Empty);
+        Assert.That(shards.Count(IsSquashed), Is.Zero);
+    }
+
     [Test]
     public void BlastHole_LeavesTheDoorwayClear()
     {

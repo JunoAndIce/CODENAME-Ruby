@@ -87,6 +87,9 @@ public static partial class PoliceStationBuilder
 
     private static GameObject Shard(Transform holder, Material glass, Vector3 at, Vector3 size)
     {
+        // The mesh is flat already. Scaled to no height as well, its surface would face nowhere: the pixels come out broken,
+        // and bloom spreads a single one into a white flash across the screen.
+        size.y = 1f;
         GameObject shard = Visual(holder, "Shard", PrimitiveType.Quad, glass, at, size);
         shard.GetComponent<MeshFilter>().sharedMesh = Sliver();
         // Lying this close to the floor it would darken itself, and dark glass reads as something solid.
