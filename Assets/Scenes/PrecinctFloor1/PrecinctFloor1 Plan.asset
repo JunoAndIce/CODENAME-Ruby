@@ -26,7 +26,14 @@ MonoBehaviour:
     Outside: 1
     State: 0
     Wolves: 0
-    Seed: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
   - Id: 2
     Name: Restrooms
     Kind: plain
@@ -38,7 +45,14 @@ MonoBehaviour:
     Outside: 0
     State: 0
     Wolves: 0
-    Seed: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
   - Id: 3
     Name: Report room
     Kind: plain
@@ -50,7 +64,14 @@ MonoBehaviour:
     Outside: 0
     State: 0
     Wolves: 0
-    Seed: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
   - Id: 4
     Name: Public lobby
     Kind: plain
@@ -68,9 +89,16 @@ MonoBehaviour:
       width: 66
       height: 24
     Outside: 0
-    State: 0
+    State: 1
     Wolves: 0
-    Seed: 0
+    Damage:
+      Seed: 5
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
   - Id: 5
     Name: Entry vestibule
     Kind: plain
@@ -82,19 +110,14 @@ MonoBehaviour:
     Outside: 0
     State: 0
     Wolves: 0
-    Seed: 0
-  - Id: 6
-    Name: Implant registry
-    Kind: plain
-    Rects:
-    - x: 228
-      y: 60
-      width: 84
-      height: 72
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
   - Id: 7
     Name: Watch commander
     Kind: plain
@@ -103,10 +126,21 @@ MonoBehaviour:
       y: 132
       width: 60
       height: 36
+    - x: 0
+      y: 168
+      width: 60
+      height: 72
     Outside: 0
-    State: 0
+    State: 3
     Wolves: 0
-    Seed: 0
+    Damage:
+      Seed: 6
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
   - Id: 8
     Name: Front desk
     Kind: plain
@@ -118,7 +152,14 @@ MonoBehaviour:
     Outside: 0
     State: 0
     Wolves: 0
-    Seed: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
   - Id: 9
     Name: Security screening
     Kind: plain
@@ -127,14 +168,6 @@ MonoBehaviour:
       y: 132
       width: 48
       height: 36
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
-  - Id: 10
-    Name: Records
-    Kind: plain
-    Rects:
     - x: 180
       y: 132
       width: 48
@@ -142,103 +175,33 @@ MonoBehaviour:
     Outside: 0
     State: 0
     Wolves: 0
-    Seed: 0
-  - Id: 11
-    Name: South corridor
-    Kind: plain
-    Rects:
-    - x: 0
-      y: 168
-      width: 228
-      height: 18
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
-  - Id: 12
-    Name: Interview
-    Kind: plain
-    Rects:
-    - x: 0
-      y: 186
-      width: 48
-      height: 60
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
-  - Id: 13
-    Name: Locker room
-    Kind: plain
-    Rects:
-    - x: 48
-      y: 186
-      width: 60
-      height: 60
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
-  - Id: 14
-    Name: Muster room
-    Kind: plain
-    Rects:
-    - x: 108
-      y: 186
-      width: 84
-      height: 60
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
-  - Id: 15
-    Name: Armory
-    Kind: plain
-    Rects:
-    - x: 192
-      y: 186
-      width: 36
-      height: 60
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
   - Id: 16
-    Name: North corridor
+    Name: Main Offices
     Kind: plain
     Rects:
-    - x: 0
-      y: 246
-      width: 228
-      height: 18
+    - x: 60
+      y: 168
+      width: 168
+      height: 72
     Outside: 0
-    State: 0
+    State: 2
     Wolves: 0
-    Seed: 0
-  - Id: 17
-    Name: Evidence store
-    Kind: plain
-    Rects:
-    - x: 0
-      y: 264
-      width: 72
-      height: 48
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
-  - Id: 18
-    Name: Break room
-    Kind: plain
-    Rects:
-    - x: 72
-      y: 264
-      width: 72
-      height: 48
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
+    Damage:
+      Seed: 1
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
   - Id: 19
     Name: Stairwell
     Kind: plain
@@ -250,31 +213,14 @@ MonoBehaviour:
     Outside: 0
     State: 0
     Wolves: 0
-    Seed: 0
-  - Id: 20
-    Name: Freight lift
-    Kind: plain
-    Rects:
-    - x: 174
-      y: 264
-      width: 30
-      height: 48
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
-  - Id: 21
-    Name: Janitor
-    Kind: plain
-    Rects:
-    - x: 204
-      y: 264
-      width: 24
-      height: 48
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
   - Id: 22
     Name: Booking intake
     Kind: plain
@@ -283,23 +229,310 @@ MonoBehaviour:
       y: 132
       width: 84
       height: 84
-    Outside: 0
-    State: 0
-    Wolves: 0
-    Seed: 0
-  - Id: 23
-    Name: E-Blocker holding
-    Kind: plain
-    Rects:
     - x: 228
       y: 216
       width: 84
-      height: 96
+      height: 24
+    - x: 246
+      y: 240
+      width: 66
+      height: 72
     Outside: 0
     State: 0
     Wolves: 0
-    Seed: 0
-  Walls: []
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 155
+    Name: Armory
+    Kind: plain
+    Rects:
+    - x: 0
+      y: 240
+      width: 60
+      height: 72
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 165
+    Name: Ruined office
+    Kind: plain
+    Rects:
+    - x: 174
+      y: 256
+      width: 40
+      height: 28
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 166
+    Name: Ruined store
+    Kind: plain
+    Rects:
+    - x: 214
+      y: 256
+      width: 32
+      height: 28
+    - x: 174
+      y: 240
+      width: 72
+      height: 16
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 167
+    Name: Ruined corridor
+    Kind: plain
+    Rects:
+    - x: 174
+      y: 284
+      width: 72
+      height: 20
+    - x: 174
+      y: 304
+      width: 72
+      height: 8
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 217
+    Name: Long hall
+    Kind: plain
+    Rects:
+    - x: 62
+      y: 246
+      width: 96
+      height: 14
+    - x: 118
+      y: 240
+      width: 10
+      height: 6
+    - x: 60
+      y: 246
+      width: 2
+      height: 14
+    - x: 60
+      y: 240
+      width: 58
+      height: 6
+    - x: 128
+      y: 240
+      width: 46
+      height: 6
+    - x: 144
+      y: 242
+      width: 30
+      height: 22
+    - x: 60
+      y: 260
+      width: 84
+      height: 4
+    Outside: 0
+    State: 1
+    Wolves: 0
+    Damage:
+      Seed: 2
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 225
+    Name: Ruined office 2
+    Kind: plain
+    Rects:
+    - x: 60
+      y: 264
+      width: 40
+      height: 28
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 226
+    Name: Ruined store 2
+    Kind: plain
+    Rects:
+    - x: 100
+      y: 264
+      width: 32
+      height: 28
+    - x: 132
+      y: 264
+      width: 12
+      height: 26
+    - x: 132
+      y: 290
+      width: 12
+      height: 2
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 227
+    Name: Ruined corridor 2
+    Kind: plain
+    Rects:
+    - x: 60
+      y: 292
+      width: 72
+      height: 20
+    - x: 132
+      y: 292
+      width: 12
+      height: 20
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 264
+    Name: Ruined office 3
+    Kind: plain
+    Rects:
+    - x: 228
+      y: 60
+      width: 40
+      height: 28
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 265
+    Name: Ruined store 3
+    Kind: plain
+    Rects:
+    - x: 268
+      y: 60
+      width: 32
+      height: 28
+    - x: 300
+      y: 60
+      width: 12
+      height: 26
+    - x: 300
+      y: 86
+      width: 12
+      height: 2
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  - Id: 266
+    Name: Ruined corridor 3
+    Kind: plain
+    Rects:
+    - x: 228
+      y: 88
+      width: 72
+      height: 20
+    - x: 228
+      y: 108
+      width: 84
+      height: 24
+    - x: 300
+      y: 88
+      width: 12
+      height: 20
+    Outside: 0
+    State: 0
+    Wolves: 0
+    Damage:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+    WolvesThings:
+      Seed: 0
+      LeftOut: []
+      Faults: []
+  Walls:
+  - Id: 156
+    AlongX: 1
+    At: 248
+    From: 0
+    To: 28
+  - Id: 313
+    AlongX: 1
+    At: 144
+    From: 152
+    To: 164
+  - Id: 314
+    AlongX: 1
+    At: 144
+    From: 132
+    To: 144
   Paints:
   - X: 126
     Z: 60
@@ -2181,278 +2414,6 @@ MonoBehaviour:
     Z: 132
     AlongX: 1
     Kind: 1
-  - X: 62
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 63
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 64
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 65
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 66
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 67
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 68
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 69
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 70
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 71
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 72
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 73
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 74
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 75
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 76
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 77
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 78
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 79
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 80
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 81
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 82
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 83
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 84
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 85
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 86
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 87
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 88
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 89
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 90
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 91
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 92
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 93
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 94
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 95
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 96
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 97
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 98
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 99
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 100
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 101
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 102
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 103
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 104
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 105
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 106
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 107
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 108
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 109
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 110
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 111
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 112
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 113
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 114
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 115
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 116
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 117
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 118
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 119
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 120
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 121
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 122
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 123
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 124
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 125
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 126
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 127
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 128
-    Z: 132
-    AlongX: 1
-    Kind: 1
-  - X: 129
-    Z: 132
-    AlongX: 1
-    Kind: 1
   - X: 130
     Z: 132
     AlongX: 1
@@ -2467,30 +2428,6 @@ MonoBehaviour:
     Kind: 1
   - X: 228
     Z: 61
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 62
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 63
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 64
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 65
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 66
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 67
     AlongX: 0
     Kind: 1
   - X: 228
@@ -2531,46 +2468,6 @@ MonoBehaviour:
     Kind: 1
   - X: 228
     Z: 77
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 78
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 79
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 80
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 81
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 82
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 83
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 84
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 85
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 86
-    AlongX: 0
-    Kind: 1
-  - X: 228
-    Z: 87
     AlongX: 0
     Kind: 1
   - X: 228
@@ -3085,6 +2982,1518 @@ MonoBehaviour:
     Z: 83
     AlongX: 0
     Kind: 1
+  - X: 60
+    Z: 170
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 171
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 172
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 173
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 174
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 175
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 176
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 177
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 178
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 179
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 180
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 181
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 182
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 183
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 184
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 185
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 186
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 187
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 188
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 189
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 190
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 191
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 192
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 193
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 194
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 195
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 196
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 197
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 198
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 199
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 200
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 201
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 202
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 203
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 204
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 205
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 206
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 207
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 208
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 209
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 210
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 211
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 212
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 213
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 214
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 215
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 216
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 217
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 218
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 219
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 220
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 221
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 222
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 223
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 224
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 225
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 226
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 227
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 228
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 229
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 230
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 231
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 232
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 233
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 234
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 235
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 236
+    AlongX: 0
+    Kind: 1
+  - X: 60
+    Z: 237
+    AlongX: 0
+    Kind: 1
+  - X: 0
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 1
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 2
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 3
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 16
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 17
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 18
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 19
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 20
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 21
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 22
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 23
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 24
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 25
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 26
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 27
+    Z: 248
+    AlongX: 1
+    Kind: 3
+  - X: 4
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 5
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 6
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 7
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 8
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 9
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 10
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 11
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 12
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 13
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 14
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 15
+    Z: 248
+    AlongX: 1
+    Kind: 4
+  - X: 214
+    Z: 260
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 261
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 262
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 263
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 264
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 265
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 266
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 267
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 268
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 269
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 270
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 271
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 272
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 273
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 274
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 275
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 276
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 277
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 278
+    AlongX: 0
+    Kind: 7
+  - X: 214
+    Z: 279
+    AlongX: 0
+    Kind: 7
+  - X: 176
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 177
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 178
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 179
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 180
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 181
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 182
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 183
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 184
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 185
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 186
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 187
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 188
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 189
+    Z: 284
+    AlongX: 1
+    Kind: 6
+  - X: 100
+    Z: 268
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 269
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 270
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 271
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 272
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 273
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 274
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 275
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 276
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 277
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 278
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 279
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 280
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 281
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 282
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 283
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 284
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 285
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 286
+    AlongX: 0
+    Kind: 7
+  - X: 100
+    Z: 287
+    AlongX: 0
+    Kind: 7
+  - X: 62
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 63
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 64
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 65
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 66
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 67
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 68
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 69
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 70
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 71
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 72
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 73
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 74
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 75
+    Z: 292
+    AlongX: 1
+    Kind: 6
+  - X: 268
+    Z: 64
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 65
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 66
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 67
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 68
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 69
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 70
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 71
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 72
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 73
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 74
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 75
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 76
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 77
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 78
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 79
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 80
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 81
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 82
+    AlongX: 0
+    Kind: 7
+  - X: 268
+    Z: 83
+    AlongX: 0
+    Kind: 7
+  - X: 230
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 231
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 232
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 233
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 234
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 235
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 236
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 237
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 238
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 239
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 240
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 241
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 242
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 243
+    Z: 88
+    AlongX: 1
+    Kind: 6
+  - X: 228
+    Z: 78
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 79
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 80
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 81
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 82
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 83
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 84
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 85
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 86
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 87
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 62
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 63
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 64
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 65
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 66
+    AlongX: 0
+    Kind: 6
+  - X: 228
+    Z: 67
+    AlongX: 0
+    Kind: 6
+  - X: 62
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 63
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 64
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 65
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 66
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 67
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 68
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 69
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 70
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 71
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 72
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 73
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 74
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 75
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 76
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 77
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 78
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 79
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 80
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 81
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 82
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 83
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 84
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 85
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 86
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 87
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 88
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 89
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 90
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 91
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 92
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 93
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 94
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 95
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 96
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 97
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 98
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 99
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 100
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 101
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 102
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 103
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 104
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 105
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 106
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 107
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 108
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 109
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 110
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 111
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 112
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 113
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 114
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 115
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 116
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 117
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 118
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 119
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 120
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 121
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 122
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 123
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 124
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 125
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 126
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 127
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 128
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 129
+    Z: 132
+    AlongX: 1
+    Kind: 6
+  - X: 152
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 153
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 154
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 155
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 156
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 157
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 158
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 159
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 160
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 161
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 162
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 163
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 132
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 133
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 134
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 135
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 136
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 137
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 138
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 139
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 140
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 141
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 142
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 143
+    Z: 144
+    AlongX: 1
+    Kind: 1
+  - X: 2
+    Z: 240
+    AlongX: 1
+    Kind: 5
+  - X: 3
+    Z: 240
+    AlongX: 1
+    Kind: 5
+  - X: 4
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 5
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 6
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 7
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 8
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 9
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 10
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 11
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 12
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 13
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 14
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 15
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 16
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 17
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 18
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 19
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 20
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 21
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 22
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 23
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 24
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 25
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 26
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 27
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 28
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 29
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 30
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 31
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 32
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 33
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 34
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 35
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 36
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 37
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 38
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 39
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 40
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 41
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 42
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 43
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 44
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 45
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 46
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 47
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 48
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 49
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 50
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 51
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 52
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 53
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 54
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 55
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 56
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 57
+    Z: 240
+    AlongX: 1
+    Kind: 6
+  - X: 236
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 237
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 238
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 239
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 240
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 241
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 242
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 243
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 244
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 245
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 230
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 231
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 232
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 233
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 234
+    Z: 132
+    AlongX: 1
+    Kind: 7
+  - X: 235
+    Z: 132
+    AlongX: 1
+    Kind: 7
   Openings:
   - Id: 24
     AlongX: 0
@@ -3110,89 +4519,11 @@ MonoBehaviour:
     From: 135
     To: 153
     Kind: 1
-  - Id: 28
-    AlongX: 0
-    At: 228
-    From: 68
-    To: 77
-    Kind: 0
-  - Id: 29
-    AlongX: 1
-    At: 168
-    From: 26
-    To: 35
-    Kind: 0
   - Id: 30
     AlongX: 1
     At: 168
     From: 92
     To: 101
-    Kind: 0
-  - Id: 31
-    AlongX: 1
-    At: 132
-    From: 150
-    To: 162
-    Kind: 0
-  - Id: 32
-    AlongX: 1
-    At: 168
-    From: 150
-    To: 162
-    Kind: 0
-  - Id: 33
-    AlongX: 1
-    At: 168
-    From: 200
-    To: 209
-    Kind: 0
-  - Id: 34
-    AlongX: 1
-    At: 186
-    From: 20
-    To: 29
-    Kind: 0
-  - Id: 35
-    AlongX: 1
-    At: 186
-    From: 74
-    To: 83
-    Kind: 0
-  - Id: 36
-    AlongX: 1
-    At: 246
-    From: 74
-    To: 83
-    Kind: 0
-  - Id: 37
-    AlongX: 1
-    At: 186
-    From: 111
-    To: 123
-    Kind: 0
-  - Id: 38
-    AlongX: 1
-    At: 246
-    From: 168
-    To: 180
-    Kind: 0
-  - Id: 39
-    AlongX: 0
-    At: 192
-    From: 212
-    To: 221
-    Kind: 0
-  - Id: 40
-    AlongX: 1
-    At: 264
-    From: 32
-    To: 41
-    Kind: 0
-  - Id: 41
-    AlongX: 1
-    At: 264
-    From: 104
-    To: 113
     Kind: 0
   - Id: 42
     AlongX: 1
@@ -3200,35 +4531,125 @@ MonoBehaviour:
     From: 155
     To: 164
     Kind: 0
-  - Id: 43
-    AlongX: 1
-    At: 264
-    From: 183
-    To: 195
-    Kind: 0
-  - Id: 44
-    AlongX: 1
-    At: 264
-    From: 212
-    To: 221
-    Kind: 0
   - Id: 45
     AlongX: 0
     At: 228
     From: 171
     To: 183
     Kind: 0
-  - Id: 46
+  - Id: 125
+    AlongX: 1
+    At: 132
+    From: 248
+    To: 256
+    Kind: 3
+  - Id: 131
+    AlongX: 0
+    At: 60
+    From: 122
+    To: 130
+    Kind: 3
+  - Id: 137
+    AlongX: 0
+    At: 60
+    From: 86
+    To: 94
+    Kind: 3
+  - Id: 169
+    AlongX: 1
+    At: 284
+    From: 232
+    To: 240
+    Kind: 0
+  - Id: 203
+    AlongX: 0
+    At: 174
+    From: 244
+    To: 252
+    Kind: 0
+  - Id: 204
+    AlongX: 1
+    At: 256
+    From: 178
+    To: 186
+    Kind: 0
+  - Id: 206
+    AlongX: 1
+    At: 132
+    From: 148
+    To: 164
+    Kind: 1
+  - Id: 208
+    AlongX: 1
+    At: 132
+    From: 180
+    To: 196
+    Kind: 1
+  - Id: 212
+    AlongX: 1
+    At: 168
+    From: 148
+    To: 164
+    Kind: 1
+  - Id: 214
+    AlongX: 1
+    At: 168
+    From: 180
+    To: 196
+    Kind: 1
+  - Id: 223
+    AlongX: 0
+    At: 60
+    From: 206
+    To: 222
+    Kind: 1
+  - Id: 228
+    AlongX: 0
+    At: 60
+    From: 274
+    To: 282
+    Kind: 0
+  - Id: 229
+    AlongX: 1
+    At: 292
+    From: 118
+    To: 126
+    Kind: 0
+  - Id: 263
+    AlongX: 0
+    At: 100
+    From: 280
+    To: 288
+    Kind: 3
+  - Id: 267
     AlongX: 0
     At: 228
-    From: 251
-    To: 260
+    From: 70
+    To: 78
     Kind: 0
-  - Id: 47
+  - Id: 268
     AlongX: 1
-    At: 216
-    From: 254
-    To: 263
+    At: 88
+    From: 286
+    To: 294
+    Kind: 0
+  - Id: 302
+    AlongX: 0
+    At: 246
+    From: 244
+    To: 252
+    Kind: 3
+  - Id: 310
+    AlongX: 1
+    At: 240
+    From: 66
+    To: 74
+    Kind: 0
+  - Id: 311
+    AlongX: 0
+    At: 60
+    From: 244
+    To: 252
     Kind: 0
   Items:
   - Id: 52
@@ -3238,7 +4659,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 53
     CatalogId: crate_t
     Position: {x: 22.8, y: 5.1000004}
@@ -3246,7 +4669,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 54
     CatalogId: crate_s
     Position: {x: 49.5, y: 6}
@@ -3254,7 +4679,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 55
     CatalogId: crate_t
     Position: {x: 51.300003, y: 6.8999996}
@@ -3262,7 +4689,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 56
     CatalogId: planter
     Position: {x: 12, y: 9}
@@ -3270,7 +4699,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 57
     CatalogId: planter
     Position: {x: 60, y: 9}
@@ -3278,7 +4709,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 61
     CatalogId: bench
     Position: {x: 24, y: 19.5}
@@ -3286,7 +4719,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 62
     CatalogId: bench
     Position: {x: 48, y: 19.5}
@@ -3294,7 +4729,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 63
     CatalogId: bench
     Position: {x: 24, y: 28.5}
@@ -3302,7 +4739,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 64
     CatalogId: bench
     Position: {x: 48, y: 28.5}
@@ -3310,7 +4749,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 65
     CatalogId: pillar
     Position: {x: 28.5, y: 24}
@@ -3318,7 +4759,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 66
     CatalogId: pillar
     Position: {x: 43.5, y: 24}
@@ -3326,7 +4769,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 67
     CatalogId: planter
     Position: {x: 16.5, y: 16.5}
@@ -3334,7 +4779,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 68
     CatalogId: planter
     Position: {x: 55.5, y: 16.5}
@@ -3342,15 +4789,19 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 69
     CatalogId: photowall
-    Position: {x: 49.5, y: 32.699997}
+    Position: {x: 38, y: 59.5}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1.5, y: 1, z: 1.5}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 70
     CatalogId: vending
     Position: {x: 56.100002, y: 30.75}
@@ -3358,7 +4809,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1.5, y: 1, z: 1.5}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 71
     CatalogId: extinguisher
     Position: {x: 15.599999, y: 21}
@@ -3366,7 +4819,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 73
     CatalogId: table
     Position: {x: 7.5, y: 26.25}
@@ -3374,7 +4829,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 74
     CatalogId: cooler
     Position: {x: 1.5, y: 16.5}
@@ -3382,7 +4839,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 76
     CatalogId: kiosk
     Position: {x: 76.5, y: 21}
@@ -3390,15 +4849,19 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 77
     CatalogId: desk
-    Position: {x: 66, y: 19.5}
+    Position: {x: 68, y: 34}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 80
     CatalogId: counter
     Position: {x: 24, y: 34.800003}
@@ -3406,7 +4869,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1.5, y: 1, z: 1.5}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 82
     CatalogId: scanner
     Position: {x: 36.75, y: 36}
@@ -3414,7 +4879,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1.5, y: 1, z: 1.5}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 83
     CatalogId: turnstile
     Position: {x: 41.25, y: 36}
@@ -3422,31 +4889,39 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1.5, y: 1, z: 1.5}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 84
     CatalogId: crate_l
-    Position: {x: 53.25, y: 37.5}
+    Position: {x: 48.5, y: 46.5}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 85
     CatalogId: crate
-    Position: {x: 49.5, y: 39.75}
+    Position: {x: 37.5, y: 45.5}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 87
     CatalogId: desk
-    Position: {x: 9.75, y: 36}
+    Position: {x: 11.5, y: 45.5}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 88
     CatalogId: chair
     Position: {x: 9.75, y: 34.800003}
@@ -3454,31 +4929,39 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 90
     CatalogId: table
-    Position: {x: 6, y: 52.5}
+    Position: {x: 29, y: 54}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 92
     CatalogId: bench
-    Position: {x: 19.5, y: 50.25}
+    Position: {x: 21.5, y: 19.5}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 93
     CatalogId: bench
-    Position: {x: 19.5, y: 57.75}
+    Position: {x: 21.5, y: 29}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 97
     CatalogId: table
     Position: {x: 37.5, y: 52.5}
@@ -3486,7 +4969,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 98
     CatalogId: chair
     Position: {x: 35.4, y: 53.699997}
@@ -3494,7 +4979,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 99
     CatalogId: chair
     Position: {x: 39.6, y: 53.699997}
@@ -3502,23 +4989,29 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 100
     CatalogId: crate_h
-    Position: {x: 54.75, y: 59.25}
+    Position: {x: 49, y: 55.5}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 101
     CatalogId: crate_s
-    Position: {x: 52.5, y: 60.300003}
+    Position: {x: 53.5, y: 54.5}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 104
     CatalogId: crate_l
     Position: {x: 75.75, y: 40.5}
@@ -3526,7 +5019,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 105
     CatalogId: crate
     Position: {x: 75.75, y: 43.5}
@@ -3534,7 +5029,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 107
     CatalogId: eblocker
     Position: {x: 77.399994, y: 66}
@@ -3542,7 +5039,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1.5, y: 1, z: 1.5}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 108
     CatalogId: eblocker
     Position: {x: 77.399994, y: 72}
@@ -3550,15 +5049,19 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1.5, y: 1, z: 1.5}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 111
     CatalogId: table
-    Position: {x: 27.75, y: 75}
+    Position: {x: 20, y: 46.5}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 112
     CatalogId: vending
     Position: {x: 35.1, y: 72}
@@ -3566,31 +5069,39 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1.5, y: 1, z: 1.5}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 113
     CatalogId: crate_h
-    Position: {x: 4.5, y: 73.5}
+    Position: {x: 11, y: 73.5}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 114
     CatalogId: crate_l
-    Position: {x: 9, y: 75}
+    Position: {x: 2, y: 66}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 115
     CatalogId: crate
-    Position: {x: 13.5, y: 73.5}
+    Position: {x: 2, y: 69}
     Yaw: 0
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 116
     CatalogId: cooler
     Position: {x: 1.5, y: 44.25}
@@ -3598,7 +5109,9 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
   - Id: 117
     CatalogId: extinguisher
     Position: {x: 0.6, y: 63.75}
@@ -3606,7 +5119,3309 @@ MonoBehaviour:
     Mirror: 0
     Scale: {x: 1, y: 1, z: 1}
     FromState: 0
+    ForWolves: 0
     RoomId: -1
+    On: -1
+  - Id: 118
+    CatalogId: crate
+    Position: {x: 51.5, y: 53}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 126
+    CatalogId: debris
+    Position: {x: 62.8, y: 34.1}
+    Yaw: 20
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 127
+    CatalogId: debris
+    Position: {x: 64.1, y: 34.5}
+    Yaw: 140
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 128
+    CatalogId: debris
+    Position: {x: 63.3, y: 31.9}
+    Yaw: 75
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 129
+    CatalogId: crack
+    Position: {x: 63, y: 30.4}
+    Yaw: 80
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 130
+    CatalogId: crack
+    Position: {x: 62.5, y: 35.6}
+    Yaw: 110
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 132
+    CatalogId: debris
+    Position: {x: 16.1, y: 31.7}
+    Yaw: 110
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 133
+    CatalogId: debris
+    Position: {x: 16.5, y: 30.4}
+    Yaw: 230
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 134
+    CatalogId: debris
+    Position: {x: 13.9, y: 31.2}
+    Yaw: 165
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 135
+    CatalogId: crack
+    Position: {x: 12.4, y: 31.5}
+    Yaw: 170
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 136
+    CatalogId: crack
+    Position: {x: 17.6, y: 32}
+    Yaw: 200
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 138
+    CatalogId: debris
+    Position: {x: 16.1, y: 22.7}
+    Yaw: 110
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 139
+    CatalogId: debris
+    Position: {x: 16.5, y: 21.4}
+    Yaw: 230
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 140
+    CatalogId: debris
+    Position: {x: 13.9, y: 22.2}
+    Yaw: 165
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 141
+    CatalogId: crack
+    Position: {x: 12.4, y: 22.5}
+    Yaw: 170
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 142
+    CatalogId: crack
+    Position: {x: 17.6, y: 23}
+    Yaw: 200
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 143
+    CatalogId: rubble_l
+    Position: {x: 31, y: 30.35}
+    Yaw: 4
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 144
+    CatalogId: rubble_s
+    Position: {x: 30, y: 28.6}
+    Yaw: 12
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 145
+    CatalogId: rubble_s
+    Position: {x: 32, y: 32.1}
+    Yaw: 170
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 146
+    CatalogId: debris
+    Position: {x: 31.7, y: 28.65}
+    Yaw: 50
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 147
+    CatalogId: debris
+    Position: {x: 30.2, y: 32.15}
+    Yaw: 190
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 148
+    CatalogId: crack
+    Position: {x: 31.4, y: 28.1}
+    Yaw: 20
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 149
+    CatalogId: rubble_l
+    Position: {x: 55, y: 57.35}
+    Yaw: 4
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 150
+    CatalogId: rubble_s
+    Position: {x: 54, y: 55.6}
+    Yaw: 12
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 151
+    CatalogId: rubble_s
+    Position: {x: 56, y: 59.1}
+    Yaw: 170
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 152
+    CatalogId: debris
+    Position: {x: 55.7, y: 55.65}
+    Yaw: 50
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 153
+    CatalogId: debris
+    Position: {x: 54.2, y: 59.15}
+    Yaw: 190
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 154
+    CatalogId: crack
+    Position: {x: 55.4, y: 55.1}
+    Yaw: 20
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 159
+    CatalogId: rack
+    Position: {x: 0.42, y: 64.6}
+    Yaw: 90
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 160
+    CatalogId: rack
+    Position: {x: 5.2, y: 65.58}
+    Yaw: 180
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 161
+    CatalogId: rack
+    Position: {x: 6.58, y: 63.6}
+    Yaw: 270
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 162
+    CatalogId: crate_l
+    Position: {x: 7.5, y: 74.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 163
+    CatalogId: crate_s
+    Position: {x: 11.5, y: 65}
+    Yaw: 8
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 164
+    CatalogId: evidencebox
+    Position: {x: 6.4, y: 60.6}
+    Yaw: 80
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 171
+    CatalogId: worktable
+    Position: {x: 49.1, y: 65.6}
+    Yaw: 12
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 172
+    CatalogId: officechair
+    Position: {x: 47.6, y: 66.4}
+    Yaw: 70
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 173
+    CatalogId: officechair
+    Position: {x: 50.4, y: 66.9}
+    Yaw: 215
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 174
+    CatalogId: cabinet
+    Position: {x: 49.4, y: 70.4}
+    Yaw: 180
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 175
+    CatalogId: cabinet
+    Position: {x: 50, y: 70.35}
+    Yaw: 168
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 176
+    CatalogId: rubble_s
+    Position: {x: 52.2, y: 67.2}
+    Yaw: 95
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 177
+    CatalogId: rubble_s
+    Position: {x: 52.05, y: 69.4}
+    Yaw: 80
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 178
+    CatalogId: debris
+    Position: {x: 51, y: 68.2}
+    Yaw: 30
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 179
+    CatalogId: debris
+    Position: {x: 51.8, y: 65.4}
+    Yaw: 120
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 180
+    CatalogId: shards
+    Position: {x: 45.9, y: 70.2}
+    Yaw: 5
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 181
+    CatalogId: shards
+    Position: {x: 45, y: 71.9}
+    Yaw: 170
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 182
+    CatalogId: stain
+    Position: {x: 46.9, y: 67.7}
+    Yaw: 40
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 183
+    CatalogId: rubble_s
+    Position: {x: 54.9, y: 66.2}
+    Yaw: 85
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 184
+    CatalogId: debris
+    Position: {x: 55.4, y: 68.3}
+    Yaw: 200
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 185
+    CatalogId: shelving
+    Position: {x: 61, y: 66.3}
+    Yaw: 270
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 186
+    CatalogId: shelving
+    Position: {x: 58.1, y: 64.52}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 187
+    CatalogId: evidencebox
+    Position: {x: 56.7, y: 66}
+    Yaw: 35
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 188
+    CatalogId: evidencebox
+    Position: {x: 59.1, y: 65.9}
+    Yaw: 80
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 189
+    CatalogId: crate_s
+    Position: {x: 60.4, y: 68.9}
+    Yaw: 20
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 190
+    CatalogId: crack
+    Position: {x: 56.7, y: 67.9}
+    Yaw: 15
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 191
+    CatalogId: rubble_l
+    Position: {x: 50.2, y: 72.4}
+    Yaw: 6
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 192
+    CatalogId: rubble_l
+    Position: {x: 56.1, y: 74.6}
+    Yaw: 175
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 193
+    CatalogId: rubble_s
+    Position: {x: 48.5, y: 73.7}
+    Yaw: 40
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 194
+    CatalogId: rubble_s
+    Position: {x: 54.8, y: 73.1}
+    Yaw: 110
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 195
+    CatalogId: debris
+    Position: {x: 52.1, y: 74.6}
+    Yaw: 15
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 196
+    CatalogId: debris
+    Position: {x: 53.1, y: 73.6}
+    Yaw: 100
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 197
+    CatalogId: debris
+    Position: {x: 52.7, y: 76.95}
+    Yaw: 60
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 198
+    CatalogId: debris
+    Position: {x: 57.3, y: 72.8}
+    Yaw: 160
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 199
+    CatalogId: crack
+    Position: {x: 52.6, y: 72.6}
+    Yaw: 75
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 200
+    CatalogId: stain
+    Position: {x: 59.3, y: 74.2}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 201
+    CatalogId: bench
+    Position: {x: 59.9, y: 75.1}
+    Yaw: 187
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 202
+    CatalogId: bin
+    Position: {x: 46.1, y: 75.3}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 220
+    CatalogId: extinguisher
+    Position: {x: 27.3, y: 64.6}
+    Yaw: 180
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 221
+    CatalogId: bin
+    Position: {x: 35.8, y: 62.05}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 231
+    CatalogId: worktable
+    Position: {x: 20.6, y: 67.6}
+    Yaw: 12
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 232
+    CatalogId: officechair
+    Position: {x: 19.1, y: 68.4}
+    Yaw: 70
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 233
+    CatalogId: officechair
+    Position: {x: 21.9, y: 68.9}
+    Yaw: 215
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 234
+    CatalogId: cabinet
+    Position: {x: 20.9, y: 72.4}
+    Yaw: 180
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 235
+    CatalogId: cabinet
+    Position: {x: 21.5, y: 72.35}
+    Yaw: 168
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 236
+    CatalogId: rubble_s
+    Position: {x: 23.7, y: 69.2}
+    Yaw: 95
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 237
+    CatalogId: rubble_s
+    Position: {x: 23.55, y: 71.4}
+    Yaw: 80
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 238
+    CatalogId: debris
+    Position: {x: 22.5, y: 70.2}
+    Yaw: 30
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 239
+    CatalogId: debris
+    Position: {x: 23.3, y: 67.4}
+    Yaw: 120
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 240
+    CatalogId: shards
+    Position: {x: 17.4, y: 72.2}
+    Yaw: 5
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 241
+    CatalogId: shards
+    Position: {x: 16.5, y: 73.9}
+    Yaw: 170
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 242
+    CatalogId: stain
+    Position: {x: 18.4, y: 69.7}
+    Yaw: 40
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 243
+    CatalogId: rubble_s
+    Position: {x: 26.4, y: 68.2}
+    Yaw: 85
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 244
+    CatalogId: debris
+    Position: {x: 26.9, y: 70.3}
+    Yaw: 200
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 245
+    CatalogId: shelving
+    Position: {x: 32.5, y: 68.3}
+    Yaw: 270
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 246
+    CatalogId: shelving
+    Position: {x: 29.6, y: 66.52}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 247
+    CatalogId: evidencebox
+    Position: {x: 28.2, y: 68}
+    Yaw: 35
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 248
+    CatalogId: evidencebox
+    Position: {x: 30.6, y: 67.9}
+    Yaw: 80
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 249
+    CatalogId: crate_s
+    Position: {x: 31.9, y: 70.9}
+    Yaw: 20
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 250
+    CatalogId: crack
+    Position: {x: 28.2, y: 69.9}
+    Yaw: 15
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 251
+    CatalogId: rubble_l
+    Position: {x: 21.7, y: 74.4}
+    Yaw: 6
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 252
+    CatalogId: rubble_l
+    Position: {x: 27.6, y: 76.6}
+    Yaw: 175
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 253
+    CatalogId: rubble_s
+    Position: {x: 20, y: 75.7}
+    Yaw: 40
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 254
+    CatalogId: rubble_s
+    Position: {x: 26.3, y: 75.1}
+    Yaw: 110
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 255
+    CatalogId: debris
+    Position: {x: 23.6, y: 76.6}
+    Yaw: 15
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 256
+    CatalogId: debris
+    Position: {x: 24.6, y: 75.6}
+    Yaw: 100
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 257
+    CatalogId: debris
+    Position: {x: 17.5, y: 75.5}
+    Yaw: 60
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 258
+    CatalogId: debris
+    Position: {x: 28.8, y: 74.8}
+    Yaw: 160
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 259
+    CatalogId: crack
+    Position: {x: 24.1, y: 74.6}
+    Yaw: 75
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 260
+    CatalogId: stain
+    Position: {x: 30.8, y: 76.2}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 261
+    CatalogId: bench
+    Position: {x: 31.4, y: 77.1}
+    Yaw: 187
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 262
+    CatalogId: bin
+    Position: {x: 17.6, y: 77.3}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 270
+    CatalogId: worktable
+    Position: {x: 62.6, y: 16.6}
+    Yaw: 12
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 271
+    CatalogId: officechair
+    Position: {x: 61.1, y: 17.4}
+    Yaw: 70
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 272
+    CatalogId: officechair
+    Position: {x: 63.9, y: 17.9}
+    Yaw: 215
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 273
+    CatalogId: cabinet
+    Position: {x: 62.9, y: 21.4}
+    Yaw: 180
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 274
+    CatalogId: cabinet
+    Position: {x: 63.5, y: 21.35}
+    Yaw: 168
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 275
+    CatalogId: rubble_s
+    Position: {x: 65.7, y: 18.2}
+    Yaw: 95
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 276
+    CatalogId: rubble_s
+    Position: {x: 65.55, y: 20.4}
+    Yaw: 80
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 277
+    CatalogId: debris
+    Position: {x: 64.5, y: 19.2}
+    Yaw: 30
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 278
+    CatalogId: debris
+    Position: {x: 65.3, y: 16.4}
+    Yaw: 120
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 279
+    CatalogId: shards
+    Position: {x: 59.4, y: 21.2}
+    Yaw: 5
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 280
+    CatalogId: shards
+    Position: {x: 58.5, y: 22.9}
+    Yaw: 170
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 281
+    CatalogId: stain
+    Position: {x: 60.4, y: 18.7}
+    Yaw: 40
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 282
+    CatalogId: rubble_s
+    Position: {x: 68.4, y: 17.2}
+    Yaw: 85
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 283
+    CatalogId: debris
+    Position: {x: 68.9, y: 19.3}
+    Yaw: 200
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 284
+    CatalogId: shelving
+    Position: {x: 74.5, y: 17.3}
+    Yaw: 270
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 285
+    CatalogId: shelving
+    Position: {x: 71.6, y: 15.52}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 286
+    CatalogId: evidencebox
+    Position: {x: 70.2, y: 17}
+    Yaw: 35
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 287
+    CatalogId: evidencebox
+    Position: {x: 72.6, y: 16.9}
+    Yaw: 80
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 288
+    CatalogId: crate_s
+    Position: {x: 73.9, y: 19.9}
+    Yaw: 20
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 289
+    CatalogId: crack
+    Position: {x: 70.2, y: 18.9}
+    Yaw: 15
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 290
+    CatalogId: rubble_l
+    Position: {x: 63.7, y: 23.4}
+    Yaw: 6
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 291
+    CatalogId: rubble_l
+    Position: {x: 69.6, y: 25.6}
+    Yaw: 175
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 292
+    CatalogId: rubble_s
+    Position: {x: 62, y: 24.7}
+    Yaw: 40
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 293
+    CatalogId: rubble_s
+    Position: {x: 68.3, y: 24.1}
+    Yaw: 110
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 294
+    CatalogId: debris
+    Position: {x: 65.6, y: 25.6}
+    Yaw: 15
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 295
+    CatalogId: debris
+    Position: {x: 66.6, y: 24.6}
+    Yaw: 100
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 296
+    CatalogId: debris
+    Position: {x: 66.2, y: 27.95}
+    Yaw: 60
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 297
+    CatalogId: debris
+    Position: {x: 70.8, y: 23.8}
+    Yaw: 160
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 298
+    CatalogId: crack
+    Position: {x: 66.1, y: 23.6}
+    Yaw: 75
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 299
+    CatalogId: stain
+    Position: {x: 72.8, y: 25.2}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 300
+    CatalogId: bench
+    Position: {x: 73.4, y: 26.1}
+    Yaw: 187
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 301
+    CatalogId: bin
+    Position: {x: 59.6, y: 26.3}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 303
+    CatalogId: sink
+    Position: {x: 0.5, y: 23.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 304
+    CatalogId: sink
+    Position: {x: 2, y: 23.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 305
+    CatalogId: sink
+    Position: {x: 4, y: 23.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 306
+    CatalogId: sink
+    Position: {x: 6, y: 23.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 307
+    CatalogId: sink
+    Position: {x: 8, y: 23.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 308
+    CatalogId: sink
+    Position: {x: 10, y: 23.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 309
+    CatalogId: sink
+    Position: {x: 12.5, y: 23.5}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 650
+    CatalogId: rubble_l
+    Position: {x: 55.67307, y: 48.976208}
+    Yaw: 265
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 651
+    CatalogId: rubble_s
+    Position: {x: 56.07307, y: 46.576206}
+    Yaw: 262
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 652
+    CatalogId: debris
+    Position: {x: 54.223072, y: 49.276207}
+    Yaw: 240
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 653
+    CatalogId: debris
+    Position: {x: 55.02307, y: 47.176205}
+    Yaw: 110
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 654
+    CatalogId: rubble_l
+    Position: {x: 46.081448, y: 58.67307}
+    Yaw: 175
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 655
+    CatalogId: rubble_s
+    Position: {x: 48.48145, y: 59.07307}
+    Yaw: 172
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 656
+    CatalogId: debris
+    Position: {x: 45.78145, y: 57.223072}
+    Yaw: 150
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 657
+    CatalogId: debris
+    Position: {x: 47.88145, y: 58.02307}
+    Yaw: 20
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 658
+    CatalogId: rubble_l
+    Position: {x: 34.726208, y: 43.32693}
+    Yaw: 355
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 659
+    CatalogId: rubble_s
+    Position: {x: 32.326206, y: 42.92693}
+    Yaw: 352
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 660
+    CatalogId: debris
+    Position: {x: 35.026207, y: 44.776928}
+    Yaw: 330
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 661
+    CatalogId: debris
+    Position: {x: 32.926205, y: 43.97693}
+    Yaw: 200
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 662
+    CatalogId: debris
+    Position: {x: 49.996693, y: 43.196697}
+    Yaw: 25
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 663
+    CatalogId: shards
+    Position: {x: 49.896694, y: 44.046696}
+    Yaw: 75
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 664
+    CatalogId: debris
+    Position: {x: 50.746693, y: 43.846695}
+    Yaw: 110
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 665
+    CatalogId: shards
+    Position: {x: 51.046696, y: 42.946697}
+    Yaw: 10
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 666
+    CatalogId: debris
+    Position: {x: 22, y: 55}
+    Yaw: 65
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 667
+    CatalogId: shards
+    Position: {x: 18.5, y: 56}
+    Yaw: 15
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 668
+    CatalogId: debris
+    Position: {x: 20.5, y: 56.5}
+    Yaw: 340
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 669
+    CatalogId: shards
+    Position: {x: 18, y: 57}
+    Yaw: 80
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 670
+    CatalogId: debris
+    Position: {x: 49.996693, y: 43.196697}
+    Yaw: 25
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 671
+    CatalogId: shards
+    Position: {x: 49.896694, y: 44.046696}
+    Yaw: 75
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 672
+    CatalogId: debris
+    Position: {x: 50.746693, y: 43.846695}
+    Yaw: 110
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 673
+    CatalogId: shards
+    Position: {x: 51.046696, y: 42.946697}
+    Yaw: 10
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 674
+    CatalogId: crack
+    Position: {x: 50.531517, y: 42.856625}
+    Yaw: 6
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 675
+    CatalogId: debris
+    Position: {x: 51.43152, y: 43.256622}
+    Yaw: 130
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 676
+    CatalogId: crack
+    Position: {x: 44.561283, y: 58.588715}
+    Yaw: 100
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 677
+    CatalogId: debris
+    Position: {x: 44.461285, y: 58.838715}
+    Yaw: 160
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 678
+    CatalogId: debris
+    Position: {x: 45.261284, y: 57.588715}
+    Yaw: 40
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 679
+    CatalogId: crack
+    Position: {x: 27.256624, y: 58.588715}
+    Yaw: 260
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 680
+    CatalogId: debris
+    Position: {x: 27.356625, y: 58.838715}
+    Yaw: 200
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 681
+    CatalogId: debris
+    Position: {x: 26.556623, y: 57.588715}
+    Yaw: 320
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 682
+    CatalogId: crack
+    Position: {x: 49.506626, y: 58.588715}
+    Yaw: 260
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 683
+    CatalogId: debris
+    Position: {x: 49.606625, y: 58.838715}
+    Yaw: 200
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 684
+    CatalogId: debris
+    Position: {x: 48.806625, y: 57.588715}
+    Yaw: 320
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 685
+    CatalogId: crack
+    Position: {x: 19.456623, y: 42.856625}
+    Yaw: 354
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 686
+    CatalogId: debris
+    Position: {x: 18.556623, y: 43.256622}
+    Yaw: 230
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 16
+    On: -1
+  - Id: 687
+    CatalogId: crack
+    Position: {x: 30.781517, y: 60.856625}
+    Yaw: 6
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 688
+    CatalogId: debris
+    Position: {x: 31.681517, y: 61.256622}
+    Yaw: 130
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 689
+    CatalogId: crack
+    Position: {x: 23.456623, y: 60.856625}
+    Yaw: 354
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 690
+    CatalogId: debris
+    Position: {x: 22.556623, y: 61.256622}
+    Yaw: 230
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 691
+    CatalogId: crack
+    Position: {x: 23.281517, y: 60.856625}
+    Yaw: 6
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 692
+    CatalogId: debris
+    Position: {x: 24.181517, y: 61.256622}
+    Yaw: 130
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 693
+    CatalogId: crack
+    Position: {x: 37.256626, y: 64.58872}
+    Yaw: 260
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 694
+    CatalogId: debris
+    Position: {x: 37.356625, y: 64.83872}
+    Yaw: 200
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 695
+    CatalogId: debris
+    Position: {x: 36.556625, y: 63.588722}
+    Yaw: 320
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 696
+    CatalogId: crack
+    Position: {x: 21.256624, y: 64.58872}
+    Yaw: 260
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 697
+    CatalogId: debris
+    Position: {x: 21.356625, y: 64.83872}
+    Yaw: 200
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 698
+    CatalogId: debris
+    Position: {x: 20.556623, y: 63.588722}
+    Yaw: 320
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 699
+    CatalogId: crack
+    Position: {x: 24.206623, y: 65.14338}
+    Yaw: 186
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 700
+    CatalogId: debris
+    Position: {x: 23.306623, y: 64.74338}
+    Yaw: 310
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 701
+    CatalogId: crack
+    Position: {x: 22.756624, y: 61.411285}
+    Yaw: 280
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 702
+    CatalogId: debris
+    Position: {x: 22.856625, y: 61.161285}
+    Yaw: 340
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 703
+    CatalogId: debris
+    Position: {x: 22.056623, y: 62.411285}
+    Yaw: 220
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 704
+    CatalogId: stain
+    Position: {x: 42.5547, y: 65.13872}
+    Yaw: 270
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 705
+    CatalogId: stain
+    Position: {x: 42.4547, y: 64.28872}
+    Yaw: 230
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 706
+    CatalogId: debris
+    Position: {x: 41.7547, y: 64.83872}
+    Yaw: 200
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 707
+    CatalogId: stain
+    Position: {x: 42.638714, y: 60.9453}
+    Yaw: 0
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 708
+    CatalogId: stain
+    Position: {x: 41.788715, y: 61.0453}
+    Yaw: 320
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 709
+    CatalogId: debris
+    Position: {x: 42.338715, y: 61.7453}
+    Yaw: 290
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 217
+    On: -1
+  - Id: 710
+    CatalogId: stain
+    Position: {x: 41.2953, y: 15.861284}
+    Yaw: 90
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 711
+    CatalogId: stain
+    Position: {x: 41.395298, y: 16.711285}
+    Yaw: 50
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 712
+    CatalogId: debris
+    Position: {x: 42.0953, y: 16.161285}
+    Yaw: 20
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 713
+    CatalogId: stain
+    Position: {x: 41.211285, y: 15.945299}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 714
+    CatalogId: stain
+    Position: {x: 42.061283, y: 16.0453}
+    Yaw: 40
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 715
+    CatalogId: debris
+    Position: {x: 41.511284, y: 16.7453}
+    Yaw: 70
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 716
+    CatalogId: stain
+    Position: {x: 30.704702, y: 15.861284}
+    Yaw: 270
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 717
+    CatalogId: stain
+    Position: {x: 30.604702, y: 16.711285}
+    Yaw: 310
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 718
+    CatalogId: debris
+    Position: {x: 29.904701, y: 16.161285}
+    Yaw: 340
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 719
+    CatalogId: stain
+    Position: {x: 15.945298, y: 15.861284}
+    Yaw: 90
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 720
+    CatalogId: stain
+    Position: {x: 16.0453, y: 16.711285}
+    Yaw: 50
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 721
+    CatalogId: debris
+    Position: {x: 16.745298, y: 16.161285}
+    Yaw: 20
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 722
+    CatalogId: ceilingpanel
+    Position: {x: 27.25611, y: 24.593891}
+    Yaw: 112
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 723
+    CatalogId: debris
+    Position: {x: 27.556108, y: 24.093891}
+    Yaw: 130
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 724
+    CatalogId: debris
+    Position: {x: 27.00611, y: 24.843891}
+    Yaw: 260
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 725
+    CatalogId: ceilingpanel
+    Position: {x: 47.40611, y: 22.24389}
+    Yaw: 158
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 726
+    CatalogId: debris
+    Position: {x: 47.90611, y: 21.943892}
+    Yaw: 140
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 727
+    CatalogId: debris
+    Position: {x: 47.15611, y: 22.49389}
+    Yaw: 10
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 728
+    CatalogId: shards
+    Position: {x: 56.433994, y: 26.920053}
+    Yaw: 282
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 729
+    CatalogId: debris
+    Position: {x: 55.983994, y: 27.520052}
+    Yaw: 350
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 730
+    CatalogId: shards
+    Position: {x: 55.483994, y: 27.120052}
+    Yaw: 30
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 731
+    CatalogId: evidencebox
+    Position: {x: 55.53692, y: 15.5111}
+    Yaw: 65
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 732
+    CatalogId: evidencebox
+    Position: {x: 56.23692, y: 15.6111}
+    Yaw: 15
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 733
+    CatalogId: shards
+    Position: {x: 55.886917, y: 16.2111}
+    Yaw: 0
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 734
+    CatalogId: shards
+    Position: {x: 56.433994, y: 30.920053}
+    Yaw: 282
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 735
+    CatalogId: debris
+    Position: {x: 55.983994, y: 31.520052}
+    Yaw: 350
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 736
+    CatalogId: shards
+    Position: {x: 55.483994, y: 31.120052}
+    Yaw: 30
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 4
+    On: -1
+  - Id: 973
+    CatalogId: crack
+    Position: {x: 1.4112846, y: 39.506626}
+    Yaw: 170
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 974
+    CatalogId: debris
+    Position: {x: 1.1612844, y: 39.606625}
+    Yaw: 110
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 975
+    CatalogId: debris
+    Position: {x: 2.4112844, y: 38.806625}
+    Yaw: 230
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 976
+    CatalogId: crack
+    Position: {x: 6.206624, y: 33.856625}
+    Yaw: 354
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 977
+    CatalogId: debris
+    Position: {x: 5.306624, y: 34.256622}
+    Yaw: 230
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 981
+    CatalogId: ceilingpanel
+    Position: {x: 6.0061088, y: 37.15611}
+    Yaw: 68
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 982
+    CatalogId: debris
+    Position: {x: 6.306109, y: 37.65611}
+    Yaw: 50
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 983
+    CatalogId: debris
+    Position: {x: 5.7561088, y: 36.90611}
+    Yaw: 280
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 990
+    CatalogId: rubble_l
+    Position: {x: 1.375, y: 36.375}
+    Yaw: 97.32136
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 992
+    CatalogId: rubble_l
+    Position: {x: 1.375, y: 57.375}
+    Yaw: 84.5842
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 994
+    CatalogId: rubble_l
+    Position: {x: 13.875, y: 48.625}
+    Yaw: 90.22157
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 996
+    CatalogId: rubble_l
+    Position: {x: 13.625, y: 39.875}
+    Yaw: 94.206245
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 997
+    CatalogId: rubble_l
+    Position: {x: 1.375, y: 41.125}
+    Yaw: 266.78064
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 998
+    CatalogId: rubble_l
+    Position: {x: 13.625, y: 36.875}
+    Yaw: 86.66144
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 999
+    CatalogId: rubble_l
+    Position: {x: 26.5, y: 49.5}
+    Yaw: 277.06757
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 1000
+    CatalogId: rubble_l
+    Position: {x: 13.875, y: 57.625}
+    Yaw: 90.247635
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1001
+    CatalogId: rubble_l
+    Position: {x: 1.375, y: 37.875}
+    Yaw: 96.7036
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1002
+    CatalogId: rubble_l
+    Position: {x: 13.125, y: 58.625}
+    Yaw: 177.62921
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1003
+    CatalogId: rubble_l
+    Position: {x: 9.625, y: 58.375}
+    Yaw: 4.6615276
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1004
+    CatalogId: rubble_l
+    Position: {x: 2.875, y: 58.625}
+    Yaw: 359.9726
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1005
+    CatalogId: rubble_l
+    Position: {x: 13.625, y: 34.875}
+    Yaw: 272.4397
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1007
+    CatalogId: rubble_l
+    Position: {x: 1.875, y: 35.125}
+    Yaw: 275.4177
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1008
+    CatalogId: rubble_l
+    Position: {x: 2.125, y: 42.625}
+    Yaw: 179.82458
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1009
+    CatalogId: rubble_l
+    Position: {x: 11.875, y: 57.625}
+    Yaw: 94.258675
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1010
+    CatalogId: rubble_l
+    Position: {x: 12.875, y: 55.875}
+    Yaw: 269.8559
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1011
+    CatalogId: rubble_l
+    Position: {x: 6.375, y: 34.875}
+    Yaw: 98.58408
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1013
+    CatalogId: rubble_l
+    Position: {x: 12.375, y: 39.625}
+    Yaw: 187.5291
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1014
+    CatalogId: rubble_l
+    Position: {x: 2.625, y: 38.375}
+    Yaw: 275.45892
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1015
+    CatalogId: rubble_l
+    Position: {x: 33, y: 53}
+    Yaw: 87.012665
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 1017
+    CatalogId: rubble_l
+    Position: {x: 20, y: 53}
+    Yaw: 259.41998
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 1021
+    CatalogId: rubble_l
+    Position: {x: 11.875, y: 38.125}
+    Yaw: 181.88889
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1023
+    CatalogId: rubble_l
+    Position: {x: 19, y: 54}
+    Yaw: 272.91238
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 1024
+    CatalogId: rubble_l
+    Position: {x: 6.625, y: 36.625}
+    Yaw: 99.91325
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1025
+    CatalogId: rubble_l
+    Position: {x: 11.375, y: 55.875}
+    Yaw: 264.50885
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1031
+    CatalogId: rubble_l
+    Position: {x: 10.375, y: 39.625}
+    Yaw: 6.968329
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1032
+    CatalogId: rubble_l
+    Position: {x: 4.875, y: 54.875}
+    Yaw: 349.1261
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1033
+    CatalogId: rubble_l
+    Position: {x: 7.375, y: 38.125}
+    Yaw: 180.09828
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1042
+    CatalogId: rubble_s
+    Position: {x: 33.5, y: 54.5}
+    Yaw: 322.58813
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 1051
+    CatalogId: rubble_s
+    Position: {x: 32.5, y: 52}
+    Yaw: 322.58813
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 1074
+    CatalogId: rubble_s
+    Position: {x: 3.7762785, y: 43.742813}
+    Yaw: 277.4217
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1075
+    CatalogId: rubble_s
+    Position: {x: 3.6794, y: 42.999096}
+    Yaw: 277.4217
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1076
+    CatalogId: rubble_s
+    Position: {x: 3.5825214, y: 42.25538}
+    Yaw: 277.4217
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1077
+    CatalogId: rubble_s
+    Position: {x: 3.5340824, y: 41.883522}
+    Yaw: 277.4217
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1078
+    CatalogId: rubble_s
+    Position: {x: 3.4856434, y: 41.51166}
+    Yaw: 277.4217
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1079
+    CatalogId: rubble_s
+    Position: {x: 3.4372044, y: 41.139805}
+    Yaw: 277.4217
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1080
+    CatalogId: rubble_s
+    Position: {x: 3.3887649, y: 40.76795}
+    Yaw: 277.4217
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1081
+    CatalogId: rubble_s
+    Position: {x: 6.4849105, y: 39.6083}
+    Yaw: 277.4217
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1082
+    CatalogId: rubble_s
+    Position: {x: 2.8559341, y: 36.677505}
+    Yaw: 277.4217
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1083
+    CatalogId: rubble_s
+    Position: {x: 4.5961947, y: 57.396862}
+    Yaw: 232.58815
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1084
+    CatalogId: rubble_s
+    Position: {x: 4.8240223, y: 57.099003}
+    Yaw: 232.58815
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1085
+    CatalogId: rubble_s
+    Position: {x: 7.6094604, y: 58.75742}
+    Yaw: 232.58815
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1086
+    CatalogId: rubble_s
+    Position: {x: 5.05185, y: 56.801144}
+    Yaw: 232.58815
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1087
+    CatalogId: rubble_s
+    Position: {x: 8.292943, y: 57.863846}
+    Yaw: 232.58815
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1088
+    CatalogId: rubble_s
+    Position: {x: 5.7353325, y: 55.90757}
+    Yaw: 232.58815
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1089
+    CatalogId: rubble_s
+    Position: {x: 8.520771, y: 57.565987}
+    Yaw: 232.58815
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1090
+    CatalogId: rubble_s
+    Position: {x: 8.748598, y: 57.268127}
+    Yaw: 232.58815
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1091
+    CatalogId: rubble_s
+    Position: {x: 6.1909876, y: 55.31185}
+    Yaw: 232.58815
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1092
+    CatalogId: rubble_s
+    Position: {x: 8.976426, y: 56.970272}
+    Yaw: 232.58815
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1093
+    CatalogId: rubble_s
+    Position: {x: 6.418815, y: 55.013996}
+    Yaw: 232.58815
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1094
+    CatalogId: rubble_s
+    Position: {x: 9.204253, y: 56.672413}
+    Yaw: 232.58815
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1095
+    CatalogId: rubble_s
+    Position: {x: 6.646642, y: 54.716137}
+    Yaw: 232.58815
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1096
+    CatalogId: rubble_s
+    Position: {x: 9.432081, y: 56.374554}
+    Yaw: 232.58815
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1097
+    CatalogId: rubble_s
+    Position: {x: 9.887736, y: 55.778835}
+    Yaw: 232.58815
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1101
+    CatalogId: rubble_s
+    Position: {x: 8.625, y: 59.125}
+    Yaw: 1.9065757
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1102
+    CatalogId: rubble_s
+    Position: {x: 4.875, y: 33.875}
+    Yaw: 182.99304
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1103
+    CatalogId: rubble_s
+    Position: {x: 0.875, y: 34.125}
+    Yaw: 268.41425
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1104
+    CatalogId: rubble_s
+    Position: {x: 11.375, y: 59.125}
+    Yaw: 6.272162
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1105
+    CatalogId: rubble_s
+    Position: {x: 0.875, y: 43.125}
+    Yaw: 268.1336
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1106
+    CatalogId: rubble_s
+    Position: {x: 3.875, y: 33.875}
+    Yaw: 181.69937
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1107
+    CatalogId: rubble_s
+    Position: {x: 10.375, y: 59.125}
+    Yaw: 184.79755
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1108
+    CatalogId: rubble_s
+    Position: {x: 8.125, y: 33.875}
+    Yaw: 177.82112
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1109
+    CatalogId: rubble_s
+    Position: {x: 12.875, y: 34.125}
+    Yaw: 180.23178
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1110
+    CatalogId: rubble_s
+    Position: {x: 2.625, y: 34.125}
+    Yaw: 87.28929
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1111
+    CatalogId: rubble_s
+    Position: {x: 1.375, y: 58.875}
+    Yaw: 279.4013
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1112
+    CatalogId: rubble_s
+    Position: {x: 14.125, y: 49.875}
+    Yaw: 99.94805
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1113
+    CatalogId: rubble_s
+    Position: {x: 12.375, y: 33.875}
+    Yaw: 5.2272034
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1114
+    CatalogId: rubble_s
+    Position: {x: 11.875, y: 34.125}
+    Yaw: 271.2011
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1115
+    CatalogId: rubble_s
+    Position: {x: 8.625, y: 33.875}
+    Yaw: 0.12514544
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1116
+    CatalogId: rubble_s
+    Position: {x: 7.875, y: 34.125}
+    Yaw: 9.064634
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1117
+    CatalogId: rubble_s
+    Position: {x: 14.125, y: 50.375}
+    Yaw: 5.1036377
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1118
+    CatalogId: rubble_s
+    Position: {x: 11.625, y: 34.375}
+    Yaw: 354.89374
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1119
+    CatalogId: rubble_s
+    Position: {x: 11.125, y: 34.125}
+    Yaw: 272.3751
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1120
+    CatalogId: rubble_s
+    Position: {x: 10.875, y: 34.125}
+    Yaw: 84.170296
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1121
+    CatalogId: rubble_s
+    Position: {x: 12.625, y: 34.625}
+    Yaw: 93.869194
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1122
+    CatalogId: rubble_s
+    Position: {x: 12.875, y: 35.625}
+    Yaw: 81.19589
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1123
+    CatalogId: rubble_s
+    Position: {x: 2.125, y: 41.125}
+    Yaw: 355.3937
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1124
+    CatalogId: rubble_s
+    Position: {x: 2.375, y: 43.875}
+    Yaw: 97.066864
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1125
+    CatalogId: rubble_s
+    Position: {x: 12.625, y: 37.125}
+    Yaw: 8.110957
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1126
+    CatalogId: rubble_s
+    Position: {x: 12.625, y: 36.375}
+    Yaw: 5.3003855
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1127
+    CatalogId: rubble_s
+    Position: {x: 10.125, y: 57.375}
+    Yaw: 258.85403
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1128
+    CatalogId: rubble_s
+    Position: {x: 3.125, y: 40.125}
+    Yaw: 279.8382
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1130
+    CatalogId: rubble_s
+    Position: {x: 3.375, y: 53.625}
+    Yaw: 92.06821
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1131
+    CatalogId: rubble_s
+    Position: {x: 10.625, y: 37.875}
+    Yaw: 190.34694
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1133
+    CatalogId: rubble_s
+    Position: {x: 10.375, y: 38.375}
+    Yaw: 10.0249
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1134
+    CatalogId: rubble_s
+    Position: {x: 9.375, y: 37.875}
+    Yaw: 1.7482095
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1135
+    CatalogId: rubble_s
+    Position: {x: 5.375, y: 54.375}
+    Yaw: 91.195526
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1136
+    CatalogId: rubble_s
+    Position: {x: 8.125, y: 38.625}
+    Yaw: 89.47217
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1138
+    CatalogId: rubble_s
+    Position: {x: 6.625, y: 54.125}
+    Yaw: 2.1820068
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1139
+    CatalogId: rubble_s
+    Position: {x: 27, y: 50.5}
+    Yaw: 268.07346
+    Mirror: 1
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 0
+    ForWolves: 0
+    RoomId: -1
+    On: -1
+  - Id: 1148
+    CatalogId: debris
+    Position: {x: 4.106679, y: 41.55682}
+    Yaw: 151
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1149
+    CatalogId: debris
+    Position: {x: 5.8057475, y: 39.116913}
+    Yaw: 357
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1150
+    CatalogId: debris
+    Position: {x: 3.5383265, y: 37.193684}
+    Yaw: 273
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1151
+    CatalogId: debris
+    Position: {x: 7.337583, y: 58.10882}
+    Yaw: 204
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
+  - Id: 1152
+    CatalogId: debris
+    Position: {x: 7.085593, y: 55.146305}
+    Yaw: 258
+    Mirror: 0
+    Scale: {x: 1, y: 1, z: 1}
+    FromState: 1
+    ForWolves: 0
+    RoomId: 7
+    On: -1
   Enemies:
   - Id: 50
     Kind: 0
@@ -3620,34 +8435,20 @@ MonoBehaviour:
     Yaw: 0
     Gun: pistol
     Route: []
-  - Id: 58
-    Kind: 1
-    Position: {x: 24, y: 24}
-    Yaw: 180
-    Gun: pistol
-    Route: []
   - Id: 59
     Kind: 1
-    Position: {x: 49.5, y: 27}
-    Yaw: 180
+    Position: {x: 50, y: 28.5}
+    Yaw: 270
     Gun: pistol
-    Route: []
-  - Id: 60
-    Kind: 1
-    Position: {x: 36, y: 30.75}
-    Yaw: 180
-    Gun: pistol
-    Route: []
+    Route:
+    - {x: 20.5, y: 28.5}
+    - {x: 20.5, y: 19}
+    - {x: 50.5, y: 19}
+    - {x: 50.5, y: 28.5}
   - Id: 72
     Kind: 0
     Position: {x: 3, y: 31.5}
     Yaw: 90
-    Gun: pistol
-    Route: []
-  - Id: 75
-    Kind: 0
-    Position: {x: 67.5, y: 28.5}
-    Yaw: 270
     Gun: pistol
     Route: []
   - Id: 78
@@ -3655,10 +8456,11 @@ MonoBehaviour:
     Position: {x: 20.25, y: 38.25}
     Yaw: 180
     Gun: carbine
-    Route: []
+    Route:
+    - {x: 31, y: 38}
   - Id: 79
     Kind: 0
-    Position: {x: 27.75, y: 38.25}
+    Position: {x: 69.5, y: 59.5}
     Yaw: 180
     Gun: pistol
     Route: []
@@ -3676,13 +8478,13 @@ MonoBehaviour:
     Route: []
   - Id: 89
     Kind: 0
-    Position: {x: 6, y: 58.5}
+    Position: {x: 2.5, y: 55.5}
     Yaw: 180
     Gun: pistol
     Route: []
   - Id: 91
     Kind: 0
-    Position: {x: 15.75, y: 57.75}
+    Position: {x: 23, y: 52}
     Yaw: 90
     Gun: pistol
     Route: []
@@ -3734,6 +8536,18 @@ MonoBehaviour:
     Yaw: 180
     Gun: pistol
     Route: []
+  - Id: 222
+    Kind: 0
+    Position: {x: 38, y: 63.25}
+    Yaw: 270
+    Gun: pistol
+    Route: []
+  - Id: 312
+    Kind: 0
+    Position: {x: 68.5, y: 29.5}
+    Yaw: 270
+    Gun: pistol
+    Route: []
   Markers:
   - Id: 48
     Kind: 0
@@ -3743,6 +8557,6 @@ MonoBehaviour:
     Kind: 1
     Position: {x: 39.75, y: 72}
     Yaw: 0
-  Revision: 0
+  Revision: 206
   Dirty: 0
-  _lastId: 117
+  _lastId: 1154
