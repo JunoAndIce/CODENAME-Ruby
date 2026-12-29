@@ -1,0 +1,186 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Interrogation
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Rooms
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Interrogation
+      Kind: interrogation
+      Rects:
+      - x: 0
+        y: 0
+        width: 20
+        height: 20
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    - Id: 2
+      Name: Observation
+      Kind: interrogation
+      Rects:
+      - x: 20
+        y: 0
+        width: 12
+        height: 20
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    Walls: []
+    Paints:
+    - X: 20
+      Z: 3
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 4
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 5
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 6
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 7
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 8
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 9
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 10
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 11
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 12
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 13
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 14
+      AlongX: 0
+      Kind: 1
+    - X: 20
+      Z: 15
+      AlongX: 0
+      Kind: 1
+    Openings:
+    - Id: 3
+      AlongX: 1
+      At: 20
+      From: 2
+      To: 10
+      Kind: 0
+    - Id: 4
+      AlongX: 1
+      At: 0
+      From: 22
+      To: 30
+      Kind: 0
+    Items:
+    - Id: 5
+      CatalogId: worktable
+      Position: {x: 2.7, y: 2.2}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 6
+      CatalogId: plasticchair
+      Position: {x: 1.9, y: 2.35}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 7
+      CatalogId: plasticchair
+      Position: {x: 3.9, y: 0.85}
+      Yaw: 35
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 8
+      CatalogId: plasticchair
+      Position: {x: 6.2, y: 3.5}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 9
+      CatalogId: plasticchair
+      Position: {x: 6.35, y: 2.6}
+      Yaw: 255
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 10
+      CatalogId: bin
+      Position: {x: 7.45, y: 4.5}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 32, y: 20}

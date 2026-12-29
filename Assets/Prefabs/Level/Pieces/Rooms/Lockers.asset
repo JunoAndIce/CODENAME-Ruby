@@ -1,0 +1,225 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Lockers
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Rooms
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Lockers
+      Kind: lockers
+      Rects:
+      - x: 0
+        y: 0
+        width: 36
+        height: 28
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    Walls: []
+    Paints: []
+    Openings:
+    - Id: 2
+      AlongX: 1
+      At: 0
+      From: 2
+      To: 10
+      Kind: 0
+    - Id: 3
+      AlongX: 1
+      At: 28
+      From: 26
+      To: 34
+      Kind: 0
+    Items:
+    - Id: 4
+      CatalogId: lockers
+      Position: {x: 0.96, y: 2.35}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 5
+      CatalogId: lockers
+      Position: {x: 0.96, y: 2.86}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 6
+      CatalogId: lockers
+      Position: {x: 2.47, y: 2.35}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 7
+      CatalogId: lockers
+      Position: {x: 2.47, y: 2.86}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 8
+      CatalogId: lockers
+      Position: {x: 3.98, y: 2.35}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 9
+      CatalogId: lockers
+      Position: {x: 3.98, y: 2.86}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 10
+      CatalogId: lockers
+      Position: {x: 5.02, y: 4.35}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 11
+      CatalogId: lockers
+      Position: {x: 5.02, y: 4.86}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 12
+      CatalogId: lockers
+      Position: {x: 6.53, y: 4.35}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 13
+      CatalogId: lockers
+      Position: {x: 6.53, y: 4.86}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 14
+      CatalogId: lockers
+      Position: {x: 8.04, y: 4.35}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 15
+      CatalogId: lockers
+      Position: {x: 8.04, y: 4.86}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 16
+      CatalogId: bench
+      Position: {x: 7.1, y: 1.9}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 17
+      CatalogId: bench
+      Position: {x: 2, y: 5.5}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 18
+      CatalogId: bin
+      Position: {x: 8.5, y: 0.5}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 19
+      CatalogId: extinguisher
+      Position: {x: 0.4, y: 6.6}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 20
+      CatalogId: crate_t
+      Position: {x: 4.4, y: 6.45}
+      Yaw: 20
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 36, y: 28}

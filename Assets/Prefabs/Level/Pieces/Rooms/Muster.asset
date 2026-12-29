@@ -1,0 +1,255 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Muster
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Rooms
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Muster
+      Kind: muster
+      Rects:
+      - x: 0
+        y: 0
+        width: 48
+        height: 36
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    Walls: []
+    Paints: []
+    Openings:
+    - Id: 2
+      AlongX: 1
+      At: 0
+      From: 18
+      To: 30
+      Kind: 1
+    - Id: 3
+      AlongX: 1
+      At: 36
+      From: 36
+      To: 44
+      Kind: 0
+    Items:
+    - Id: 4
+      CatalogId: board
+      Position: {x: 5.4, y: 8.74}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 5
+      CatalogId: plasticchair
+      Position: {x: 3.2, y: 6.1}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 6
+      CatalogId: plasticchair
+      Position: {x: 4.15, y: 6.1}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 7
+      CatalogId: plasticchair
+      Position: {x: 5.1, y: 6.15}
+      Yaw: -8
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 8
+      CatalogId: plasticchair
+      Position: {x: 6.6, y: 6.1}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 9
+      CatalogId: plasticchair
+      Position: {x: 7.5, y: 6}
+      Yaw: 12
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 10
+      CatalogId: plasticchair
+      Position: {x: 2.8, y: 4.7}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 11
+      CatalogId: plasticchair
+      Position: {x: 3.8, y: 4.75}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 12
+      CatalogId: plasticchair
+      Position: {x: 5.6, y: 4.7}
+      Yaw: 5
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 13
+      CatalogId: plasticchair
+      Position: {x: 6.5, y: 4.7}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 14
+      CatalogId: plasticchair
+      Position: {x: 7.45, y: 4.6}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 15
+      CatalogId: plasticchair
+      Position: {x: 3.3, y: 3.3}
+      Yaw: -20
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 16
+      CatalogId: plasticchair
+      Position: {x: 4.3, y: 3.35}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 17
+      CatalogId: plasticchair
+      Position: {x: 7, y: 3.2}
+      Yaw: 55
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 18
+      CatalogId: worktable
+      Position: {x: 10.8, y: 5.6}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 19
+      CatalogId: plasticchair
+      Position: {x: 11.5, y: 5.3}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 20
+      CatalogId: cooler
+      Position: {x: 0.55, y: 0.6}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 21
+      CatalogId: cabinet
+      Position: {x: 0.6, y: 7.6}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 22
+      CatalogId: cabinet
+      Position: {x: 0.6, y: 7.05}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 23
+      CatalogId: bin
+      Position: {x: 11.5, y: 0.55}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 48, y: 36}

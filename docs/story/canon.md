@@ -503,6 +503,25 @@ What Zachary Autobiography.pdf adds:
 - So the documents' sitting king and queen are the time before the fall, and the manual's fallen Royal Guard and police
   rule is the time of this game. Both are right.
 
+## How Central City is built
+
+The author, 2026-12-27. Piltover and Zaun (League of Legends) and Midgar (Final Fantasy VII) are the author's
+references for the idea, Zaun and Midgar above all for the slums. They are references, not places to copy.
+
+- The city is roughly a **cylinder**, stacked in three parts. The **slums** are the lowest, the **middle class** is
+  above them, and the **upper class** is at the top, with the capitol, the royal building.
+- Each part has **levels of its own**: you climb through the levels of the slums to reach the middle class, and the same
+  again through the middle class. A higher level inside a part doesn't mean more money. It is all still the same slums,
+  or the same middle class, or the same rich area.
+- The police squads are split the same way, one to each part (see After the fall).
+- **The slums** are bleak, and full of pipes. People live in huts, sheds and beat-up houses. Most of the slums gets no
+  sunlight, and many people there never see the sun unless they go to the few places it reaches. One level does get sun:
+  flowers grow there, and that is where the park was made.
+- **Who ends up there:** people who are truly down on their luck, people who never made it anywhere, people who ran from
+  their parents, and people in hiding. Kino's and Bari's parents went to live there too.
+- **The middle class** looks very nice, with a lot of large buildings. Read here as how it was built: the war wrecked much
+  of it (see After the fall).
+
 ## After the fall
 
 - **Central City** is a gigantic, gated city. Before the fall it was beautiful apart from the slums, which were always

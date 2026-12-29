@@ -12,7 +12,9 @@
         "Ruby.Weapons",
         "Ruby.Animation",
         "Unity.InputSystem",
-        "Ruby.Rendering.Editor"
+        "Ruby.Rendering.Editor",
+        "Ruby.Game.Editor",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

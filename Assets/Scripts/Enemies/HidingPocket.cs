@@ -351,8 +351,11 @@ public class HidingPocket
     /// hidden ground runs on past reach whichever way she ducks, so RanOn threw nearly every such hold away. Within reach,
     /// because a crate by the officer's own face hides her out in the open across the room, and she ducked behind nothing.
     /// </summary>
-    public bool BehindObject => Fact.Behind != null && IsObject(Fact.Behind)
-        && VelocityUtil.FlatDistance(Fact.Behind.bounds.ClosestPoint(Fact.Position), Fact.Position) <= _reach;
+    public bool BehindObject => Fact.Behind != null && IsBehindObject(Fact.Behind, Fact.Position, _reach);
+
+    /// <summary>The same rule for any spot and whatever hides it. Static because the level editor asks before anyone has hidden.</summary>
+    public static bool IsBehindObject(Collider hides, Vector3 spot, float reach) =>
+        IsObject(hides) && VelocityUtil.FlatDistance(hides.bounds.ClosestPoint(spot), spot) <= reach;
 
     /// <summary>What hid her, for the log.</summary>
     public string DescribeBehind =>

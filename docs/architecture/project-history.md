@@ -156,3 +156,31 @@ The paired-group-jobs spec of 2026-12-11 was never built and is superseded. See 
 Still open from its play-test: searchers who arrive on one frame also stand down on one frame. Next, from the same list
 of issues: glass (paths and fire that ignore glass walls, with breakable and bulletproof glass in mind), then
 corridors and crowding on search walks, then the grabbed enemy's bound pose.
+
+**2026-12-27: the level editor, stage 1** (`docs/superpowers/specs/2026-12-26-level-editor-design.md`,
+`docs/superpowers/plans/2026-12-26-level-editor-core.md`). Levels are drawn by hand in the Scene view and the scene is built
+from the drawing: rooms, walls, openings, items, enemies and markers, with undo, a problems list, Play from here and New
+Level. It came from hand editing being too slow and generated layouts being generic. Precinct Floor 1 was imported into
+`PrecinctFloor1Level.unity`; `PrecinctFloor1.unity` was left as it was. See [level-editor.md](level-editor.md). The user
+drew their own first floor with it the same day.
+
+**2026-12-27: the level editor, stage 2, overlays** (same spec, `docs/superpowers/plans/2026-12-27-level-editor-overlays.md`).
+Five views drawn on the level as it is edited: what enemies see, where Ruby can hide, how far a sound carries, who a fight
+pulls in, and how each room opens and looks out. They ask the game's own sight and floor code, so they show the rules the
+enemies follow and not a copy. Checked against Play in TestPrecinct: a gunshot's hearers matched at all 14 posts, and
+fights matched except where a patroller had walked or turned from their post, which the overlays leave out. See
+[level-editor.md](level-editor.md).
+
+**2026-12-27: the level editor, stage 3, pieces** (same spec, `docs/superpowers/plans/2026-12-27-level-editor-pieces.md`).
+Parts of a level saved by name and stamped with a click: twelve precinct rooms, six patterns that each show one thing the
+enemies do (with tests that ask the overlays' code whether they do it), and four kinds of damage, with shattered glass,
+caved-in walls and blast holes behind them. Simple stand-in props fill the rooms until there are models. See
+[level-editor.md](level-editor.md). The user stamped the wrecked wing and saved a piece of their own.
+
+**2026-12-27: the level editor, stage 4, room states** (same spec, `docs/superpowers/plans/2026-12-27-level-editor-states.md`).
+A room is made worn, wrecked or filled with rubble with one click, or put to use by the Wolves, and then adjusted by hand. What a
+state lays is ordinary items from hand-made sets, no way through a room is ever shut, and whatever the user touches is
+theirs. With it came small things that stand on tables, a brush, and a warning for more shadowed lights than a screen can
+hold. See [level-editor.md](level-editor.md). Tried by the user the same day, who
+found broken glass flashing white in Play (fixed). Next: curved and angled walls, for the redesign of Precinct Floor 1
+(`docs/superpowers/specs/2026-12-27-precinct-floor-1-design.md`).

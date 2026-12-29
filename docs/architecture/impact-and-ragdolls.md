@@ -145,6 +145,21 @@ bone. The wizard's masses only set proportions.
     body touching several limbs is several contacts, so a crate across two limbs hurts her twice
     (the per-contact rule, applied per limb). `PushLimit` reads it too, so an officer walking into
     her shoves her limbs aside rather than being blocked by her 60 kg.
+- **Kept in one piece** (`LimbKeeper`, a plain class each `SkeletonRagdollBody` owns), loose or hung on the chain.
+  Limbs used to stretch across a room or stay on the far side of a wall, for two reasons with a cure each:
+  - **Mended after each step.** Continuous detection stops the one bone that hits and lets the others fly on for the
+    rest of the step (up to 0.7 m at a full throw's 72 m/s), and the solver took several steps to pull them together.
+    `Mend` runs after the physics step and before the body is drawn (`WaitForFixedUpdate`): it moves bones toward each
+    other until no joint is more than about 5 cm open, never into anything solid. It moves positions only, so the
+    fall and its hits stay the solver's.
+  - **Freed from walls.** Standing, the limbs have no colliders, so an arm or leg can be inside a wall when the body
+    goes limp, and past the wall's middle it was pushed out of the far side. `FreeCaught` follows each limb from the
+    pelvis out; one that runs through a wall's side passes through that one wall and is drawn back at 3 m/s until it's
+    clear, then the wall is solid to it again. Each one is logged (`DebugLog.Info`). Only things that can't be pushed
+    count, and never floors or tops.
+  - **Don't use speculative detection on the bones.** It cures the stretching too, but it counted near misses as
+    hits: of 16 bodies thrown past someone, 15 hit instead of 9, some from half a metre away. More solver iterations
+    or joint projection alone didn't cure it.
 - **Calm:** once every bone is slower than Calm Speed (1 m/s), the bones take Calm Angular Damping
   (2) in place of the wizard's own (0.05); any bone faster again, a hit or a shove, gives them their
   own back, and every `Ragdoll` starts on it. The wizard's damping let a limb rock inside its joint's

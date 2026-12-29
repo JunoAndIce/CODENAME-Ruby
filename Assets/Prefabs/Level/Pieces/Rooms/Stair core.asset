@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Stair core
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Rooms
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Stair core
+      Kind: stair core
+      Rects:
+      - x: 0
+        y: 0
+        width: 20
+        height: 28
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    Walls: []
+    Paints: []
+    Openings:
+    - Id: 2
+      AlongX: 1
+      At: 28
+      From: 7
+      To: 15
+      Kind: 0
+    Items:
+    - Id: 3
+      CatalogId: stairs
+      Position: {x: 1.47, y: 1.97}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 4
+      CatalogId: liftdoors
+      Position: {x: 4.72, y: 3.2}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 5
+      CatalogId: bin
+      Position: {x: 4.5, y: 0.55}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 20, y: 28}

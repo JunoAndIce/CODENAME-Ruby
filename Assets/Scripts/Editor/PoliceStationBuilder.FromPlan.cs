@@ -89,7 +89,7 @@ public static partial class PoliceStationBuilder
         public Vector2 Point(float along, float across = 0f) => AlongX ? new Vector2(along, At + across) : new Vector2(At + across, along);
 
         // To the centimetre, so edges typed on the same line compare equal.
-        private static float Cm(float v) => Mathf.Round(v * 100f) / 100f;
+        public static float Cm(float v) => Mathf.Round(v * 100f) / 100f;
     }
 
     private readonly struct Doorway
@@ -104,48 +104,86 @@ public static partial class PoliceStationBuilder
     private static PlanFloor _plan;
     // Planner coordinates minus this are the level's.
     private static Vector2 _planOrigin;
-    // Materials made this build, by name: making one again would delete the asset the first user of it points at.
+    // Materials made this build, by name, so each is made and written once.
     private static readonly Dictionary<string, Material> _planMaterials = new();
 
     // ---------------------------------------------------------------- building
 
     [MenuItem("Tools/Ruby/Build Precinct Floor 1 Scene")]
-    public static void BuildPrecinctFloor1() => BuildFromPlan("Build Precinct Floor 1", "PrecinctFloor1", "Precinct Floor 1");
+    public static void BuildPrecinctFloor1()
+    {
+        const string title = "Build Precinct Floor 1", folder = "PrecinctFloor1";
+        LevelPlan level = LevelRebuild.AllPlans().FirstOrDefault(plan => plan.ScenePath == ScenePathOf(folder));
+        if (level != null)
+        {
+            Debug.LogWarning($"{title}: {ScenePathOf(folder)} is built from {level.name} now, and this would replace it. Use the level editor.", level);
+            return;
+        }
+        BuildFromPlan(title, folder, "Precinct Floor 1");
+    }
+
+    private static string PlanPathOf(string assetFolder) => $"Assets/Scenes/{assetFolder}/plan.json";
+    private static string ScenePathOf(string assetFolder) => $"Assets/Scenes/{assetFolder}.unity";
 
     private static void BuildFromPlan(string title, string assetFolder, string rootName)
     {
-        string path = $"Assets/Scenes/{assetFolder}/plan.json";
+        string path = PlanPathOf(assetFolder);
         TextAsset json = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
         if (json == null)
         {
             Debug.LogError($"{title}: no plan at {path}. Export it from the planner and save it there.");
             return;
         }
-        Plan plan = JsonUtility.FromJson<Plan>(json.text);
-        if (plan.floors == null || plan.floors.Length == 0 || plan.floors[0].rooms.Length == 0 || plan.scale <= 0f)
+        List<string> warnings = new();
+        string wrong = ReadPlan(json.text, warnings, out float scale);
+        if (wrong.Length > 0)
         {
-            Debug.LogError($"{title}: {path} has no rooms or no scale, so nothing was built.");
+            Debug.LogError($"{title}: {path}: {wrong} Nothing was built.");
             return;
         }
+        foreach (string warning in warnings) Debug.LogWarning($"{title}: {warning}");
+        _planMaterials.Clear();
+        PlanProp start = _plan.props.First(p => p.k == "ruby");
+
+        BuildScene(new Layout
+        {
+            Title = title,
+            ScenePath = ScenePathOf(assetFolder),
+            AssetFolder = assetFolder,
+            RootName = rootName,
+            Width = _plan.rooms.Max(r => r.x2),
+            Depth = _plan.rooms.Max(r => r.z2),
+            Start = new Vector3(start.x, 0f, start.z),
+            Scale = scale,
+            Rooms = PlanRooms,
+            Walls = PlanWalls,
+            Furniture = PlanProps,
+            Decorate = PlanPaving,
+            Officers = PlanOfficers,
+            Lights = root =>
+            {
+                BaseLight();
+                DressPrecinct(root, title, null);
+            },
+        });
+    }
+
+    /// <summary>Reads the planner's JSON into _plan, moved to start at (0, 0). Returns why it can't be used, or nothing.</summary>
+    private static string ReadPlan(string json, List<string> warnings, out float scale)
+    {
+        Plan plan = JsonUtility.FromJson<Plan>(json);
+        scale = plan.scale;
+        if (plan.floors == null || plan.floors.Length == 0 || plan.floors[0].rooms.Length == 0 || plan.scale <= 0f)
+            return "The plan has no rooms or no scale.";
         _plan = plan.floors[0];
-        if (plan.floors.Length > 1)
-            Debug.LogWarning($"{title}: the plan has {plan.floors.Length} floors and only the first, {_plan.name}, was built.");
+        if (plan.floors.Length > 1) warnings.Add($"The plan has {plan.floors.Length} floors and only the first, {_plan.name}, was read.");
 
         string[] unknown = _plan.rooms.SelectMany(r => new[] { r.sides.n, r.sides.e, r.sides.s, r.sides.w })
             .Where(kind => !WallKinds.Contains(kind)).Distinct().ToArray();
-        if (unknown.Length > 0)
-        {
-            Debug.LogError($"{title}: the plan uses walls this builder can't make yet ({string.Join(", ", unknown)}), so nothing was built.");
-            return;
-        }
-        PlanProp[] starts = _plan.props.Where(p => p.k == "ruby").ToArray();
-        if (starts.Length != 1)
-        {
-            Debug.LogError($"{title}: the plan needs exactly one Ruby start and has {starts.Length}, so nothing was built.");
-            return;
-        }
+        if (unknown.Length > 0) return $"The plan uses walls that can't be read yet ({string.Join(", ", unknown)}).";
+        int starts = _plan.props.Count(p => p.k == "ruby");
+        if (starts != 1) return $"The plan needs exactly one Ruby start and has {starts}.";
 
-        _planMaterials.Clear();
         _planOrigin = new Vector2(_plan.rooms.Min(r => r.x1), _plan.rooms.Min(r => r.z1));
         foreach (PlanRoom room in _plan.rooms)
         {
@@ -159,28 +197,7 @@ public static partial class PoliceStationBuilder
             prop.x -= _planOrigin.x;
             prop.z -= _planOrigin.y;
         }
-
-        BuildScene(new Layout
-        {
-            Title = title,
-            ScenePath = $"Assets/Scenes/{assetFolder}.unity",
-            AssetFolder = assetFolder,
-            RootName = rootName,
-            Width = _plan.rooms.Max(r => r.x2),
-            Depth = _plan.rooms.Max(r => r.z2),
-            Start = new Vector3(starts[0].x, 0f, starts[0].z),
-            Scale = plan.scale,
-            Rooms = PlanRooms,
-            Walls = PlanWalls,
-            Furniture = PlanProps,
-            Decorate = PlanPaving,
-            Officers = PlanOfficers,
-            Lights = root =>
-            {
-                BaseLight();
-                DressPrecinct(root, title, null);
-            },
-        });
+        return "";
     }
 
     private static void PlanRooms(Transform root)
@@ -517,26 +534,35 @@ public static partial class PoliceStationBuilder
     /// <summary>Where the plan puts the floor's exit. Only a marker: nothing in the game ends a floor yet.</summary>
     private static void ExitMarker(Transform parent, PlanProp p)
     {
-        Transform exit = Group(parent, "Floor Exit");
-        exit.position = new Vector3(S(p.x), 0f, S(p.z));
-        Visual(exit, "Plate", PrimitiveType.Cube, PlanMaterial("Exit", new Color(0.25f, 0.7f, 0.45f)), Vector3.up * 0.01f, new Vector3(S(1.2f), 0.02f, S(1.2f)));
+        Plate(parent, "Floor Exit", p.x, p.z, ExitMaterial());
         Debug.Log($"{_layout.Title}: Floor Exit is a marker only. Reaching it does nothing yet.");
     }
 
+    /// <summary>A flat square on the floor that marks a spot.</summary>
+    private static void Plate(Transform parent, string name, float x, float z, Material material)
+    {
+        Transform plate = Group(parent, name);
+        plate.position = new Vector3(S(x), 0f, S(z));
+        Visual(plate, "Plate", PrimitiveType.Cube, material, Vector3.up * 0.01f, new Vector3(S(1.2f), 0.02f, S(1.2f)));
+    }
+
+    private static Material ExitMaterial() => PlanMaterial("Exit", new Color(0.25f, 0.7f, 0.45f));
+
     // ---------------------------------------------------------------- paving and parts
 
-    /// <summary>Pavement under every outside room, a hair above the building's floor so it draws on top. Visual only, as that floor is.</summary>
     private static void PlanPaving(Transform root)
+    {
+        foreach (PlanRoom room in _plan.rooms.Where(r => r.zone == OutsideZone)) Pave(root, room.name, R(room.x1, room.z1, room.x2, room.z2));
+    }
+
+    /// <summary>Pavement under an outside room, a hair above the building's floor so it draws on top. Visual only, as that floor is.</summary>
+    private static void Pave(Transform root, string room, Rect area)
     {
         // Not Station/Pavement.mat: that one fades to black, for a street only seen through the glass. This is walked on.
         Material pavement = PlanMaterial("Pavement", new Color(0.353f, 0.365f, 0.4f));
-        foreach (PlanRoom room in _plan.rooms.Where(r => r.zone == OutsideZone))
-        {
-            Rect area = R(room.x1, room.z1, room.x2, room.z2);
-            // A Plane is 10 m square.
-            Visual(root, $"{room.name} Pavement", PrimitiveType.Plane, pavement, new Vector3(area.center.x, 0.004f, area.center.y),
-                new Vector3(area.width / 10f, 1f, area.height / 10f));
-        }
+        // A Plane is 10 m square.
+        Visual(root, $"{room} Pavement", PrimitiveType.Plane, pavement, new Vector3(area.center.x, 0.004f, area.center.y),
+            new Vector3(area.width / 10f, 1f, area.height / 10f));
     }
 
     /// <summary>A shape with no collider, placed in its parent's space.</summary>
@@ -557,7 +583,8 @@ public static partial class PoliceStationBuilder
 
     private static Material PlanMaterial(string name, Color color)
     {
-        if (!_planMaterials.TryGetValue(name, out Material material)) _planMaterials[name] = material = ToonMaterial(name, color);
+        // One that was never saved goes when its scene is closed.
+        if (!_planMaterials.TryGetValue(name, out Material material) || material == null) _planMaterials[name] = material = ToonMaterial(name, color);
         return material;
     }
 }

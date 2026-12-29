@@ -1,0 +1,478 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Offices
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Rooms
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Offices
+      Kind: offices
+      Rects:
+      - x: 0
+        y: 0
+        width: 56
+        height: 24
+      - x: 0
+        y: 24
+        width: 36
+        height: 16
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    - Id: 2
+      Name: Corner office
+      Kind: offices
+      Rects:
+      - x: 36
+        y: 24
+        width: 20
+        height: 16
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    Walls: []
+    Paints:
+    - X: 36
+      Z: 24
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 25
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 26
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 27
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 28
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 29
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 30
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 31
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 32
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 33
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 34
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 35
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 36
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 37
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 38
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 39
+      AlongX: 0
+      Kind: 1
+    - X: 36
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 37
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 38
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 39
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 40
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 41
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 42
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 43
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 44
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 45
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 46
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 47
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 48
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 49
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 50
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 51
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 52
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 53
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 54
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    - X: 55
+      Z: 24
+      AlongX: 1
+      Kind: 1
+    Openings:
+    - Id: 3
+      AlongX: 1
+      At: 24
+      From: 38
+      To: 46
+      Kind: 0
+    - Id: 4
+      AlongX: 1
+      At: 0
+      From: 44
+      To: 52
+      Kind: 0
+    - Id: 5
+      AlongX: 1
+      At: 40
+      From: 22
+      To: 30
+      Kind: 0
+    Items:
+    - Id: 6
+      CatalogId: worktable
+      Position: {x: 2.9, y: 2.9}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 7
+      CatalogId: worktable
+      Position: {x: 2.9, y: 3.66}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 8
+      CatalogId: worktable
+      Position: {x: 4.71, y: 2.9}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 9
+      CatalogId: worktable
+      Position: {x: 4.71, y: 3.66}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 10
+      CatalogId: officechair
+      Position: {x: 2.7, y: 2.15}
+      Yaw: 10
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 11
+      CatalogId: officechair
+      Position: {x: 5, y: 2.05}
+      Yaw: -15
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 12
+      CatalogId: officechair
+      Position: {x: 2.5, y: 4.5}
+      Yaw: 165
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 13
+      CatalogId: officechair
+      Position: {x: 5.5, y: 4.9}
+      Yaw: 230
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 14
+      CatalogId: cabinet
+      Position: {x: 7.7, y: 2}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 15
+      CatalogId: cabinet
+      Position: {x: 7.7, y: 2.51}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 16
+      CatalogId: cabinet
+      Position: {x: 7.7, y: 3.02}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 17
+      CatalogId: cabinet
+      Position: {x: 7.7, y: 3.53}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 18
+      CatalogId: worktable
+      Position: {x: 10.6, y: 3}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 19
+      CatalogId: worktable
+      Position: {x: 11.36, y: 3}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 20
+      CatalogId: officechair
+      Position: {x: 9.8, y: 2.9}
+      Yaw: 100
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 21
+      CatalogId: officechair
+      Position: {x: 12.2, y: 3.5}
+      Yaw: 250
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 22
+      CatalogId: desk
+      Position: {x: 2.6, y: 7.9}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 23
+      CatalogId: officechair
+      Position: {x: 2.2, y: 9.35}
+      Yaw: 175
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 24
+      CatalogId: bin
+      Position: {x: 5, y: 9.5}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 25
+      CatalogId: cooler
+      Position: {x: 0.55, y: 5.4}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 26
+      CatalogId: worktable
+      Position: {x: 12.3, y: 8.5}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 27
+      CatalogId: officechair
+      Position: {x: 13.15, y: 8.4}
+      Yaw: 260
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 28
+      CatalogId: plasticchair
+      Position: {x: 11.3, y: 8.9}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 29
+      CatalogId: planter
+      Position: {x: 9.7, y: 9.3}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 30
+      CatalogId: cabinet
+      Position: {x: 13.45, y: 6.7}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 56, y: 40}

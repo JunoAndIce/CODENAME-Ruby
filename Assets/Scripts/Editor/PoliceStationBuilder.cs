@@ -59,6 +59,11 @@ public static partial class PoliceStationBuilder
         public Color? FloorColor;
         // Optional: places the enemies. Left null, the level is built without any.
         public System.Action<float> Officers;
+        // Where the level's own materials are saved. Left null, Assets/Scenes/{AssetFolder}. Empty, they aren't saved at
+        // all and live only in the scene.
+        public string MaterialFolder;
+        // The level's own materials are made once and then left as they are, so a colour tuned by hand outlasts a rebuild.
+        public bool KeepsMaterials;
     }
 
     // The layout being built, set for the length of one build.
@@ -68,7 +73,7 @@ public static partial class PoliceStationBuilder
     /// <summary>A plan coordinate in scene metres, by the layout's Scale.</summary>
     private static float S(float v) => v * _layout.Scale;
     private static string ScenePath => _layout.ScenePath;
-    private static string MeshFolder => $"Assets/Scenes/{_layout.AssetFolder}";
+    private static string MeshFolder => _layout.MaterialFolder ?? $"Assets/Scenes/{_layout.AssetFolder}";
     // As tall as the window model (wallThreeWindowPlaster), so windows sit flush in the outer walls. Taller than the
     // grid's 3 m band, which is fine: the grid tests a body's height, and anything above it changes nothing.
     private const float WallHeight = 6f;
@@ -121,35 +126,58 @@ public static partial class PoliceStationBuilder
             return;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-        _wall = AssetDatabase.LoadAssetAtPath<GameObject>(WallPath);
-        _table = AssetDatabase.LoadAssetAtPath<GameObject>(TablePath);
-        _crate = AssetDatabase.LoadAssetAtPath<GameObject>(CratePath);
-        _officer = AssetDatabase.LoadAssetAtPath<GameObject>(OfficerPath);
-        if (_wall == null || _table == null || _crate == null || _officer == null)
-        {
-            Debug.LogError($"{_layout.Title}: a prefab is missing (needs {WallPath}, {TablePath}, {CratePath}, {OfficerPath}).");
-            return;
-        }
-        Renderer wallRenderer = _wall.GetComponentInChildren<Renderer>();
-        _blockMaterial = wallRenderer != null ? wallRenderer.sharedMaterial : null;
+        if (!LoadPrefabs()) return;
         _wallCount = 0;
         _missingModels = 0;
         _desks.Clear();
         _crateTemplate = null;
         _glassMeshes.Clear();
-        _glass = null;
+        ForgetMaterials();
         _prop = null;
         _chiefsDesk = null;
 
         if (!StartFromTemplate()) return;
         Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
+        StripTemplateLevel(scene, out Transform ruby, out PathGrid grid, out float enemyHeight, out Material floorMaterial);
+
+        Transform station = new GameObject(layout.RootName).transform;
+        if (layout.FloorColor is Color floorColor) floorMaterial = FloorMaterial(floorColor);
+        BuildFloor(station, floorMaterial, new Rect(0f, 0f, Width, Depth));
+        if (grid == null) grid = new GameObject("PathGrid").AddComponent<PathGrid>();
+        PlaceGrid(grid, station);
+        layout.Rooms(station);
+        layout.Walls(station);
+        layout.Furniture(station);
+        layout.Decorate(station);
+        layout.Lights?.Invoke(station);
+        layout.Officers?.Invoke(enemyHeight);
+
+        if (ruby != null) ruby.SetPositionAndRotation(new Vector3(S(layout.Start.x), ruby.position.y, S(layout.Start.z)), Quaternion.identity);
+        else Debug.LogWarning($"{layout.Title}: SampleScene had no PlayerController, so there's no Ruby in the level. Drop the Red prefab in at the start.");
+
+        // Pictures for checking the build by eye (Logs/{AssetFolder}-overview.png, -ruby.png). Before the save, so the
+        // camera it borrows is back in place when the scene is written.
+        SavePreviews(_layout.AssetFolder);
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        AddToBuildSettings(ScenePath);
+        Debug.Log($"{_layout.Title}: saved {ScenePath} with {_wallCount} wall pieces." +
+                  (_missingModels > 0 ? $" {_missingModels} decoration models weren't found and were skipped (see the warnings)." : ""));
+    }
+
+    /// <summary>
+    /// Empties a scene copied from the template down to its machinery: Ruby (null when it has none) at her height over a
+    /// floor at 0, the grid (null when it has none) at the top of the scene, the camera, the lights and the managers.
+    /// </summary>
+    private static void StripTemplateLevel(Scene scene, out Transform ruby, out PathGrid grid, out float enemyHeight, out Material floorMaterial)
+    {
         // Measure before clearing: how high Ruby's and an officer's pivots stood above SampleScene's floor, so they
         // stand on this one at the same height instead of dropping in or sinking.
         GameObject[] roots = scene.GetRootGameObjects();
         Transform oldFloor = FindDeep(roots, "Floor");
         float oldFloorTop = 0f;
-        Material floorMaterial = null;
+        floorMaterial = null;
         if (oldFloor != null && oldFloor.TryGetComponent(out Renderer floorRenderer))
         {
             oldFloorTop = floorRenderer.bounds.max.y;
@@ -157,7 +185,7 @@ public static partial class PoliceStationBuilder
         }
         PlayerController player = null;
         EnemyController sampleEnemy = null;
-        PathGrid grid = null;
+        grid = null;
         foreach (GameObject root in roots)
         {
             if (player == null) player = root.GetComponentInChildren<PlayerController>(true);
@@ -165,9 +193,10 @@ public static partial class PoliceStationBuilder
             if (grid == null) grid = root.GetComponentInChildren<PathGrid>(true);
         }
         // Ruby's whole prefab moves, not just the object carrying PlayerController.
-        Transform ruby = player != null ? player.transform.root : null;
-        float playerHeight = ruby != null ? ruby.position.y - oldFloorTop : DefaultBodyHeight;
-        float enemyHeight = sampleEnemy != null ? sampleEnemy.transform.position.y - oldFloorTop : DefaultBodyHeight;
+        ruby = player != null ? player.transform.root : null;
+        // The new floor's top is at 0.
+        if (ruby != null) ruby.position += Vector3.down * oldFloorTop;
+        enemyHeight = sampleEnemy != null ? sampleEnemy.transform.position.y - oldFloorTop : DefaultBodyHeight;
 
         // Keep the scene's machinery, drop SampleScene's level. The grid is kept for its tuning and moved out first,
         // because it sits under the old floor.
@@ -187,30 +216,35 @@ public static partial class PoliceStationBuilder
             if (grid != null && root == grid.gameObject) continue;
             Object.DestroyImmediate(root);
         }
+    }
 
-        Transform station = new GameObject(layout.RootName).transform;
-        if (layout.FloorColor is Color floorColor) floorMaterial = FloorMaterial(floorColor);
-        BuildFloor(station, floorMaterial);
-        if (grid == null) grid = new GameObject("PathGrid").AddComponent<PathGrid>();
-        PlaceGrid(grid, station);
-        layout.Rooms(station);
-        layout.Walls(station);
-        layout.Furniture(station);
-        layout.Decorate(station);
-        layout.Lights?.Invoke(station);
-        layout.Officers?.Invoke(enemyHeight);
+    /// <summary>Loads the prefabs every build is made from. False, with an error, when one is missing.</summary>
+    private static bool LoadPrefabs()
+    {
+        _wall = AssetDatabase.LoadAssetAtPath<GameObject>(WallPath);
+        _table = AssetDatabase.LoadAssetAtPath<GameObject>(TablePath);
+        _crate = AssetDatabase.LoadAssetAtPath<GameObject>(CratePath);
+        _officer = AssetDatabase.LoadAssetAtPath<GameObject>(OfficerPath);
+        if (_wall == null || _table == null || _crate == null || _officer == null)
+        {
+            Debug.LogError($"{_layout.Title}: a prefab is missing (needs {WallPath}, {TablePath}, {CratePath}, {OfficerPath}).");
+            return false;
+        }
+        Renderer wallRenderer = _wall.GetComponentInChildren<Renderer>();
+        _blockMaterial = wallRenderer != null ? wallRenderer.sharedMaterial : null;
+        // Kept from the last build, they'd put another level's materials on this one.
+        if (_materialsFrom != MeshFolder) ForgetMaterials();
+        _materialsFrom = MeshFolder;
+        return true;
+    }
 
-        if (ruby != null) ruby.SetPositionAndRotation(new Vector3(S(layout.Start.x), playerHeight, S(layout.Start.z)), Quaternion.identity);
-        else Debug.LogWarning($"{layout.Title}: SampleScene had no PlayerController, so there's no Ruby in the level. Drop the Red prefab in at the start.");
+    // The folder the remembered materials belong to.
+    private static string _materialsFrom;
 
-        // Pictures for checking the build by eye (Logs/{AssetFolder}-overview.png, -ruby.png). Before the save, so the
-        // camera it borrows is back in place when the scene is written.
-        SavePreviews(_layout.AssetFolder);
-        EditorSceneManager.MarkSceneDirty(scene);
-        EditorSceneManager.SaveScene(scene);
-        AddToBuildSettings();
-        Debug.Log($"{_layout.Title}: saved {ScenePath} with {_wallCount} wall pieces." +
-                  (_missingModels > 0 ? $" {_missingModels} decoration models weren't found and were skipped (see the warnings)." : ""));
+    private static void ForgetMaterials()
+    {
+        _glass = _frosted = null;
+        _planMaterials.Clear();
     }
 
     /// <summary>
@@ -235,7 +269,8 @@ public static partial class PoliceStationBuilder
 
     // ---------------------------------------------------------------- floor and grid
 
-    private static void BuildFloor(Transform station, Material material)
+    /// <summary>The ground under `area` and round it, and the building's own floor in `material` on top.</summary>
+    private static void BuildFloor(Transform station, Material material, Rect area)
     {
         GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
         floor.name = "Floor";
@@ -243,8 +278,8 @@ public static partial class PoliceStationBuilder
         // A Plane is 10 m square. It reaches 4 m past the outer walls, past the grid's 2 m margin: the grid calls that
         // margin walkable, so a body sent out the front door (to cover, a firing spot) must find ground there. With the
         // floor stopping at the walls they walked off its edge, fell, and were left on no PathGrid for good.
-        floor.transform.localPosition = new Vector3(Width / 2f, 0f, Depth / 2f);
-        floor.transform.localScale = new Vector3((Width + 8f) / 10f, 1f, (Depth + 8f) / 10f);
+        floor.transform.localPosition = new Vector3(area.center.x, 0f, area.center.y);
+        floor.transform.localScale = new Vector3((area.width + 8f) / 10f, 1f, (area.height + 8f) / 10f);
         // That ground outside is dark, so the building reads as an interior with its edge at the outer walls.
         Material outside = OutsideMaterial();
         if (outside != null) floor.GetComponent<Renderer>().sharedMaterial = outside;
@@ -255,24 +290,29 @@ public static partial class PoliceStationBuilder
         inside.name = "Floor Inside";
         inside.transform.SetParent(station, false);
         Object.DestroyImmediate(inside.GetComponent<Collider>());
-        inside.transform.localPosition = new Vector3(Width / 2f, 0.002f, Depth / 2f);
-        inside.transform.localScale = new Vector3(Width / 10f, 1f, Depth / 10f);
+        inside.transform.localPosition = new Vector3(area.center.x, 0.002f, area.center.y);
+        inside.transform.localScale = new Vector3(area.width / 10f, 1f, area.height / 10f);
         if (material != null) inside.GetComponent<Renderer>().sharedMaterial = material;
     }
 
-    /// <summary>The dark ground round the building, saved as {MeshFolder}/Outside.mat, replacing the last build's.</summary>
+    /// <summary>The dark ground round the building, saved as {MeshFolder}/Outside.mat.</summary>
     // Black, so the ground runs seamlessly into the black background past it.
     private static Material OutsideMaterial() => ToonMaterial("Outside", Color.black);
 
     private static void PlaceGrid(PathGrid grid, Transform station)
     {
         grid.transform.SetParent(station, false);
-        grid.transform.localPosition = new Vector3(Width / 2f, 0f, Depth / 2f);
-        grid.transform.localRotation = Quaternion.identity;
         grid.transform.localScale = Vector3.one;
+        SizeGrid(grid, new Rect(0f, 0f, Width, Depth));
+    }
+
+    /// <summary>Puts the grid over `area` in scene metres.</summary>
+    internal static void SizeGrid(PathGrid grid, Rect area)
+    {
+        grid.transform.SetPositionAndRotation(new Vector3(area.center.x, 0f, area.center.y), Quaternion.identity);
         // A couple of metres past the outer walls on every side, so the grid's edge never stands in for a wall.
         SerializedObject so = new(grid);
-        so.FindProperty("_size").vector2Value = new Vector2(Width + 4f, Depth + 4f);
+        so.FindProperty("_size").vector2Value = area.size + new Vector2(4f, 4f);
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -519,7 +559,7 @@ public static partial class PoliceStationBuilder
             {
                 if (child.GetComponentInChildren<Collider>() == null || child.GetComponentInChildren<GridObstacle>() != null) continue;
                 if (child.TryGetComponent(out Fixture _)) continue;
-                Undo.AddComponent<Fixture>(child.gameObject);
+                child.gameObject.AddComponent<Fixture>();
                 marked++;
             }
         return marked;
@@ -548,17 +588,23 @@ public static partial class PoliceStationBuilder
         GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
         go.name = name;
         go.transform.rotation = Quaternion.Euler(0f, yaw, 0f) * prefab.transform.rotation;
-        Renderer[] renderers = go.GetComponentsInChildren<Renderer>();
-        if (renderers.Length == 0)
+        CentreOn(go, x, z, y + OffTheFloor);
+        return go;
+    }
+
+    // A hair above the floor so a body doesn't start intersecting it.
+    private const float OffTheFloor = 0.01f;
+
+    /// <summary>Moves a placed prop so what it draws is centred on (x, z) in scene metres, with its lowest point at `bottom`.</summary>
+    private static void CentreOn(GameObject go, float x, float z, float bottom)
+    {
+        if (go.GetComponentInChildren<Renderer>() == null)
         {
             go.transform.position = new Vector3(x, 0f, z);
-            return go;
+            return;
         }
-        Bounds bounds = renderers[0].bounds;
-        for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
-        // A hair above the floor so the body doesn't start intersecting it.
-        go.transform.position += new Vector3(x - bounds.center.x, y + 0.01f - bounds.min.y, z - bounds.center.z);
-        return go;
+        Bounds bounds = BoundsOf(go);
+        go.transform.position += new Vector3(x - bounds.center.x, bottom - bounds.min.y, z - bounds.center.z);
     }
 
     // ---------------------------------------------------------------- decoration
@@ -816,7 +862,7 @@ public static partial class PoliceStationBuilder
 
     // Glass-window meshes made this build, by source mesh, so every window shares one asset; and the glass material.
     private static readonly Dictionary<Mesh, Mesh> _glassMeshes = new();
-    private static Material _glass;
+    private static Material _glass, _frosted;
 
     /// <summary>
     /// Gives a window clear glass: its panes move to a submesh of their own, drawn with a transparent, unculled glass
@@ -892,7 +938,7 @@ public static partial class PoliceStationBuilder
         mesh.SetTriangles(panes.ToArray(), frames.Count);
         mesh.RecalculateBounds();
 
-        if (!AssetDatabase.IsValidFolder(MeshFolder)) AssetDatabase.CreateFolder("Assets/Scenes", _layout.AssetFolder);
+        EnsureFolder(MeshFolder);
         string path = $"{MeshFolder}/{mesh.name}.asset";
         if (AssetDatabase.LoadAssetAtPath<Mesh>(path) != null) AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(mesh, path);
@@ -900,7 +946,7 @@ public static partial class PoliceStationBuilder
         return mesh;
     }
 
-    /// <summary>A plain toon floor in `color`, saved as {MeshFolder}/Floor.mat, replacing the last build's.</summary>
+    /// <summary>A plain toon floor in `color`, saved as {MeshFolder}/Floor.mat.</summary>
     private static Material FloorMaterial(Color color) => ToonMaterial("Floor", color);
 
     // Every placed model's own material, where the model has none of its own. Off-white, as the floor is, so a lit top
@@ -932,11 +978,12 @@ public static partial class PoliceStationBuilder
     }
 
     /// <summary>
-    /// A Ruby/Toon material in `color`, its shade derived as the converter derives it, saved as {MeshFolder}/{name}.mat,
-    /// replacing the last build's. Null, with an error, if the shader is missing: the build then keeps the old material
-    /// rather than quietly making a Lit one.
+    /// A Ruby/Toon material in `color`, its shade derived as the converter derives it, saved as {name}.mat in `folder`, or
+    /// in the level's own MeshFolder when none is given. One that's already there is recoloured in place, because deleting
+    /// it would leave everything wearing it, in every other level and prefab, without a material. Null, with an error, if
+    /// the shader is missing: the build then keeps the old material rather than quietly making a Lit one.
     /// </summary>
-    private static Material ToonMaterial(string name, Color color)
+    private static Material ToonMaterial(string name, Color color, string folder = null)
     {
         Shader shader = Shader.Find(ToonConversion.ToonShaderName);
         if (shader == null)
@@ -944,20 +991,53 @@ public static partial class PoliceStationBuilder
             Debug.LogError($"{_layout.Title}: shader {ToonConversion.ToonShaderName} not found, so {name}.mat wasn't made and the old material stays.");
             return null;
         }
-        Material material = new(shader) { name = name };
+        Material material = SavedMaterial(folder ?? MeshFolder, name, shader, out bool made);
+        if (!made && _layout.KeepsMaterials) return material;
         material.SetColor("_BaseColor", color);
         material.SetColor("_ShadeColor", ToonConversion.ShadeColorFor(color));
-        if (!AssetDatabase.IsValidFolder(MeshFolder)) AssetDatabase.CreateFolder("Assets/Scenes", _layout.AssetFolder);
-        string path = $"{MeshFolder}/{name}.mat";
-        if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) AssetDatabase.DeleteAsset(path);
+        WriteOut(material);
+        return material;
+    }
+
+    // Straight away: its asset was written before its colours were set, and a scene saved on its own leaves it that way.
+    private static void WriteOut(Material material)
+    {
+        EditorUtility.SetDirty(material);
+        AssetDatabase.SaveAssetIfDirty(material);
+    }
+
+    /// <summary>The material asset at {folder}/{name}.mat on this shader, made if it isn't there. With no folder, one that isn't saved.</summary>
+    private static Material SavedMaterial(string folder, string name, Shader shader, out bool made)
+    {
+        made = true;
+        if (folder.Length == 0) return new Material(shader) { name = name };
+        string path = $"{folder}/{name}.mat";
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material != null)
+        {
+            if (material.shader != shader) material.shader = shader;
+            made = false;
+            return material;
+        }
+        EnsureFolder(folder);
+        material = new Material(shader) { name = name };
         AssetDatabase.CreateAsset(material, path);
         return material;
     }
 
-    /// <summary>A pale see-through URP Lit material with no highlights, drawn from both sides.</summary>
-    private static Material GlassMaterial()
+    internal static void EnsureFolder(string folder)
     {
-        if (_glass != null) return _glass;
+        if (AssetDatabase.IsValidFolder(folder)) return;
+        int slash = folder.LastIndexOf('/');
+        EnsureFolder(folder[..slash]);
+        AssetDatabase.CreateFolder(folder[..slash], folder[(slash + 1)..]);
+    }
+
+    /// <summary>A pale see-through URP Lit material with no highlights, drawn from both sides. Frosted is nearly opaque, because it blocks sight.</summary>
+    private static Material GlassMaterial(bool frosted = false)
+    {
+        Material known = frosted ? _frosted : _glass;
+        if (known != null) return known;
         // Glass stays on URP Lit: transparent, so the outline pass doesn't ink it and it needs no toon bands.
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null)
@@ -965,9 +1045,12 @@ public static partial class PoliceStationBuilder
             Debug.LogError($"{_layout.Title}: shader Universal Render Pipeline/Lit not found, so windows keep their opaque panes.");
             return null;
         }
-        Material glass = new(shader) { name = "WindowGlass" };
+        Material glass = SavedMaterial(MeshFolder, frosted ? "FrostedGlass" : "WindowGlass", shader, out bool made);
+        if (frosted) _frosted = glass;
+        else _glass = glass;
+        if (!made && _layout.KeepsMaterials) return glass;
         // The tint alone has to show where the pane is: any clearer and a wall that stops bullets fades into the floor.
-        glass.SetColor("_BaseColor", new Color(0.7f, 0.85f, 0.95f, 0.35f));
+        glass.SetColor("_BaseColor", frosted ? new Color(0.8f, 0.86f, 0.9f, 0.85f) : new Color(0.7f, 0.85f, 0.95f, 0.35f));
         glass.SetFloat("_Smoothness", 0.9f);
         // No highlights. The sun and the camera both look straight down, so a pane's flat top edge mirrors the sun
         // into the lens at full strength however clear the glass is, and bloom spreads it into a white glow.
@@ -985,11 +1068,7 @@ public static partial class PoliceStationBuilder
         glass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         glass.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
 
-        if (!AssetDatabase.IsValidFolder(MeshFolder)) AssetDatabase.CreateFolder("Assets/Scenes", _layout.AssetFolder);
-        string path = $"{MeshFolder}/WindowGlass.mat";
-        if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) AssetDatabase.DeleteAsset(path);
-        AssetDatabase.CreateAsset(glass, path);
-        _glass = glass;
+        WriteOut(glass);
         return glass;
     }
 
@@ -1087,11 +1166,11 @@ public static partial class PoliceStationBuilder
     }
 
     // Ruby's restart reloads the active scene by build index, which a scene outside the build list doesn't have.
-    private static void AddToBuildSettings()
+    private static void AddToBuildSettings(string scenePath)
     {
         List<EditorBuildSettingsScene> scenes = new(EditorBuildSettings.scenes);
-        if (scenes.Exists(s => s.path == ScenePath)) return;
-        scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
+        if (scenes.Exists(s => s.path == scenePath)) return;
+        scenes.Add(new EditorBuildSettingsScene(scenePath, true));
         EditorBuildSettings.scenes = scenes.ToArray();
     }
 }

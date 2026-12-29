@@ -346,9 +346,10 @@ public static partial class PoliceStationBuilder
 
     /// <summary>
     /// An interior glass wall: thin clear panes with box colliders, solid to bodies, bullets and the grid but marked
-    /// SeeThrough, so officers see across. Broken at each gap for a door, like Wall.
+    /// SeeThrough, so officers see across. Broken at each gap for a door, like Wall. With `seeThrough` off it is frosted
+    /// glass, which blocks sight and looks it.
     /// </summary>
-    private static void GlassWall(Transform parent, string name, bool alongX, float at, float from, float to, Gap[] gaps)
+    private static void GlassWall(Transform parent, string name, bool alongX, float at, float from, float to, Gap[] gaps, bool seeThrough = true)
     {
         at = S(at); from = S(from); to = S(to);
         int index = 0;
@@ -362,8 +363,8 @@ public static partial class PoliceStationBuilder
             float mid = (piece.x + piece.y) / 2f;
             go.transform.position = alongX ? new Vector3(mid, GlassHeight / 2f, at) : new Vector3(at, GlassHeight / 2f, mid);
             go.transform.localScale = alongX ? new Vector3(length, GlassHeight, GlassThickness) : new Vector3(GlassThickness, GlassHeight, length);
-            go.GetComponent<Renderer>().sharedMaterial = GlassMaterial();
-            go.AddComponent<SeeThrough>();
+            go.GetComponent<Renderer>().sharedMaterial = GlassMaterial(frosted: !seeThrough);
+            if (seeThrough) go.AddComponent<SeeThrough>();
         }
     }
 }

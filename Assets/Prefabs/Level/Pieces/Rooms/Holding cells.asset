@@ -1,0 +1,434 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Holding cells
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Rooms
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Holding cells
+      Kind: holding cells
+      Rects:
+      - x: 0
+        y: 0
+        width: 48
+        height: 32
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    Walls:
+    - Id: 4
+      AlongX: 1
+      At: 16
+      From: 0
+      To: 48
+    - Id: 5
+      AlongX: 0
+      At: 16
+      From: 16
+      To: 32
+    - Id: 6
+      AlongX: 0
+      At: 32
+      From: 16
+      To: 32
+    Paints:
+    - X: 0
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 1
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 2
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 3
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 4
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 5
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 6
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 7
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 8
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 9
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 10
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 11
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 12
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 13
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 14
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 15
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 16
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 17
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 18
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 19
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 20
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 21
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 22
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 23
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 24
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 25
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 26
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 27
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 28
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 29
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 30
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 31
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 32
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 33
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 34
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 35
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 36
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 37
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 38
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 39
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 40
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 41
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 42
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 43
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 44
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 45
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 46
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 47
+      Z: 16
+      AlongX: 1
+      Kind: 3
+    - X: 32
+      Z: 16
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 17
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 18
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 19
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 20
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 21
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 22
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 23
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 24
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 25
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 26
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 27
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 28
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 29
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 30
+      AlongX: 0
+      Kind: 4
+    - X: 32
+      Z: 31
+      AlongX: 0
+      Kind: 4
+    Openings:
+    - Id: 2
+      AlongX: 0
+      At: 0
+      From: 4
+      To: 12
+      Kind: 0
+    - Id: 3
+      AlongX: 0
+      At: 48
+      From: 4
+      To: 12
+      Kind: 0
+    - Id: 7
+      AlongX: 1
+      At: 16
+      From: 7
+      To: 15
+      Kind: 0
+    - Id: 8
+      AlongX: 1
+      At: 16
+      From: 20
+      To: 28
+      Kind: 0
+    - Id: 9
+      AlongX: 1
+      At: 16
+      From: 33
+      To: 41
+      Kind: 0
+    Items:
+    - Id: 10
+      CatalogId: bunk
+      Position: {x: 1.25, y: 7.38}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 11
+      CatalogId: toilet
+      Position: {x: 3.4, y: 7.4}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 12
+      CatalogId: bunk
+      Position: {x: 4.65, y: 6.2}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 13
+      CatalogId: toilet
+      Position: {x: 7.3, y: 7.4}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 14
+      CatalogId: bunk
+      Position: {x: 10.75, y: 7.38}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 15
+      CatalogId: toilet
+      Position: {x: 11.4, y: 5}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 16
+      CatalogId: bench
+      Position: {x: 6.2, y: 0.8}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 17
+      CatalogId: extinguisher
+      Position: {x: 3.4, y: 0.4}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 18
+      CatalogId: officechair
+      Position: {x: 9.6, y: 1}
+      Yaw: 330
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 48, y: 32}

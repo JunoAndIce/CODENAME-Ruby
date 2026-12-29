@@ -1,0 +1,350 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Corridor
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: Rooms
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Corridor
+      Kind: corridor
+      Rects:
+      - x: 0
+        y: 0
+        width: 72
+        height: 12
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    - Id: 2
+      Name: Store
+      Kind: evidence
+      Rects:
+      - x: 0
+        y: 12
+        width: 20
+        height: 16
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    - Id: 3
+      Name: Records
+      Kind: offices
+      Rects:
+      - x: 28
+        y: 12
+        width: 24
+        height: 20
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    - Id: 4
+      Name: Property
+      Kind: evidence
+      Rects:
+      - x: 52
+        y: 12
+        width: 20
+        height: 16
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Damage:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+      WolvesThings:
+        Seed: 0
+        LeftOut: []
+        Faults: []
+    Walls: []
+    Paints:
+    - X: 0
+      Z: 0
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 1
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 2
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 3
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 4
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 5
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 6
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 7
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 8
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 9
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 10
+      AlongX: 0
+      Kind: 5
+    - X: 0
+      Z: 11
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 0
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 1
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 2
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 3
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 4
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 5
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 6
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 7
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 8
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 9
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 10
+      AlongX: 0
+      Kind: 5
+    - X: 72
+      Z: 11
+      AlongX: 0
+      Kind: 5
+    Openings:
+    - Id: 5
+      AlongX: 1
+      At: 12
+      From: 6
+      To: 14
+      Kind: 0
+    - Id: 6
+      AlongX: 1
+      At: 12
+      From: 36
+      To: 44
+      Kind: 0
+    - Id: 7
+      AlongX: 1
+      At: 12
+      From: 60
+      To: 68
+      Kind: 0
+    - Id: 8
+      AlongX: 0
+      At: 52
+      From: 16
+      To: 24
+      Kind: 0
+    Items:
+    - Id: 9
+      CatalogId: cooler
+      Position: {x: 6.1, y: 2.45}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 10
+      CatalogId: bench
+      Position: {x: 12.6, y: 0.8}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 11
+      CatalogId: shelving
+      Position: {x: 1.3, y: 6.5}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 12
+      CatalogId: shelving
+      Position: {x: 3.4, y: 6.5}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 13
+      CatalogId: crate_s
+      Position: {x: 4.2, y: 4.3}
+      Yaw: 10
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 14
+      CatalogId: cabinet
+      Position: {x: 7.6, y: 5.6}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 15
+      CatalogId: cabinet
+      Position: {x: 7.6, y: 6.15}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 16
+      CatalogId: worktable
+      Position: {x: 9.9, y: 6.6}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 17
+      CatalogId: officechair
+      Position: {x: 9.7, y: 7.4}
+      Yaw: 185
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 18
+      CatalogId: evidencebox
+      Position: {x: 12.4, y: 7.5}
+      Yaw: 30
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 19
+      CatalogId: rack
+      Position: {x: 15.8, y: 6.58}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 20
+      CatalogId: crate_t
+      Position: {x: 17.4, y: 4}
+      Yaw: 12
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    - Id: 21
+      CatalogId: crate_t
+      Position: {x: 17.35, y: 4.7}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      ForWolves: 0
+      RoomId: -1
+      On: -1
+    Enemies: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 72, y: 32}

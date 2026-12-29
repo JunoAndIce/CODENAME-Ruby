@@ -90,6 +90,7 @@ public class Intel : MonoBehaviour
 
     public float IntelInterval => _intelInterval;
     public float SpeechRange => _speechRange;
+    public StimulusRules Rules => _stimulusRules;
     public float SearchAreaRadius => _searchAreaRadius;
     public float SearchStartRadius => _searchStartRadius;
     public float SearchMinimumTime => _searchMinimumTime;

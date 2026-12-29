@@ -1,0 +1,166 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c10e90970a1054e45bb52ac7703dcaf4, type: 3}
+  m_Name: Cover pocket
+  m_EditorClassIdentifier: Ruby.Game.Editor::LevelPiece
+  Category: AI patterns
+  Content:
+    Rooms:
+    - Id: 1
+      Name: Locker room
+      Kind: plain
+      Rects:
+      - x: 0
+        y: 0
+        width: 48
+        height: 36
+      Outside: 0
+      State: 0
+      Wolves: 0
+      Seed: 0
+    Walls: []
+    Paints: []
+    Openings:
+    - Id: 2
+      AlongX: 0
+      At: 0
+      From: 14
+      To: 22
+      Kind: 0
+    - Id: 3
+      AlongX: 1
+      At: 36
+      From: 35
+      To: 43
+      Kind: 0
+    Items:
+    - Id: 4
+      CatalogId: lockers
+      Position: {x: 6.25, y: 3.74}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 5
+      CatalogId: lockers
+      Position: {x: 6.76, y: 3.74}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 6
+      CatalogId: lockers
+      Position: {x: 6.25, y: 5.26}
+      Yaw: 270
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 7
+      CatalogId: lockers
+      Position: {x: 6.76, y: 5.26}
+      Yaw: 90
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 8
+      CatalogId: lockers
+      Position: {x: 2.45, y: 2}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 9
+      CatalogId: lockers
+      Position: {x: 2.45, y: 2.51}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 10
+      CatalogId: lockers
+      Position: {x: 3.96, y: 2}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 11
+      CatalogId: lockers
+      Position: {x: 3.96, y: 2.51}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 12
+      CatalogId: lockers
+      Position: {x: 2.45, y: 6.9}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 13
+      CatalogId: lockers
+      Position: {x: 2.45, y: 7.41}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 14
+      CatalogId: lockers
+      Position: {x: 3.96, y: 6.9}
+      Yaw: 180
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 15
+      CatalogId: lockers
+      Position: {x: 3.96, y: 7.41}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 16
+      CatalogId: bench
+      Position: {x: 7.6, y: 0.8}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    - Id: 17
+      CatalogId: bin
+      Position: {x: 11.5, y: 0.55}
+      Yaw: 0
+      Mirror: 0
+      Scale: {x: 1, y: 1, z: 1}
+      FromState: 0
+      RoomId: -1
+    Enemies:
+    - Id: 18
+      Kind: 0
+      Position: {x: 10.8, y: 4.5}
+      Yaw: 270
+      Gun: pistol
+      Route: []
+    <Anchor>k__BackingField: {x: 0, y: 0}
+    <Size>k__BackingField: {x: 48, y: 36}
