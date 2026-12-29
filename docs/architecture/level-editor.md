@@ -385,4 +385,8 @@ check those by hand.
 All four stages of the design are built. Left for later: rooms that aren't made of boxes, ceiling heights, flickering lights,
 and dark rooms that hide Ruby.
 
+**The shadowed-lights warning knows only the straight-down camera** (`LevelLights.Screen`, its Size and peek written in). A tilted
+view shows more floor, so in a map that uses one the warning can miss a screen with too many. It has to take the screen from
+the map's own view once there is one.
+
 The Exit, Level Start and Restart markers are placed and shown, but reaching or using them does nothing in the game yet.
